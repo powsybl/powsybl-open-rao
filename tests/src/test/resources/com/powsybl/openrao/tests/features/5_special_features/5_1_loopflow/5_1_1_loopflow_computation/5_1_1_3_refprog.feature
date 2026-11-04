@@ -6,7 +6,7 @@
 Feature: 5.1.1.3: Use a refProg file to calculate the loop-flows
   This feature covers loopflow_computation with OpenLoadFlow with a RefProg input file.
 
-  @fast @loopflow-computation @dc @loopflow
+  @fast @loopflow-computation @dc @loopflow @linear
   Scenario: 5.1.1.3.1 : calculate loop-flows with a refProg file - Megawatt
     Given network file is "common/TestCase12Nodes.uct" for CORE CC
     Given crac file is "epic7/crac_lf.json"
@@ -29,7 +29,7 @@ Feature: 5.1.1.3: Use a refProg file to calculate the loop-flows
     Then the loopflow on cnec "NNL2AA1  NNL3AA1  1 - preventive" after loopflow computation should be 106.0 MW
     Then the loopflow on cnec "BBE2AA1  FFR3AA1  1 - preventive" after loopflow computation should be -210.0 MW
 
-  @fast @loopflow-computation @ac @loopflow
+  @fast @loopflow-computation @ac @loopflow @linear
   Scenario: 5.1.1.3.1.bis : calculate loop-flows with a refProg file - Ampere
   Perform exactly the same test as 5.1.1.3.1, but this time with the computation carried out in Ampere.
   The expected result should match the Megawatt value converted to Ampere using the formula : flowInAmpere ~ flowInMw / (Unom × sqrt(3) / 1000).

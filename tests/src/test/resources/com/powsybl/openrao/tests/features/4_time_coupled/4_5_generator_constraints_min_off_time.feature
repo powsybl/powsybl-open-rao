@@ -10,6 +10,7 @@ From 00:30 to 03:30, 3000 MW of redispatching
 From 08:30 to 15:30, 1100 MW of redispatching
 From 20:30 to 23:30, 3000 MW of redispatching
 
+  @linear
   Scenario: 4.5.1: Min-off time is the only constraint
   Min-off time = 6h
   The generator starts at 10h30 instead of 8h30 -> 2200MW overload
@@ -140,6 +141,7 @@ From 20:30 to 23:30, 3000 MW of redispatching
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 3000.0 MW
     Then the total cost for all timestamps is 1860120.0
 
+  @linear
   Scenario: 4.5.2: Min-off time + lag time + lead time
     Min-off time = 1h, lagTime = 2.5 and leadTime = 2.25.
     Between a stop and a restart of the generator, we need to wait at least 5.75h -> 6h.

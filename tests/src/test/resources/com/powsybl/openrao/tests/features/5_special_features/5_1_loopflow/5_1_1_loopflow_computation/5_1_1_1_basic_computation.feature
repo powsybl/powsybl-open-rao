@@ -17,7 +17,7 @@ Feature: 5.1.1.1: Loopflow computation (not within the RAO)
     Then the worst margin is 92.0 MW
     Then 1 remedial actions are used in preventive
 
-  @fast @loopflow-computation @dc @loopflow
+  @fast @loopflow-computation @dc @loopflow @linear
   Scenario: 5.1.1.1.2: loopflow computation on 12 nodes network with proportional GLSKs
     Given network file is "common/TestCase12Nodes.uct"
     Given crac file is "epic7/crac_lf.json"
@@ -39,7 +39,7 @@ Feature: 5.1.1.1: Loopflow computation (not within the RAO)
     Then the loopflow on cnec "NNL2AA1  NNL3AA1  1 - preventive" after loopflow computation should be 20.0 MW
     Then the loopflow on cnec "BBE2AA1  FFR3AA1  1 - preventive" after loopflow computation should be -124.0 MW
 
-  @fast @loopflow-computation @dc @loopflow
+  @fast @loopflow-computation @dc @loopflow @linear
   Scenario: 5.1.1.1.3: loopflow computation on 12 nodes network with proportional GLSKs
     Given network file is "common/TestCase12Nodes.uct"
     Given crac file is "epic7/crac_lf.json"

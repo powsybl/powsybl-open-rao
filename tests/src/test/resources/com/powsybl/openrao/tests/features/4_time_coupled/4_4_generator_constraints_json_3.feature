@@ -15,6 +15,7 @@ Feature: 4.4 : Time-coupled generator constraints with MARMOT based on JSON time
 
   ----------------------
 
+  @linear
   Scenario: 4.4.1 : Global MIP changes curative pst tap to adapt to a startup not allowed generator constraint
   This scenario shows how the global MIP respects the time coupled Start-Up not allowed constraint by adjusting curative
   and preventive remedial actions to accommodate the redispatching.
@@ -50,6 +51,7 @@ Feature: 4.4 : Time-coupled generator constraints with MARMOT based on JSON time
   # 10(activation) + 100(variation) * 580MW = 58010
   Then the total cost for all timestamps is 58010.0
 
+  @linear
   Scenario: 4.4.2 : Global MIP changes curative pst tap to adapt to power gradient constraint redispatching changes
 
   There are 3 timestamps separated by 1 hour (19:30, 20:30 and 21:30), 1 preventive costly redispatching

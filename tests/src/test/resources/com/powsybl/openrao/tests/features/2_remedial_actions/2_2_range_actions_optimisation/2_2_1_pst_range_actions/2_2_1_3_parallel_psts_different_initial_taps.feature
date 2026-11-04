@@ -6,7 +6,7 @@
 Feature: 2.2.1.3: Handle parallel PSTs with different initial taps
     # TODO: This feature covers
 
-  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin
+  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin @linear
   Scenario: 2.2.1.3.1: Preventive search tree RAO with two aligned PSTs with different initial taps
     Given network file is "common/TestCase16Nodes.uct"
     Given crac file is "epic15/CBCORA_15_5_1.xml"

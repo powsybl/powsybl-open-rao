@@ -6,7 +6,7 @@
 Feature: 5.1.1.4: Handle LSKs for PTDF computation
   This feature covers loopflow_computation with OpenLoadFlow with LSKs in input files.
 
-  @fast @loopflow-computation @ac @loopflow
+  @fast @loopflow-computation @ac @loopflow @linear
   Scenario: 5.1.1.4.1 : LoopFlow computation with LSKs
     Given network file is "common/TestCase12Nodes.uct"
     Given crac file is "epic7/crac_lf.json"
@@ -28,7 +28,7 @@ Feature: 5.1.1.4: Handle LSKs for PTDF computation
     Then the loopflow on cnec "NNL2AA1  BBE3AA1  1 - preventive" after loopflow computation should be -322.0 MW
     Then the loopflow on cnec "BBE2AA1  FFR3AA1  1 - preventive" after loopflow computation should be -322.0 MW
 
-  @fast @loopflow-computation @ac @loopflow
+  @fast @loopflow-computation @ac @loopflow @linear
   Scenario: 5.1.1.4.2 : LoopFLow computation with LSKs and refProg
     Given network file is "common/TestCase12Nodes.uct"
     Given crac file is "epic7/crac_lf.json"

@@ -6,7 +6,7 @@
 Feature: 5.1.1.2: Compute loop-flows for N-1 Cnecs
   This feature coversloop flow_computation with OpenLoadFlow in N-1.
 
-  @fast @loopflow-computation @ac @loopflow
+  @fast @loopflow-computation @ac @loopflow @linear
   Scenario: 5.1.1.2.1 : loop-flow computation on 12 nodes network on N and N-1 states
     Given network file is "common/TestCase12Nodes.uct"
     Given crac file is "epic7/crac_lf_2.json"

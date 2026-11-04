@@ -6,7 +6,7 @@
 Feature: 2.2.1.2: Handle parallel PSTs
   # TODO: This feature covers
 
-  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin
+  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin @linear
   Scenario: 2.2.1.2.1: Preventive search tree RAO with two aligned PSTs
     Given network file is "epic91/TestCase16Nodes_alignedPsts.uct"
     Given crac file is "epic15/CBCORA_15_5_1.xml"

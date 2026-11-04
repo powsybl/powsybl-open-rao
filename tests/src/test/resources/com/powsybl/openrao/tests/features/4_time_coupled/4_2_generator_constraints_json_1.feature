@@ -22,6 +22,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
 
   ----------------------
 
+  @linear
   Scenario: 4.2.1: No generator constraints
   No generator constraints hold so the situation corresponds to the ideal case described in the introduction.
     Given configuration file is "epic93/RaoParameters_minCost_megawatt_dc_0_shift.json"
@@ -149,6 +150,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of generator "BBE1AA1 _generator" at timestamp "2025-11-04 23:30" is 0.0 MW
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 0.0 MW
 
+  @linear
   Scenario: 4.2.2: Generator constrained by its pMax
   The power of the generator is bounded by a maximal value called "pMax" that makes the generator unable to deliver the
   maximum expected power to fully secure the network. The RAO still applied as much redispatching as it can but gets
@@ -278,6 +280,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of generator "BBE1AA1 _generator" at timestamp "2025-11-04 23:30" is 0.0 MW
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 0.0 MW
 
+  @linear
   Scenario: 4.2.3: Upward and downward power gradients
   The generator is restricted by upward and downward power gradients. When the generator is up, its power variations are
   more restricted than in the previous scenarios. As the RAO seeks to apply the maximal redispatching value between
@@ -411,6 +414,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of generator "BBE1AA1 _generator" at timestamp "2025-11-04 23:30" is 0.0 MW
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 0.0 MW
 
+  @linear
   Scenario: 4.2.4: Long lead and lag times and no gradient
   The generator has a long lead time (6h) but it is initially OFF.
   Meaning that we can't really know when it was last shut down so we don't know if it had enough time to warm up to be turned on at 4:00.
@@ -540,6 +544,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of generator "BBE1AA1 _generator" at timestamp "2025-11-04 23:30" is 0.0 MW
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 0.0 MW
 
+  @linear
   Scenario: 4.2.5: Small upward gradient < PMin and Pmin - downward gradient * 1h = PMax
   We have a small upward gradient more precisely the gradient < PMin, meaning that if we took it into account between [0;PMin] we should
   not be able to reach the PMin in just one timestamp. However, one of our convention dictates that the gradient only matter above PMin !
@@ -677,6 +682,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
 #   From 20:30 to 23:30, 3000 MW of redispatching
 #  ----------------------
 
+  @linear
   Scenario: 4.2.6: No generator constraints
   No generator constraints hold so the situation corresponds to the ideal case described.
     Given configuration file is "epic93/RaoParameters_minCost_megawatt_dc_0_shift_penalty_100.json"
@@ -805,6 +811,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 3000.0 MW
     Then the total cost for all timestamps is 1640160.0
 
+  @linear
   Scenario: 4.2.7: Generator has a program that is not null but we have lead and lag time and no gradient
   The generator is already expected to be ON and OFF when we need it to be ON or OFF.
   From 00:30 to 03:30, P0 = 1500 MW -> 1500 MW of redispatching are necessary.
@@ -937,6 +944,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of generator "BBE1AA1 _generator" at timestamp "2025-11-04 23:30" is 3000.0 MW
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 3000.0 MW
 
+  @linear
   Scenario: 4.2.8: Same as 4.2.7, with lead and lag
   From 00:30 to 03:30, 3000 MW of redispatching are necessary.
   From 08:30 to 15:30, 1100 MW of redispatching are necessary.
@@ -1070,6 +1078,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 3000.0 MW
     Then the total cost for all timestamps is 1750140.0
 
+  @linear
   Scenario: 4.2.9: Same as 4.2.8, with gradient
   The same issue as 4.2.8 due to the long lead and lag time + we have a downward and upward gradient.
     At 3h30 it needs to start stepping down to 2900 MW (Pmin - downward gradient * 1h = 2900 MW)  so that it can be shut down at 4h30-> 100 MW of overload
@@ -1199,6 +1208,7 @@ Feature: 4.2: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of generator "BBE1AA1 _generator" at timestamp "2025-11-04 23:30" is 3000.0 MW
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 3000.0 MW
 
+  @linear
   Scenario: 4.2.10: In line with 4.2.8, with lead and lag and high shifted violation cost
     Generator never shuts down, because of its' high penalty cost on overloads, and because it's heavily constrained by its lead and lag
     Given configuration file is "epic93/RaoParameters_minCost_megawatt_dc_0_shift.json"

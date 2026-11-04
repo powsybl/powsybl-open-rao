@@ -13,6 +13,7 @@ Feature: 4.3: Time-coupled generator constraints with MARMOT based on JSON time-
   - startUp allowed
 
   ----------------------
+  @linear
   Scenario: 4.3.1: No constraints, specifically : StartUp allowed
   From 04:30 onwards, redispatching is required.
     Given configuration file is "epic93/RaoParameters_minCost_megawatt_dc_0_shift.json"
@@ -38,6 +39,7 @@ Feature: 4.3: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 05:30" is 2500.0 MW
     Then the remedial action "redispatchingAction" is used at timestamp "2025-11-04 05:30" in preventive
 
+  @linear
   Scenario: 4.3.2: Same as 4.3.1, but StartUp not allowed
     From 04:30 onwards, redispatching is required. Nevertheless, BBE1AA1_generator is not available
     since startup is prohibited.
@@ -64,6 +66,7 @@ Feature: 4.3: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 05:30" is 0.0 MW
     Then the remedial action "redispatchingAction" is not used at timestamp "2025-11-04 05:30" in preventive
 
+  @linear
   Scenario: 4.3.3: No constraints, specifically : ShutDown allowed
   Redispatching action is necessary at 19:30 but not afterwards.
     Given configuration file is "epic93/RaoParameters_minCost_megawatt_dc_0_shift.json"
@@ -89,6 +92,7 @@ Feature: 4.3: Time-coupled generator constraints with MARMOT based on JSON time-
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 21:30" is 0.0 MW
     Then the remedial action "redispatchingAction" is not used at timestamp "2025-11-04 21:30" in preventive
 
+  @linear
   Scenario: 4.3.4: ShutDown not allowed
   Redispatching action is necessary at 19:30 but not afterwards. Since shutdown isn't possible, redispatching action
   is set at its Pmin afterwards.

@@ -6,7 +6,7 @@
 Feature: 2.2.1.7: PST initially out of range
   # TODO: This feature covers
 
-  @fast @rao @dc @preventive-only @max-min-margin
+  @fast @rao @dc @preventive-only @max-min-margin @linear
   Scenario: 2.2.1.7.1: initial PST tap outside of Range
     Given network file is "common/TestCase16Nodes.uct" for CORE CC
     Given crac file is "epic91/cbcora_ep91us3case1.xml"

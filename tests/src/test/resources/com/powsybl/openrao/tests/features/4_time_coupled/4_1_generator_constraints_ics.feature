@@ -22,7 +22,7 @@ Feature: 4.1: Time-coupled generator constraints with MARMOT with ICS files
 
   ----------------------
 
-  @fast @rao @dc @redispatching @marmot @costly
+  @fast @rao @dc @redispatching @marmot @costly @linear
   Scenario: 4.1.1: Test simple upward gradient
     Redispatching actions are only necessary at 01:30.
     They're applied as soon as 00:30 because of upward gradient on BBE1AA1
@@ -100,7 +100,7 @@ Feature: 4.1: Time-coupled generator constraints with MARMOT with ICS files
     Then the total cost for all timestamps is 520
     Then the time-coupled security status should be "SECURED"
 
-  @fast @rao @dc @redispatching @marmot @costly
+  @fast @rao @dc @redispatching @marmot @costly @linear
   Scenario: 4.1.3: PST and redispatching solve overload
     Given network files are in folder "epic93/TestCases_93_2_1"
     Given crac file is "epic93/cbcora_93_2_3.xml"
@@ -164,7 +164,7 @@ Feature: 4.1: Time-coupled generator constraints with MARMOT with ICS files
     Then the total cost for all timestamps is 1780
     Then the time-coupled security status should be "SECURED"
 
-  @fast @rao @dc @redispatching @marmot @costly
+  @fast @rao @dc @redispatching @marmot @costly @linear
   Scenario: 4.1.4.bis: Curative PST and preventive redispatching
     Similar to 4.1.3, but PST is curative. Overload is on curative cnec.
     Topological optimization finds a different result for redispatching: redispatching is optimized in basecase, before
@@ -237,7 +237,7 @@ Feature: 4.1: Time-coupled generator constraints with MARMOT with ICS files
     Then the time-coupled security status should be "UNSECURED"
 
     # TODO to be modified when check on generator constraint is performed at import
-  @fast @rao @dc @redispatching @marmot @costly
+  @fast @rao @dc @redispatching @marmot @costly @linear
   Scenario: 4.1.6: Inconsistent data : BE generator's program shuts down even though shutDown is not allowed,
     FR generator's program starts up even though startUp is not allowed.
     Given network files are in folder "epic93/TestCases_93_2_6"

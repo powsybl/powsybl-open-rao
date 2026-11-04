@@ -6,7 +6,7 @@
 Feature: 0.2.1.2: Export the selected tap for a range RA in the basic output file
   # TODO: This feature covers
 
-  @fast @rao  @ac @preventive-only @secure-flow
+  @fast @rao  @ac @preventive-only @secure-flow @linear
   Scenario: 0.2.1.2.1
     Given network file is "common/TestCase12Nodes.uct"
     Given crac file is "epic2/SL_ep2us2case1.json"
