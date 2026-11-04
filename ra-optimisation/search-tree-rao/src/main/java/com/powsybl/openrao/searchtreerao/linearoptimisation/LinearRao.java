@@ -30,11 +30,9 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
 import com.powsybl.openrao.searchtreerao.castor.algorithm.PrePerimeterSensitivityAnalysis;
 import com.powsybl.openrao.searchtreerao.commons.ToolProvider;
 import com.powsybl.openrao.searchtreerao.commons.objectivefunction.ObjectiveFunction;
-import com.powsybl.openrao.searchtreerao.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.searchtreerao.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.searchtreerao.commons.parameters.RangeActionLimitationParameters;
 import com.powsybl.openrao.searchtreerao.linearoptimisation.inputs.IteratingLinearOptimizerInput;
@@ -59,20 +57,24 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.stream.Collectors;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.RaRangeShrinking.ENABLED;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.RaRangeShrinking.ENABLED_IN_FIRST_PRAO_AND_CRAO;
 import static com.powsybl.openrao.searchtreerao.commons.RaoUtil.getFlowUnit;
 
 /**
- * RAO Provider that optimized only linear remedial actions (PST, Redispatching).
+ * RAO Provider that optimizes only linear remedial actions:
+ * <ul>
+ *     <li>PST</li>
+ *     <li>Redispatching</li>
+ *     <li>Counter-Trading</li>
+ * </ul>
  *
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 @AutoService({RaoProvider.class, TimeCoupledRaoProvider.class})
 public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
-    private static final String PROVIDER_NAME = "LinearRAO"; // TODO: Use LOUTRE name? (Linear Optimizer Using Transformers and REdispatching)
+    private static final String PROVIDER_NAME = "LinearRAO";
 
     @Override
     public String getName() {
@@ -81,14 +83,6 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
 
     @Override
     public CompletableFuture<TimeCoupledRaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode) {
-        // TODO: 1. [X] Extract the linear code from MARMOT
-        // TODO: 2. [ ] Allow refine inputs like in the search-tree
-        // TODO: 3. [ ] Pass the different pre-perimeter results in an extension of the RaoInput
-        // TODO: 4. [X] Run on preventive and outage only
-        // TODO: 5. [X] Run on preventive only
-        // TODO: 6. [X] Run on curative only
-        // TODO: 7. [X] Add loopflows
-        // TODO: 8. [ ] Add RA usage limits and decrement them from previous results
         List<OffsetDateTime> timestamps = raoInput.getRaoInputs().getTimestamps();
         TemporalData<Network> networks = raoInput.getRaoInputs().map(RaoInput::getNetwork);
         TemporalData<Crac> cracs = raoInput.getRaoInputs().map(RaoInput::getCrac);
@@ -100,9 +94,6 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
             networks, cracs, toolProviders,
             (network, crac, toolProvider) -> LinearRaoUtils.runInitialSensitivityAnalysis(network, crac, toolProvider, raoParameters, reportNode)
         );
-
-        // TODO: compute pre-perimeter results
-        // TODO: compute pre-optimization results
 
         // create optimization perimeters
         TemporalData<OptimizationPerimeter> optimizationPerimeters = TemporalData.map(
@@ -215,7 +206,6 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
                                                                                TemporalData<OptimizationPerimeter> optimizationPerimeters,
                                                                                TemporalData<Crac> cracs,
                                                                                ReportNode reportNode) {
-        // TODO: define static method to define Ra Limitation Parameters from crac and topos (mutualize with search tree) : SearchTreeParameters::decreaseRemedialActionsUsageLimits
         OpenRaoSearchTreeParameters openRaoSearchTreeParameters = raoParameters.hasExtension(OpenRaoSearchTreeParameters.class)
             ? raoParameters.getExtension(OpenRaoSearchTreeParameters.class)
             : new OpenRaoSearchTreeParameters(reportNode);
@@ -234,7 +224,8 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
         openRaoSearchTreeParameters.getMnecParameters().ifPresent(parameters::withMnecParametersExtension);
         raoParameters.getLoopFlowParameters().ifPresent(parameters::withLoopFlowParameters);
         openRaoSearchTreeParameters.getLoopFlowParameters().ifPresent(parameters::withLoopFlowParametersExtension);
-        openRaoSearchTreeParameters.getRelativeMarginsParameters().ifPresent(parameters::withMaxMinRelativeMarginParameters);        return parameters.build();
+        openRaoSearchTreeParameters.getRelativeMarginsParameters().ifPresent(parameters::withMaxMinRelativeMarginParameters);
+        return parameters.build();
     }
 
     private static RangeActionLimitationParameters getRaLimitationParameters(TemporalData<OptimizationPerimeter> optimizationPerimeters, TemporalData<Crac> cracs) {
@@ -248,27 +239,18 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
             for (State state : optimizationPerimeter.getRangeActionOptimizationStates()) {
                 if (usageLimits.containsKey(state.getInstant())) {
                     RaUsageLimits raUsageLimits = usageLimits.get(state.getInstant());
-                    Set<NetworkAction> appliedNetworkActions = Set.of();
                     Integer maxRa = raUsageLimits.getMaxRa();
                     if (maxRa != null) {
-                        maxRa = raUsageLimits.getMaxRa() - appliedNetworkActions.size();
+                        maxRa = raUsageLimits.getMaxRa();
                     }
 
                     Map<String, Integer> maxPstPerTso = raUsageLimits.getMaxPstPerTso();
                     Map<String, Integer> maxRaPerTso = new HashMap<>(raUsageLimits.getMaxRaPerTso());
                     maxRaPerTso.entrySet().forEach(entry -> {
-                        int alreadyActivatedNetworkActionsForTso = appliedNetworkActions.stream().filter(na -> entry.getKey().equals(na.getOperator())).collect(
-                            Collectors.toSet()).size();
-                        entry.setValue(entry.getValue() - alreadyActivatedNetworkActionsForTso);
+                        entry.setValue(entry.getValue());
                     });
                     Map<String, Integer> maxElementaryActionsPerTso = new HashMap<>(raUsageLimits.getMaxElementaryActionsPerTso());
-                    maxElementaryActionsPerTso.entrySet().forEach(entry -> {
-                        int alreadyActivatedNetworkActionsForTso = appliedNetworkActions.stream()
-                            .filter(na -> entry.getKey().equals(na.getOperator()))
-                            .mapToInt(na -> na.getElementaryActions().size())
-                            .sum();
-                        entry.setValue(Math.max(0, entry.getValue() - alreadyActivatedNetworkActionsForTso));
-                    });
+                    maxElementaryActionsPerTso.entrySet().forEach(entry -> entry.setValue(Math.max(0, entry.getValue())));
 
                     limitationParameters.setMaxRangeAction(state, maxRa);
                     limitationParameters.setMaxPstPerTso(state, maxPstPerTso);

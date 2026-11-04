@@ -92,11 +92,11 @@ public final class LinearRaoUtils {
      * @param states : the set of states to be optimized / monitored by the RAO
      */
     static OptimizationPerimeter getOptimizationPerimeter(Set<State> states,
-                                                                  Crac crac,
-                                                                  Network network,
-                                                                  PrePerimeterResult initialFlowResult,
-                                                                  RaoParameters raoParameters,
-                                                                  ReportNode reportNode) {
+                                                          Crac crac,
+                                                          Network network,
+                                                          PrePerimeterResult initialFlowResult,
+                                                          RaoParameters raoParameters,
+                                                          ReportNode reportNode) {
         Set<State> allStates = states == null || states.isEmpty() ? crac.getStates() : states;
         State mainOptimizationState = getMainOptimizationState(allStates, crac);
         Set<FlowCnec> flowCnecs = allStates.stream().map(crac::getFlowCnecs).flatMap(Set::stream).collect(Collectors.toSet());
