@@ -38,6 +38,7 @@ import com.powsybl.openrao.searchtreerao.result.impl.RemedialActionActivationRes
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.apache.commons.lang3.tuple.Pair;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -236,7 +237,7 @@ public final class IteratingLinearOptimizer {
         OptimizationPerimeter optimizationContext = input.optimizationPerimeter();
 
         // apply RangeAction from first optimization state
-        optimizationContext.getRangeActionsPerState().get(optimizationContext.getMainOptimizationState())
+        optimizationContext.getRangeActionsPerState().getOrDefault(optimizationContext.getMainOptimizationState(), Collections.emptySet())
                 .forEach(ra -> ra.apply(input.network(), rangeActionActivationResult.getOptimizedSetpoint(ra, optimizationContext.getMainOptimizationState())));
 
         // add RangeAction activated in the following states

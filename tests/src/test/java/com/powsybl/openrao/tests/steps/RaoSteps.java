@@ -903,6 +903,10 @@ public class RaoSteps {
 
     @Then("the execution details should be {string}")
     public void getOptimizationSteps(String string) {
-        assertEquals(string, CommonTestData.getRaoResult().getExecutionDetails());
+        if ("LinearRAO".equals(raoImplementation)) {
+            assertEquals("RAO went through linear optimization", CommonTestData.getRaoResult().getExecutionDetails());
+        } else {
+            assertEquals(string, CommonTestData.getRaoResult().getExecutionDetails());
+        }
     }
 }

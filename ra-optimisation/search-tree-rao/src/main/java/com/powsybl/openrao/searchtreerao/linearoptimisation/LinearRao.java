@@ -11,6 +11,7 @@ import com.google.auto.service.AutoService;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.SinglePointTemporalData;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -189,13 +190,13 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
             ).runInitialSensitivityAnalysis(raoInput.getNetwork(), reportNode);
             return CompletableFuture.completedFuture(new UnoptimizedRaoResultImpl(initialResult));
         }
-        OffsetDateTime timestamp = raoInput.getCrac().getTimestamp().orElse(OffsetDateTime.now());
-        TemporalData<RaoInput> raoInputs = new TemporalDataImpl<>();
-        raoInputs.put(timestamp, raoInput);
+        TemporalData<RaoInput> raoInputs = raoInput.getCrac().getTimestamp().isPresent()
+            ? new SinglePointTemporalData<>(raoInput, raoInput.getCrac().getTimestamp().get())
+            : new SinglePointTemporalData<>(raoInput);
         TimeCoupledRaoInput timeCoupledRaoInput = new TimeCoupledRaoInput(raoInputs, new TimeCoupledConstraints());
         try {
             return CompletableFuture.completedFuture(
-                run(timeCoupledRaoInput, parameters, reportNode).get().getIndividualRaoResult(timestamp)
+                run(timeCoupledRaoInput, parameters, reportNode).get().getIndividualRaoResult(raoInputs.getTimestamps().getFirst())
             );
         } catch (ExecutionException | InterruptedException e) {
             throw new OpenRaoException("LinearRAO failed: " + e);
@@ -225,6 +226,7 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
         raoParameters.getLoopFlowParameters().ifPresent(parameters::withLoopFlowParameters);
         openRaoSearchTreeParameters.getLoopFlowParameters().ifPresent(parameters::withLoopFlowParametersExtension);
         openRaoSearchTreeParameters.getRelativeMarginsParameters().ifPresent(parameters::withMaxMinRelativeMarginParameters);
+        // TODO: take into account unoptimized Cnec parameters
         return parameters.build();
     }
 

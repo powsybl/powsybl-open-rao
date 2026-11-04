@@ -124,7 +124,8 @@ public final class LinearRaoUtils {
         Map<State, Set<RangeAction<?>>> availableRangeActions = new HashMap<>();
         states.stream()
             .filter(state -> state.getInstant().isPreventive() || state.getInstant().isCurative())
-            .forEach(state -> {
+            .forEach(
+                state -> {
                     Set<RangeAction<?>> availableRaForState = crac.getRangeActions(state)
                         .stream()
                         .filter(rangeAction -> RaoUtil.canRemedialActionBeUsed(rangeAction, state, prePerimeterResult, flowCnecs, network, raoParameters))
