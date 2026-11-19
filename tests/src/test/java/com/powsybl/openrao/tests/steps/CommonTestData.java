@@ -170,7 +170,7 @@ public final class CommonTestData {
 
     @Given("crac file is {string}")
     public static void cracFileIs(String path) {
-        cracPath = getResourcesPath().concat("crac/").concat(path);
+        cracPath = path;
     }
 
     @Given("crac creation parameters file is {string}")
@@ -190,13 +190,13 @@ public final class CommonTestData {
     }
 
     private static void setNetworkInput(String path, Boolean coreCcPreprocessing) {
-        networkPath = getResourcesPath().concat("cases/").concat(path);
+        networkPath = path;
         coreCcNetworkPreprocessing = coreCcPreprocessing;
     }
 
     @Given("configuration file is {string}")
     public static void configurationFileIs(String path) {
-        raoParametersPath = getResourcesPath().concat("configurations/").concat(path);
+        raoParametersPath = path;
     }
 
     @Given("loopflow glsk file is {string}")

@@ -5,11 +5,30 @@
         </encoder>
     </appender>
 
+    <appender name="FILE" class="ch.qos.logback.core.FileAppender">
+                <file>/home/terriervik/ailleurs/logs_swe.log</file>
+                <!--file>${logDir:-logs}/computation_${logKey}.log</file-->
+                <append>true</append>
+                <encoder>
+                    <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+                </encoder>
+            </appender>
+
+
     <root level="info">
         <appender-ref ref="STDOUT" />
+        <appender-ref ref="FILE" />
     </root>
-    <logger name="com.powsybl" level="OFF"/>
+
+    <!-- FOR real computation-->
     <logger name="com.powsybl.openrao" level="INFO"/>
-    <logger name="com.powsybl.openrao.data.crac.io.json.deserializers.CracDeserializer" level="OFF"/>
+    <logger name="com.powsybl.iidm.modification.scalable" level="OFF"/>
+    <logger name="com.powsybl.ucte.network" level="OFF"/>
+
+    <!-- FOR OLF/SENSI-->
+    <logger name="com.powsybl" level="ERROR"/>
+    <logger name="com.powsybl.openloadflow.ac.solver" level="DEBUG"/>
+     <logger name="com.powsybl.openloadflow.ac.outerloop" level="DEBUG"/>
+     <logger name="com.powsybl.openloadflow.ac.AcloadFlowEngine" level="DEBUG"/>
 
 </configuration>
