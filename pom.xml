@@ -105,7 +105,7 @@
         <junit.bom.version>5.14.4</junit.bom.version>
         <maven.jvnet.jaxb.version>4.0.12</maven.jvnet.jaxb.version>
         <powsybl.core.version>7.5.0</powsybl.core.version>
-        <powsybl.entsoe.version>3.4.0</powsybl.entsoe.version>
+        <powsybl.entsoe.version>3.5.0</powsybl.entsoe.version>
         <powsybl.network-analysis.version>3.0.0</powsybl.network-analysis.version>
         <slf4j.version>2.0.18</slf4j.version>
         <com.networknt.version>2.0.1</com.networknt.version><!-- TODO: update to v3 when powsybl-core updates Jackson dependency to v3 -->
