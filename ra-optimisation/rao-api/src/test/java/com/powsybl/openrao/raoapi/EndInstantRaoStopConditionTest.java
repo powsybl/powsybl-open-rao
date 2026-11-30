@@ -14,9 +14,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -26,14 +23,13 @@ class EndInstantRaoStopConditionTest {
     void testRaoInterruptedAfterOneSecond() throws InterruptedException {
         EndInstantRaoStopCondition raoStopCondition = new EndInstantRaoStopCondition(Instant.now().plusSeconds(1));
 
-        assertFalse(raoStopCondition.shouldStop());
+        assertEquals(InterruptionKind.DO_NOT_STOP, raoStopCondition.shouldStop());
         assertDoesNotThrow(raoStopCondition::checkNotStopped);
 
         // wait one second
         TimeUnit.SECONDS.sleep(1);
 
-        assertTrue(raoStopCondition.shouldStop());
-        RaoInterruptedException exception = assertThrows(RaoInterruptedException.class, raoStopCondition::checkNotStopped);
-        assertEquals("RAO was interrupted.", exception.getMessage());
+        assertEquals(InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopCondition.shouldStop());
+        assertDoesNotThrow(raoStopCondition::checkNotStopped);
     }
 }

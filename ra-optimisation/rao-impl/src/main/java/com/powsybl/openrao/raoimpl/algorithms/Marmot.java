@@ -680,6 +680,8 @@ class Marmot {
 
         final MarmotParameters marmotParameters = raoParameters.getExtension(MarmotParameters.class);
 
+        SoftRaoStopCondition raoStopConditionWrapper = new SoftRaoStopCondition(raoStopCondition);
+
         // Initiate lazy networks
         TemporalData<Crac> cracs = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getCrac);
         TemporalData<LazyNetwork> initialNetworks = MarmotUtils.cloneNetworks(timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork));
@@ -709,7 +711,7 @@ class Marmot {
             // WARNING: initial results do not contain range actions set-points nor sensitivity results
             //  -> faster sensitivity computations
             //  -> initial set-points of MIP are computed after the independent RAOs of step 3
-            TemporalData<PrePerimeterResult> initialResults = runAllInitialSensitivityAnalyses(initialInputs, raoParametersDuplicates, parallelism, initialSensiReportNode, raoStopCondition);
+            TemporalData<PrePerimeterResult> initialResults = runAllInitialSensitivityAnalyses(initialInputs, raoParametersDuplicates, parallelism, initialSensiReportNode, raoStopConditionWrapper);
             MarmotReports.reportMarmotRunningInitialSensiAnalysesEnd();
 
             // 2. Evaluate the initial value of the global objective function
@@ -722,7 +724,7 @@ class Marmot {
             final ReportNode topologicalOptimizationReportNode = MarmotReports.reportMarmotTopologicalOptimization(reportNode);
             TemporalData<Set<FlowCnec>> consideredCnecs = new TemporalDataImpl<>(); // used for FastRAO
             final TemporalData<RaoResult> topologicalOptimizationResults = timeCoupledRaoInput.getPreComputedRaoResults() == null
-                ? runTopologicalOptimization(initialInputs, consideredCnecs, raoParametersDuplicates, parallelism, topologicalOptimizationReportNode, raoStopCondition)
+                ? runTopologicalOptimization(initialInputs, consideredCnecs, raoParametersDuplicates, parallelism, topologicalOptimizationReportNode, raoStopConditionWrapper)
                 : applyPreventiveToposFromRaoResults(initialInputs, timeCoupledRaoInput.getPreComputedRaoResults(), consideredCnecs, parallelism, topologicalOptimizationReportNode);
             MarmotReports.reportMarmotTopologicalOptimizationEnd();
 
@@ -798,7 +800,7 @@ class Marmot {
                     consideredCnecs,
                     parallelism,
                     systematicTimeCoupledSensiAnalysisReportNode,
-                    raoStopCondition
+                    raoStopConditionWrapper
                 );
                 MarmotReports.reportMarmotSystematicTimeCoupledSensitivityAnalysisEnd();
 
@@ -824,7 +826,7 @@ class Marmot {
                     filteredObjectiveFunction,
                     parallelism,
                     globalRaOptimForIterationReportNode,
-                    raoStopCondition
+                    raoStopConditionWrapper
                 );
                 MarmotUtils.releaseAllWithoutOverwrite(initialInputs.map(RaoInput::getNetwork));
                 MarmotReports.reportMarmotGlobalRangeActionsOptimizationForIterationEnd(counter);
@@ -838,7 +840,7 @@ class Marmot {
                     raoParametersDuplicates,
                     parallelism,
                     reportNode,
-                    raoStopCondition
+                    raoStopConditionWrapper
                 );
                 // Create a global result with the flows on ALL cnecs and the actions applied during MIP
                 // TODO: does this contain curative setpoints?
@@ -857,6 +859,9 @@ class Marmot {
 
                 intermediateRaoResult = generatePostMipIterationRaoResult(cracs, topologicalOptimizationResults, preventiveTopologicalActions, curativeTopologicalActions, fullResults);
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
+
+                // results have been produces => RAO can be hard stopped from now on
+                raoStopConditionWrapper.setHardStop();
             } while (
                 shouldContinueAndAddCnecs(sensiResults, consideredCnecs, getFlowUnit(raoParameters), marmotParameters, globalRangeActionsOptimizationReportNode)
                     && counter < marmotParameters.getMaxMipIterations()); // Stop if the worst element of each TS has been considered during MIP

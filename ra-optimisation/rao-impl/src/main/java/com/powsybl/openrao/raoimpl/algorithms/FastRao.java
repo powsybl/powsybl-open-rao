@@ -41,19 +41,38 @@ import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.reports.FastRaoReports;
-import com.powsybl.openrao.raoimpl.result.api.*;
-import com.powsybl.openrao.raoimpl.result.impl.*;
+import com.powsybl.openrao.raoimpl.result.api.NetworkActionsResult;
+import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
+import com.powsybl.openrao.raoimpl.result.api.RemedialActionActivationResult;
+import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.PrePerimeterSensitivityResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RaoResultGenerator;
+import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.jgrapht.alg.util.Pair;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 
 /**
@@ -88,6 +107,8 @@ class FastRao {
             return RaoResultGenerator.failed(raoInput.getCrac(), "Fast Rao does not support multi-curative optimization");
         }
 
+        SoftRaoStopCondition raoStopConditionWrapper = new SoftRaoStopCondition(raoStopCondition);
+
         RaoResultImpl raoResult = RaoResultImpl.builder(raoInput.getCrac()).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
 
@@ -105,7 +126,7 @@ class FastRao {
                 parameters,
                 toolProvider,
                 false,
-                raoStopCondition
+                raoStopConditionWrapper
             );
 
             // Run initial sensi (for initial values, and to know which cnecs to put in the first rao)
@@ -162,7 +183,7 @@ class FastRao {
                     networkPool,
                     counter,
                     iterationReportNode,
-                    raoStopCondition
+                    raoStopConditionWrapper
                 );
                 raoResult = filteredRaoResults.getFirst();
                 stepResult = filteredRaoResults.getSecond();
@@ -172,6 +193,9 @@ class FastRao {
                 worstCnec = stepResult.getMostLimitingElements(1).getFirst();
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
                 counter++;
+
+                // results have been produces => RAO can be hard stopped from now on
+                raoStopConditionWrapper.setHardStop();
 
             } while (!(consideredCnecs.contains(worstCnec) && consideredCnecs.containsAll(getCostlyVirtualCnecs(stepResult))));
 

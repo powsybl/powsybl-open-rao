@@ -304,11 +304,11 @@ public final class RaoResultGenerator {
         return contingenciesToExclude;
     }
 
-    private static OptimizationResult generatePreventiveAndOutageOnlyResult(final Crac crac,
-                                                                            final PrePerimeterResult initialResult,
-                                                                            final PostPerimeterResult finalPreventivePerimeterResult,
-                                                                            final RaoParameters raoParameters,
-                                                                            final ReportNode reportNode) {
+    public static OptimizationResult generatePreventiveAndOutageOnlyResult(final Crac crac,
+                                                                           final PrePerimeterResult initialResult,
+                                                                           final PostPerimeterResult finalPreventivePerimeterResult,
+                                                                           final RaoParameters raoParameters,
+                                                                           final ReportNode reportNode) {
         Set<FlowCnec> flowCnecs = crac.getFlowCnecs().stream()
             .filter(flowCnec -> flowCnec.getState().isPreventive() || flowCnec.getState().getInstant().getKind().equals(InstantKind.OUTAGE))
             .collect(Collectors.toSet());

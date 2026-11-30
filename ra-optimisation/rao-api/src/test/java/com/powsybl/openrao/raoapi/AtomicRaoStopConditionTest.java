@@ -11,9 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -23,13 +21,19 @@ class AtomicRaoStopConditionTest {
     void testUserManuallyInterruptsRao() {
         AtomicRaoStopCondition atomicRaoStopCondition = new AtomicRaoStopCondition();
 
-        assertFalse(atomicRaoStopCondition.shouldStop());
+        assertEquals(InterruptionKind.DO_NOT_STOP, atomicRaoStopCondition.shouldStop());
         assertDoesNotThrow(atomicRaoStopCondition::checkNotStopped);
 
-        // user manually sets the stop condition to true
-        atomicRaoStopCondition.sendStopSignal();
+        // user manually sets the soft stop condition
+        atomicRaoStopCondition.sendSoftStopSignal();
 
-        assertTrue(atomicRaoStopCondition.shouldStop());
+        assertEquals(InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, atomicRaoStopCondition.shouldStop());
+        assertDoesNotThrow(atomicRaoStopCondition::checkNotStopped);
+
+        // user manually sets the hard stop condition
+        atomicRaoStopCondition.sendHardStopSignal();
+
+        assertEquals(InterruptionKind.IMMEDIATE, atomicRaoStopCondition.shouldStop());
         RaoInterruptedException exception = assertThrows(RaoInterruptedException.class, atomicRaoStopCondition::checkNotStopped);
         assertEquals("RAO was interrupted.", exception.getMessage());
     }

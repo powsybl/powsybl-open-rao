@@ -84,7 +84,7 @@ class CastorFullOptimization {
     private final RaoParameters raoParameters;
     private final java.time.Instant targetEndInstant;
     private final ReportNode reportNode;
-    private final RaoStopCondition raoStopCondition;
+    private final SoftRaoStopCondition raoStopCondition;
 
     CastorFullOptimization(final RaoInput raoInput,
                            final RaoParameters raoParameters,
@@ -97,7 +97,7 @@ class CastorFullOptimization {
         this.raoParameters = raoParameters;
         this.targetEndInstant = targetEndInstant;
         this.reportNode = reportNode;
-        this.raoStopCondition = raoStopCondition;
+        this.raoStopCondition = new SoftRaoStopCondition(raoStopCondition);
     }
 
     CompletableFuture<RaoResult> run() {
@@ -149,12 +149,6 @@ class CastorFullOptimization {
             final ReportNode preventivePerimeterOptimReportNode = CastorReports.reportPreventivePerimeterOptimization(optimizationReportNode);
             runFirstPreventiveOptimization(context, preventivePerimeterOptimReportNode);
             CastorReports.reportPreventivePerimeterOptimizationEnd();
-
-            // generate post-PRA intermediate RAO Result
-            RaoResultImpl.RaoResultImplBuilder intermediateRaoResultBuilder = RaoResultImpl.builder(crac);
-            RaoUtil.fillForState(intermediateRaoResultBuilder, context.getPreventiveResult(), crac.getPreventiveState());
-            intermediateRaoResult = intermediateRaoResultBuilder.build();
-            earlyStoppingStep = "RAO was interrupted after preventive optimization and before curative optimization.";
 
             // ----- SENSI POST-PRA -----
             // mutualise the pre-perimeter sensi analysis for all contingency scenario + get after-PRA result over all CNECs
@@ -214,11 +208,20 @@ class CastorFullOptimization {
             runCurativePerimeterOptimization(context, postContingencyPerimeterOptimReportNode);
             CastorReports.reportPostContingencyPerimeterOptimizationEnd();
 
-            // generate post-PRA intermediate RAO Result
-            context.getPostContingencyResults().forEach((state, postPerimeterResult) ->
-                RaoUtil.fillForState(intermediateRaoResultBuilder, postPerimeterResult.optimizationResult(), state));
-            intermediateRaoResult = intermediateRaoResultBuilder.build();
             earlyStoppingStep = "RAO was interrupted after contingency scenarios optimization.";
+            intermediateRaoResult = RaoResultGenerator.preventiveAndCurative(
+                crac,
+                earlyStoppingStep,
+                context.getInitialOutput(),
+                context.getPostPreventiveResult(),
+                context.getPostContingencyResults(),
+                raoParameters,
+                context.getStateTree(),
+                reportNode
+            );
+
+            // results have been produces => RAO can be hard stopped from now on
+            raoStopCondition.setHardStop();
 
             // ----- SECOND PREVENTIVE PERIMETER OPTIMIZATION -----
             currentStep = "second preventive optimization";

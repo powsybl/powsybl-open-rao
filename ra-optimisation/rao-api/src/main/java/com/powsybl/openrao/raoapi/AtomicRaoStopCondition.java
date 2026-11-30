@@ -7,24 +7,30 @@
 
 package com.powsybl.openrao.raoapi;
 
-import java.util.concurrent.atomic.AtomicBoolean;
+import com.google.common.util.concurrent.Atomics;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public class AtomicRaoStopCondition implements RaoStopCondition {
-    private final AtomicBoolean atomicShouldStop;
+    private final AtomicReference<InterruptionKind> atomicInterruptionKind;
 
     public AtomicRaoStopCondition() {
-        this.atomicShouldStop = new AtomicBoolean(false);
+        this.atomicInterruptionKind = Atomics.newReference(InterruptionKind.DO_NOT_STOP);
     }
 
     @Override
-    public boolean shouldStop() {
-        return atomicShouldStop.get();
+    public InterruptionKind shouldStop() {
+        return atomicInterruptionKind.get();
     }
 
-    public void sendStopSignal() {
-        atomicShouldStop.set(true);
+    public void sendSoftStopSignal() {
+        atomicInterruptionKind.set(InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE);
+    }
+
+    public void sendHardStopSignal() {
+        atomicInterruptionKind.set(InterruptionKind.IMMEDIATE);
     }
 }

@@ -16,6 +16,7 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.timecoupledconstraints.GeneratorConstraints;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
+import com.powsybl.openrao.raoapi.InterruptionKind;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
@@ -52,11 +53,11 @@ class OpenRaoEarlyStoppingTest {
         }
 
         @Override
-        public boolean shouldStop() {
+        public InterruptionKind shouldStop() {
             count++;
             System.out.println("Count: " + count);
             maxCalls--;
-            return maxCalls <= 0;
+            return maxCalls <= 0 ? InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : InterruptionKind.DO_NOT_STOP;
         }
     }
 
@@ -71,17 +72,7 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(1);
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
-        raoInput.getCrac().getStates().forEach(state -> {
-            assertTrue(raoResult.getActivatedNetworkActionsDuringState(state).isEmpty());
-            assertTrue(raoResult.getActivatedRangeActionsDuringState(state).isEmpty());
-        });
-
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        assertEquals("RAO was interrupted before any result could be produced.", executionDetails.get());
+        checkCastorResults(raoInput, raoResult);
     }
 
     @Test
@@ -91,23 +82,7 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(23); // some time during curative optimization
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
-
-        State preventiveState = raoInput.getCrac().getPreventiveState();
-        assertEquals(2, raoResult.getActivatedNetworkActionsDuringState(preventiveState).size());
-        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("close_de3_de4")));
-        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("close_fr1_fr5")));
-
-        raoInput.getCrac().getStates(raoInput.getCrac().getInstant("curative")).forEach(state -> {
-            assertTrue(raoResult.getActivatedNetworkActionsDuringState(state).isEmpty());
-            assertTrue(raoResult.getActivatedRangeActionsDuringState(state).isEmpty());
-        });
-
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        assertEquals("RAO was interrupted after preventive optimization and before curative optimization.", executionDetails.get());
+        checkCastorResults(raoInput, raoResult);
     }
 
     @Test
@@ -117,22 +92,17 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(36); // some time during second preventive optimization
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
+        checkCastorResults(raoInput, raoResult);
+    }
 
-        State preventiveState = raoInput.getCrac().getPreventiveState();
-        assertEquals(2, raoResult.getActivatedNetworkActionsDuringState(preventiveState).size());
-        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("close_de3_de4")));
-        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("close_fr1_fr5")));
+    @Test
+    void testNoStopCastor() throws IOException {
+        RaoInput raoInput = createRaoInput();
+        RaoParameters raoParameters = getRaoParameters();
+        RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(1000);
 
-        State curativeState = raoInput.getCrac().getState("co1_fr2_fr3_1", raoInput.getCrac().getInstant("curative"));
-        assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(curativeState).size());
-        assertTrue(raoResult.isActivated(curativeState, raoInput.getCrac().getNetworkAction("open_fr1_fr3")));
-
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        assertEquals("RAO was interrupted after contingency scenarios optimization.", executionDetails.get());
+        RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
+        checkCastorResultsWith2P(raoInput, raoResult);
     }
 
     /**
@@ -146,17 +116,8 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(1);
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
-        raoInput.getCrac().getStates().forEach(state -> {
-            assertTrue(raoResult.getActivatedNetworkActionsDuringState(state).isEmpty());
-            assertTrue(raoResult.getActivatedRangeActionsDuringState(state).isEmpty());
-        });
-
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        assertEquals("RAO was interrupted before any result could be produced.", executionDetails.get());
+        // FastRAO only needs one iteration so results are the final ones, from interrupted CASTOR
+        checkFastRaoResults(raoInput, raoResult);
     }
 
     @Test
@@ -166,17 +127,17 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(23); // some time during first iteration
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
-        raoInput.getCrac().getStates().forEach(state -> {
-            assertTrue(raoResult.getActivatedNetworkActionsDuringState(state).isEmpty());
-            assertTrue(raoResult.getActivatedRangeActionsDuringState(state).isEmpty());
-        });
+        checkFastRaoResults(raoInput, raoResult);
+    }
 
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        assertEquals("RAO was interrupted before any result could be produced.", executionDetails.get());
+    @Test
+    void testNoStopFastRao() throws IOException {
+        RaoInput raoInput = createRaoInput();
+        RaoParameters raoParameters = getRaoParametersWithFastRaoExtension();
+        RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(10000);
+
+        RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
+        checkFastRaoResults(raoInput, raoResult);
     }
 
     /**
@@ -190,19 +151,8 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(1);
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
-        raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().forEach(
-            crac -> crac.getStates().forEach(state -> {
-                assertTrue(raoResult.getActivatedNetworkActionsDuringState(state).isEmpty());
-                assertTrue(raoResult.getActivatedRangeActionsDuringState(state).isEmpty());
-            })
-        );
-
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        assertEquals("RAO was interrupted before any result could be produced.", executionDetails.get());
+        // MARMOT awaits for legit results to be issued
+        checkMarmotResults(raoInput, raoResult);
     }
 
     @Test
@@ -212,35 +162,8 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(300); // some time during first iteration of global MIP
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
-
-        OffsetDateTime timestamp1330 = OffsetDateTime.of(2025, 3, 25, 13, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1430 = OffsetDateTime.of(2025, 3, 25, 14, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1530 = OffsetDateTime.of(2025, 3, 25, 15, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1630 = OffsetDateTime.of(2025, 3, 25, 16, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1730 = OffsetDateTime.of(2025, 3, 25, 17, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1830 = OffsetDateTime.of(2025, 3, 25, 18, 30, 0, 0, ZoneOffset.UTC);
-
-        Crac crac1330 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1330).orElseThrow();
-        Crac crac1430 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1430).orElseThrow();
-        Crac crac1530 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1530).orElseThrow();
-        Crac crac1630 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1630).orElseThrow();
-        Crac crac1730 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1730).orElseThrow();
-        Crac crac1830 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1830).orElseThrow();
-
-        // set-points violate 500 MW/h gradient
-        assertEquals(5000.0, raoResult.getOptimizedSetPointOnState(crac1330.getPreventiveState(), crac1330.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(5000.0, raoResult.getOptimizedSetPointOnState(crac1430.getPreventiveState(), crac1430.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(5000.0, raoResult.getOptimizedSetPointOnState(crac1530.getPreventiveState(), crac1530.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(5000.0, raoResult.getOptimizedSetPointOnState(crac1630.getPreventiveState(), crac1630.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(2500.0, raoResult.getOptimizedSetPointOnState(crac1730.getPreventiveState(), crac1730.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(2500.0, raoResult.getOptimizedSetPointOnState(crac1830.getPreventiveState(), crac1830.getInjectionRangeAction("redispatchingAction")));
-
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        assertEquals("RAO was interrupted after topological optimization but before global linear optimization. Some time-coupled constraints may be violated.", executionDetails.get());
+        // MARMOT awaits for legit results to be issued
+        checkMarmotResults(raoInput, raoResult);
     }
 
     @Test
@@ -250,36 +173,7 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(3210); // exceeds number of calls
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        assertNotNull(raoResult);
-
-        OffsetDateTime timestamp1330 = OffsetDateTime.of(2025, 3, 25, 13, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1430 = OffsetDateTime.of(2025, 3, 25, 14, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1530 = OffsetDateTime.of(2025, 3, 25, 15, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1630 = OffsetDateTime.of(2025, 3, 25, 16, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1730 = OffsetDateTime.of(2025, 3, 25, 17, 30, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime timestamp1830 = OffsetDateTime.of(2025, 3, 25, 18, 30, 0, 0, ZoneOffset.UTC);
-
-        Crac crac1330 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1330).orElseThrow();
-        Crac crac1430 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1430).orElseThrow();
-        Crac crac1530 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1530).orElseThrow();
-        Crac crac1630 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1630).orElseThrow();
-        Crac crac1730 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1730).orElseThrow();
-        Crac crac1830 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1830).orElseThrow();
-
-        // set-points respect 500 MW/h gradient
-        assertEquals(4500.0, raoResult.getOptimizedSetPointOnState(crac1330.getPreventiveState(), crac1330.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(4000.0, raoResult.getOptimizedSetPointOnState(crac1430.getPreventiveState(), crac1430.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(3500.0, raoResult.getOptimizedSetPointOnState(crac1530.getPreventiveState(), crac1530.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(3000.0, raoResult.getOptimizedSetPointOnState(crac1630.getPreventiveState(), crac1630.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(2500.0, raoResult.getOptimizedSetPointOnState(crac1730.getPreventiveState(), crac1730.getInjectionRangeAction("redispatchingAction")));
-        assertEquals(2500.0, raoResult.getOptimizedSetPointOnState(crac1830.getPreventiveState(), crac1830.getInjectionRangeAction("redispatchingAction")));
-
-        Metadata metadata = raoResult.getExtension(Metadata.class);
-        assertNotNull(metadata);
-        Optional<String> executionDetails = metadata.getExecutionDetails();
-        assertTrue(executionDetails.isPresent());
-        // usual execution details -> RAO was not interrupted
-        assertEquals("RAO went through independent topological optimizations and global time-coupled linear optimization.", executionDetails.get());
+        checkMarmotResults(raoInput, raoResult);
     }
 
     private static RaoInput createRaoInput() throws IOException {
@@ -315,8 +209,6 @@ class OpenRaoEarlyStoppingTest {
         Crac crac9 = Crac.read("/crac/crac-202503251830.json", OpenRaoEarlyStoppingTest.class.getResourceAsStream("/crac/crac-202503251830.json"), network);
         Crac crac10 = Crac.read("/crac/crac-202503251930-key-2.json", OpenRaoEarlyStoppingTest.class.getResourceAsStream("/crac/crac-202503251930-key-2.json"), network);
 
-        RaoParameters raoParameters = JsonRaoParameters.read(OpenRaoEarlyStoppingTest.class.getResourceAsStream("/parameters/RaoParameters_minCost_megawatt_dc_with_offset.json"), ReportNode.NO_OP);
-
         OffsetDateTime timestamp1 = OffsetDateTime.of(2025, 3, 25, 10, 30, 0, 0, ZoneOffset.UTC);
         OffsetDateTime timestamp2 = OffsetDateTime.of(2025, 3, 25, 11, 30, 0, 0, ZoneOffset.UTC);
         OffsetDateTime timestamp3 = OffsetDateTime.of(2025, 3, 25, 12, 30, 0, 0, ZoneOffset.UTC);
@@ -348,6 +240,93 @@ class OpenRaoEarlyStoppingTest {
 
     private static RaoParameters getRaoParametersForTimeCoupledComputation() {
         return JsonRaoParameters.read(OpenRaoEarlyStoppingTest.class.getResourceAsStream("/parameters/RaoParameters_minCost_megawatt_dc_with_offset.json"), ReportNode.NO_OP);
+    }
+
+    private static void checkCastorResults(RaoInput raoInput, RaoResult raoResult) {
+        assertNotNull(raoResult);
+
+        State preventiveState = raoInput.getCrac().getPreventiveState();
+        assertEquals(2, raoResult.getActivatedNetworkActionsDuringState(preventiveState).size());
+        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("close_de3_de4")));
+        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("close_fr1_fr5")));
+
+        State curativeState = raoInput.getCrac().getState("co1_fr2_fr3_1", raoInput.getCrac().getInstant("curative"));
+        assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(curativeState).size());
+        assertTrue(raoResult.isActivated(curativeState, raoInput.getCrac().getNetworkAction("open_fr1_fr3")));
+
+        Metadata metadata = raoResult.getExtension(Metadata.class);
+        assertNotNull(metadata);
+        Optional<String> executionDetails = metadata.getExecutionDetails();
+        assertTrue(executionDetails.isPresent());
+        assertEquals("RAO was interrupted after contingency scenarios optimization.", executionDetails.get());
+    }
+
+    private static void checkCastorResultsWith2P(RaoInput raoInput, RaoResult raoResult) {
+        assertNotNull(raoResult);
+
+        State preventiveState = raoInput.getCrac().getPreventiveState();
+        assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(preventiveState).size());
+        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("open_fr1_fr2")));
+
+        State curativeState = raoInput.getCrac().getState("co1_fr2_fr3_1", raoInput.getCrac().getInstant("curative"));
+        assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(curativeState).size());
+        assertTrue(raoResult.isActivated(curativeState, raoInput.getCrac().getNetworkAction("open_fr1_fr3")));
+
+        Metadata metadata = raoResult.getExtension(Metadata.class);
+        assertNotNull(metadata);
+        Optional<String> executionDetails = metadata.getExecutionDetails();
+        assertTrue(executionDetails.isPresent());
+        assertEquals("Second preventive improved first preventive results", executionDetails.get());
+    }
+
+    private static void checkFastRaoResults(RaoInput raoInput, RaoResult raoResult) {
+        assertNotNull(raoResult);
+
+        State preventiveState = raoInput.getCrac().getPreventiveState();
+        assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(preventiveState).size());
+        assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("open_fr1_fr2")));
+
+        State curativeState = raoInput.getCrac().getState("co1_fr2_fr3_1", raoInput.getCrac().getInstant("curative"));
+        assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(curativeState).size());
+        assertTrue(raoResult.isActivated(curativeState, raoInput.getCrac().getNetworkAction("open_fr1_fr3")));
+
+        Metadata metadata = raoResult.getExtension(Metadata.class);
+        assertNotNull(metadata);
+        Optional<String> executionDetails = metadata.getExecutionDetails();
+        assertTrue(executionDetails.isPresent());
+        assertEquals("Second preventive improved first preventive results", executionDetails.get());
+    }
+
+    private static void checkMarmotResults(TimeCoupledRaoInput raoInput, RaoResult raoResult) {
+        OffsetDateTime timestamp1330 = OffsetDateTime.of(2025, 3, 25, 13, 30, 0, 0, ZoneOffset.UTC);
+        OffsetDateTime timestamp1430 = OffsetDateTime.of(2025, 3, 25, 14, 30, 0, 0, ZoneOffset.UTC);
+        OffsetDateTime timestamp1530 = OffsetDateTime.of(2025, 3, 25, 15, 30, 0, 0, ZoneOffset.UTC);
+        OffsetDateTime timestamp1630 = OffsetDateTime.of(2025, 3, 25, 16, 30, 0, 0, ZoneOffset.UTC);
+        OffsetDateTime timestamp1730 = OffsetDateTime.of(2025, 3, 25, 17, 30, 0, 0, ZoneOffset.UTC);
+        OffsetDateTime timestamp1830 = OffsetDateTime.of(2025, 3, 25, 18, 30, 0, 0, ZoneOffset.UTC);
+
+        Crac crac1330 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1330).orElseThrow();
+        Crac crac1430 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1430).orElseThrow();
+        Crac crac1530 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1530).orElseThrow();
+        Crac crac1630 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1630).orElseThrow();
+        Crac crac1730 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1730).orElseThrow();
+        Crac crac1830 = raoInput.getRaoInputs().map(RaoInput::getCrac).getData(timestamp1830).orElseThrow();
+
+        assertNotNull(raoResult);
+
+        // set-points respect 500 MW/h gradient
+        assertEquals(4500.0, raoResult.getOptimizedSetPointOnState(crac1330.getPreventiveState(), crac1330.getInjectionRangeAction("redispatchingAction")));
+        assertEquals(4000.0, raoResult.getOptimizedSetPointOnState(crac1430.getPreventiveState(), crac1430.getInjectionRangeAction("redispatchingAction")));
+        assertEquals(3500.0, raoResult.getOptimizedSetPointOnState(crac1530.getPreventiveState(), crac1530.getInjectionRangeAction("redispatchingAction")));
+        assertEquals(3000.0, raoResult.getOptimizedSetPointOnState(crac1630.getPreventiveState(), crac1630.getInjectionRangeAction("redispatchingAction")));
+        assertEquals(2500.0, raoResult.getOptimizedSetPointOnState(crac1730.getPreventiveState(), crac1730.getInjectionRangeAction("redispatchingAction")));
+        assertEquals(2500.0, raoResult.getOptimizedSetPointOnState(crac1830.getPreventiveState(), crac1830.getInjectionRangeAction("redispatchingAction")));
+
+        Metadata metadata = raoResult.getExtension(Metadata.class);
+        assertNotNull(metadata);
+        Optional<String> executionDetails = metadata.getExecutionDetails();
+        assertTrue(executionDetails.isPresent());
+        assertEquals("RAO went through independent topological optimizations and global time-coupled linear optimization.", executionDetails.get());
     }
 
 }
