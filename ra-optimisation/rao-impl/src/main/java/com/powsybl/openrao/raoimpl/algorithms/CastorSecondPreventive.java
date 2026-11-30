@@ -19,7 +19,6 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
@@ -87,7 +86,7 @@ public class CastorSecondPreventive {
     private final ToolProvider toolProvider;
     private final java.time.Instant targetEndInstant;
     private final ReportNode secondPreventiveReportNode;
-    private final RaoStopCondition raoStopCondition;
+    private final RaoInterrupter raoInterrupter;
 
     public CastorSecondPreventive(final Crac crac,
                                   final RaoParameters raoParameters,
@@ -96,7 +95,7 @@ public class CastorSecondPreventive {
                                   final ToolProvider toolProvider,
                                   final java.time.Instant targetEndInstant,
                                   final ReportNode secondPreventiveReportNode,
-                                  final RaoStopCondition raoStopCondition) {
+                                  final RaoInterrupter raoInterrupter) {
         this.crac = crac;
         this.raoParameters = raoParameters;
         this.network = network;
@@ -104,7 +103,7 @@ public class CastorSecondPreventive {
         this.toolProvider = toolProvider;
         this.targetEndInstant = targetEndInstant;
         this.secondPreventiveReportNode = secondPreventiveReportNode;
-        this.raoStopCondition = raoStopCondition;
+        this.raoInterrupter = raoInterrupter;
     }
 
     /**
@@ -419,7 +418,7 @@ public class CastorSecondPreventive {
             .withOutageInstant(crac.getOutageInstant())
             .build();
 
-        OptimizationResult result = new SearchTree(searchTreeInput, searchTreeParameters, true, secondPreventiveReportNode, raoStopCondition).run().join();
+        OptimizationResult result = new SearchTree(searchTreeInput, searchTreeParameters, true, secondPreventiveReportNode, raoInterrupter).run().join();
 
         // apply PRAs
         network.getVariantManager().setWorkingVariant(SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT);

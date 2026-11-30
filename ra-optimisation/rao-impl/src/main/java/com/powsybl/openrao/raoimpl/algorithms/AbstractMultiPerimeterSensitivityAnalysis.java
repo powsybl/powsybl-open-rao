@@ -15,14 +15,18 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.*;
+import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoLoopFlowParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
+
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,7 +44,7 @@ public abstract class AbstractMultiPerimeterSensitivityAnalysis {
     protected final RaoParameters raoParameters;
     protected final ToolProvider toolProvider;
     protected final boolean multiThreadedSensitivities;
-    protected final RaoStopCondition raoStopCondition;
+    protected final RaoInterrupter raoInterrupter;
 
     protected ComputationManager computationManager = LocalComputationManager.getDefault();
 
@@ -50,14 +54,14 @@ public abstract class AbstractMultiPerimeterSensitivityAnalysis {
                                                         RaoParameters raoParameters,
                                                         ToolProvider toolProvider,
                                                         boolean multiThreadedSensitivities,
-                                                        final RaoStopCondition raoStopCondition) {
+                                                        final RaoInterrupter raoInterrupter) {
         this.crac = crac;
         this.flowCnecs = flowCnecs;
         this.rangeActions = rangeActions;
         this.toolProvider = toolProvider;
         this.raoParameters = raoParameters;
         this.multiThreadedSensitivities = multiThreadedSensitivities;
-        this.raoStopCondition = raoStopCondition;
+        this.raoInterrupter = raoInterrupter;
     }
 
     protected AbstractMultiPerimeterSensitivityAnalysis(Crac crac,
@@ -65,7 +69,7 @@ public abstract class AbstractMultiPerimeterSensitivityAnalysis {
                                                         RaoParameters raoParameters,
                                                         ToolProvider toolProvider,
                                                         boolean multiThreadedSensitivities,
-                                                        final RaoStopCondition raoStopCondition) {
+                                                        final RaoInterrupter raoInterrupter) {
         this.crac = crac;
         this.rangeActions = new HashSet<>();
         this.flowCnecs = new HashSet<>();
@@ -76,7 +80,7 @@ public abstract class AbstractMultiPerimeterSensitivityAnalysis {
         this.toolProvider = toolProvider;
         this.raoParameters = raoParameters;
         this.multiThreadedSensitivities = multiThreadedSensitivities;
-        this.raoStopCondition = raoStopCondition;
+        this.raoInterrupter = raoInterrupter;
     }
 
     public void setComputationManager(final ComputationManager computationManager) {

@@ -51,6 +51,7 @@ class MarmotUtilsTest {
     TemporalData<RaoInput> inputs;
     private static final double DOUBLE_TOLERANCE = 1e-4;
     private static final double AMPERE_MEGAWATT_TOLERANCE = 1.0;
+    private RaoInterrupter raoInterrupter;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -72,6 +73,8 @@ class MarmotUtilsTest {
         getSensitivityWithLoadFlowParameters(parameters).getLoadFlowParameters().setDc(true);
 
         parameters.getExtension(OpenRaoSearchTreeParameters.class).getLoadFlowAndSensitivityParameters().getSensitivityWithLoadFlowParameters().getLoadFlowParameters().setDc(true);
+
+        raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
     }
 
     @Test
@@ -89,7 +92,7 @@ class MarmotUtilsTest {
         RangeAction<?> pstDeTimestamp3 = crac3.getRangeAction("pstDe - 1800");
 
         // Timestamp 1
-        PrePerimeterResult prePerimeterResult1 = runInitialSensitivityAnalysis(inputs.getData(timestamp1).get(), parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        PrePerimeterResult prePerimeterResult1 = runInitialSensitivityAnalysis(inputs.getData(timestamp1).get(), parameters, ReportNode.NO_OP, raoInterrupter);
 
         FlowResult flowResultTimestamp1 = prePerimeterResult1.getFlowResult();
         assertFlowValueMw(flowResultTimestamp1, preventiveCnecTimestamp1, -382.0);
@@ -103,7 +106,7 @@ class MarmotUtilsTest {
         // assertEquals(12, setPointResultTimestamp1.getTap((PstRangeAction) pstBeTimestamp1));
 
         // Timestamp 2
-        PrePerimeterResult prePerimeterResult2 = runInitialSensitivityAnalysis(inputs.getData(timestamp2).get(), parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        PrePerimeterResult prePerimeterResult2 = runInitialSensitivityAnalysis(inputs.getData(timestamp2).get(), parameters, ReportNode.NO_OP, raoInterrupter);
 
         FlowResult flowResultTimestamp2 = prePerimeterResult2.getFlowResult();
         assertFlowValueMw(flowResultTimestamp2, preventiveCnecTimestamp2, -382.0);
@@ -117,7 +120,7 @@ class MarmotUtilsTest {
         // assertEquals(12, setPointResultTimestamp2.getTap((PstRangeAction) pstBeTimestamp2));
 
         // Timestamp 3
-        PrePerimeterResult prePerimeterResult3 = runInitialSensitivityAnalysis(inputs.getData(timestamp3).get(), parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        PrePerimeterResult prePerimeterResult3 = runInitialSensitivityAnalysis(inputs.getData(timestamp3).get(), parameters, ReportNode.NO_OP, raoInterrupter);
 
         FlowResult flowResultTimestamp3 = prePerimeterResult3.getFlowResult();
         assertFlowValueMw(flowResultTimestamp3, preventiveCnecTimestamp3, -382.0);

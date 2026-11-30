@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.lin
 
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.ProblemFillerHelper;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.ProblemFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
@@ -28,9 +29,9 @@ public class LinearProblemBuilder {
     private double relativeMipGap = SearchTreeRaoRangeActionsOptimizationParameters.LinearOptimizationSolver.DEFAULT_RELATIVE_MIP_GAP;
     private String solverSpecificParameters = SearchTreeRaoRangeActionsOptimizationParameters.LinearOptimizationSolver.DEFAULT_SOLVER_SPECIFIC_PARAMETERS;
     private RangeActionActivationResult initialRangeActionActivationResult;
-    private RaoStopCondition raoStopCondition = RaoStopCondition.NO_OP;
+    private RaoInterrupter raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
 
-    public LinearProblem buildFromInputsAndParameters(IteratingLinearOptimizerInput inputs, IteratingLinearOptimizerParameters parameters, final RaoStopCondition raoStopCondition) {
+    public LinearProblem buildFromInputsAndParameters(IteratingLinearOptimizerInput inputs, IteratingLinearOptimizerParameters parameters, final RaoInterrupter raoInterrupter) {
         Objects.requireNonNull(inputs);
         Objects.requireNonNull(parameters);
 
@@ -38,19 +39,19 @@ public class LinearProblemBuilder {
             .withRelativeMipGap(parameters.getSolverParameters().getRelativeMipGap())
             .withSolverSpecificParameters(parameters.getSolverParameters().getSolverSpecificParameters())
             .withInitialRangeActionActivationResult(inputs.raActivationFromParentLeaf())
-            .withRaoStopCondition(raoStopCondition);
+            .withRaoInterrupter(raoInterrupter);
 
         ProblemFillerHelper.getProblemFillers(inputs, parameters, inputs.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElse(null)).forEach(this::withProblemFiller);
 
-        return new LinearProblem(problemFillers, initialRangeActionActivationResult, solver, relativeMipGap, solverSpecificParameters, this.raoStopCondition);
+        return new LinearProblem(problemFillers, initialRangeActionActivationResult, solver, relativeMipGap, solverSpecificParameters, raoInterrupter);
     }
 
     public LinearProblem build() {
-        return new LinearProblem(problemFillers, initialRangeActionActivationResult, solver, relativeMipGap, solverSpecificParameters, raoStopCondition);
+        return new LinearProblem(problemFillers, initialRangeActionActivationResult, solver, relativeMipGap, solverSpecificParameters, raoInterrupter);
     }
 
-    public LinearProblemBuilder withRaoStopCondition(RaoStopCondition raoStopCondition) {
-        this.raoStopCondition = raoStopCondition;
+    public LinearProblemBuilder withRaoInterrupter(final RaoInterrupter raoInterrupter) {
+        this.raoInterrupter = raoInterrupter;
         return this;
     }
 

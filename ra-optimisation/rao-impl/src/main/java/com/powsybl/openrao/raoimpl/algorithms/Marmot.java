@@ -201,7 +201,7 @@ class Marmot {
                                                                                               final TemporalData<RaoParameters> raoParameters,
                                                                                               final int parallelism,
                                                                                               final ReportNode reportNode,
-                                                                                              final RaoStopCondition raoStopCondition) {
+                                                                                              final RaoInterrupter raoInterrupter) {
         return MarmotUtils.smartMap(
             postTopoInputs,
             raoInput -> applyActionsAndRunFullSensitivityAnalysisForTimestamp(
@@ -212,7 +212,7 @@ class Marmot {
                 initialResults,
                 raoParameters,
                 reportNode,
-                raoStopCondition
+                raoInterrupter
             ),
             parallelism
         );
@@ -225,7 +225,7 @@ class Marmot {
                                                                                             final TemporalData<PrePerimeterResult> initialResults,
                                                                                             final TemporalData<RaoParameters> raoParameters,
                                                                                             final ReportNode reportNode,
-                                                                                            final RaoStopCondition raoStopCondition) {
+                                                                                            final RaoInterrupter raoInterrupter) {
         OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
         State preventiveState = raoInput.getCrac().getPreventiveState();
         raoInput.getCrac().getRangeActions(preventiveState).forEach(rangeAction ->
@@ -249,7 +249,7 @@ class Marmot {
             initialResults.getData(timestamp).orElseThrow(),
             raoParameters.getData(timestamp).orElseThrow(),
             reportNode,
-            raoStopCondition
+            raoInterrupter
         );
         MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
         return sensitivityAnalysisResults;
@@ -342,7 +342,7 @@ class Marmot {
                                                                                      final TemporalData<RaoParameters> raoParameters,
                                                                                      final int parallelism,
                                                                                      final ReportNode reportNode,
-                                                                                     final RaoStopCondition raoStopCondition) {
+                                                                                     final RaoInterrupter raoInterrupter) {
         return MarmotUtils.smartMap(
             raoInputs,
             raoInput -> {
@@ -351,7 +351,7 @@ class Marmot {
                     raoInput,
                     raoParameters.getData(timestamp).orElseThrow(),
                     reportNode,
-                    raoStopCondition
+                    raoInterrupter
                 );
                 MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
                 return sensitivityAnalysisResult;
@@ -367,7 +367,7 @@ class Marmot {
                                                                                                   final TemporalData<Set<FlowCnec>> consideredCnecs,
                                                                                                   final int parallelism,
                                                                                                   final ReportNode reportNode,
-                                                                                                  final RaoStopCondition raoStopCondition) {
+                                                                                                  final RaoInterrupter raoInterrupter) {
         return MarmotUtils.smartMap(
             raoInputs,
             raoInput -> {
@@ -379,7 +379,7 @@ class Marmot {
                     raoParameters.getData(timestamp).orElseThrow(),
                     consideredCnecs.getData(timestamp).orElseThrow(),
                     reportNode,
-                    raoStopCondition
+                    raoInterrupter
                 );
                 MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
                 return sensitivityAnalysisResult;
@@ -414,7 +414,7 @@ class Marmot {
                                                                                 final ObjectiveFunction objectiveFunction,
                                                                                 final int parallelism,
                                                                                 final ReportNode reportNode,
-                                                                                final RaoStopCondition raoStopCondition) {
+                                                                                final RaoInterrupter raoInterrupter) {
 
         // -- Build IteratingLinearOptimizertimeCoupledInput
         TemporalData<OptimizationPerimeter> optimizationPerimeterPerTimestamp = computeOptimizationPerimetersPerTimestamp(raoInput.getRaoInputs().map(RaoInput::getCrac), consideredCnecs, parallelism);
@@ -474,7 +474,7 @@ class Marmot {
         parameters.getExtension(OpenRaoSearchTreeParameters.class).getLoopFlowParameters().ifPresent(linearOptimizerParametersBuilder::withLoopFlowParametersExtension);
         IteratingLinearOptimizerParameters linearOptimizerParameters = linearOptimizerParametersBuilder.build();
 
-        return TimeCoupledIteratingLinearOptimizer.optimize(timeCoupledLinearOptimizerInput, linearOptimizerParameters, parallelism, reportNode, raoStopCondition);
+        return TimeCoupledIteratingLinearOptimizer.optimize(timeCoupledLinearOptimizerInput, linearOptimizerParameters, parallelism, reportNode, raoInterrupter);
     }
 
     private static TemporalData<OptimizationPerimeter> computeOptimizationPerimetersPerTimestamp(TemporalData<Crac> cracs, TemporalData<Set<FlowCnec>> consideredCnecs, int parallelism) {
@@ -680,7 +680,7 @@ class Marmot {
 
         final MarmotParameters marmotParameters = raoParameters.getExtension(MarmotParameters.class);
 
-        SoftRaoStopCondition raoStopConditionWrapper = new SoftRaoStopCondition(raoStopCondition);
+        final RaoInterrupter raoInterrupter = new RaoInterrupter(raoStopCondition);
 
         // Initiate lazy networks
         TemporalData<Crac> cracs = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getCrac);
@@ -711,7 +711,7 @@ class Marmot {
             // WARNING: initial results do not contain range actions set-points nor sensitivity results
             //  -> faster sensitivity computations
             //  -> initial set-points of MIP are computed after the independent RAOs of step 3
-            TemporalData<PrePerimeterResult> initialResults = runAllInitialSensitivityAnalyses(initialInputs, raoParametersDuplicates, parallelism, initialSensiReportNode, raoStopConditionWrapper);
+            TemporalData<PrePerimeterResult> initialResults = runAllInitialSensitivityAnalyses(initialInputs, raoParametersDuplicates, parallelism, initialSensiReportNode, raoInterrupter);
             MarmotReports.reportMarmotRunningInitialSensiAnalysesEnd();
 
             // 2. Evaluate the initial value of the global objective function
@@ -724,7 +724,7 @@ class Marmot {
             final ReportNode topologicalOptimizationReportNode = MarmotReports.reportMarmotTopologicalOptimization(reportNode);
             TemporalData<Set<FlowCnec>> consideredCnecs = new TemporalDataImpl<>(); // used for FastRAO
             final TemporalData<RaoResult> topologicalOptimizationResults = timeCoupledRaoInput.getPreComputedRaoResults() == null
-                ? runTopologicalOptimization(initialInputs, consideredCnecs, raoParametersDuplicates, parallelism, topologicalOptimizationReportNode, raoStopConditionWrapper)
+                ? runTopologicalOptimization(initialInputs, consideredCnecs, raoParametersDuplicates, parallelism, topologicalOptimizationReportNode, raoStopCondition)
                 : applyPreventiveToposFromRaoResults(initialInputs, timeCoupledRaoInput.getPreComputedRaoResults(), consideredCnecs, parallelism, topologicalOptimizationReportNode);
             MarmotReports.reportMarmotTopologicalOptimizationEnd();
 
@@ -800,7 +800,7 @@ class Marmot {
                     consideredCnecs,
                     parallelism,
                     systematicTimeCoupledSensiAnalysisReportNode,
-                    raoStopConditionWrapper
+                    raoInterrupter
                 );
                 MarmotReports.reportMarmotSystematicTimeCoupledSensitivityAnalysisEnd();
 
@@ -826,7 +826,7 @@ class Marmot {
                     filteredObjectiveFunction,
                     parallelism,
                     globalRaOptimForIterationReportNode,
-                    raoStopConditionWrapper
+                    raoInterrupter
                 );
                 MarmotUtils.releaseAllWithoutOverwrite(initialInputs.map(RaoInput::getNetwork));
                 MarmotReports.reportMarmotGlobalRangeActionsOptimizationForIterationEnd(counter);
@@ -840,7 +840,7 @@ class Marmot {
                     raoParametersDuplicates,
                     parallelism,
                     reportNode,
-                    raoStopConditionWrapper
+                    raoInterrupter
                 );
                 // Create a global result with the flows on ALL cnecs and the actions applied during MIP
                 // TODO: does this contain curative setpoints?
@@ -861,7 +861,7 @@ class Marmot {
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
 
                 // results have been produces => RAO can be hard stopped from now on
-                raoStopConditionWrapper.setHardStop();
+                raoInterrupter.setHardStop();
             } while (
                 shouldContinueAndAddCnecs(sensiResults, consideredCnecs, getFlowUnit(raoParameters), marmotParameters, globalRangeActionsOptimizationReportNode)
                     && counter < marmotParameters.getMaxMipIterations()); // Stop if the worst element of each TS has been considered during MIP

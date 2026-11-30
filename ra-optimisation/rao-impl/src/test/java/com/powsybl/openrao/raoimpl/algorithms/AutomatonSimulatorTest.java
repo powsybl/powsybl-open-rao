@@ -276,7 +276,7 @@ class AutomatonSimulatorTest {
         ToolProvider toolProvider = Mockito.mock(ToolProvider.class);
         when(toolProvider.getLoopFlowCnecs(any())).thenReturn(Collections.emptySet());
         automatonSimulator = new AutomatonSimulator(crac, raoParameters, toolProvider, null, mockedPrePerimeterResult,
-            null, 0, ReportNode.NO_OP, RaoStopCondition.NO_OP);
+            null, 0, ReportNode.NO_OP, new RaoInterrupter(RaoStopCondition.NO_OP));
     }
 
     @Test

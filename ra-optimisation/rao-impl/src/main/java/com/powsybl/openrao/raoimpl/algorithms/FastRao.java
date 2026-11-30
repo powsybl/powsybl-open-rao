@@ -107,7 +107,7 @@ class FastRao {
             return RaoResultGenerator.failed(raoInput.getCrac(), "Fast Rao does not support multi-curative optimization");
         }
 
-        SoftRaoStopCondition raoStopConditionWrapper = new SoftRaoStopCondition(raoStopCondition);
+        RaoInterrupter raoInterrupter = new RaoInterrupter(raoStopCondition);
 
         RaoResultImpl raoResult = RaoResultImpl.builder(raoInput.getCrac()).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
@@ -126,7 +126,7 @@ class FastRao {
                 parameters,
                 toolProvider,
                 false,
-                raoStopConditionWrapper
+                raoInterrupter
             );
 
             // Run initial sensi (for initial values, and to know which cnecs to put in the first rao)
@@ -183,7 +183,8 @@ class FastRao {
                     networkPool,
                     counter,
                     iterationReportNode,
-                    raoStopConditionWrapper
+                    raoStopCondition,
+                    raoInterrupter
                 );
                 raoResult = filteredRaoResults.getFirst();
                 stepResult = filteredRaoResults.getSecond();
@@ -195,7 +196,7 @@ class FastRao {
                 counter++;
 
                 // results have been produces => RAO can be hard stopped from now on
-                raoStopConditionWrapper.setHardStop();
+                raoInterrupter.setHardStop();
 
             } while (!(consideredCnecs.contains(worstCnec) && consideredCnecs.containsAll(getCostlyVirtualCnecs(stepResult))));
 
@@ -271,7 +272,8 @@ class FastRao {
                                                                           final AbstractNetworkPool networkPool,
                                                                           final int counter,
                                                                           final ReportNode reportNode,
-                                                                          final RaoStopCondition raoStopCondition) throws ExecutionException, InterruptedException {
+                                                                          final RaoStopCondition raoStopCondition,
+                                                                          final RaoInterrupter raoInterrupter) throws ExecutionException, InterruptedException {
         Crac crac = raoInput.getCrac();
 
         // Filter CRAC to only keep flowCnecsToKeep
@@ -334,7 +336,7 @@ class FastRao {
             toolProvider,
             InstantKind.PREVENTIVE,
             fullSensiAnalysisReportNode,
-            raoStopCondition
+            raoInterrupter
         );
 
         // 2) Post ARA
@@ -350,7 +352,7 @@ class FastRao {
             toolProvider,
             InstantKind.AUTO,
             fullSensiAnalysisReportNode,
-            raoStopCondition
+            raoInterrupter
         );
 
         // 3) Post CRA
@@ -366,7 +368,7 @@ class FastRao {
             toolProvider,
             InstantKind.CURATIVE,
             fullSensiAnalysisReportNode,
-            raoStopCondition
+            raoInterrupter
         );
 
         // Wait for all futures to finish before releasing the network
@@ -510,7 +512,7 @@ class FastRao {
         ToolProvider toolProvider,
         InstantKind instantKind,
         final ReportNode reportNode,
-        final RaoStopCondition raoStopCondition) {
+        final RaoInterrupter raoInterrupter) {
 
         // Collect all activated remedial actions (for costly evaluation)
         RemedialActionActivationResult remedialActionActivationResult = createRemedialActionsActivationResults(instantKind, raoResult, crac, initialRangeActionSetpointResult);
@@ -537,7 +539,7 @@ class FastRao {
             parameters,
             toolProvider,
             false,
-            raoStopCondition
+            raoInterrupter
         );
 
         // Run asynchronously

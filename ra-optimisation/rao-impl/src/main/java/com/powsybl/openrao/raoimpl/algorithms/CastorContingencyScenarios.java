@@ -17,7 +17,6 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.RaoInterruptedException;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
@@ -90,7 +89,7 @@ public class CastorContingencyScenarios {
     private final StateTree stateTree;
     private final TreeParameters curativeTreeParameters;
     private final PrePerimeterResult initialSensitivityOutput;
-    private final RaoStopCondition raoStopCondition;
+    private final RaoInterrupter raoInterrupter;
 
     public CastorContingencyScenarios(Crac crac,
                                       RaoParameters raoParameters,
@@ -98,14 +97,14 @@ public class CastorContingencyScenarios {
                                       StateTree stateTree,
                                       TreeParameters curativeTreeParameters,
                                       PrePerimeterResult initialSensitivityOutput,
-                                      final RaoStopCondition raoStopCondition) {
+                                      final RaoInterrupter raoInterrupter) {
         this.crac = crac;
         this.raoParameters = raoParameters;
         this.toolProvider = toolProvider;
         this.stateTree = stateTree;
         this.curativeTreeParameters = curativeTreeParameters;
         this.initialSensitivityOutput = initialSensitivityOutput;
-        this.raoStopCondition = new SoftRaoStopCondition(raoStopCondition);
+        this.raoInterrupter = raoInterrupter;
     }
 
     static boolean isStopCriterionChecked(ObjectiveFunctionResult result, TreeParameters treeParameters) {
@@ -180,7 +179,7 @@ public class CastorContingencyScenarios {
             stateTree.getOperatorsNotSharingCras(),
             NUMBER_LOGGED_ELEMENTS_DURING_RAO,
             reportNode,
-            raoStopCondition
+            raoInterrupter
         );
     }
 
@@ -313,7 +312,7 @@ public class CastorContingencyScenarios {
         crac.getStates(state.getContingency().orElseThrow()).stream()
             .filter(s -> s.getInstant().comesAfter(state.getInstant()))
             .forEach(statesToConsider::add);
-        PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statesToConsider, raoParameters, toolProvider, false, raoStopCondition);
+        PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statesToConsider, raoParameters, toolProvider, false, raoInterrupter);
 
         return postPerimeterSensitivityAnalysis.runBasedOnInitialPreviousAndOptimizationResults(
             networkClone,
@@ -331,7 +330,7 @@ public class CastorContingencyScenarios {
         for (State curativeState : curativePerimeter.getAllStates()) {
             flowCnecsInSensi.addAll(crac.getFlowCnecs(curativeState));
         }
-        return new PrePerimeterSensitivityAnalysis(crac, flowCnecsInSensi, rangeActionsInSensi, raoParameters, toolProvider, false, raoStopCondition);
+        return new PrePerimeterSensitivityAnalysis(crac, flowCnecsInSensi, rangeActionsInSensi, raoParameters, toolProvider, false, raoInterrupter);
     }
 
     private OptimizationResult optimizeCurativePerimeter(final Perimeter curativePerimeter,
@@ -413,7 +412,7 @@ public class CastorContingencyScenarios {
             .withOutageInstant(crac.getOutageInstant())
             .build();
 
-        OptimizationResult result = new SearchTree(searchTreeInput, searchTreeParameters, false, reportNode, raoStopCondition).run().join();
+        OptimizationResult result = new SearchTree(searchTreeInput, searchTreeParameters, false, reportNode, raoInterrupter).run().join();
         CastorReports.reportCurativeStateOptimized(reportNode, curativeState.getId());
         return result;
     }

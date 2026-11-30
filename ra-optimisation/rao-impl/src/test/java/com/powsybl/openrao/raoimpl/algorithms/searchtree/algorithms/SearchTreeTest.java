@@ -31,6 +31,7 @@ import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
@@ -116,16 +117,18 @@ class SearchTreeTest {
     private NetworkActionCombination predefinedNaCombination;
 
     private ReportNode reportNode;
+    private RaoInterrupter raoInterrupter;
 
     MockedStatic<HvdcUtils> hvdcUtilsMock;
 
     @BeforeEach
     void setUp() {
         reportNode = ReportsTestUtils.getTestRootNode();
+        raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
         setSearchTreeInput();
         searchTreeParameters = Mockito.mock(SearchTreeParameters.class);
         setSearchTreeParameters();
-        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, true, reportNode, RaoStopCondition.NO_OP));
+        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, true, reportNode, raoInterrupter));
         when(searchTreeParameters.getObjectiveFunction()).thenReturn(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_MARGIN);
         when(searchTreeParameters.getFlowUnit()).thenReturn(Unit.MEGAWATT);
         mockNetworkPool(network);
@@ -303,10 +306,10 @@ class SearchTreeTest {
         when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.DEFAULT);
         when(sensitivityComputer.getBranchResult(network)).thenReturn(null);
-        Mockito.doNothing().when(sensitivityComputer).compute(network, RaoStopCondition.NO_OP);
+        Mockito.doNothing().when(sensitivityComputer).compute(network, raoInterrupter);
         ObjectiveFunction objectiveFunction = Mockito.mock(ObjectiveFunction.class);
         when(objectiveFunction.evaluate(any(), any(), any())).thenReturn(null);
-        leaf.evaluate(objectiveFunction, sensitivityComputer, reportNode, RaoStopCondition.NO_OP);
+        leaf.evaluate(objectiveFunction, sensitivityComputer, reportNode, raoInterrupter);
     }
 
     @Test
@@ -581,7 +584,7 @@ class SearchTreeTest {
 
     @Test
     void testLogsDontVerbose() {
-        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, false, reportNode, RaoStopCondition.NO_OP));
+        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, false, reportNode, raoInterrupter));
         raoWithoutLoopFlowLimitation();
 
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.ERROR);

@@ -14,8 +14,8 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
@@ -59,7 +59,7 @@ public final class IteratingLinearOptimizer {
     public static LinearOptimizationResult optimize(final IteratingLinearOptimizerInput input,
                                                     final IteratingLinearOptimizerParameters parameters,
                                                     final ReportNode reportNode,
-                                                    final RaoStopCondition raoStopCondition) {
+                                                    final RaoInterrupter raoInterrupter) {
 
         IteratingLinearOptimizationResultImpl bestResult = createResult(
             input.preOptimizationFlowResult(),
@@ -75,7 +75,7 @@ public final class IteratingLinearOptimizer {
         SensitivityComputer sensitivityComputer = null;
 
         LinearProblem linearProblem = LinearProblem.create()
-            .buildFromInputsAndParameters(input, parameters, raoStopCondition);
+            .buildFromInputsAndParameters(input, parameters, raoInterrupter);
 
         linearProblem.fill(input.preOptimizationFlowResult(), input.preOptimizationSensitivityResult());
 
@@ -106,7 +106,7 @@ public final class IteratingLinearOptimizer {
                 return bestResult;
             }
 
-            sensitivityComputer = runSensitivityAnalysis(sensitivityComputer, iteration, currentRangeActionActivationResult, input, parameters, reportNode, raoStopCondition);
+            sensitivityComputer = runSensitivityAnalysis(sensitivityComputer, iteration, currentRangeActionActivationResult, input, parameters, reportNode, raoInterrupter);
             if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
                 bestResult.setStatus(LinearProblemStatus.SENSITIVITY_COMPUTATION_FAILED);
                 return bestResult;
@@ -141,7 +141,7 @@ public final class IteratingLinearOptimizer {
                                                               final IteratingLinearOptimizerInput input,
                                                               final IteratingLinearOptimizerParameters parameters,
                                                               final ReportNode reportNode,
-                                                              final RaoStopCondition raoStopCondition) {
+                                                              final RaoInterrupter raoInterrupter) {
         SensitivityComputer tmpSensitivityComputer = sensitivityComputer;
         if (input.optimizationPerimeter() instanceof GlobalOptimizationPerimeter) {
             AppliedRemedialActions appliedRemedialActionsInSecondaryStates = applyRangeActions(currentRangeActionActivationResult, input);
@@ -152,7 +152,7 @@ public final class IteratingLinearOptimizer {
                 tmpSensitivityComputer = createSensitivityComputer(input.preOptimizationAppliedRemedialActions(), input, parameters, reportNode);
             }
         }
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode, raoStopCondition);
+        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode, raoInterrupter);
         return tmpSensitivityComputer;
     }
 
@@ -287,8 +287,8 @@ public final class IteratingLinearOptimizer {
                                                final Network network,
                                                final int iteration,
                                                final ReportNode reportNode,
-                                               final RaoStopCondition raoStopCondition) {
-        sensitivityComputer.compute(network, raoStopCondition);
+                                               final RaoInterrupter raoInterrupter) {
+        sensitivityComputer.compute(network, raoInterrupter);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

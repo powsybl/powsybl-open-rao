@@ -28,7 +28,6 @@ import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
@@ -84,12 +83,12 @@ public final class MarmotUtils {
     public static PrePerimeterResult runInitialSensitivityAnalysis(final RaoInput raoInput,
                                                                    final RaoParameters raoParameters,
                                                                    final ReportNode reportNode,
-                                                                   final RaoStopCondition raoStopCondition) {
+                                                                   final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         // do not use range actions for speed purposes
-        return new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), new HashSet<>(), raoParameters, toolProvider, false, raoStopCondition)
+        return new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), new HashSet<>(), raoParameters, toolProvider, false, raoInterrupter)
             .runInitialSensitivityAnalysis(network, reportNode);
     }
 
@@ -98,7 +97,7 @@ public final class MarmotUtils {
                                                                                                   final PrePerimeterResult initialResult,
                                                                                                   final RaoParameters raoParameters,
                                                                                                   final ReportNode reportNode,
-                                                                                                  final RaoStopCondition raoStopCondition) {
+                                                                                                  final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         return new PrePerimeterSensitivityAnalysis(
@@ -108,7 +107,7 @@ public final class MarmotUtils {
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
             false,
-            raoStopCondition
+            raoInterrupter
         ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, reportNode);
     }
 
@@ -140,12 +139,12 @@ public final class MarmotUtils {
                                                                                 final RaoParameters raoParameters,
                                                                                 final Set<FlowCnec> consideredCnecs,
                                                                                 final ReportNode reportNode,
-                                                                                final RaoStopCondition raoStopCondition) {
+                                                                                final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
-        return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false, raoStopCondition)
+        return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false, raoInterrupter)
             .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, reportNode);
     }
 

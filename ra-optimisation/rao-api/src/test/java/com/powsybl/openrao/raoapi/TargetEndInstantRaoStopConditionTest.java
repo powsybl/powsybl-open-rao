@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -24,12 +23,9 @@ class TargetEndInstantRaoStopConditionTest {
         TargetEndInstantRaoStopCondition raoStopCondition = new TargetEndInstantRaoStopCondition(Instant.now().plusSeconds(1));
 
         assertEquals(RaoInterruptionKind.DO_NOT_STOP, raoStopCondition.getInterruptionKind());
-        assertDoesNotThrow(raoStopCondition::checkNotStopped);
 
         // wait one second
         TimeUnit.SECONDS.sleep(1);
-
         assertEquals(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopCondition.getInterruptionKind());
-        assertDoesNotThrow(raoStopCondition::checkNotStopped);
     }
 }

@@ -22,7 +22,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.IteratingLinearOptimizer;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
@@ -49,7 +49,13 @@ import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImp
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -206,7 +212,7 @@ public class Leaf implements OptimizationResult {
     void evaluate(final ObjectiveFunction objectiveFunction,
                   final SensitivityComputer sensitivityComputer,
                   final ReportNode reportNode,
-                  final RaoStopCondition raoStopCondition) {
+                  final RaoInterrupter raoInterrupter) {
         RemedialActionActivationResult remedialActionActivationResult = new RemedialActionActivationResultImpl(
             raActivationResultFromParentLeaf,
             new NetworkActionsResultImpl(Map.of(optimizationPerimeter.getMainOptimizationState(), appliedNetworkActionsInPrimaryState))
@@ -217,7 +223,7 @@ public class Leaf implements OptimizationResult {
             return;
         }
         TECHNICAL_LOGS.debug("Evaluating {}", this);
-        sensitivityComputer.compute(network, raoStopCondition);
+        sensitivityComputer.compute(network, raoInterrupter);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;
@@ -242,7 +248,7 @@ public class Leaf implements OptimizationResult {
     void optimize(final SearchTreeInput searchTreeInput,
                   final SearchTreeParameters parameters,
                   final ReportNode reportNode,
-                  final RaoStopCondition raoStopCondition) {
+                  final RaoInterrupter raoInterrupter) {
         if (!optimizationDataPresent) {
             throw new OpenRaoException("Cannot optimize leaf, because optimization data has been deleted");
         }
@@ -299,7 +305,7 @@ public class Leaf implements OptimizationResult {
                 .withRaRangeShrinking(parameters.getTreeParameters().raRangeShrinking())
                 .build();
 
-            postOptimResult = IteratingLinearOptimizer.optimize(linearOptimizerInput, linearOptimizerParameters, reportNode, raoStopCondition);
+            postOptimResult = IteratingLinearOptimizer.optimize(linearOptimizerInput, linearOptimizerParameters, reportNode, raoInterrupter);
 
             status = Status.OPTIMIZED;
         } else if (status.equals(Status.ERROR)) {
