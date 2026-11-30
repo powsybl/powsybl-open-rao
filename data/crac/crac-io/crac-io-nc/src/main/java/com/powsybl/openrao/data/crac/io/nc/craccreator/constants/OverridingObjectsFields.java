@@ -34,8 +34,6 @@ public enum OverridingObjectsFields {
                            NcConstants.NORMAL_ARMED, NcConstants.OVERRIDE_ARMED, HeaderType.START_END_DATE),
     VOLTAGE_ANGLE_LIMIT("voltageAngleLimitOverriding", "voltageAngleLimit",
                         NcConstants.NORMAL_VALUE, NcConstants.OVERRIDE_VALUE, HeaderType.START_END_DATE),
-    CURRENT_LIMIT("currentLimitOverriding", NcConstants.REQUEST_CURRENT_LIMIT,
-                  NcConstants.NORMAL_VALUE, NcConstants.OVERRIDE_VALUE, HeaderType.SCENARIO_TIME),
     VOLTAGE_LIMIT("voltageLimitOverriding", NcConstants.REQUEST_VOLTAGE_LIMIT,
                   NcConstants.NORMAL_VALUE, NcConstants.OVERRIDE_VALUE, HeaderType.SCENARIO_TIME),
     TOPOLOGY_ACTION("topologyActionOverriding", NcConstants.REQUEST_TOPOLOGY_ACTION,
