@@ -205,16 +205,21 @@ public class NcRemedialActionsCreator {
                 linkedPowerShiftKeySchedulesWithMrid,
                 linkedParticipationFactorTimePointsWithPskSchedule,
                 linkedPowerBidSchedulesWithRa.get(raId),
-                linkedPowerBidScheduleTimePointWithPowerBidSchedule);
+                linkedPowerBidScheduleTimePointWithPowerBidSchedule,
+                alterations);
 
             if (redispatchRemedialAction.name() != null) {
                 redispatchingRangeActionAdder.withName(redispatchRemedialAction.name());
             }
 
+            if (redispatchRemedialAction.operator() != null) {
+                redispatchingRangeActionAdder.withOperator(NcCracUtils.safeGetOperator(redispatchRemedialAction.operator()));
+            }
+
             addAllUsageRule(redispatchRemedialAction, cnecCreationContexts, redispatchingRangeActionAdder, alterations);
 
             redispatchingRangeActionAdder.add();
-
+            saveImportedContext(redispatchRemedialAction, alterations);
         } catch (OpenRaoImportException e) {
             saveNotImportedContext(redispatchRemedialAction.mrid(), e);
         }
