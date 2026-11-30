@@ -95,12 +95,12 @@ on the right bus and the crac is modified to add the redispatching actions (for 
 
 ## Creating redispatching actions
 
-The redispatching actions being defined using injection range action these [guidelines](../crac/json.md) still hold. 
+As redispatching actions are defined using injection range actions, the [guidelines](../crac/json.md#injection-range-action) still apply.
 
 Additionally:
 - Make sure that the active load and the generator active power are defined correctly in the network.
 When using a UCTE network, for a given node in the network, two network elements are automatically created: a generator with ID `nodeCode + " _generator"` and a load with ID `nodeCode + " _load"`.
-  For example, if you use the network element "FFR2AA1 _generator" make sure that the power associated with the node FFR2AA1 is defined in the 8th column in the ucte file (in the 6th column for loads). See the example below and [UCTE format definition](../../../_static/pdf/UCTE-format.pdf).
+  For example, if you use the network element "FFR2AA1 _generator" make sure that the power associated with the node FFR2AA1 is defined in the 8th column in the ucte file (in the 6th column for loads). See the example below and [UCTE format definition](../../_static/pdf/UCTE-format.pdf).
 
 You can find below a complete illustration:
 
