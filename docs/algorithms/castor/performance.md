@@ -157,9 +157,8 @@ When the DC pre-solve is enabled for an instant, each perimeter of this instant 
    - **HINT**: the DC solution is added to the combinations of the first depth, like a
      [predefined combination](../../parameters/implementation-specific-parameters.md#predefined-combinations), and is
      evaluated first. If it satisfies the stop criterion in AC, the search can stop early.
-   - **FORCED**: the DC solution is the only combination tested at the first depth. The next depths are explored as
-     usual, starting from the DC solution. This is faster, since the first depth only
-     contains one leaf, but other combinations of the first depth are never tested.
+   - **FORCED**: the DC solution is the only combination tested at the first depth. If it is better than the root leaf, 
+     it is retained and the next depth are explored as usual. If not, the RAO falls back to the root leaf. The AC search-tree stops there.
 
 The root leaf always remains a candidate: if the DC solution is worse than the initial situation in AC, or if its load
 flow does not converge, it is discarded. If the DC solution contains no network action, the AC search-tree runs as
