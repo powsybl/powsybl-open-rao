@@ -6,7 +6,7 @@
 Feature: 5.3.2.2: Computation with SECURE_FLOW objective function: manage AC/DC modes from configuration
   This feature covers the parameter load-flow-parameters/dc, from the RaoParameters.
 
-  @fast @rao @ac @preventive-only @secure-flow @linear
+  @fast @rao @ac @preventive-only @secure-flow
   Scenario: 5.3.2.2.1.1: secure with AC config
     Given network file is "common/network_12nodes.uct" for CORE CC
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_2_1_1.json"
@@ -19,7 +19,7 @@ Feature: 5.3.2.2: Computation with SECURE_FLOW objective function: manage AC/DC 
     Then the remedial action "PRA_PST_BE" is used in preventive
     Then the tap of PstRangeAction "PRA_PST_BE" should be 4 in preventive
 
-  @fast @rao @dc @preventive-only @secure-flow @linear
+  @fast @rao @dc @preventive-only @secure-flow
   Scenario: 5.3.2.2.1.2: secure with DC config
   Same as 5.3.2.2.1 but computation in DC
     Given network file is "common/network_12nodes.uct" for CORE CC
@@ -33,7 +33,7 @@ Feature: 5.3.2.2: Computation with SECURE_FLOW objective function: manage AC/DC 
     Then the remedial action "PRA_PST_BE" is used in preventive
     Then the tap of PstRangeAction "PRA_PST_BE" should be 4 in preventive
 
-  @fast @rao @ac @preventive-only @secure-flow @linear
+  @fast @rao @ac @preventive-only @secure-flow
   Scenario: 5.3.2.2.2.1: failure with AC config without fallback
     Given network file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/network_12nodes_diverging.uct"
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_2_1_1.json"
@@ -43,7 +43,7 @@ Feature: 5.3.2.2: Computation with SECURE_FLOW objective function: manage AC/DC 
     Then the execution details should be "Initial sensitivity analysis failed"
     Then its security status should be "UNSECURED"
 
-  @fast @rao @dc @preventive-only @secure-flow @linear
+  @fast @rao @dc @preventive-only @secure-flow
   Scenario: 5.3.2.2.2.2: no failure with DC config
   Same case as 4.3.2.1 but in DC.
     Given network file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/network_12nodes_diverging.uct"

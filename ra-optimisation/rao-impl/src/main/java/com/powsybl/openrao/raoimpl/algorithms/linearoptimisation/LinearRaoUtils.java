@@ -9,32 +9,48 @@ package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation;
 
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.TemporalData;
+import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
+import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
+import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.searchtreerao.castor.algorithm.PrePerimeterSensitivityAnalysis;
-import com.powsybl.openrao.searchtreerao.commons.RaoUtil;
-import com.powsybl.openrao.searchtreerao.commons.ToolProvider;
-import com.powsybl.openrao.searchtreerao.commons.objectivefunction.ObjectiveFunction;
-import com.powsybl.openrao.searchtreerao.commons.optimizationperimeters.AbstractOptimizationPerimeter;
-import com.powsybl.openrao.searchtreerao.commons.optimizationperimeters.GlobalOptimizationPerimeter;
-import com.powsybl.openrao.searchtreerao.commons.optimizationperimeters.OptimizationPerimeter;
-import com.powsybl.openrao.searchtreerao.linearoptimisation.inputs.IteratingLinearOptimizerInput;
-import com.powsybl.openrao.searchtreerao.result.api.PrePerimeterResult;
-import com.powsybl.openrao.searchtreerao.result.impl.NetworkActionsResultImpl;
-import com.powsybl.openrao.searchtreerao.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils;
+import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
+import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.AbstractOptimizationPerimeter;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
+import com.powsybl.openrao.raoimpl.result.api.FlowResult;
+import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
+import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
+import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 
+import java.time.OffsetDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static com.powsybl.openrao.searchtreerao.commons.optimizationperimeters.AbstractOptimizationPerimeter.removeAlignedRangeActionsWithDifferentInitialSetpoints;
+import static com.powsybl.openrao.raoimpl.commons.optimizationperimeters.AbstractOptimizationPerimeter.removeAlignedRangeActionsWithDifferentInitialSetpoints;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -91,12 +107,12 @@ public final class LinearRaoUtils {
      *
      * @param states : the set of states to be optimized / monitored by the RAO
      */
-    static OptimizationPerimeter getOptimizationPerimeter(Set<State> states,
-                                                          Crac crac,
-                                                          Network network,
-                                                          PrePerimeterResult initialFlowResult,
-                                                          RaoParameters raoParameters,
-                                                          ReportNode reportNode) {
+    public static OptimizationPerimeter getOptimizationPerimeter(Set<State> states,
+                                                                 Crac crac,
+                                                                 Network network,
+                                                                 PrePerimeterResult initialFlowResult,
+                                                                 RaoParameters raoParameters,
+                                                                 ReportNode reportNode) {
         Set<State> allStates = states == null || states.isEmpty() ? crac.getStates() : states;
         State mainOptimizationState = getMainOptimizationState(allStates, crac);
         Set<FlowCnec> flowCnecs = allStates.stream().map(crac::getFlowCnecs).flatMap(Set::stream).collect(Collectors.toSet());
@@ -138,5 +154,106 @@ public final class LinearRaoUtils {
             );
         availableRangeActions.values().forEach(rangeActions -> removeAlignedRangeActionsWithDifferentInitialSetpoints(rangeActions, prePerimeterResult, reportNode));
         return availableRangeActions;
+    }
+
+    // TODO: remove duplicated Marmot code or gather all methods in single utility class
+    public static RaoResult mergeLinearOptimizationResults(final TemporalData<Crac> cracs,
+                                                           final TemporalData<PrePerimeterResult> initialResults,
+                                                           final ObjectiveFunctionResult initialLinearOptimizationResult,
+                                                           final GlobalLinearOptimizationResult globalLinearOptimizationResult,
+                                                           final RaoParameters raoParameters,
+                                                           final ReportNode reportNode) {
+        RaoResultImpl.RaoResultImplBuilder raoResultBuilder = RaoResultImpl.builder(cracs);
+        TimeCoupledCostResult.TimeCoupledCostResultBuilder costResultBuilder = TimeCoupledCostResult.builder();
+        MarmotUtils.fillRaoResult(
+            cracs,
+            raoResultBuilder,
+            costResultBuilder,
+            initialResults,
+            globalLinearOptimizationResult,
+            cracs.map(crac -> Set.of()),
+            cracs.map(crac -> new AppliedRemedialActions()),
+            raoParameters,
+            reportNode
+        );
+
+        RaoResult raoResult = raoResultBuilder.build();
+
+        // add extensions
+        List<Instant> instants = cracs.getDataPerTimestamp().values().iterator().next().getSortedInstants();
+        raoResult.addExtension(
+            CostResult.class,
+            createCastorCostResultExtension(initialLinearOptimizationResult, globalLinearOptimizationResult, instants)
+        );
+        raoResult.addExtension(
+            com.powsybl.openrao.data.raoresult.api.extension.FlowResult.class,
+            createFlowResultExtension(initialResults, globalLinearOptimizationResult, cracs, RaoUtil.getFlowUnit(raoParameters))
+        );
+        raoResult.addExtension(Metadata.class, getMetadataExtension(cracs, globalLinearOptimizationResult));
+        raoResult.addExtension(TimeCoupledCostResult.class, costResultBuilder.build());
+        return raoResult;
+    }
+
+    private static Metadata getMetadataExtension(TemporalData<Crac> cracs, FlowResult globalFlowResult) {
+        Metadata.MetadataBuilder metadataBuilder = Metadata.builder();
+        metadataBuilder.withExecutionDetails("RAO went through global linear optimization.");
+        for (OffsetDateTime timestamp : cracs.getTimestamps()) {
+            for (State state : cracs.getData(timestamp).orElseThrow().getStates()) {
+                ComputationStatus computationStatus = globalFlowResult.getComputationStatus(state);
+                if (computationStatus != ComputationStatus.DEFAULT) {
+                    metadataBuilder.addComputationStatus(state, computationStatus);
+                }
+            }
+        }
+        return metadataBuilder.build();
+    }
+
+    private static com.powsybl.openrao.data.raoresult.api.extension.FlowResult createFlowResultExtension(TemporalData<PrePerimeterResult> initialResults,
+                                                                                                         FlowResult finalFlowResult,
+                                                                                                         TemporalData<Crac> cracs,
+                                                                                                         Unit flowUnit) {
+        // operators not sharing CRAs currently not supported in MARMOT
+        com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder = com.powsybl.openrao.data.raoresult.api.extension.FlowResult.builder();
+        cracs.getDataPerTimestamp().values().forEach(
+            crac -> crac.getFlowCnecs().forEach(
+                flowCnec -> {
+                    // commercial flows and PTDF zonal sums are rejected by validateUnsupportedFeatures (loop-flow CNECs not supported yet)
+                    PrePerimeterResult prePerimeterResult = initialResults.getData(crac.getTimestamp().orElseThrow()).orElseThrow();
+                    flowResultBuilder.addFlowMeasurement(prePerimeterResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), null, flowCnec, TwoSides.ONE, flowUnit)
+                        .addFlowMeasurement(prePerimeterResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), null, flowCnec, TwoSides.TWO, flowUnit)
+                        .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), crac.getPreventiveInstant(), flowCnec, TwoSides.ONE, flowUnit)
+                        .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), crac.getPreventiveInstant(), flowCnec, TwoSides.TWO, flowUnit);
+                    // TODO: handle multi-curative in MARMOT (the following only works with one curative instant)
+                    if (flowCnec.getState().getInstant().isCurative()) {
+                        flowResultBuilder.addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), crac.getLastInstant(), flowCnec, TwoSides.ONE, flowUnit)
+                            .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), crac.getLastInstant(), flowCnec, TwoSides.TWO, flowUnit);
+                    }
+                }
+            )
+        );
+        return flowResultBuilder.build();
+    }
+
+    private static CostResult createCastorCostResultExtension(ObjectiveFunctionResult initialOptimizationResult,
+                                                              ObjectiveFunctionResult finalLinearOptimizationResult,
+                                                              List<Instant> instants) {
+        CostResult.CostResultBuilder costResultBuilder = CostResult.builder();
+        addCostsForInstant(costResultBuilder, initialOptimizationResult, null);
+        instants.stream()
+            .filter(instant -> !instant.isOutage())
+            .forEach(instant -> addCostsForInstant(costResultBuilder, finalLinearOptimizationResult, instant));
+        return costResultBuilder.build();
+    }
+
+    private static void addCostsForInstant(CostResult.CostResultBuilder costResultBuilder,
+                                           ObjectiveFunctionResult objectiveFunctionResult,
+                                           Instant optimizedInstant) {
+        costResultBuilder.addFunctionalCostResult(optimizedInstant, objectiveFunctionResult.getFunctionalCost());
+        objectiveFunctionResult.getVirtualCostNames()
+            .forEach(virtualCostName -> costResultBuilder.addVirtualCostResult(
+                optimizedInstant,
+                virtualCostName,
+                objectiveFunctionResult.getVirtualCost(virtualCostName))
+            );
     }
 }

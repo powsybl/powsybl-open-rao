@@ -8,7 +8,7 @@ Feature: 2.2.1.7: PST initially out of range
   the preventive case (tap out of range at import) and the curative case (tap out of range at the
   beginning of the curative RAO).
 
-  @fast @rao @dc @preventive-only @max-min-margin @linear
+  @fast @rao @dc @preventive-only @max-min-margin
   Scenario: 2.2.1.7.1: initial PST tap outside of Range
     Given network file is "common/network_16nodes.uct" for CORE CC
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_7_1.xml"

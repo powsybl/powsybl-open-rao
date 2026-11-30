@@ -7,7 +7,7 @@ Feature: 2.4.3: Advanced usage rules tests
   This feature covers advanced cases of the usage rules: a flow constraint in a country, either on
   the base network or only after a given contingency.
 
-  @fast @rao @ac @contingency-scenarios @max-min-margin @linear
+  @fast @rao @ac @contingency-scenarios @max-min-margin
   Scenario: 2.4.3.1: Flow constraint in country with no contingency
     # This is a copy of test case 2.4.2.7
     # pst_be is available after a flow constraint in BE, no contingency defined
@@ -27,7 +27,7 @@ Feature: 2.4.3: Advanced usage rules tests
     Then the margin on cnec "BBE2AA1  FFR3AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 245 A
     Then the margin on cnec "FFR3AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 345 A
 
-  @fast @rao @ac @contingency-scenarios @max-min-margin @linear
+  @fast @rao @ac @contingency-scenarios @max-min-margin
   Scenario: 2.4.3.2: Flow constraint in country only after a given contingency
     # This is a copy of previous case but pst_be is available after a flow constraint in BE, only after contingency co1_fr2_fr3_1
     # Since only the preventive CNEC is constrained initially, the PST shall not be available

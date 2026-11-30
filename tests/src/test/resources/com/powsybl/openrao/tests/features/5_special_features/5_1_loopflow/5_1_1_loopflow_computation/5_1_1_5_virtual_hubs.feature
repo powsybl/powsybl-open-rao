@@ -6,7 +6,7 @@
 Feature: 5.1.1.5: Virtual hubs in loopflow computation
   This feature covers loopflow_computation with OpenLoadFlow with virtual hubs in input files.
 
-  @fast @loopflow-computation @ac @loopflow @linear
+  @fast @loopflow-computation @ac @loopflow
   Scenario: 5.1.1.5.1 : Loop flow computation with one virtual hub on a classic UCTE node - MEGAWATT
     Given network file is "common/network_12nodes.uct" for CORE CC
     Given crac file is "5_special_features/5_1_loopflow/5_1_1_loopflow_computation/crac_5_1_1_1_2.json"
@@ -30,7 +30,7 @@ Feature: 5.1.1.5: Virtual hubs in loopflow computation
     Then the loopflow on cnec "NNL2AA1  BBE3AA1  1 - preventive" after loopflow computation should be -330.0 MW
     Then the loopflow on cnec "BBE2AA1  FFR3AA1  1 - preventive" after loopflow computation should be -430.0 MW
 
-  @fast @loopflow-computation @ac @loopflow @linear
+  @fast @loopflow-computation @ac @loopflow
   Scenario: 5.1.1.5.1bis : Loop flow computation with one virtual hub on a classic UCTE node - AMPERE
   Perform exactly the same test as 5.1.1.5.1, but this time with the computation carried out in Ampere.
   The expected result should match the Megawatt value converted to Ampere using the formula : flowInAmpere ~ flowInMw / (Unom × sqrt(3) / 1000).
@@ -57,7 +57,7 @@ Feature: 5.1.1.5: Virtual hubs in loopflow computation
     Then the loopflow on cnec "NNL2AA1  BBE3AA1  1 - preventive" after loopflow computation should be -476.0 A
     Then the loopflow on cnec "BBE2AA1  FFR3AA1  1 - preventive" after loopflow computation should be -620.0 A
 
-  @fast @loopflow-computation @ac @loopflow @linear
+  @fast @loopflow-computation @ac @loopflow
   Scenario: 5.1.1.5.2 Loop flow computation with one virtual hub on a external Xnode border - MEGAWATT
     Given network file is "5_special_features/5_1_loopflow/5_1_1_loopflow_computation/network_12nodes_with_xnodes_boundary.uct" for CORE CC
     Given crac file is "5_special_features/5_1_loopflow/5_1_1_loopflow_computation/crac_5_1_1_5_2_xnodes.json"
@@ -81,7 +81,7 @@ Feature: 5.1.1.5: Virtual hubs in loopflow computation
     Then the loopflow on cnec "BBE3AA1  X_NLBE1  1 + NNL2AA1  X_NLBE1  1 - preventive" after loopflow computation should be 428.0 MW
     Then the loopflow on cnec "BBE2AA1  X_BEFR1  1 + FFR3AA1  X_BEFR1  1 - preventive" after loopflow computation should be -628.0 MW
 
-  @fast @loopflow-computation @ac @loopflow @linear
+  @fast @loopflow-computation @ac @loopflow
   Scenario: 5.1.1.5.2bis Loop flow computation with one virtual hub on a external Xnode border - AMPERE
   Perform exactly the same test as 5.1.1.5.2, but this time with the computation carried out in Ampere.
   The expected result should match the Megawatt value converted to Ampere using the formula : flowInAmpere ~ flowInMw / (Unom × sqrt(3) / 1000).

@@ -52,7 +52,7 @@ Feature: 5.2.4: Handle MNECs in rao with a CSE CRAC
     Then the margin on cnec "monitored_element - FFR2AA1 ->DDE3AA1  - preventive" after PRA should be 1432.87 A
     Then the value of the objective function after PRA should be 203.35
 
-  @fast @rao @ac @preventive-only @secure-flow @linear
+  @fast @rao @ac @preventive-only @secure-flow
   Scenario: 5.2.4.4: pst range action - reference run, no MNEC
     Given network file is "common/network_12nodes.uct"
     Given crac file is "5_special_features/5_2_mnec/cse_5_2_4_4.xml"
@@ -67,7 +67,7 @@ Feature: 5.2.4: Handle MNECs in rao with a CSE CRAC
     Then the margin on cnec "critical_branch - BBE2AA1 ->BBE3AA1  - preventive" after PRA should be 840.47 A
     Then the value of the objective function after PRA should be -840.47
 
-  @fast @rao @ac @preventive-only @mnec @secure-flow @linear
+  @fast @rao @ac @preventive-only @mnec @secure-flow
   Scenario: 5.2.4.5: pst range action - one unconstrained MNEC
     Given network file is "common/network_12nodes.uct"
     Given crac file is "5_special_features/5_2_mnec/cse_5_2_4_5.xml"
@@ -84,7 +84,7 @@ Feature: 5.2.4: Handle MNECs in rao with a CSE CRAC
     Then the margin on cnec "monitored_element - BBE1AA1 ->BBE3AA1  - preventive" after PRA should be 88.00 A
     Then the value of the objective function after PRA should be -840.47
 
-  @fast @rao @ac @preventive-only @mnec @secure-flow @linear
+  @fast @rao @ac @preventive-only @mnec @secure-flow
   Scenario: 5.2.4.6: pst range action - one constrained MNEC
     Given network file is "common/network_12nodes.uct"
     Given crac file is "5_special_features/5_2_mnec/cse_5_2_4_6.xml"

@@ -6,7 +6,7 @@
 Feature: 2.2.1.2: Handle aligned PSTs
   This feature covers aligned PSTs (two PSTs that must have the same setpoint).
 
-  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin @linear
+  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin
   Scenario: 2.2.1.2.1: Preventive search tree RAO with two aligned PSTs
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/network_16nodes_aligned_psts.uct"
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_2_1.xml"

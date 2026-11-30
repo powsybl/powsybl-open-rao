@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.google.auto.service.AutoService;
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.RaoInput;
@@ -34,6 +35,10 @@ public class OpenRao implements RaoProvider {
 
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode) {
+        if (raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().stream().allMatch(OpenRao::isLinearOnly)) {
+            OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
+            return new LinearRao().run(raoInput, parameters, reportNode);
+        }
         OpenRaoReports.reportTimeCoupledSituationDetected(reportNode);
         return new Marmot().run(raoInput, parameters, reportNode);
     }
@@ -46,6 +51,10 @@ public class OpenRao implements RaoProvider {
     @Override
     public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant, ReportNode reportNode) {
         FastRaoParameters fastRaoParameters = parameters.getExtension(FastRaoParameters.class);
+        if (isLinearOnly(raoInput.getCrac())) {
+            OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
+            return new LinearRao().run(raoInput, parameters, targetEndInstant, reportNode);
+        }
         if (raoInput.getCrac().getInstants(InstantKind.CURATIVE).size() > 1) {
             OpenRaoReports.reportMultiCurativeSituationDetected(reportNode);
             return new CastorFullOptimization(raoInput, parameters, targetEndInstant, reportNode).run();
@@ -56,5 +65,9 @@ public class OpenRao implements RaoProvider {
             OpenRaoReports.reportFastRaoAlgorithmSelected(reportNode);
             return new FastRao().run(raoInput, parameters, targetEndInstant, reportNode);
         }
+    }
+
+    private static boolean isLinearOnly(Crac crac) {
+        return crac.getNetworkActions().isEmpty();
     }
 }

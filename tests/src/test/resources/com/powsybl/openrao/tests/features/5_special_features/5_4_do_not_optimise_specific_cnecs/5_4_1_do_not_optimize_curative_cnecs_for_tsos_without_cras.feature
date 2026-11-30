@@ -124,7 +124,7 @@ Feature: 5.4.1: Handle CNECs belonging to TSOs that don't share CRAs
     Then the margin on cnec "fr1_fr4_CO1 - curative" after CRA should be 719 A
     Then the margin on cnec "fr3_fr5_CO1 - OPP - outage" after CRA should be 890 A
 
-  @fast @rao @ac @contingency-scenarios @search-tree-rao @max-min-margin @linear
+  @fast @rao @ac @contingency-scenarios @search-tree-rao @max-min-margin
   Scenario: 5.4.1.7.A: Only PSTs - All CNECs belong to one operator sharing a CRA - AMP
     Given network file is "5_special_features/5_4_do_not_optimise_specific_cnecs/network_16nodes_with_different_imax_v2.uct" for CORE CC
     Given crac file is "5_special_features/5_4_do_not_optimise_specific_cnecs/cbcora_5_4_1_7.xml"
@@ -140,7 +140,7 @@ Feature: 5.4.1: Handle CNECs belonging to TSOs that don't share CRAs
     Then the margin on cnec "fr3_fr5_CO1 - OPP - curative" after CRA should be 603 A
     Then the margin on cnec "fr1_fr4_CO1 - curative" after CRA should be 610 A
 
-  @fast @rao @ac @contingency-scenarios @search-tree-rao @max-min-margin @linear
+  @fast @rao @ac @contingency-scenarios @search-tree-rao @max-min-margin
   Scenario: 5.4.1.8.A: Only PSTs - Most limiting CNEC belongs to an operator not sharing CRAs - AMP
     Given network file is "5_special_features/5_4_do_not_optimise_specific_cnecs/network_16nodes_with_different_imax_v2.uct" for CORE CC
     Given crac file is "5_special_features/5_4_do_not_optimise_specific_cnecs/cbcora_5_4_1_8.xml"
@@ -157,7 +157,7 @@ Feature: 5.4.1: Handle CNECs belonging to TSOs that don't share CRAs
     Then the margin on cnec "fr3_fr5_CO1 - OPP - curative" after CRA should be 827 A
     Then the margin on cnec "fr1_fr4_CO1 - curative" after CRA should be 130 A
 
-  @fast @rao @ac @contingency-scenarios @search-tree-rao @max-min-margin @linear
+  @fast @rao @ac @contingency-scenarios @search-tree-rao @max-min-margin
   Scenario: 5.4.1.9.A: Only PSTs - Second most limiting CNEC belongs to an operator not sharing CRAs - AMP
     Given network file is "5_special_features/5_4_do_not_optimise_specific_cnecs/network_16nodes_with_different_imax_v2.uct" for CORE CC
     Given crac file is "5_special_features/5_4_do_not_optimise_specific_cnecs/cbcora_5_4_1_9.xml"

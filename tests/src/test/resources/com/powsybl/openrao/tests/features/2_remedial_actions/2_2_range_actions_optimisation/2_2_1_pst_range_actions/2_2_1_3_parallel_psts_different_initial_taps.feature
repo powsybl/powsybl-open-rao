@@ -6,7 +6,7 @@
 Feature: 2.2.1.3: Handle aligned PSTs with different initial taps
   This feature covers aligned PSTs with different initial taps.
 
-  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin @linear
+  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin
   Scenario: 2.2.1.3.1: Preventive search tree RAO with two aligned PSTs with different initial taps
     Given network file is "common/network_16nodes.uct"
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_2_1.xml"

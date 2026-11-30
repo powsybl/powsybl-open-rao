@@ -8,7 +8,7 @@ Feature: 2.2.1.8: MIP range action optimisation and loopflows
   non-MIP optimization cannot respect loop flows, that the MIP optimization respects them, and the
   MIP behavior with slightly different aligned PSTs.
 
-  @fast @rao @ac @preventive-only @loopflow @max-min-margin @linear
+  @fast @rao @ac @preventive-only @loopflow @max-min-margin
   Scenario: 2.2.1.8.1: Non MIP range action optimization cannot respect loopflows
     Given network file is "common/network_12nodes.uct"
     Given crac file is "common/crac_2_2_1_8_1.json"
@@ -22,7 +22,7 @@ Feature: 2.2.1.8: MIP range action optimisation and loopflows
     Then the margin on cnec "FFR1AA1  FFR2AA1  1 - preventive" after PRA should be 166.0 MW
     Then the tap of PstRangeAction "PRA_PST_BE" should be 0 in preventive
 
-  @fast @rao @ac @preventive-only @loopflow @max-min-margin @linear
+  @fast @rao @ac @preventive-only @loopflow @max-min-margin
   Scenario: 2.2.1.8.2: MIP range action optimization respects loopflows
     Given network file is "common/network_12nodes.uct"
     Given crac file is "common/crac_2_2_1_8_1.json"
@@ -36,7 +36,7 @@ Feature: 2.2.1.8: MIP range action optimisation and loopflows
     Then the margin on cnec "FFR1AA1  FFR2AA1  1 - preventive" after PRA should be 183.0 MW
     Then the tap of PstRangeAction "PRA_PST_BE" should be -5 in preventive
 
-  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin @linear
+  @fast @rao @ac @preventive-only @search-tree-rao @max-min-margin
   Scenario: 2.2.1.8.3: MIP with slightly different aligned PSTs
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/network_16nodes_aligned_psts.uct"
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_8_3_CBCORA_alignedPsts.xml"

@@ -5,9 +5,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation;
+package com.powsybl.openrao.raoimpl.algorithms;
 
-import com.google.auto.service.AutoService;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
@@ -21,33 +20,28 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
-import com.powsybl.openrao.data.raoresult.api.TimeCoupledRaoResult;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoProvider;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
-import com.powsybl.openrao.raoapi.TimeCoupledRaoProvider;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
-import com.powsybl.openrao.searchtreerao.castor.algorithm.PrePerimeterSensitivityAnalysis;
-import com.powsybl.openrao.searchtreerao.commons.ToolProvider;
-import com.powsybl.openrao.searchtreerao.commons.objectivefunction.ObjectiveFunction;
-import com.powsybl.openrao.searchtreerao.commons.optimizationperimeters.OptimizationPerimeter;
-import com.powsybl.openrao.searchtreerao.commons.parameters.RangeActionLimitationParameters;
-import com.powsybl.openrao.searchtreerao.linearoptimisation.inputs.IteratingLinearOptimizerInput;
-import com.powsybl.openrao.searchtreerao.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
-import com.powsybl.openrao.searchtreerao.marmot.MarmotUtils;
-import com.powsybl.openrao.searchtreerao.marmot.TimeCoupledIteratingLinearOptimizer;
-import com.powsybl.openrao.searchtreerao.marmot.TimeCoupledIteratingLinearOptimizerInput;
-import com.powsybl.openrao.searchtreerao.marmot.results.GlobalFlowResult;
-import com.powsybl.openrao.searchtreerao.marmot.results.GlobalLinearOptimizationResult;
-import com.powsybl.openrao.searchtreerao.marmot.results.TimeCoupledRaoResultImpl;
-import com.powsybl.openrao.searchtreerao.result.api.LinearProblemStatus;
-import com.powsybl.openrao.searchtreerao.result.api.PrePerimeterResult;
-import com.powsybl.openrao.searchtreerao.result.impl.RangeActionActivationResultImpl;
-import com.powsybl.openrao.searchtreerao.result.impl.UnoptimizedRaoResultImpl;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.LinearRaoUtils;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
+import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
+import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
+import com.powsybl.openrao.raoimpl.reports.MarmotReports;
+import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.GlobalFlowResult;
+import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RaoResultGenerator;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 
 import java.time.OffsetDateTime;
@@ -61,7 +55,7 @@ import java.util.concurrent.ExecutionException;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.RaRangeShrinking.ENABLED;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.RaRangeShrinking.ENABLED_IN_FIRST_PRAO_AND_CRAO;
-import static com.powsybl.openrao.searchtreerao.commons.RaoUtil.getFlowUnit;
+import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 
 /**
  * RAO Provider that optimizes only linear remedial actions:
@@ -73,8 +67,7 @@ import static com.powsybl.openrao.searchtreerao.commons.RaoUtil.getFlowUnit;
  *
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-@AutoService({RaoProvider.class, TimeCoupledRaoProvider.class})
-public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
+public class LinearRao implements RaoProvider {
     private static final String PROVIDER_NAME = "LinearRAO";
 
     @Override
@@ -83,7 +76,7 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
     }
 
     @Override
-    public CompletableFuture<TimeCoupledRaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode) {
+    public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode) {
         List<OffsetDateTime> timestamps = raoInput.getRaoInputs().getTimestamps();
         TemporalData<Network> networks = raoInput.getRaoInputs().map(RaoInput::getNetwork);
         TemporalData<Crac> cracs = raoInput.getRaoInputs().map(RaoInput::getCrac);
@@ -128,7 +121,7 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
                 LinearRaoUtils.buildOptimizerInput(input, optimizationPerimeter, initialFlowResult, toolProvider, globalObjectiveFunction)
         );
         TimeCoupledIteratingLinearOptimizerInput optimizerInputs = new TimeCoupledIteratingLinearOptimizerInput(
-            optimizerInputsPerTimestamp, globalObjectiveFunction, raoInput.getTimeCoupledConstraints()
+            optimizerInputsPerTimestamp, globalObjectiveFunction, raoInput.getTimeCoupledConstraints(), false
         );
         IteratingLinearOptimizerParameters linearOptimizerParameters = buildOptimizerParameters(raoParameters, optimizationPerimeters, cracs, reportNode);
 
@@ -154,25 +147,13 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
             LinearProblemStatus.OPTIMAL,
             reportNode
         );
-        TimeCoupledRaoResultImpl result = new TimeCoupledRaoResultImpl(
-            initialOptimizationResult,
-            optimizationResult,
-            MarmotUtils.getPostOptimizationResults(
-                raoInput.getRaoInputs(),
-                initialFlowResults,
-                optimizationResult,
-                preventiveNetworkActions,
-                curativeNetworkActions,
-                consideredCnecs,
-                raoParameters,
-                reportNode
-            )
-        );
 
-        timestamps.forEach(timestamp -> result.getIndividualRaoResult(timestamp)
-            .setExecutionDetails("RAO went through linear optimization")
+        MarmotReports.reportMarmotInitialResults(reportNode, initialOptimizationResult, raoParameters, 10);
+        MarmotReports.reportMarmotResultAfterGlobalLinearOptimization(reportNode, optimizationResult, raoParameters, 10);
+
+        return CompletableFuture.completedFuture(
+            LinearRaoUtils.mergeLinearOptimizationResults(cracs, initialFlowResults, initialOptimizationResult, optimizationResult, raoParameters, reportNode)
         );
-        return CompletableFuture.completedFuture(result);
     }
 
     @Override
@@ -188,7 +169,7 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
             PrePerimeterResult initialResult = new PrePerimeterSensitivityAnalysis(
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), parameters, ToolProvider.buildFromRaoInputAndParameters(raoInput, parameters), true
             ).runInitialSensitivityAnalysis(raoInput.getNetwork(), reportNode);
-            return CompletableFuture.completedFuture(new UnoptimizedRaoResultImpl(initialResult));
+            return CompletableFuture.completedFuture(RaoResultGenerator.empty(crac, null, initialResult, parameters));
         }
         TemporalData<RaoInput> raoInputs = raoInput.getCrac().getTimestamp().isPresent()
             ? new SinglePointTemporalData<>(raoInput, raoInput.getCrac().getTimestamp().get())
@@ -196,7 +177,7 @@ public class LinearRao implements RaoProvider, TimeCoupledRaoProvider {
         TimeCoupledRaoInput timeCoupledRaoInput = new TimeCoupledRaoInput(raoInputs, new TimeCoupledConstraints());
         try {
             return CompletableFuture.completedFuture(
-                run(timeCoupledRaoInput, parameters, reportNode).get().getIndividualRaoResult(raoInputs.getTimestamps().getFirst())
+                run(timeCoupledRaoInput, parameters, reportNode).get()
             );
         } catch (ExecutionException | InterruptedException e) {
             throw new OpenRaoException("LinearRAO failed: " + e);

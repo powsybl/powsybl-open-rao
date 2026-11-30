@@ -6,7 +6,7 @@
 Feature: 0.1.1.1: Import of a CNEC optimized in a single direction
   This feature covers the import of CNECs defined with a "thresholds" containing only either "min" or "max" but not both in the CRAC.
 
-  @fast @crac @no-computation @linear
+  @fast @crac @no-computation
   Scenario: 0.1.1.1.1
   No threshold with a PERCENT_IMAX unit is defined in the CRAC so no iMax was imported.
     Given crac file is "0_import_export/0_1_import/0_1_1_cnec/crac_0_1_1_1_1_all_dir.json"

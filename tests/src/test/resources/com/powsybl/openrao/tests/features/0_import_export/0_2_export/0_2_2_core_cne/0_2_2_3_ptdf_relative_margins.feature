@@ -6,7 +6,7 @@
 Feature: 0.2.2.3: Export of PTDF factors and relative margins in Core CNE
   This feature covers the export of PTDF factors and relative margins in the Core CNE.
 
-  @fast @cne-export @linear
+  @fast @cne-export
   Scenario: 0.2.2.3.1
     Given network file is "common/network_12nodes.uct" for CORE CC
     Given crac file is "0_import_export/0_2_export/0_2_2_core_cne/cbcora_0_2_2_3_1.xml"
