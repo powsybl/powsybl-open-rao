@@ -105,7 +105,7 @@ public class CastorContingencyScenarios {
         this.stateTree = stateTree;
         this.curativeTreeParameters = curativeTreeParameters;
         this.initialSensitivityOutput = initialSensitivityOutput;
-        this.raoStopCondition = raoStopCondition;
+        this.raoStopCondition = new SoftRaoStopCondition(raoStopCondition);
     }
 
     static boolean isStopCriterionChecked(ObjectiveFunctionResult result, TreeParameters treeParameters) {
@@ -134,23 +134,12 @@ public class CastorContingencyScenarios {
         String newVariant = RandomizedString.getRandomizedString(CONTINGENCY_SCENARIO, network.getVariantManager().getVariantIds(), 10);
         network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), newVariant);
         network.getVariantManager().setWorkingVariant(newVariant);
-        // Create an automaton simulator
-        AutomatonSimulator automatonSimulator = new AutomatonSimulator(
-            crac,
-            raoParameters,
-            toolProvider,
-            initialSensitivityOutput,
-            prePerimeterSensitivityOutput,
-            stateTree.getOperatorsNotSharingCras(),
-            NUMBER_LOGGED_ELEMENTS_DURING_RAO,
-            reportNode,
-            raoStopCondition
-        );
         // Go through all contingency scenarios
         try (AbstractNetworkPool networkPool = AbstractNetworkPool.create(network, newVariant, getAvailableCPUs(raoParameters), true)) {
             AtomicInteger remainingScenarios = new AtomicInteger(stateTree.getContingencyScenarios().size());
             List<ForkJoinTask<Object>> tasks = stateTree.getContingencyScenarios().stream().map(optimizedScenario -> {
                     final ReportNode scenarioOptimizationReportNode = CastorReports.reportOptimizingScenarioForContingency(reportNode, optimizedScenario.getContingency().getId());
+                    AutomatonSimulator automatonSimulator = createAutomatonSimulator(prePerimeterSensitivityOutput, scenarioOptimizationReportNode);
                     return networkPool.submit(() ->
                         runScenario(prePerimeterSensitivityOutput,
                             automatonsOnly,
@@ -179,6 +168,20 @@ public class CastorContingencyScenarios {
             Thread.currentThread().interrupt();
         }
         return contingencyScenarioResults;
+    }
+
+    private AutomatonSimulator createAutomatonSimulator(PrePerimeterResult prePerimeterSensitivityOutput, ReportNode reportNode) {
+        return new AutomatonSimulator(
+            crac,
+            raoParameters,
+            toolProvider,
+            initialSensitivityOutput,
+            prePerimeterSensitivityOutput,
+            stateTree.getOperatorsNotSharingCras(),
+            NUMBER_LOGGED_ELEMENTS_DURING_RAO,
+            reportNode,
+            raoStopCondition
+        );
     }
 
     private Object runScenario(final PrePerimeterResult prePerimeterSensitivityOutput,
@@ -284,7 +287,7 @@ public class CastorContingencyScenarios {
     }
 
     private PostPerimeterResult generateSkippedPostPerimeterResult(State state, double sensitivityFailureOvercost) {
-        OptimizationResult skippedOptimizationResult = new SkippedOptimizationResultImpl(state, new HashSet<>(), new HashSet<>(), ComputationStatus.FAILURE, sensitivityFailureOvercost);
+        OptimizationResult skippedOptimizationResult = new SkippedOptimizationResultImpl(state, sensitivityFailureOvercost);
         PrePerimeterResult prePerimeterResult = new PrePerimeterSensitivityResultImpl(skippedOptimizationResult, skippedOptimizationResult, null, skippedOptimizationResult);
         return new PostPerimeterResult(skippedOptimizationResult, prePerimeterResult);
     }
