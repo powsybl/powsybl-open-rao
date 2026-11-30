@@ -7,7 +7,7 @@
 
 package com.powsybl.openrao.raoimpl.algorithms;
 
-import com.powsybl.openrao.raoapi.InterruptionKind;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 
 /**
@@ -28,12 +28,12 @@ public class SoftRaoStopCondition implements RaoStopCondition {
     }
 
     @Override
-    public InterruptionKind shouldStop() {
-        InterruptionKind interruptionKind = raoStopCondition.shouldStop();
+    public RaoInterruptionKind shouldStop() {
+        RaoInterruptionKind raoInterruptionKind = raoStopCondition.shouldStop();
         if (hardStop) {
-            return interruptionKind == InterruptionKind.DO_NOT_STOP ? InterruptionKind.DO_NOT_STOP : InterruptionKind.IMMEDIATE;
+            return raoInterruptionKind == RaoInterruptionKind.DO_NOT_STOP ? RaoInterruptionKind.DO_NOT_STOP : RaoInterruptionKind.AS_SOON_AS_POSSIBLE;
         } else {
-            return interruptionKind == InterruptionKind.IMMEDIATE ? InterruptionKind.IMMEDIATE : InterruptionKind.DO_NOT_STOP;
+            return raoInterruptionKind == RaoInterruptionKind.AS_SOON_AS_POSSIBLE ? RaoInterruptionKind.AS_SOON_AS_POSSIBLE : RaoInterruptionKind.DO_NOT_STOP;
         }
     }
 }

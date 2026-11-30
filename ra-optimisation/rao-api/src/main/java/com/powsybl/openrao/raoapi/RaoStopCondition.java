@@ -16,18 +16,17 @@ public interface RaoStopCondition {
     /**
      * @return true if the computation should stop at the next checkpoint
      */
-    InterruptionKind shouldStop();
+    RaoInterruptionKind shouldStop();
 
     /**
      * To be called at checkpoints; throws a dedicated exception if shouldStop() is true
      */
     default void checkNotStopped() {
-        if (shouldStop() == InterruptionKind.IMMEDIATE) {
+        if (shouldStop() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE) {
             OpenRaoLoggerProvider.BUSINESS_WARNS.warn("RAO interruption.");
             throw new RaoInterruptedException();
         }
     }
 
-    RaoStopCondition IMMEDIATE = () -> InterruptionKind.IMMEDIATE;
-    RaoStopCondition NO_OP = () -> InterruptionKind.DO_NOT_STOP;
+    RaoStopCondition NO_OP = () -> RaoInterruptionKind.DO_NOT_STOP;
 }

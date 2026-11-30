@@ -10,8 +10,8 @@ package com.powsybl.openrao.raoapi;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public enum InterruptionKind {
+public enum RaoInterruptionKind {
     DO_NOT_STOP,
     AS_SOON_AS_RESULTS_AVAILABLE,
-    IMMEDIATE
+    AS_SOON_AS_POSSIBLE
 }

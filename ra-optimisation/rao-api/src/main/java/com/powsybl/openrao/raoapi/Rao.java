@@ -52,7 +52,7 @@ public final class Rao {
         }
 
         /**
-         * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+         * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
          */
         @Deprecated(since = "7.6.0")
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput,
@@ -91,7 +91,7 @@ public final class Rao {
         }
 
         /**
-         * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+         * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
          */
         @Deprecated(since = "7.6.0")
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final RaoParameters parameters, final Instant targetEndInstant) {
@@ -115,7 +115,7 @@ public final class Rao {
         }
 
         /**
-         * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+         * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
          */
         @Deprecated(since = "7.6.0")
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final Instant targetEndInstant, final ReportNode reportNode) {
@@ -123,7 +123,7 @@ public final class Rao {
         }
 
         /**
-         * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+         * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
          */
         @Deprecated(since = "7.6.0")
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final Instant targetEndInstant) {
@@ -159,7 +159,7 @@ public final class Rao {
         }
 
         /**
-         * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+         * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
          */
         @Deprecated(since = "7.6.0")
         public RaoResult run(final RaoInput raoInput,
@@ -320,7 +320,7 @@ public final class Rao {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
      */
     @Deprecated(since = "7.6.0")
     public static CompletableFuture<RaoResult> runAsync(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant) {
@@ -328,7 +328,7 @@ public final class Rao {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
      */
     @Deprecated(since = "7.6.0")
     public static CompletableFuture<RaoResult> runAsync(RaoInput raoInput, Instant targetEndInstant) {
@@ -336,7 +336,7 @@ public final class Rao {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
      */
     @Deprecated(since = "7.6.0")
     public static RaoResult run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant) {

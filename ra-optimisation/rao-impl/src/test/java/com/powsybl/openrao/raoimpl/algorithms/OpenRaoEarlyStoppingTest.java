@@ -16,9 +16,9 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.timecoupledconstraints.GeneratorConstraints;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
-import com.powsybl.openrao.raoapi.InterruptionKind;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
@@ -53,11 +53,11 @@ class OpenRaoEarlyStoppingTest {
         }
 
         @Override
-        public InterruptionKind shouldStop() {
+        public RaoInterruptionKind shouldStop() {
             count++;
             System.out.println("Count: " + count);
             maxCalls--;
-            return maxCalls <= 0 ? InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : InterruptionKind.DO_NOT_STOP;
+            return maxCalls <= 0 ? RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : RaoInterruptionKind.DO_NOT_STOP;
         }
     }
 

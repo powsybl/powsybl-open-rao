@@ -12,15 +12,15 @@ import java.time.Instant;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public class EndInstantRaoStopCondition implements RaoStopCondition {
+public class TargetEndInstantRaoStopCondition implements RaoStopCondition {
     private final Instant targetEndInstant;
 
-    public EndInstantRaoStopCondition(Instant targetEndInstant) {
+    public TargetEndInstantRaoStopCondition(Instant targetEndInstant) {
         this.targetEndInstant = targetEndInstant;
     }
 
     @Override
-    public InterruptionKind shouldStop() {
-        return targetEndInstant.isBefore(Instant.now()) ? InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : InterruptionKind.DO_NOT_STOP;
+    public RaoInterruptionKind shouldStop() {
+        return targetEndInstant.isBefore(Instant.now()) ? RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : RaoInterruptionKind.DO_NOT_STOP;
     }
 }

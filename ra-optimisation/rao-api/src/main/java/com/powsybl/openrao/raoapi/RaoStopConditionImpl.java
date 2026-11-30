@@ -14,23 +14,23 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public class AtomicRaoStopCondition implements RaoStopCondition {
-    private final AtomicReference<InterruptionKind> atomicInterruptionKind;
+public class RaoStopConditionImpl implements RaoStopCondition {
+    private final AtomicReference<RaoInterruptionKind> atomicInterruptionKind;
 
-    public AtomicRaoStopCondition() {
-        this.atomicInterruptionKind = Atomics.newReference(InterruptionKind.DO_NOT_STOP);
+    public RaoStopConditionImpl() {
+        this.atomicInterruptionKind = Atomics.newReference(RaoInterruptionKind.DO_NOT_STOP);
     }
 
     @Override
-    public InterruptionKind shouldStop() {
+    public RaoInterruptionKind shouldStop() {
         return atomicInterruptionKind.get();
     }
 
     public void sendSoftStopSignal() {
-        atomicInterruptionKind.set(InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE);
+        atomicInterruptionKind.set(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE);
     }
 
     public void sendHardStopSignal() {
-        atomicInterruptionKind.set(InterruptionKind.IMMEDIATE);
+        atomicInterruptionKind.set(RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
     }
 }

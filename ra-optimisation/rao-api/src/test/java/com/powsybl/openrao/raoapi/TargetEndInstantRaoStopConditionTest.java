@@ -18,18 +18,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-class EndInstantRaoStopConditionTest {
+class TargetEndInstantRaoStopConditionTest {
     @Test
     void testRaoInterruptedAfterOneSecond() throws InterruptedException {
-        EndInstantRaoStopCondition raoStopCondition = new EndInstantRaoStopCondition(Instant.now().plusSeconds(1));
+        TargetEndInstantRaoStopCondition raoStopCondition = new TargetEndInstantRaoStopCondition(Instant.now().plusSeconds(1));
 
-        assertEquals(InterruptionKind.DO_NOT_STOP, raoStopCondition.shouldStop());
+        assertEquals(RaoInterruptionKind.DO_NOT_STOP, raoStopCondition.shouldStop());
         assertDoesNotThrow(raoStopCondition::checkNotStopped);
 
         // wait one second
         TimeUnit.SECONDS.sleep(1);
 
-        assertEquals(InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopCondition.shouldStop());
+        assertEquals(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopCondition.shouldStop());
         assertDoesNotThrow(raoStopCondition::checkNotStopped);
     }
 }

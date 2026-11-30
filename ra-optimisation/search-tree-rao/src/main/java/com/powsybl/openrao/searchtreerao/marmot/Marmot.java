@@ -11,14 +11,15 @@ import com.google.auto.service.AutoService;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
-import com.powsybl.openrao.raoapi.EndInstantRaoStopCondition;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoProvider;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
+import com.powsybl.openrao.raoapi.TargetEndInstantRaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoProvider;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.OpenRao;
+
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 
@@ -62,7 +63,7 @@ public class Marmot implements RaoProvider, TimeCoupledRaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
      */
     @Deprecated(since = "7.6.0")
     @Override
@@ -71,7 +72,7 @@ public class Marmot implements RaoProvider, TimeCoupledRaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
      * This method will be made private in 8.0.0.
      */
     @Deprecated(since = "7.6.0")

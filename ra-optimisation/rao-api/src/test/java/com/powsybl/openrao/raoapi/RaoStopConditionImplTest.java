@@ -16,25 +16,25 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-class AtomicRaoStopConditionTest {
+class RaoStopConditionImplTest {
     @Test
     void testUserManuallyInterruptsRao() {
-        AtomicRaoStopCondition atomicRaoStopCondition = new AtomicRaoStopCondition();
+        RaoStopConditionImpl raoStopConditionImpl = new RaoStopConditionImpl();
 
-        assertEquals(InterruptionKind.DO_NOT_STOP, atomicRaoStopCondition.shouldStop());
-        assertDoesNotThrow(atomicRaoStopCondition::checkNotStopped);
+        assertEquals(RaoInterruptionKind.DO_NOT_STOP, raoStopConditionImpl.shouldStop());
+        assertDoesNotThrow(raoStopConditionImpl::checkNotStopped);
 
         // user manually sets the soft stop condition
-        atomicRaoStopCondition.sendSoftStopSignal();
+        raoStopConditionImpl.sendSoftStopSignal();
 
-        assertEquals(InterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, atomicRaoStopCondition.shouldStop());
-        assertDoesNotThrow(atomicRaoStopCondition::checkNotStopped);
+        assertEquals(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopConditionImpl.shouldStop());
+        assertDoesNotThrow(raoStopConditionImpl::checkNotStopped);
 
         // user manually sets the hard stop condition
-        atomicRaoStopCondition.sendHardStopSignal();
+        raoStopConditionImpl.sendHardStopSignal();
 
-        assertEquals(InterruptionKind.IMMEDIATE, atomicRaoStopCondition.shouldStop());
-        RaoInterruptedException exception = assertThrows(RaoInterruptedException.class, atomicRaoStopCondition::checkNotStopped);
+        assertEquals(RaoInterruptionKind.AS_SOON_AS_POSSIBLE, raoStopConditionImpl.shouldStop());
+        RaoInterruptedException exception = assertThrows(RaoInterruptedException.class, raoStopConditionImpl::checkNotStopped);
         assertEquals("RAO was interrupted.", exception.getMessage());
     }
 }

@@ -14,11 +14,11 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
-import com.powsybl.openrao.raoapi.EndInstantRaoStopCondition;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoInterruptedException;
 import com.powsybl.openrao.raoapi.RaoProvider;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
+import com.powsybl.openrao.raoapi.TargetEndInstantRaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
@@ -58,7 +58,7 @@ public class OpenRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
      */
     @Deprecated(since = "7.6.0")
     @Override
@@ -67,7 +67,7 @@ public class OpenRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link EndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
      * This method will be made private in 8.0.0.
      */
     @Deprecated(since = "7.6.0")
