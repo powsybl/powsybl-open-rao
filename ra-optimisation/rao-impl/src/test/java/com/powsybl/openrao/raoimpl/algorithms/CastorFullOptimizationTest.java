@@ -362,7 +362,7 @@ class CastorFullOptimizationTest {
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/parameters/RaoParameters_2P_v2.json"), ReportNode.NO_OP);
         ReportNode rootReportNode = ReportsTestUtils.getTestRootNode();
 
-        new CastorFullOptimization(raoInput, raoParameters, null, rootReportNode).run().join();
+        new CastorFullOptimization(raoInput, raoParameters, null, rootReportNode, RaoStopCondition.NO_OP).run().join();
 
         List<ReportNode> automatonReportNodes = ReportsTestUtils.findReportNodes(rootReportNode, "openrao.searchtreerao.reportOptimizingAutomatonState");
         List<ReportNode> automatonReportNodesInScenarios = ReportsTestUtils.findReportNodes(rootReportNode, "openrao.searchtreerao.reportOptimizingScenarioForContingency").stream()
