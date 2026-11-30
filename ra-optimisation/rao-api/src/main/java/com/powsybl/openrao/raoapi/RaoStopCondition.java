@@ -13,16 +13,14 @@ import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public interface RaoStopCondition {
-    /**
-     * @return true if the computation should stop at the next checkpoint
-     */
-    RaoInterruptionKind shouldStop();
+
+    RaoInterruptionKind getInterruptionKind();
 
     /**
-     * To be called at checkpoints; throws a dedicated exception if shouldStop() is true
+     * To be called at checkpoints; throws a dedicated exception if getInterruptionKind() is true
      */
     default void checkNotStopped() {
-        if (shouldStop() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE) {
+        if (getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE) {
             OpenRaoLoggerProvider.BUSINESS_WARNS.warn("RAO interruption.");
             throw new RaoInterruptedException();
         }

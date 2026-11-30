@@ -20,7 +20,7 @@ public class TargetEndInstantRaoStopCondition implements RaoStopCondition {
     }
 
     @Override
-    public RaoInterruptionKind shouldStop() {
+    public RaoInterruptionKind getInterruptionKind() {
         return targetEndInstant.isBefore(Instant.now()) ? RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : RaoInterruptionKind.DO_NOT_STOP;
     }
 }

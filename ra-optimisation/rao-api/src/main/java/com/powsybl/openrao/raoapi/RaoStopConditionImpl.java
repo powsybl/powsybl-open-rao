@@ -22,7 +22,7 @@ public class RaoStopConditionImpl implements RaoStopCondition {
     }
 
     @Override
-    public RaoInterruptionKind shouldStop() {
+    public RaoInterruptionKind getInterruptionKind() {
         return atomicInterruptionKind.get();
     }
 

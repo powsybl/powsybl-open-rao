@@ -28,8 +28,8 @@ public class SoftRaoStopCondition implements RaoStopCondition {
     }
 
     @Override
-    public RaoInterruptionKind shouldStop() {
-        RaoInterruptionKind raoInterruptionKind = raoStopCondition.shouldStop();
+    public RaoInterruptionKind getInterruptionKind() {
+        RaoInterruptionKind raoInterruptionKind = raoStopCondition.getInterruptionKind();
         if (hardStop) {
             return raoInterruptionKind == RaoInterruptionKind.DO_NOT_STOP ? RaoInterruptionKind.DO_NOT_STOP : RaoInterruptionKind.AS_SOON_AS_POSSIBLE;
         } else {

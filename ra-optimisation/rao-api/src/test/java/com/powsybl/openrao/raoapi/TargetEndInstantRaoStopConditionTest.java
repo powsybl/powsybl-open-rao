@@ -23,13 +23,13 @@ class TargetEndInstantRaoStopConditionTest {
     void testRaoInterruptedAfterOneSecond() throws InterruptedException {
         TargetEndInstantRaoStopCondition raoStopCondition = new TargetEndInstantRaoStopCondition(Instant.now().plusSeconds(1));
 
-        assertEquals(RaoInterruptionKind.DO_NOT_STOP, raoStopCondition.shouldStop());
+        assertEquals(RaoInterruptionKind.DO_NOT_STOP, raoStopCondition.getInterruptionKind());
         assertDoesNotThrow(raoStopCondition::checkNotStopped);
 
         // wait one second
         TimeUnit.SECONDS.sleep(1);
 
-        assertEquals(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopCondition.shouldStop());
+        assertEquals(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopCondition.getInterruptionKind());
         assertDoesNotThrow(raoStopCondition::checkNotStopped);
     }
 }
