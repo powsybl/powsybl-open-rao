@@ -1004,6 +1004,14 @@ SELECT *
         OPTIONAL {
             ?redispatchRemedialAction nc:PowerShiftKeyStrategy.PowerRemedialAction ?powerRemedialAction .
         }
+
+        OPTIONAL {
+            ?method nc:PowerShiftKeyStrategy.method ?method .
+        }
+
+        OPTIONAL {
+            ?powerShiftKey nc:PowerShiftKeyStrategy.powerShiftKey ?powerShiftKey .
+        }
     }
 }
 

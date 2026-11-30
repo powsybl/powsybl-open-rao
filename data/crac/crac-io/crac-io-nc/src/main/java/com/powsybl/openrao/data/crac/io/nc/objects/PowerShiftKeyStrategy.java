@@ -13,11 +13,13 @@ import com.powsybl.triplestore.api.PropertyBag;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public record PowerShiftKeyStrategy(String mrid, String powerRemedialAction) implements NCObject {
+public record PowerShiftKeyStrategy(String mrid, String powerRemedialAction, String method, String powerShiftKey) implements NCObject {
     public static PowerShiftKeyStrategy fromPropertyBag(PropertyBag propertyBag) {
         return new PowerShiftKeyStrategy(
             propertyBag.getId(NcConstants.POWER_SHIFT_KEY_STRATEGY),
-            propertyBag.getId(NcConstants.POWER_REMEDIAL_ACTION)
+            propertyBag.getId(NcConstants.POWER_REMEDIAL_ACTION),
+            propertyBag.get(NcConstants.METHOD),
+            propertyBag.get(NcConstants.POWER_SHIFT_KEY)
         );
     }
 }

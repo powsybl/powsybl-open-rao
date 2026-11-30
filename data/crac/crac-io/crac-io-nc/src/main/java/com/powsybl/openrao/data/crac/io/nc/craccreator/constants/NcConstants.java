@@ -145,6 +145,8 @@ public final class NcConstants {
     public static final String POWER_SHIFT_KEY_DISTRIBUTION = "powerShiftKeyDistribution";
     public static final String POWER_SHIFT_KEY_SCHEDULE = "powerShiftKeySchedule";
     public static final String POWER_REMEDIAL_ACTION = "powerRemedialAction";
+    public static final String METHOD = "method";
+    public static final String POWER_SHIFT_KEY = "powerShiftKey";
     public static final String GENERATING_UNIT = "generatingUnit";
     public static final String PARTICIPATION_FACTOR = "participationFactor";
     public static final String PARTICIPATION_FACTOR_TIME_POINT = "participationFactorTimePoint";
