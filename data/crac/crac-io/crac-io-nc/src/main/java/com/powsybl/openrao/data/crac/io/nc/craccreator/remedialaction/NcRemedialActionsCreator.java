@@ -44,7 +44,6 @@ import com.powsybl.openrao.data.crac.io.nc.objects.GridStateAlterationRemedialAc
 import com.powsybl.openrao.data.crac.io.nc.objects.NativeRemedialAction;
 import com.powsybl.openrao.data.crac.io.nc.objects.RemedialActionDependency;
 import com.powsybl.openrao.data.crac.io.nc.objects.RemedialActionGroup;
-import com.powsybl.openrao.data.crac.io.nc.objects.TapChanger;
 import com.powsybl.openrao.data.crac.io.nc.objects.TapPositionAction;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
 
