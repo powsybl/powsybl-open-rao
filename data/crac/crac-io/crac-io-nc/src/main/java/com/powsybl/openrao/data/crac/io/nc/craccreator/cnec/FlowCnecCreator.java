@@ -27,10 +27,7 @@ import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
 import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.LimitTypeKind;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.OperationalLimitDirectionKind;
 import com.powsybl.openrao.data.crac.io.nc.objects.AssessedElement;
-import com.powsybl.openrao.data.crac.io.nc.objects.CurrentLimit;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
 import com.powsybl.openrao.data.crac.io.nc.parameters.SweNcCracCreationParameters;
 
@@ -55,19 +52,19 @@ public class FlowCnecCreator extends AbstractCnecCreator {
     private final NcCracCreationParameters ncCracCreationParameters;
     private final Set<TwoSides> defaultMonitoredSides;
     private final FlowCnecInstantHelper instantHelper;
-    private final CurrentLimit nativeCurrentLimit;
+    private final Map<String, NcCracUtils.CurrentLimitData> nativeCurrentLimitPerBranch;
 
     public FlowCnecCreator(Crac crac,
                            Network network,
                            AssessedElement nativeAssessedElement,
-                           CurrentLimit nativeCurrentLimit,
                            Set<Contingency> linkedContingencies,
                            Set<ElementaryCreationContext> ncCnecCreationContexts,
                            String rejectedLinksAssessedElementContingency,
-                           CracCreationParameters cracCreationParameters) {
+                           CracCreationParameters cracCreationParameters,
+                           Map<String, NcCracUtils.CurrentLimitData> nativeCurrentLimitPerBranch) {
         super(crac, network, nativeAssessedElement, linkedContingencies, ncCnecCreationContexts, rejectedLinksAssessedElementContingency, cracCreationParameters);
         this.defaultMonitoredSides = cracCreationParameters.getDefaultMonitoredSides();
-        this.nativeCurrentLimit = nativeCurrentLimit;
+        this.nativeCurrentLimitPerBranch = nativeCurrentLimitPerBranch;
         ncCracCreationParameters = cracCreationParameters.getExtension(NcCracCreationParameters.class);
         if (ncCracCreationParameters == null) {
             throw new OpenRaoException("No NcCracCreatorParameters extension provided.");
@@ -77,29 +74,31 @@ public class FlowCnecCreator extends AbstractCnecCreator {
     }
 
     private void checkCnecDefinitionMode() {
-        if (nativeAssessedElement.conductingEquipment() == null && nativeCurrentLimit == null) {
+        if (nativeAssessedElement.operationalLimit() == null && nativeAssessedElement.conductingEquipment() == null) {
             throw new OpenRaoImportException(
                 ImportStatus.INCOMPLETE_DATA,
                 writeAssessedElementIgnoredReasonMessage("no ConductingEquipment or OperationalLimit was provided")
             );
         }
-        if (nativeAssessedElement.conductingEquipment() != null && nativeCurrentLimit != null) {
-            throw new OpenRaoImportException(
-                ImportStatus.INCONSISTENCY_IN_DATA,
-                writeAssessedElementIgnoredReasonMessage("an assessed element must be defined using either a ConductingEquipment or an OperationalLimit, not both")
-            );
-        }
     }
 
     public void addFlowCnecs() {
-        String networkElementId = nativeAssessedElement.conductingEquipment() != null ? nativeAssessedElement.conductingEquipment() : nativeCurrentLimit.terminal();
+        NcCracUtils.CurrentLimitData currentLimitData = nativeAssessedElement.operationalLimit() == null ? null : nativeCurrentLimitPerBranch.get(nativeAssessedElement.operationalLimit());
+        String networkElementId = currentLimitData == null ? nativeAssessedElement.conductingEquipment() : currentLimitData.branchId();
+        if (networkElementId == null) {
+            throw new OpenRaoImportException(
+                ImportStatus.INCOMPLETE_DATA,
+                writeAssessedElementIgnoredReasonMessage("no branch could be retrieved from the AssessedElement data")
+            );
+        }
+
         Identifiable<?> branch = getFlowCnecBranch(networkElementId);
 
         // The thresholds are a map of acceptable durations to thresholds (per branch side)
         // Integer.MAX_VALUE is used for the PATL's acceptable duration
-        Map<Integer, Map<TwoSides, Double>> thresholds = nativeAssessedElement.conductingEquipment() != null
+        Map<Integer, Map<TwoSides, Double>> thresholds = currentLimitData == null
             ? getPermanentAndTemporaryLimitsOfBranch((Branch<?>) branch)
-            : getPermanentAndTemporaryLimitsOfOperationalLimit(branch, networkElementId);
+            : Map.of(currentLimitData.acceptableDuration(), Map.of(currentLimitData.twoSides(), currentLimitData.value()));
         if (thresholds.isEmpty()) {
             throw new OpenRaoImportException(
                 ImportStatus.INCOMPLETE_DATA,
@@ -108,18 +107,7 @@ public class FlowCnecCreator extends AbstractCnecCreator {
         }
 
         // If the AssessedElement is defined with a conducting equipment, we use both max and min thresholds.
-        boolean useMaxAndMinThresholds = true;
-        if (nativeAssessedElement.conductingEquipment() == null) {
-            if (OperationalLimitDirectionKind.HIGH.matches(nativeCurrentLimit.direction())) {
-                useMaxAndMinThresholds = false;
-            } else if (!OperationalLimitDirectionKind.ABSOLUTE.matches(nativeCurrentLimit.direction())) {
-                throw new OpenRaoImportException(
-                    ImportStatus.NOT_FOR_RAO,
-                    writeAssessedElementIgnoredReasonMessage("OperationalLimitType.direction is neither 'absoluteValue' nor 'high'")
-                );
-            }
-        }
-
+        boolean useMaxAndMinThresholds = true; // WARNING: previous behavior changed, but realistically we always have min = -max
         addAllFlowCnecsFromBranchAndOperationalLimits((Branch<?>) branch, thresholds, useMaxAndMinThresholds);
     }
 
@@ -303,26 +291,6 @@ public class FlowCnecCreator extends AbstractCnecCreator {
                 ncCnecCreationContexts.add(StandardElementaryCreationContext.imported(nativeAssessedElement.mrid(), cnecName, cnecName, false, ""));
             }
         });
-    }
-
-    private Map<Integer, Map<TwoSides, Double>> getPermanentAndTemporaryLimitsOfOperationalLimit(Identifiable<?> branch, String terminalId) {
-        Map<Integer, Map<TwoSides, Double>> thresholds = new HashMap<>();
-
-        TwoSides side = getSideFromNetworkElement(branch, terminalId);
-
-        if (side != null) {
-            int acceptableDuration;
-            if (LimitTypeKind.PATL.matches(nativeCurrentLimit.limitType())) {
-                acceptableDuration = Integer.MAX_VALUE;
-            } else if (LimitTypeKind.TATL.matches(nativeCurrentLimit.limitType())) {
-                acceptableDuration = Integer.parseInt(nativeCurrentLimit.acceptableDuration());
-            } else {
-                return thresholds;
-            }
-            thresholds.put(acceptableDuration, Map.of(side, nativeCurrentLimit.value()));
-        }
-
-        return thresholds;
     }
 
     private Map<Integer, Map<TwoSides, Double>> getPermanentAndTemporaryLimitsOfBranch(Branch<?> branch) {

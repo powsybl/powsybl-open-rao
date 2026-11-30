@@ -114,7 +114,7 @@ class VoltageCnecCreationTest {
             cracCreationContext,
             "assessed-element-8",
             ImportStatus.INCOMPLETE_DATA,
-            "AssessedElement assessed-element-8 ignored because no ConductingEquipment or OperationalLimit was provided"
+            "AssessedElement assessed-element-8 ignored because no branch could be retrieved from the AssessedElement data"
         );
 
         NcCracCreationTestUtil.assertHasOnConstraintUsageRule(

@@ -7,6 +7,12 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
+import com.powsybl.iidm.network.Branch;
+import com.powsybl.iidm.network.CurrentLimits;
+import com.powsybl.iidm.network.LoadingLimits;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.OperationalLimitsGroup;
+import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.TsoEICode;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
@@ -22,6 +28,7 @@ import java.time.DateTimeException;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
@@ -89,7 +96,7 @@ public final class NcCracUtils {
             throw new OpenRaoImportException(
                 ImportStatus.INCONSISTENCY_IN_DATA,
                 String.format("Remedial action %s will not be imported because %s must have a property reference with %s value, but it was: %s",
-                              remedialActionId, gridStateAlterationType, expectedPropertyReference, actualPropertyReference)
+                    remedialActionId, gridStateAlterationType, expectedPropertyReference, actualPropertyReference)
             );
         }
     }
@@ -134,5 +141,35 @@ public final class NcCracUtils {
 
     public static String safeGetOperator(String url) {
         return url == null ? null : getTsoNameFromUrl(url).orElse(getEicFromUrl(url));
+    }
+
+    public static Map<String, CurrentLimitData> mapCurrentLimitsToBranches(Network network) {
+        Map<String, CurrentLimitData> branchPerLimit = new HashMap<>();
+        for (Branch<?> branch : network.getBranches()) {
+            for (TwoSides twoSides : TwoSides.values()) {
+                for (String operationalLimitGroupId : branch.getAllSelectedOperationalLimitsGroupIds(twoSides)) {
+                    OperationalLimitsGroup group = twoSides == TwoSides.ONE
+                        ? branch.getOperationalLimitsGroup1(operationalLimitGroupId).orElseThrow()
+                        : branch.getOperationalLimitsGroup2(operationalLimitGroupId).orElseThrow();
+                    Optional<CurrentLimits> currentLimits = group.getCurrentLimits();
+                    if (currentLimits.isPresent()) {
+                        String patlId = group.getProperty("CGMES.OperationalLimit_CurrentLimit_patl", null);
+                        if (patlId != null) {
+                            branchPerLimit.put(patlId, new CurrentLimitData(patlId, branch.getId(), twoSides, Integer.MAX_VALUE, currentLimits.get().getPermanentLimit()));
+                        }
+                        for (LoadingLimits.TemporaryLimit tatl : currentLimits.get().getTemporaryLimits()) {
+                            String tatlId = group.getProperty("CGMES.OperationalLimit_CurrentLimit_tatl_" + tatl.getAcceptableDuration(), null);
+                            if (tatlId != null) {
+                                branchPerLimit.put(tatlId, new CurrentLimitData(tatlId, branch.getId(), twoSides, tatl.getAcceptableDuration(), tatl.getValue()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return branchPerLimit;
+    }
+
+    public record CurrentLimitData(String limitId, String branchId, TwoSides twoSides, int acceptableDuration, double value) {
     }
 }

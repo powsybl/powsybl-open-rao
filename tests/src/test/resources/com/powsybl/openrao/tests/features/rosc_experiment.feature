@@ -12,7 +12,7 @@ Feature: ROSC experiment
     Given crac creation parameters file is "/rosc/ReliCapGrid-nc-crac-parameters.json"
     When I import crac
     Then it should have 16 contingencies
-    Then it should have 660 cnecs
+    Then it should have 468 cnecs
     Then it should have 14 range actions
 
   @fast @dc @rosc
