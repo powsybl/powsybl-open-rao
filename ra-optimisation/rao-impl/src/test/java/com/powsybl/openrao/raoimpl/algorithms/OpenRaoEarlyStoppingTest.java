@@ -53,7 +53,7 @@ class OpenRaoEarlyStoppingTest {
         }
 
         @Override
-        public RaoInterruptionKind shouldStop() {
+        public RaoInterruptionKind getInterruptionKind() {
             count++;
             System.out.println("Count: " + count);
             maxCalls--;
