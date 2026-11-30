@@ -196,8 +196,6 @@ public class RedispatchingActionCreator {
                 );
             }
 
-
-
             // Find the associated powerShiftKeyDistribution to the powerShiftKeyStrategy
             Set<PowerShiftKeyDistribution> powerShiftKeyDistributionSet = linkedPskDistributionWithPskStrategies.get(powerShiftKeyStrategyId);
             Map<String, Double> participationFactorPerGeneratorUnit = new HashMap<>();
@@ -279,8 +277,8 @@ public class RedispatchingActionCreator {
 
             double total = participationFactorPerGeneratorUnit.values().stream().mapToDouble(Double::doubleValue).sum();
             participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
-                injectionRangeActionAdder.withNetworkElementAndKey(participationFactor/total, generatorId);
-                distributionKeyPerGeneratorUnit.put(generatorId, participationFactor/total);
+                injectionRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
+                distributionKeyPerGeneratorUnit.put(generatorId, participationFactor / total);
             });
 
         }
