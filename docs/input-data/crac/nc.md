@@ -5,10 +5,26 @@
 The [ENTSO-E Network Codes profiles](https://www.entsoe.eu/data/cim/cim-for-grid-models-exchange/#_Network_Code__NC__profiles)
 is an extension of the CIM standard. The CRAC data is split over different profiles that reference one another.
 
+## CGMES Network Data
+
+To work properly, the NC CRAC importer expects the network data to come from source CGMES files with the objects being
+imported using their `RDF:ID` instead of their `mRID`. The `"iidm.import.cgmes.source-for-iidm-id"` PowSyBl CGMES import
+parameter must be set to `"rdfID"` for the NC importer to work properly.
+
 ## Header overview
 
 The OpenRAO importer only supports NC version `2.4` (see
-[ENTSO-E website](https://www.entsoe.eu/Documents/CIM_documents/Grid_Model_CIM/MetadataAndHeaderDataExchangeSpecification_v2.3.0.pdf)).
+[ENTSO-E website](https://eepublicdownloads.entsoe.eu/clean-documents/CIM_documents/Grid_Model_CIM/MetadataDatasetDistributionSpecification_v2-4-0.pdf)).
+
+> Note: NC profiles in version `2.2` and `2.3` are expected to be imported correctly thanks to backward compatibility,
+> but this has not been thoroughly tested.
+
+> ⚠️ **NCP v2.5 is NOT supported.** The v2.5 application profiles publish their vocabulary under new
+> namespaces (`nc` = `https://cim4.eu/ns/nc#`, `cim` = `https://cim.ucaiug.io/ns#`) while the importer
+> only queries the v2.4 namespaces (`nc` = `http://entsoe.eu/ns/nc#`, `cim` = `http://iec.ch/TC57/CIM100#`).
+> The importer detects these v2.5 namespaces while reading the zip: as soon as one of them is found, the
+> import **fails with an explicit error** (`NCP version 2.5 is not supported by the NC CRAC importer`, status
+> `NOT_YET_HANDLED_BY_OPEN_RAO`) listing the offending file (s), instead of silently creating an empty CRAC.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -34,19 +50,29 @@ The OpenRAO importer only supports NC version `2.4` (see
 ```
 
 Each NC profile is identified by a `dcat:keyword` that states which category of features it bears. To be valid for
-OpenRAO, a profile must have exactly one keyword defined in its header. Besides, OpenRAO currently handles 5 different NC
+OpenRAO, a profile must have exactly one keyword defined in its header. Besides, OpenRAO currently handles 7 different NC
 profiles, the keyword and purpose of which are gathered in the following table:
 
-| Keyword | Full Name                | Purpose                                |
-|---------|--------------------------|----------------------------------------|
-| AE      | Assessed Element         | Definition of CNECs.                   |
-| CO      | Contingency              | Definition of contingencies.           |
-| ER      | Equipment Reliability    | Definition of AngleCNECs' thresholds.  |
-| RA      | Remedial Action          | Definition of remedial actions.        |
-| SSI     | Steady State Instruction | Overriding data for specific instants. |
+| Keyword | Full Name                | Purpose                                       |
+|---------|--------------------------|-----------------------------------------------|
+| AE      | Assessed Element         | Definition of CNECs.                          |
+| CO      | Contingency              | Definition of contingencies.                  |
+| ER      | Equipment Reliability    | Definition of AngleCNECs' thresholds.         |
+| RA      | Remedial Action          | Definition of remedial actions.               |
+| SIS     | State Instruction Schedule | Overriding data with daily time schedules.  |
+| SSI     | Steady State Instruction | Overriding data for specific instants.        |
+| SSH     | Steady State Hypothesis  | Overriding data for a specific scenario time. |
 
-Besides, each NC profile has a period of validity delimited by the `dcat:startDate` and `dcat:endDate` fields (both
-required) in the header. If the time at which the import occurs is outside this time interval, the profile is ignored.
+Any other file in the zip (e.g. the CGMES EQ profile, or files whose `dcat:keyword` is not one of the above) is
+loaded with the `CGMES` keyword and is only queried for `CurrentLimit`, `VoltageLimit` and tap changers. All the other
+NCP profiles (MA, AS, PS, PSP, RAS, SIS, OR, IAM, SAR, SM, GD) are **not consumed** by this importer: the capacity
+calculation region is provided as an import parameter, not read from the MA profile.
+
+Besides, each NC profile has a period of validity delimited by the `dcat:startDate` and `dcat:endDate` fields in the
+header. `dcat:startDate` is required; `dcat:endDate` is optional for the base read but **required for the SSI
+overriding queries** (an SSI file without `endDate` is therefore not applied). If the time at which the import occurs
+is outside this time interval, the profile is ignored (a business warning is logged and the file is removed from the
+import).
 
 > Several other fields can be added to the header, but these will be ignored by OpenRAO.
 
@@ -61,9 +87,10 @@ fields read by OpenRAO are displayed in the following chart.
 
 ## Instants
 
-The NC CRAC is systematically created with 4 instants: preventive, outage and auto.
+The NC CRAC is systematically created with 3 fixed instants: preventive, outage and auto.
 
 The curative instants must be declared alongside an application window (number of seconds after the outage) in the [NC CRAC creation parameters](creation-parameters.md#nc-specific-parameters).
+The import **fails** if no curative instant is declared (defaults are 300 s, 600 s and 1200 s when using the standard parameters).
 
 ## Contingencies
 
@@ -191,6 +218,16 @@ to `true` a **preventive** CNEC is created from this assessed element (but this 
 cannot be created as well). The `AssessedSystemOperator` and the `name` are concatenated together with the CNEC's
 instant (with the pattern *TSO_name - instant*) to create the CNEC's name.
 
+> - The fields `inBaseCase`, `name`, `AssessedSystemOperator` and the `OperationalLimit` / `ConductingEquipment`
+>   choice are **required** by the importer: an assessed element missing any of them is silently not read (the SPARQL
+>   query returns nothing for it).
+> - `isCombinableWithContingency` set to `true` creates the curative CNECs for **all the contingencies imported in the
+    > CRAC** (not only the ones of the AE profile).
+> - `isCombinableWithRemedialAction` is **not read**: the RA combination semantics come exclusively from the
+>   `AssessedElementWithRemedialAction` links (see [Usage Rules](#usage-rules)).
+> - An assessed element cannot have both `SecuredForRegion` and `ScannedForRegion` pointing to the same EIC (it would be
+>   ignored: *optimized and monitored at the same time*).
+
 > The CNEC can still be imported if `normalEnabled` is set to `false` if the AssessedElement is also defined in the SSI
 > profile with its field `enabled` set to `true`.
 
@@ -226,15 +263,19 @@ case, the contingency's name is added to the CNEC's name.
 
 Finally, the created CNEC can be optimized (resp. monitored) if the `AssessedElement` has a `SecuredForRegion` (resp. `ScannedForRegion`) attribute pointing to the [EI Code of the CCR](creation-parameters.md#capacity-calculation-region-eic-code) declared in the NC parameters extension (default is `10Y1001C--00095L`, i.e. SWE CCR).
 
-The distinction between the types of CNEC (FlowCNEC, AngleCNEC or VoltageCNEC) comes from the type of `OperationalLimit`
-of the Assessed Element (or the use of a `ConductingEquipment` for FlowCNECs).
+The distinction between the types of CNEC (flow CNEC, angle CNEC or voltage CNEC) comes from the type of `OperationalLimit`
+of the Assessed Element (or the use of a `ConductingEquipment` for flow CNECs).
 
 ### FlowCNEC
 
 ::::{tabs}
 :::{group-tab} OperationalLimit
-The CNEC is a [FlowCNEC](json.md#flow-cnecs) if its associated `OperationalLimit` is a `CurrentLimit` which can be found in
+The CNEC is a [flow CNEC](json.md#flow-cnecs) if its associated `OperationalLimit` is a `CurrentLimit` which can be found in
 the **EQ** profile (CGMES file).
+
+> Note: the limit kind is read from the CGMES 2.4.15 property `entsoe:OperationalLimitType.limitType` (namespace
+> `http://entsoe.eu/CIM/SchemaExtension/3/1#`) and `cim:OperationalLimitType.direction` is **required** for a
+> `CurrentLimit` to be read at all.
 
 ```xml
 <!-- AE Profile -->
@@ -271,7 +312,8 @@ the **EQ** profile (CGMES file).
         <cim:IdentifiedObject.description>Example of operational limit type</cim:IdentifiedObject.description>
         <cim:OperationalLimitType.direction
                 rdf:resource="http://iec.ch/TC57/CIM100#OperationalLimitDirectionKind.absoluteValue"/>
-        <eu:OperationalLimitType.kind rdf:resource="http://iec.ch/TC57/CIM100-European#LimitKind.tatl"/>
+        <entsoe:OperationalLimitType.limitType
+                rdf:resource="http://entsoe.eu/CIM/SchemaExtension/3/1#LimitTypeKind.tatl"/>
         <cim:OperationalLimitType.acceptableDuration>30</cim:OperationalLimitType.acceptableDuration>
     </cim:OperationalLimitType>
     <nc:CurrentLimit rdf:ID="_current-limit">
@@ -301,14 +343,14 @@ existing line in the network and which also defines the CNEC's network element:
 - if the line is a `CGMES.Terminal2` or a `CGMES.Terminal_Boundary_2` in PowSyBl, the threshold of the CNEC is on the
   side **two**
 
-Depending on the `OperationalLimitType`'s `kind` (PATL or TATL) and its `acceptableDuration` (if TATL), the FlowCNEC's instant can be deduced (see [this section](#tatl-to-flowcnec-instant-association) for more information).
+Depending on the `OperationalLimitType`'s `kind` (PATL or TATL) and its `acceptableDuration` (if TATL), the flow CNEC's instant can be deduced (see [this section](#tatl-to-flowcnec-instant-association) for more information).
 
-If the `AssessedElement` is `inBaseCase` and the limit is a PATL, a preventive FlowCNEC is added as well.
+If the `AssessedElement` is `inBaseCase` and the limit is a PATL, a preventive flow CNEC is added as well.
 
 :::
 :::{group-tab} ConductingEquipment
 
-FlowCNECs can also be defined with a `ConductingEquipement` that points to a line in the CGMES.
+Flow CNECs can also be defined with a `ConductingEquipement` that points to a line in the CGMES.
 
 ```xml
 <!-- AE Profile -->
@@ -329,20 +371,20 @@ FlowCNECs can also be defined with a `ConductingEquipement` that points to a lin
 </rdf:RDF>
 ```
 
-In that case, several FlowCNECs can be defined at once depending on the number of TATLs defined for the line (given that
+In that case, several flow CNECs can be defined at once depending on the number of TATLs defined for the line (given that
 the `AssessedElement` is linked to a contingency).
 
 The whole set of limits of the line is use to determine which limit is associated to which instant (see [this section](#tatl-to-flowcnec-instant-association) for more information).
 
-For each contingency, a curative FlowCNEC is also created using the PATL. Finally, if the `AssessedElement`
-is `inBaseCase` a preventive FlowCNEC is added using the PATL as well. In all case, the limit's threshold is used for
-both the maximum (positive) and minimum (negative) FlowCNEC's thresholds.
+For each contingency, a curative flow CNEC is also created using the PATL. Finally, if the `AssessedElement`
+is `inBaseCase` a preventive flow CNEC is added using the PATL as well. In all case, the limit's threshold is used for
+both the maximum (positive) and minimum (negative) flow CNEC's thresholds.
 :::
 ::::
 
 #### TATL to FlowCNEC instant association
 
-Because of the three curative instants used in the NC process, the definition of instants for FlowCNECs is based on an algorithm that requires to know the acceptable duration of all the TATLs of a line.
+Because of the three curative instants used in the NC process, the definition of instants for flow CNECs is based on an algorithm that requires to know the acceptable duration of all the TATLs of a line.
 
 This association is more complex, as the set of TATLs used is not fixed from one line to the next, but the RAO must be able to map each of these limits at all 5 post-contingency instants (outage, auto and curative 1, 2 and 3).
 
@@ -360,7 +402,7 @@ Below are some examples of cases using different sets of TATLs:
 :::
 ::::
 
-The mapping between the different limits and the instants can be done with an algorithm described below. For this to work, the [NC extension](creation-parameters.md#csa-specific-parameters) of the CracCreationParameters must have been set in the first place to associate each curative instant to its [application time](creation-parameters.md#cra-application-window) and to indicate which TSOs [use the PATL as the final state's limit](creation-parameters.md#use-patl-in-final-state) and which do not.
+The mapping between the different limits and the instants can be done with an algorithm described below. For this to work, the [NC extension](creation-parameters.md#nc-specific-parameters) of the CracCreationParameters must have been set in the first place to associate each curative instant to its [application time](creation-parameters.md#curative-instants) and to indicate which TSOs [use the PATL as the final state's limit](creation-parameters.md#tsos-which-do-not-use-patl-in-final-state) and which do not.
 
 By default, the first curative instant is associated to 300 seconds, the second curative to 600 seconds and the third curative to 1200 seconds.
 
@@ -386,17 +428,17 @@ For a given AssessedElement, no matter if it is defined using a `ConductingEquip
 > 1. For each instant, if no TATL meets the condition "highest limit with a duration >= X", the PATL is used instead (or the longest TATL if the TSO does not use the PATL for the final state)
 > 2. If the TSO does not use the PATL for the final state but the line has no TATL, the PATL is used by default for all the instants
 
-Then given a limit (PATL or TATL), the FlowCNEC's instant is retrieved as followed:
-- if the limit is associated to one or several instants by the previous algorithm, one FlowCNEC is created per such instant
+Then given a limit (PATL or TATL), the flow CNEC's instant is retrieved as followed:
+- if the limit is associated to one or several instants by the previous algorithm, one flow CNEC is created per such instant
 - if not, the instants associated to the closest limit with a longer duration (and which was mapped to instants by the algorithm) are used instead
 
 > **Remark about interconnections**
 > 
-> Note that to avoid potential interconnection lines that may have different limits on both sides, one FlowCNEC is created for each side
+> Note that to avoid potential interconnection lines that may have different limits on both sides, one flow CNEC is created for each side
 
 ### AngleCNEC
 
-The CNEC is an [AngleCNEC](json.md#angle-cnecs) if its associated `OperationalLimit` is a `VoltageAngleLimit` which can be
+The CNEC is an [angle CNEC](json.md#angle-cnecs) if its associated `OperationalLimit` is a `VoltageAngleLimit` which can be
 found in the **ER** profile.
 
 ```xml
@@ -434,26 +476,26 @@ The CNEC's threshold value (in DEGREES) is determined by the `normalValue` field
 positive. Whether this is the maximum or minimum threshold of the CNEC depends on the `OperationalLimitType`'
 s `direction`:
 
-- if the `direction` is `high`, the maximum value of the threshold is `+ normalValue`
-- if the `direction` is `low`, the minimum value of the threshold is `- normalValue`
+- if the `direction` is `high`, the maximum value of the threshold is `+ normalValue` and it has no minimum value;
+- if the `direction` is `low`, the minimum value of the threshold is `- normalValue` and it has no maximum value;
 - if the `direction` is `absoluteValue`, the maximum value of the threshold is + `normalValue` and the minimum value of
-  the threshold is `- normalValue`
+  the threshold is `- normalValue`.
 
-An AngleCNEC also has two terminals, one being the importing element and the other being the exporting element, which
-imposes the flow direction. Two terminals are referenced by the AngleCNEC in the NC profiles. The first one (called
+An angle CNEC also has two terminals, one being the importing element and the other being the exporting element, which
+imposes the flow direction. Two terminals are referenced by the angle CNEC in the NC profiles. The first one (called
 *terminal_1*) is referenced by the `VoltageAngleLimit`'s `AngleReferenceTerminal` field. The second one (called
 *terminal_2*) is referenced by the `OperationalLimitSet`'s `Terminal` field. The flow direction is determined depending
 on the `VoltageAngleLimit`'s `isFlowToRefTerminal` field value:
 
-- if it is missing of `false`, the importing element is *terminal_1* and the exporting element is *terminal_2*
-- if it is present of `true`, the exporting element is *terminal_1* and the importing element is *terminal_2*
+- if it is missing or `true`, the importing element is *terminal_1* and the exporting element is *terminal_2*
+- if it is `false`, the exporting element is *terminal_1* and the importing element is *terminal_2*
 
 > ⚠️ Note that if the `OperationalLimitType`'s `direction` is **not** `absoluteValue`, the `isFlowToRefTerminal` must be
-> present otherwise the AngleCNEC will be ignored.
+> present otherwise the angle CNEC will be ignored.
 
 ### VoltageCNEC
 
-The CNEC is a [VoltageCNEC](json.md#voltage-cnecs) if its associated `OperationalLimit` is a `VoltageLimit` which can be
+The CNEC is a [voltage CNEC](json.md#voltage-cnecs) if its associated `OperationalLimit` is a `VoltageLimit` which can be
 found in the **EQ** profile (CGMES file).
 
 ```xml
@@ -471,7 +513,8 @@ found in the **EQ** profile (CGMES file).
         <cim:IdentifiedObject.name>Operational limit type</cim:IdentifiedObject.name>
         <cim:IdentifiedObject.description>Example of operational limit type</cim:IdentifiedObject.description>
         <cim:OperationalLimitType.isInfiniteDuration>true</cim:OperationalLimitType.isInfiniteDuration>
-        <entsoe:OperationalLimitType.limitType rdf:resource="http://entsoe.eu/CIM/SchemaExtension/3/1#LimitTypeKind.highVoltage" />
+        <entsoe:OperationalLimitType.limitType
+                rdf:resource="http://entsoe.eu/CIM/SchemaExtension/3/1#LimitTypeKind.highVoltage"/>
     </cim:OperationalLimitType>
     <nc:VoltageLimit rdf:ID="voltage-limit">
         <cim:IdentifiedObject.mRID>voltage-limit</cim:IdentifiedObject.mRID>
@@ -485,16 +528,18 @@ found in the **EQ** profile (CGMES file).
 </rdf:RDF>
 ```
 
-The VoltageCNEC's `isInfiniteDuration` field is optional and its default value is `true`. If it is set to `false` the voltageCNEC will
+The voltage CNEC's `isInfiniteDuration` field is optional and its default value is `true`. If it is set to `false` the voltage CNEC will
 be ignored.
 
-The CNEC's threshold value (in KILOVOLTS) is determined by the `value` field of the `VoltageLimit` and must be positive.
-Whether this is the maximum or minimum threshold of the CNEC depends on the `OperationalLimitType`'s `limitType`:
+The CNEC's threshold value (in KILOVOLTS) is determined by the `value` field of the `VoltageLimit` (i.e.
+`nc:VoltageLimit.value`) and must be positive.
+Whether this is the maximum or minimum threshold of the CNEC depends on the `OperationalLimitType`'s `limitType` (read
+from the CGMES 2.4.15 `entsoe:OperationalLimitType.limitType` property):
 
-- if the `limitType` is `highVoltage`, the maximum value of the threshold is `+ normalValue`
-- if the `limitType` is `lowVoltage`, the minimum value of the threshold is `- normalValue`
+- if the `limitType` is `highVoltage`, the maximum value of the threshold is `+ value`
+- if the `limitType` is `lowVoltage`, the minimum value of the threshold is `+ value`
 
-The VoltageCNEC's network element is determined by the `OperationalLimitSet`'s `Equipment`. The latter must reference an
+The voltage CNEC's network element is determined by the `OperationalLimitSet`'s `Equipment`. The latter must reference an
 existing BusBarSection in the network.
 
 ## Remedial Actions
@@ -525,7 +570,7 @@ and instant of the remedial action.
 The remedial action is imported only if the `normalAvailable` field is set to `true`.
 
 > The remedial action can still be imported if `normalAvailable` is set to `false` if the remedial action is also
-> defined in the SSI profile with its field `avilable` set to `true`.
+> defined in the SSI profile with its field `available` set to `true`.
 
 As for the [contingencies](#contingencies), the `mRID` is used as the remedial action's identifier and
 the `RemedialActionSystemOperator` and `name` are concatenated together to create the remedial action's name. The
@@ -665,7 +710,7 @@ to open or to close the switch.
     <nc:StaticPropertyRange rdf:ID="_static-property-range-for-topology-action">
         <cim:IdentifiedObject.mRID>static-property-range-for-topology-action</cim:IdentifiedObject.mRID>
         <cim:IdentifiedObject.name>Example of StaticPropertyRange to open a switch</cim:IdentifiedObject.name>
-        <nc:RangeConstraint.GridStateAlteration rdf:resource="#_tap-position-action"/>
+        <nc:RangeConstraint.GridStateAlteration rdf:resource="#_topology-action"/>
         <nc:RangeConstraint.normalValue>1</nc:RangeConstraint.normalValue>
         <nc:RangeConstraint.direction rdf:resource="http://entsoe.eu/ns/nc#RelativeDirectionKind.none"/>
         <nc:RangeConstraint.valueKind rdf:resource="http://entsoe.eu/ns/nc#ValueOffsetKind.absolute"/>
@@ -678,7 +723,7 @@ to open or to close the switch.
 
 For the `StaticPropertyRange`, the `PropertyReference` must also be `Switch.open`. Note that the `valueKind` must
 be `absolute` and the `direction` must be `none` to indicate that the limit does not depend on the previous switch's
-state. Finally, the `normalValue` field sets the behaviour of the switch:
+state. Finally, the `normalValue` field sets the behavior of the switch:
 
 - if it is 0 the switch will be closed
 - if it is 1 the switch will be opened
@@ -812,6 +857,288 @@ of sections.
 :::
 ::::
 
+### Counter-trade Range Action
+
+A [counter-trade range action](json.md#counter-trade-range-action) is described by a `CountertradeRemedialAction` 
+object. Unlike other remedial actions, it does **not** use a `GridStateAlterationRemedialAction` object as parent, 
+nor does it use `GridStateAlteration` or `StaticPropertyRange` objects. Instead, all the information is contained 
+directly within the `CountertradeRemedialAction` object itself, which inherits from `RemedialAction`. Its range combines 
+absolute values from the RA profile with variations from the SSI profile, possibly defined on a `RemedialActionGroup` 
+(see [range](#range)).
+
+> ⚠️ Counter-trade remedial actions are only supported for NC profiles in version `2.2`.
+
+```xml
+<!-- RA Profile -->
+<rdf:RDF>
+    <md:FullModel rdf:about="urn:uuid:e6b94ef6-e043-4d29-a258-1718d6d2f507">
+        <dcterms:creator>http://energy.referencedata.eu/EIC/10XFR-RTE------Q</dcterms:creator>
+        <dcterms:conformsTo>http://entsoe.eu/ns/CIM/RemedialAction-EU/2.2</dcterms:conformsTo>
+        ...
+    </md:FullModel>
+    ...
+    <nc:CountertradeRemedialAction rdf:ID="_remedial-action">
+        <cim:IdentifiedObject.mRID>remedial-action</cim:IdentifiedObject.mRID>
+        <cim:IdentifiedObject.name>Counter-trade action</cim:IdentifiedObject.name>
+        <cim:IdentifiedObject.description>Example of counter-trade action</cim:IdentifiedObject.description>
+        <nc:RemedialAction.normalAvailable>true</nc:RemedialAction.normalAvailable>
+        <nc:RemedialAction.isManual>true</nc:RemedialAction.isManual>
+        <nc:RemedialAction.kind rdf:resource="http://entsoe.eu/ns/nc#RemedialActionKind.preventive"/>
+        <nc:RemedialAction.timeToImplement>PT10S</nc:RemedialAction.timeToImplement>
+        <nc:RemedialAction.isCrossBorderRelevant>true</nc:RemedialAction.isCrossBorderRelevant>
+        <nc:RemedialAction.RemedialActionSystemOperator 
+                rdf:resource="http://energy.referencedata.eu/EIC/10XFR-RTE------Q"/>
+        <nc:PowerRemedialAction.BiddingZone 
+                rdf:resource="http://energy.referencedata.eu/EIC/10YFR-RTE------C"/>
+        <nc:CountertradeRemedialAction.maxEconomicP>4000</nc:CountertradeRemedialAction.maxEconomicP>
+        <nc:CountertradeRemedialAction.minEconomicP>1500</nc:CountertradeRemedialAction.minEconomicP>
+        <nc:CountertradeRemedialAction.shiftMethod 
+                rdf:resource="http://entsoe.eu/ns/nc#ShiftMethodKind.shared"/>
+        <nc:CountertradeRemedialAction.gLSKStrategy 
+                rdf:resource="http://entsoe.eu/ns/nc#GLSKStrategyKind.proportionalForGenerator"/>
+    </nc:CountertradeRemedialAction>
+    ...
+</rdf:RDF>
+```
+
+The counter-trade remedial action is imported only if the `normalAvailable` field is set to `true`.
+
+> The remedial action can still be imported if `normalAvailable` is set to `false` if the remedial action is also
+> defined in the SSI profile with its field `available` set to `true`.
+
+The availability can also be overridden by the SIS profile, through a `GenericAvailableSchedule` pointing to the
+remedial action and its `AvailabilityTimePoint`s:
+
+```xml
+<rdf:RDF ...>
+    ...
+    <nc:GenericAvailableSchedule rdf:ID="_schedule-1">
+        <cim:IdentifiedObject.mRID>schedule-1</cim:IdentifiedObject.mRID>
+        <nc:BaseTimeSeries.interpolationKind 
+                rdf:resource="http://entsoe.eu/ns/nc#TimeSeriesInterpolationKind.next"/>
+        <nc:GenericAvailableSchedule.RemedialAction rdf:resource="#_counter-trade-remedial-action"/>
+    </nc:GenericAvailableSchedule>
+    <nc:AvailabilityTimePoint rdf:ID="_time-point-1">
+        <nc:AvailabilityTimePoint.GenericAvailableSchedule rdf:resource="#_schedule-1"/>
+        <nc:AvailabilityTimePoint.atTime>2025-01-01T06:00:00Z</nc:AvailabilityTimePoint.atTime>
+        <nc:AvailabilityTimePoint.available>false</nc:AvailabilityTimePoint.available>
+    </nc:AvailabilityTimePoint>
+    ...
+</rdf:RDF>
+```
+
+Only the `next` interpolation kind is supported: the availability is the one of the first `AvailabilityTimePoint` whose
+`atTime` is at or after the import timestamp. If this time point has no `available` field, the availability is not
+overridden. A `GenericAvailableSchedule` whose `interpolationKind` is not `next` is ignored with a warning. If several
+`GenericAvailableSchedule`s with the `next` interpolation kind point to the remedial action, only the one with the
+smallest identifier is read, with a warning. The SIS profile is also ignored for the remedial action, with a warning, if
+its `GenericAvailableSchedule` has no `AvailabilityTimePoint` at or after the import timestamp.
+
+> The availability is overridden in the following order: the SIS profile overrides the `normalAvailable` field of the
+> RA profile, and the SSI profile overrides both.
+
+As for other remedial actions, the `mRID` is used as the remedial action's identifier.
+
+The operator of the counter-trade range action is the TSO identified by the `dcterms:creator` field of the RA profile 
+header. The remedial action is not imported if the creator is missing, does not contain a valid EIC code or is not a 
+supported TSO.
+
+The `RemedialActionSystemOperator` field is optional. If it is provided, it is only checked against the creator: if 
+both EIC codes are different, a warning is logged and the remedial action is still imported with the creator as 
+operator.
+
+> ⚠️ Currently, only preventive counter-trading is supported: counter-trade remedial actions of kind `curative` will be ignored.
+
+> Counter-trading cannot be automatic, so counter-trade remedial actions with `isManual` set to `false` are not used in the RAO and will be ignored.
+
+Finally, the `timeToImplement` is converted to a number of seconds and used as the remedial action's speed.
+
+#### Specific fields
+
+The `CountertradeRemedialAction` object has specific fields that define the range and behavior of the counter-trade action:
+
+- **`maxEconomicP`**: The maximum economic net position (in MW) of the bidding zone. It is used to compute the upper 
+  bound of the counter-trade range action (see [range](#range)).
+- **`minEconomicP`**: The minimum economic net position (in MW) of the bidding zone. It is used to compute the lower 
+  bound of the counter-trade range action (see [range](#range)).
+- **`BiddingZone`**: The bidding zone of the counter-trade action. It defines the area of the counter-trade range 
+  action (see [area and connected areas](#area-and-connected-areas)) and the net position its range is relative to 
+  (see [range](#range)).
+- **`shiftMethod`**: (Optional) The method used for shifting power. Can be values like `shared`.
+- **`gLSKStrategy`**: (Optional) The GLSK (Generation and Load Shift Keys) strategy to be applied. Can be values like 
+  `proportionalForGenerator`.
+
+#### Range
+
+The range of the counter-trade range action is relative to the initial net position of the bidding zone's area: its 
+initial setpoint is 0, and a setpoint of X means that the net position of the area is shifted by X MW.
+
+The initial net position is computed from the network (which must carry a load flow result). It has no default value: 
+if no net position can be computed for the area, the remedial action is not imported.
+
+In the following, `NP0` denotes this initial net position.
+
+Each bound of the range combines two limits, which are not expressed in the same way:
+
+- the **economic limit** comes from the `minEconomicP` and `maxEconomicP` fields of the `CountertradeRemedialAction` in 
+  the RA profile. These are **absolute values**: the minimum and maximum net positions (in MW) of the bidding zone. They 
+  are converted into variations from the initial setpoint by subtracting the initial net position:
+  - economic lower limit = `minEconomicP` - `NP0`
+  - economic upper limit = `maxEconomicP` - `NP0`
+- the **physical limit** comes from the `maxRegulatingDown` and `maxRegulatingUp` fields of the SSI profile. These are 
+  **variations from the initial setpoint** (in MW, given as positive values): the maximum quantity by which the net 
+  position can be decreased and increased. Since the initial setpoint is 0, they are used directly:
+  - physical lower limit = -`maxRegulatingDown`
+  - physical upper limit = `maxRegulatingUp`
+
+> `minEconomicP` and `maxEconomicP` are only read from the RA profile (the SSI profile does not override them), whereas 
+> `maxRegulatingDown` and `maxRegulatingUp` are only read from the SSI profile.
+
+The `CountertradeRemedialAction` and `RemedialActionGroup` objects of the SSI profile are matched with those of the RA 
+profile through their RDF identifier: the `rdf:about` of the SSI object refers to the `rdf:ID` of the RA profile object 
+(by convention, `_` followed by its `mRID`).
+
+##### Physical limit defined on the counter-trade remedial action
+
+The `maxRegulatingDown` and `maxRegulatingUp` values can be defined on the `CountertradeRemedialAction` itself, in the 
+SSI profile:
+
+```xml
+<!-- SSI Profile -->
+<rdf:RDF>
+    ...
+    <nc:CountertradeRemedialAction rdf:about="#_remedial-action">
+        <nc:RemedialAction.available>true</nc:RemedialAction.available>
+        <nc:PowerRemedialAction.maxRegulatingUp>1500</nc:PowerRemedialAction.maxRegulatingUp>
+        <nc:PowerRemedialAction.maxRegulatingDown>800</nc:PowerRemedialAction.maxRegulatingDown>
+    </nc:CountertradeRemedialAction>
+    ...
+</rdf:RDF>
+```
+
+> ⚠️ The `CountertradeRemedialAction` of the SSI profile is only read if its `available` field is set. Otherwise, its 
+> `maxRegulatingDown` and `maxRegulatingUp` values are ignored.
+
+##### Physical limit defined on a remedial action group
+
+The `maxRegulatingDown` and `maxRegulatingUp` values can also be defined, in the SSI profile, on a 
+`RemedialActionGroup` to which the `CountertradeRemedialAction` is linked, in the RA profile, through a 
+`RemedialActionDependency`:
+
+```xml
+<!-- RA Profile -->
+<rdf:RDF>
+    ...
+    <nc:RemedialActionGroup rdf:ID="_remedial-action-group">
+        <cim:IdentifiedObject.mRID>remedial-action-group</cim:IdentifiedObject.mRID>
+        <cim:IdentifiedObject.name>Counter-trade group</cim:IdentifiedObject.name>
+    </nc:RemedialActionGroup>
+    <nc:RemedialActionDependency rdf:ID="_remedial-action-dependency">
+        <nc:RemedialActionDependency.mRID>remedial-action-dependency</nc:RemedialActionDependency.mRID>
+        <nc:RemedialActionDependency.normalEnabled>true</nc:RemedialActionDependency.normalEnabled>
+        <nc:RemedialActionDependency.kind rdf:resource="http://entsoe.eu/ns/nc#RemedialActionDependencyKind.none"/>
+        <nc:RemedialActionDependency.RemedialAction rdf:resource="#_remedial-action"/>
+        <nc:RemedialActionDependency.DependingRemedialActionGroup rdf:resource="#_remedial-action-group"/>
+    </nc:RemedialActionDependency>
+    ...
+</rdf:RDF>
+```
+
+```xml
+<!-- SSI Profile -->
+<rdf:RDF>
+    ...
+    <nc:RemedialActionGroup rdf:about="#_remedial-action-group">
+        <nc:RemedialActionGroup.maxRegulatingUp>600</nc:RemedialActionGroup.maxRegulatingUp>
+        <nc:RemedialActionGroup.maxRegulatingDown>1200</nc:RemedialActionGroup.maxRegulatingDown>
+    </nc:RemedialActionGroup>
+    ...
+</rdf:RDF>
+```
+
+The group is handled as follows:
+
+- the `RemedialActionDependency` is only considered if its `normalEnabled` field is set to `true` or missing (it can be 
+  overridden by the `enabled` field of the SSI profile); otherwise the group is ignored for this remedial action;
+- the group is only used to read the physical limit of the counter-trade range action: it is not imported as a network 
+  action, and the counter-trade range action is not combined with the other remedial actions of the group;
+- the values of the group apply to each counter-trade range action linked to it **individually**: if several 
+  `CountertradeRemedialAction`s are linked to the same group, each of them gets the full `maxRegulatingDown` and 
+  `maxRegulatingUp` of the group as its own physical limit (they do not share it);
+- a group without `maxRegulatingDown` and `maxRegulatingUp` values in the SSI profile has no effect.
+
+If the `CountertradeRemedialAction` defines at least one of `maxRegulatingDown` and `maxRegulatingUp` in the SSI profile, 
+both values are read on the `CountertradeRemedialAction` (a missing one is not completed with the value of the group). 
+Otherwise, both values are read on the group. If both the `CountertradeRemedialAction` and its group define values, 
+they must be identical (a value defined on one side and missing on the other counts as different), otherwise the 
+remedial action is not imported.
+
+##### Bounds computation
+
+The bounds are:
+
+- **lower bound** = max(`minEconomicP` - `NP0`, -`maxRegulatingDown`)
+- **upper bound** = min(`maxEconomicP` - `NP0`, `maxRegulatingUp`)
+
+If only one of the two limits is provided for a bound, it is used alone.
+
+If neither the economic limit nor the physical limit is provided for the lower (resp. upper) bound, the 
+`counter-trading-min-range` (resp. `counter-trading-max-range`) creation parameter is used as is, 
+and the remedial action is flagged as altered, with its import status detail giving the 
+value taken from the parameter. If this parameter is not set either, the remedial action is not imported.
+
+If the resulting lower bound is greater than the upper bound, the remedial action is not imported.
+
+Depending on where the physical limit is defined, four cases are possible ("SSI" stands for values defined on the 
+`CountertradeRemedialAction` in the SSI profile, "group" for values defined on its `RemedialActionGroup` in the SSI 
+profile):
+
+| Case             | `maxRegulatingDown` / `maxRegulatingUp` used                                                                                             | Lower bound                                       | Upper bound                                    |
+|------------------|------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------|------------------------------------------------|
+| No SSI, no group | none                                                                                                                                     | `minEconomicP` - `NP0`                            | `maxEconomicP` - `NP0`                         |
+| SSI, no group    | those of the `CountertradeRemedialAction`                                                                                                | max(`minEconomicP` - `NP0`, -`maxRegulatingDown`) | min(`maxEconomicP` - `NP0`, `maxRegulatingUp`) |
+| No SSI, group    | those of the `RemedialActionGroup`                                                                                                       | max(`minEconomicP` - `NP0`, -`maxRegulatingDown`) | min(`maxEconomicP` - `NP0`, `maxRegulatingUp`) |
+| SSI, group       | those of the `CountertradeRemedialAction`, which must be identical to those of the group (otherwise the remedial action is not imported) | max(`minEconomicP` - `NP0`, -`maxRegulatingDown`) | min(`maxEconomicP` - `NP0`, `maxRegulatingUp`) |
+
+In all four cases, the rules above (limit used alone if the other one is missing, fallback on the creation parameters, 
+empty range) apply.
+
+> For instance, with an initial net position of 2000 MW, `minEconomicP` = 500 and `maxEconomicP` = 3000, the economic 
+> limits are [500 - 2000, 3000 - 2000] = [-1500, 1000]:
+>
+> | Case             | Physical limit                                                     | Range         |
+> |------------------|--------------------------------------------------------------------|---------------|
+> | No SSI, no group | none                                                               | [-1500, 1000] |
+> | SSI, no group    | SSI: `maxRegulatingDown` = 800, `maxRegulatingUp` = 1500           | [-800, 1000]  |
+> | No SSI, group    | group: `maxRegulatingDown` = 1200, `maxRegulatingUp` = 600         | [-1200, 600]  |
+> | SSI, group       | SSI and group: `maxRegulatingDown` = 800, `maxRegulatingUp` = 1500 | [-800, 1000]  |
+> | SSI, group       | SSI: 800 / 1500, group: 1200 / 600                                 | not imported  |
+
+> For instance, with an initial net position of 500 MW, `minEconomicP` = -1000, `maxEconomicP` = 1000, 
+> `maxRegulatingDown` = 3000 and `maxRegulatingUp` = 2000:
+> - lower bound = max(-1000 - 500, -3000) = -1500, limited to -500 so that the net position does not become negative;
+> - upper bound = min(1000 - 500, 2000) = 500.
+>
+> The range of the counter-trade range action is [-500, 500].
+
+#### Area and connected areas
+
+The [counter-trade range action](json.md#counter-trade-range-action) is an exchange between its area and one or more 
+connected areas sharing a border with it.
+
+The area is the country of the `BiddingZone`, whose EIC code is converted to a country code (for instance, 
+`10YFR-RTE------C` gives `FR`). The remedial action is not imported if the `BiddingZone` is missing, does not contain a 
+valid EIC code or does not correspond to a country.
+
+The connected areas are all the areas sharing a border with the area in the network. No border range is defined on 
+them, so the power exchanged with each connected area is not constrained.
+
+> For instance, if France shares borders with Belgium, Germany and Spain in the network, a counter-trade remedial action 
+> with the `BiddingZone` `10YFR-RTE------C` has `FR` as area and `BE`, `DE` and `ES` as connected areas.
+
+> ⚠️ Currently, the area of a counter-trade remedial action must be a country: bidding zones that do not correspond to 
+> a single country (e.g. DE-LU, or the Italian and Nordic bidding zones) are not supported.
+
 ### Usage Rules
 
 #### OnInstant
@@ -867,5 +1194,91 @@ assessed element and the contingency.
 </rdf:RDF>
 ```
 
-> - If several FlowCNECs were created from the `AssessedElement`, an onConstraint usage rule is created for each as long as the instant of the FlowCNEC occurs after the instant of the remedial action (except for ARAs for which only auto CNECs are supported)
-> - If the `AssessedElement` is also linked to a `Contingency`, only the FlowCNECs monitored after said contingency will be considered for the onConstraint usage rules (see previous bullet point)
+> - If several flow CNECs were created from the `AssessedElement`, an onConstraint usage rule is created for each as
+    long as the instant of the flow CNEC occurs after the instant of the remedial action (except for ARAs for which only
+    auto CNECs are supported)
+> - If the `AssessedElement` is also linked to a `Contingency`, only the flow CNECs monitored after said contingency
+    will be considered for the onConstraint usage rules (see previous bullet point)
+
+## SSH (Steady State Hypothesis) profile
+
+Files with the keyword `SSH` are used to override the values of the flow and voltage CNEC limits for a specific
+scenario time: the importer matches the file's `md:Model.scenarioTime` against the import timestamp and, when they are
+equal, replaces the read values with:
+
+- `nc:CurrentLimit.value` (flow CNEC thresholds),
+- `nc:VoltageLimit.value` (voltage CNEC thresholds).
+
+An `nc:VoltageAngleLimit.value` override with the same semantics can also be provided in the **SSI** profile (validity
+interval checked against the import timestamp).
+
+## Limitations and unsupported elements
+
+The following elements of the NCP are **not** imported by the NC CRAC importer. This list is not exhaustive: the
+authoritative "read contract" is the SPARQL catalog of the module (`crac-io-nc/src/main/resources/nc.sparql`).
+
+### Profiles not consumed
+
+- Only the `AE`, `CO`, `ER`, `RA`, `SSI` and `SSH` profiles (plus the CGMES fallback described above) are queried.
+- The `RAS` (Remedial Action Schedule), `SIS` (State Instruction Schedule), `AS` (Availability Schedule), `MA`,
+  `PS`, `PSP`, `OR` and output profiles (`IAM`, `SAR`, `SM`, `GD`) are **not read**: their content in the zip has no
+  effect on the created CRAC. In particular, the capacity calculation region EIC is provided in the
+  [NC parameters extension](creation-parameters.md#nc-specific-parameters), not read from the MA profile.
+
+### Contingencies
+
+- `Contingency.normalProbability` (and its SSI override `probability`) is ignored.
+- `ExceptionalContingency.kind` (`ContingencyConditionKind`) and `Contingency.SimulationEvents` are ignored.
+- `ContingencyEquipment` with `contingentStatus = inService` is ignored (only `outOfService` is supported).
+
+### CNECs
+
+- `isCombinableWithRemedialAction` is not read (RA combination comes from `AssessedElementWithRemedialAction` links).
+- `criticalElement`, `exclusionReason`, `isCriticalForCapacityCalculation` and the capacity-calculation margin
+  attributes (`normalAppointedMargin`, `normalMaxFlow`, `normalScannedThresholdMargin`, validation adjustments and
+  justifications, …) are ignored.
+- Assessed elements defined on `Line`, `DCTieCorridor` or a power transfer corridor (instead of `ConductingEquipment`)
+  are ignored, as is `BaseCaseCurrentLimit`.
+- For the combination links (`AssessedElementWithContingency`, `AssessedElementWithRemedialAction`,
+  `ContingencyWithRemedialAction`), only `ElementCombinationConstraintKind.included` is supported; any other kind is
+  reported as an inconsistency and the link is ignored.
+
+### Remedial actions
+
+- Only `GridStateAlterationRemedialAction` with one of the four elementary action types is imported:
+  `TopologyAction` (`Switch.open`), `TapPositionAction` (`TapChanger.step`), `RotatingMachineAction`
+  (`RotatingMachine.p`)
+  and `ShuntCompensatorModification` (`ShuntCompensator.sections`). Any other `PropertyReference` is rejected.
+- The other 2.x remedial action types (`LoadAction`, `InServiceAction`, `ACDCConverterAction`, `PowerRemedialAction`,
+  `RedispatchRemedialAction`, `CountertradeRemedialAction`, `BiddingZoneAction`, `StaticVarCompensatorAction`, …) are
+  not supported.
+- The scheme-based modelling of automatons is **not imported**: `RemedialActionScheme`, `Stage`, `StageTrigger`,
+  `Gate`, `GateInputPin`, `Pin*`, `MeasurementCalculator` have no effect (curative automatons must be expressed with
+  `kind = curative` + `isManual = false`, see above).
+- `RelativeDirectionKind.upAndDown` is not supported.
+- `GridStateAlteration.maximumPerDay`, `minimumActivation`, `timePerStage` (and the SSI
+  `participationFactor` override) are ignored.
+- `RemedialActionGroup`/`RemedialActionDependency` merge the depending actions into a single network action only when
+  all dependencies share the same kind and usage rules; the `kind` of a dependency is checked for consistency but has
+  no additional semantics (e.g. `exclusive` does not prevent the merge). Groups of PST range actions are not supported.
+- `RemedialAction.AppointedToRegion` and `RemedialAction.impactThresholdMargin` / `penaltyFactor` are ignored.
+
+### SSI overrides (supported list)
+
+Only these SSI overrides are applied (the corresponding `normal*` field is replaced by the SSI value when the SSI file
+keyword and validity interval match the import timestamp):
+
+`Contingency.mustStudy`, `AssessedElement.enabled`, `AssessedElementWithContingency.enabled`,
+`AssessedElementWithRemedialAction.enabled`, `ContingencyWithRemedialAction.enabled`,
+`GridStateAlterationRemedialAction.available`, `GridStateAlteration.enabled`, `RangeConstraint.value`,
+`RemedialActionScheme.armed`, `RemedialActionDependency.enabled`, `VoltageAngleLimit.value`.
+All the other SSI attributes (margins, probabilities, `inService`, `participationFactor`, …) are ignored.
+
+### Import robustness
+
+- Importing a file that uses the NCP 2.5 vocabulary **fails with an explicit error** (the v2.5 namespaces
+  are detected while reading the zip), never with a silent empty CRAC (see the note in the presentation).
+- The zip must contain at most 200 file entries and each entry at most 1 GB (hard limits in the importer);
+  entries beyond those limits are silently skipped.
+- A file whose `dcat:keyword` is not one of the supported keywords is treated as a CGMES file (see above).
+- A file whose validity interval does not cover the import timestamp is removed from the import (business warning).

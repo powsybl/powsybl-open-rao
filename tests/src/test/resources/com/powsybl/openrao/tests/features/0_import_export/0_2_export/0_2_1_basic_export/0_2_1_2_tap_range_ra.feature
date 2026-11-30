@@ -4,13 +4,14 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 Feature: 0.2.1.2: Export the selected tap for a range RA in the basic output file
-  # TODO: This feature covers
+  This feature covers the export of the setpoint of a range RA in the RaoResult. It checks that the
+  tap selected for a PST range action by the RAO is exported.
 
   @fast @rao  @ac @preventive-only @secure-flow @linear
   Scenario: 0.2.1.2.1
-    Given network file is "common/TestCase12Nodes.uct"
-    Given crac file is "epic2/SL_ep2us2case1.json"
-    Given configuration file is "common/RaoParameters_posMargin_ampere.json"
+    Given network file is "common/network_12nodes.uct"
+    Given crac file is "common/crac_2_2_1_1_1.json"
+    Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     Then I launch rao
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
