@@ -19,10 +19,10 @@ import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationCo
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcAggregator;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationContext;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.LimitType;
 import com.powsybl.openrao.data.crac.io.nc.objects.AssessedElement;
 import com.powsybl.openrao.data.crac.io.nc.objects.AssessedElementWithContingency;
-import com.powsybl.openrao.data.crac.io.nc.objects.CurrentLimit;
 import com.powsybl.openrao.data.crac.io.nc.objects.VoltageAngleLimit;
 import com.powsybl.openrao.data.crac.io.nc.objects.VoltageLimit;
 
@@ -39,12 +39,12 @@ public class NcCnecCreator {
     private final Network network;
     private final Set<AssessedElement> nativeAssessedElements;
     private final Map<String, Set<AssessedElementWithContingency>> nativeAssessedElementWithContingenciesPerNativeAssessedElement;
-    private final Map<String, CurrentLimit> nativeCurrentLimitPerId;
     private final Map<String, VoltageLimit> nativeVoltageLimitPerId;
     private final Map<String, com.powsybl.openrao.data.crac.io.nc.objects.VoltageAngleLimit> nativeVoltageAngleLimitPerId;
     private Set<ElementaryCreationContext> ncCnecCreationContexts;
     private final NcCracCreationContext cracCreationContext;
     private final CracCreationParameters cracCreationParameters;
+    private final Map<String, NcCracUtils.CurrentLimitData> nativeCurrentLimitPerBranch;
 
     public NcCnecCreator(Crac crac, Network network, NcCrac nativeCrac, NcCracCreationContext cracCreationContext, CracCreationParameters cracCreationParameters) {
         this.crac = crac;
@@ -52,14 +52,13 @@ public class NcCnecCreator {
         this.nativeAssessedElements = nativeCrac.getAssessedElements();
         this.nativeAssessedElementWithContingenciesPerNativeAssessedElement = new NcAggregator<>(AssessedElementWithContingency::assessedElement)
             .aggregate(nativeCrac.getAssessedElementWithContingencies());
-        this.nativeCurrentLimitPerId = nativeCrac.getCurrentLimits().stream()
-            .collect(Collectors.toMap(CurrentLimit::mrid, currentLimit -> currentLimit));
         this.nativeVoltageLimitPerId = nativeCrac.getVoltageLimits().stream()
             .collect(Collectors.toMap(VoltageLimit::mrid, voltageLimit -> voltageLimit));
         this.nativeVoltageAngleLimitPerId = nativeCrac.getVoltageAngleLimits().stream()
             .collect(Collectors.toMap(VoltageAngleLimit::mrid, voltageAngleLimit -> voltageAngleLimit));
         this.cracCreationContext = cracCreationContext;
         this.cracCreationParameters = cracCreationParameters;
+        this.nativeCurrentLimitPerBranch = NcCracUtils.mapCurrentLimitsToBranches(network);
         this.createAndAddCnecs();
     }
 
@@ -112,11 +111,11 @@ public class NcCnecCreator {
                 crac,
                 network,
                 nativeAssessedElement,
-                null,
                 combinableContingencies,
                 ncCnecCreationContexts,
                 rejectedLinksAssessedElementContingency,
-                cracCreationParameters
+                cracCreationParameters,
+                nativeCurrentLimitPerBranch
             ).addFlowCnecs();
             return;
         }
@@ -127,11 +126,11 @@ public class NcCnecCreator {
                     crac,
                     network,
                     nativeAssessedElement,
-                    nativeCurrentLimitPerId.get(nativeAssessedElement.operationalLimit()),
                     combinableContingencies,
                     ncCnecCreationContexts,
                     rejectedLinksAssessedElementContingency,
-                    cracCreationParameters
+                    cracCreationParameters,
+                    nativeCurrentLimitPerBranch
                 ).addFlowCnecs();
             case VOLTAGE ->
                 new VoltageCnecCreator(
@@ -169,7 +168,7 @@ public class NcCnecCreator {
     }
 
     private com.powsybl.openrao.data.crac.io.nc.craccreator.constants.LimitType getLimit(AssessedElement nativeAssessedElement) {
-        if (nativeCurrentLimitPerId.get(nativeAssessedElement.operationalLimit()) != null) {
+        if (nativeCurrentLimitPerBranch.get(nativeAssessedElement.operationalLimit()) != null) {
             return com.powsybl.openrao.data.crac.io.nc.craccreator.constants.LimitType.CURRENT;
         }
         if (nativeVoltageLimitPerId.get(nativeAssessedElement.operationalLimit()) != null) {
