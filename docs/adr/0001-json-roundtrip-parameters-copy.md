@@ -9,12 +9,13 @@
 
 ## Context
 
-Castor needs to deep copy a `RaoParameters` instance (review of #2032), without mutating the shared instance. At the
+Castor needs to deep copy a `RaoParameters` instance (review of [#2032](https://github.com/powsybl/powsybl-open-rao/issues/2032)), without mutating the shared instance. At the
 time, the only copy mechanism was `MarmotUtils.cloneParameters()`, a JSON round trip hidden in a Marmot-specific utility
 class.
 
-The original branch of #2054 added copy constructors on the 21 sub-classes (8 parameter classes, 13 extensions) plus a
-reflection lookup in `RaoParameters`. During review, a powsybl-openrao maintainer pointed out that powsybl-core#4236
+The original branch of [#2054](https://github.com/powsybl/powsybl-open-rao/pull/2054) added copy constructors on the 21 sub-classes (8 parameter classes, 13
+extensions) plus a reflection lookup in `RaoParameters`. During review, a powsybl-openrao maintainer pointed out that
+[powsybl-core#4236](https://github.com/powsybl/powsybl-core/issues/4236)
 clones `SensitivityAnalysisParameters` through JSON serialization; after checking with a powsybl maintainer, the branch
 was rewritten around the JSON round trip.
 
@@ -26,8 +27,9 @@ There are **no copy constructors** on parameter or extension classes, and no sta
 would have been a standard pattern to offer alongside, but with the JSON round trip it forces an awkward state transfer,
 since the round trip necessarily produces a different object whose extensions must be unbound from it before being
 attached to the new instance, and no caller needs one (Marmot and Castor both call `raoParameters.copy()`).
-`MarmotUtils.cloneParameters()` was removed; Marmot (and Castor from #2032) call `raoParameters.copy()`. The precedent
-is the `SensitivityAnalysisParameters` cloning introduced in powsybl-core#4236.
+`MarmotUtils.cloneParameters()` was removed; Marmot (and Castor from [#2032](https://github.com/powsybl/powsybl-open-rao/issues/2032)) call `raoParameters.copy()`. The
+precedent is the `SensitivityAnalysisParameters` cloning introduced in
+[powsybl-core#4236](https://github.com/powsybl/powsybl-core/issues/4236).
 
 ## Consequences
 
