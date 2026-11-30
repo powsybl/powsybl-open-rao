@@ -1141,7 +1141,7 @@ TapRanges can be of different types:
 The final validity range of the PstRangeAction is the intersection of its TapRanges, with the intersection of the min/max feasible taps of the PST.  
 The PstRangeAction also requires additional data, notably to be able to interpret the TapRanges. Those additional data are: the initial tap of the PST, and a conversion map which gives for each feasible tap of the PST its corresponding angle. Utility methods have been developed in OpenRAO to ease the management of these additional data during the creation of a PstRangeAction.
 
-Two or more [aligned PST range actions](#range-actions) must have the same (random) group ID defined. The RAO will
+Two or more [aligned PST range actions](#range-actions) must have the same (arbitrary) group ID defined. The RAO will
 make sure their optimized set-points are always equal.
 
 If the PstRangeAction is an automaton, it has to have a speed assigned. This is an integer that defines the relative
