@@ -13,6 +13,7 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
+import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
@@ -64,10 +65,18 @@ public class ReliCapGridDatasetTest {
         assertInstant(instants.getLast(), InstantKind.CURATIVE, "curative");
 
         assertEquals(16, crac.getContingencies().size()); // as expected
-        assertEquals(12, crac.getPstRangeActions().size()); // as expected
-        // TODO: implement and check -> assertEquals(32, crac.getInjectionRangeActions().size());
         // TODO: allow curative CT + FIXME why 0? -> assertEquals(8, crac.getCounterTradeRangeActions().size());
 
+        checkPstRangeActions(crac);
+        checkInjectionRangeActions(crac);
+    }
+
+    private void checkInjectionRangeActions(Crac crac) {
+        List<InjectionRangeAction> injectionRangeActions = crac.getInjectionRangeActions().stream().sorted(Comparator.comparing(InjectionRangeAction::getId)).toList();
+        assertEquals(32, injectionRangeActions.size());
+    }
+
+    private static void checkPstRangeActions(Crac crac) {
         // check PST range actions
         List<PstRangeAction> pstRangeActions = crac.getPstRangeActions().stream().sorted(Comparator.comparing(PstRangeAction::getId)).toList();
         assertEquals(12, pstRangeActions.size());
