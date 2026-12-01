@@ -86,9 +86,9 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
                                    Set<String> areasWithCt,
                                    Set<String> alreadyCreatedBorders) {
         String area = ra.getAreaId();
-        OpenRaoMPVariable ctVar = linearProblem.getRangeActionSetpointVariable(ra, state);
+        OpenRaoMPVariable counterTradeSetpoint = linearProblem.getRangeActionSetpointVariable(ra, state);
         OpenRaoMPConstraint balance = linearProblem.addCounterTradeAreaBalanceConstraint(ra, state);
-        balance.setCoefficient(ctVar, -1.0);
+        balance.setCoefficient(counterTradeSetpoint, -1.0);
 
         boolean hasBorder = false;
         for (ConnectedArea connected : ra.getConnectedAreas()) {
@@ -110,24 +110,24 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
     // positive and negative parts, variables and constraints
     private void fillGeneratorDispatch(LinearProblem linearProblem, CounterTradeRangeAction ra, State state) {
         CounterTradeGeneratorOrdering ordering = ra.getGeneratorOrdering();
-        OpenRaoMPVariable ctVar = linearProblem.getRangeActionSetpointVariable(ra, state);
+        OpenRaoMPVariable counterTradeSetpoint = linearProblem.getRangeActionSetpointVariable(ra, state);
         String areaId = ra.getAreaId();
-        OpenRaoMPVariable delta = linearProblem.addCounterTradeDirectionBinary(areaId, state);
+        OpenRaoMPVariable isUpward = linearProblem.addCounterTradeDirectionBinary(areaId, state);
 
-        // ctVar - sum(x_up) + sum(x_down) = 0
+        // counterTradeSetpoint - sum(upwardDispatch) + sum(downwardDispatch) = 0
         OpenRaoMPConstraint decomposition = linearProblem.addCounterTradeSetpointDecompositionConstraint(areaId, state);
-        decomposition.setCoefficient(ctVar, 1.0);
+        decomposition.setCoefficient(counterTradeSetpoint, 1.0);
 
         addDirectionalDispatch(linearProblem, areaId, state, ordering.upwardOrder(), ordering.upwardLastStage(), ordering.maxUpwardMagnitude(),
-                LinearProblem.VariationDirectionExtension.UPWARD, decomposition, delta);
+                LinearProblem.VariationDirectionExtension.UPWARD, decomposition, isUpward);
         addDirectionalDispatch(linearProblem, areaId, state, ordering.downwardOrder(), ordering.downwardLastStage(), ordering.maxDownwardMagnitude(),
-                LinearProblem.VariationDirectionExtension.DOWNWARD, decomposition, delta);
+                LinearProblem.VariationDirectionExtension.DOWNWARD, decomposition, isUpward);
     }
 
     private void addDirectionalDispatch(LinearProblem linearProblem, String areaId, State state,
                                         List<GlskGeneratorAllocation> order, int lastStage, double maxMagnitude,
                                         LinearProblem.VariationDirectionExtension direction,
-                                        OpenRaoMPConstraint decomposition, OpenRaoMPVariable delta) {
+                                        OpenRaoMPConstraint decomposition, OpenRaoMPVariable isUpward) {
 
         if (order.isEmpty()) {
             // no generator available in the area for this direction: the CT action is pinned to 0 by the decomposition constraint
@@ -135,47 +135,48 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         }
 
         boolean up = direction == LinearProblem.VariationDirectionExtension.UPWARD;
-        double totalM = 0.0; // sum of m_h over the stages that can be reached
-        for (int h = 0; h <= lastStage; h++) {
-            totalM += order.get(h).layerCapacity();
+        double reachableCapacity = 0.0; // big-M: total capacity of the stages that can be reached
+        for (int stage = 0; stage <= lastStage; stage++) {
+            reachableCapacity += order.get(stage).layerCapacity();
         }
-        // UP:   sum(x_up)   - M_up * delta       <= 0
-        // DOWN: sum(x_down) + M_down * delta     <= M_down
+        // UP:   sum(stageDispatch) <= reachableCapacity * isUpward
+        // DOWN: sum(stageDispatch) <= reachableCapacity * (1 - isUpward)
         OpenRaoMPConstraint exclusivity = linearProblem.addCounterTradeExclusivityConstraint(
-                up ? 0.0 : totalM, areaId, state, direction);
-        exclusivity.setCoefficient(delta, up ? -totalM : totalM);
+                up ? 0.0 : reachableCapacity, areaId, state, direction);
+        exclusivity.setCoefficient(isUpward, up ? -reachableCapacity : reachableCapacity);
 
-        OpenRaoMPVariable previousY = null;
+        OpenRaoMPVariable previousStageSaturated = null;
 
-        for (int h = 0; h <= lastStage; h++) {
-            GlskGeneratorAllocation allocation = order.get(h);
+        for (int stage = 0; stage <= lastStage; stage++) {
+            GlskGeneratorAllocation allocation = order.get(stage);
             String generatorId = allocation.generatorId();
-            double bound = Math.min(allocation.layerCapacity(), maxMagnitude);
+            double stageCapacity = Math.min(allocation.layerCapacity(), maxMagnitude);
 
-            OpenRaoMPVariable x = linearProblem.addCounterTradeGeneratorDispatchVariable(bound, generatorId, areaId, state, direction);
+            OpenRaoMPVariable stageDispatch = linearProblem.addCounterTradeGeneratorDispatchVariable(
+                    stageCapacity, generatorId, areaId, state, direction);
 
-            exclusivity.setCoefficient(x, 1.0);
-            decomposition.setCoefficient(x, up ? -1.0 : 1.0);
+            exclusivity.setCoefficient(stageDispatch, 1.0);
+            decomposition.setCoefficient(stageDispatch, up ? -1.0 : 1.0);
 
-            // x - m_h y_{h-1} <=0
-            if (previousY != null) {
+            // stageDispatch <= stageCapacity * previousStageSaturated
+            if (previousStageSaturated != null) {
                 OpenRaoMPConstraint orderCtr = linearProblem.addCounterTradeGeneratorOrderConstraint(generatorId, areaId, state, direction);
-                orderCtr.setCoefficient(x, 1.0);
-                orderCtr.setCoefficient(previousY, -bound);
+                orderCtr.setCoefficient(stageDispatch, 1.0);
+                orderCtr.setCoefficient(previousStageSaturated, -stageCapacity);
             }
-            if (h < lastStage) {
-                OpenRaoMPVariable y = linearProblem.addCounterTradeGeneratorSaturationBinary(generatorId, areaId, state, direction);
-                // x - m_h * y >= 0
+            if (stage < lastStage) {
+                OpenRaoMPVariable stageSaturated = linearProblem.addCounterTradeGeneratorSaturationBinary(generatorId, areaId, state, direction);
+                // stageDispatch >= stageCapacity * stageSaturated
                 OpenRaoMPConstraint link = linearProblem.addCounterTradeGeneratorSaturationLinkConstraint(generatorId, areaId, state, direction);
-                link.setCoefficient(x, 1.0);
-                link.setCoefficient(y, -bound);
-                // y - y_{h-1} <=0
-                if (previousY != null) {
+                link.setCoefficient(stageDispatch, 1.0);
+                link.setCoefficient(stageSaturated, -stageCapacity);
+                // stageSaturated <= previousStageSaturated
+                if (previousStageSaturated != null) {
                     OpenRaoMPConstraint monotonic = linearProblem.addCounterTradeSaturationOrderConstraint(generatorId, areaId, state, direction);
-                    monotonic.setCoefficient(y, 1.0);
-                    monotonic.setCoefficient(previousY, -1.0);
+                    monotonic.setCoefficient(stageSaturated, 1.0);
+                    monotonic.setCoefficient(previousStageSaturated, -1.0);
                 }
-                previousY = y;
+                previousStageSaturated = stageSaturated;
             }
 
         }
@@ -186,7 +187,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         validFlowCnecs.forEach(cnec -> cnec.getMonitoredSides().forEach(side -> {
             OpenRaoMPConstraint flowConstraint = linearProblem.getFlowConstraint(cnec, side, Optional.ofNullable(timestamp));
             List<State> statesBeforeCnec = FillersUtil.getPreviousStates(cnec.getState(), optimizationContext).stream()
-                    .sorted((s1, s2) -> Integer.compare(s2.getInstant().getOrder(), s1.getInstant().getOrder())).toList();
+                    .sorted((firstState, secondState) -> Integer.compare(secondState.getInstant().getOrder(), firstState.getInstant().getOrder())).toList();
             Set<String> alreadyConsideredAreas = new HashSet<>();
             for (State state : statesBeforeCnec) {
                 for (CounterTradeRangeAction ra : counterTradeActions.getOrDefault(state, Set.of())) {
@@ -218,29 +219,29 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
 
         String tailId = "counterTrade_" + ra.getId() + "_tail_" + direction.name(); // use a method to get the correct name?
         double tailWeight = 0.0;
-        for (int i = lastStage; i < order.size(); i++) {
-            tailWeight += order.get(i).weight();
+        for (int tailStage = lastStage; tailStage < order.size(); tailStage++) {
+            tailWeight += order.get(tailStage).weight();
         }
         double tailSensitivity = tailWeight * sensitivityResult.getSensitivityValue(cnec, side, tailId, unit);
 
-        double[] sigma = GeneratorOrderingComputer.stageSensitivities(order, lastStage,
+        double[] stageSensitivities = GeneratorOrderingComputer.stageSensitivities(order, lastStage,
                 generatorId -> sensitivityResult.getSensitivityValue(cnec, side, generatorId, unit),
                 tailSensitivity);
-        Map<String, Double> xCurrent = GeneratorOrderingComputer.layerAllocation(order, currentMagnitude);
+        Map<String, Double> currentDispatchByGenerator = GeneratorOrderingComputer.layerAllocation(order, currentMagnitude);
 
-        for (int h = 0; h <= lastStage; h++) {
-            double sensitivity = directionSign * sigma[h];
+        for (int stage = 0; stage <= lastStage; stage++) {
+            double sensitivity = directionSign * stageSensitivities[stage];
             if (Math.abs(sensitivity) < getCounterTradeRaSensitivityThreshold(rangeActionParametersExtension)) {
                 continue;
             }
-            String generatorId = order.get(h).generatorId();
-            OpenRaoMPVariable x = linearProblem.getCounterTradeGeneratorDispatchVariable(
+            String generatorId = order.get(stage).generatorId();
+            OpenRaoMPVariable stageDispatch = linearProblem.getCounterTradeGeneratorDispatchVariable(
                     generatorId, ra.getAreaId(), state, direction);
-            double xCur = xCurrent.get(generatorId);
+            double currentDispatch = currentDispatchByGenerator.get(generatorId);
 
-            flowConstraint.setLb(flowConstraint.lb() - sensitivity * xCur);
-            flowConstraint.setUb(flowConstraint.ub() - sensitivity * xCur);
-            flowConstraint.setCoefficient(x, -sensitivity);
+            flowConstraint.setLb(flowConstraint.lb() - sensitivity * currentDispatch);
+            flowConstraint.setUb(flowConstraint.ub() - sensitivity * currentDispatch);
+            flowConstraint.setCoefficient(stageDispatch, -sensitivity);
         }
     }
 
@@ -264,7 +265,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         counterTradeActions.forEach((area, ra) -> {
             for (ConnectedArea connected : ra.getConnectedAreas()) {
                 CounterTradeRangeAction other = counterTradeActions.get(connected.getAreaId());
-                if (other != null && other.getConnectedAreas().stream().noneMatch(c -> c.getAreaId().equals(area))) {
+                if (other != null && other.getConnectedAreas().stream().noneMatch(otherConnected -> otherConnected.getAreaId().equals(area))) {
                     throw new OpenRaoException(String.format(
                             "Area %s lists %s as connected area, but %s does not list %s", area, connected.getAreaId(), connected.getAreaId(), area));
                 }
