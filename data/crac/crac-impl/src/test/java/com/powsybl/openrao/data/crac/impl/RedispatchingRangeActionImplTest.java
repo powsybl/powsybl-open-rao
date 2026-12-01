@@ -111,6 +111,27 @@ class RedispatchingRangeActionImplTest {
     }
 
     @Test
+    void rejectIfTwoRedispatchingActionOnSameGenerator() {
+        addRedispatchingAction(
+            crac.newRedispatchingRangeAction()
+                .withNetworkElementAndKey(0.25, GENERATOR_ID)
+                .withInitialPower(GENERATOR_ID, 100d)
+        );
+
+
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
+            .withId("redispatching-action-duplicate")
+            .newRange().withMin(-500d).withMax(500d).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+            .withNetworkElementAndKey(0.25, GENERATOR_ID)
+            .withInitialPower(GENERATOR_ID, 100d)
+            .add()
+        );
+
+        assertEquals("Two different redispatching range actions in the CRAC can not be defined on the same network element", e.getMessage());
+    }
+
+    @Test
     void removeRedispatchingActionFromCracLifecycle() {
         RedispatchingRangeAction action = addRedispatchingAction(
             crac.newRedispatchingRangeAction()

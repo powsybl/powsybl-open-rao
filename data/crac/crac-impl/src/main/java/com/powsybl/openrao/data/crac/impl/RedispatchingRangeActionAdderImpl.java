@@ -12,6 +12,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingMethod;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -109,6 +110,13 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
             id, name, operator, groupId, usageRules, ranges, distributionKeysPerNetworkElement, initialPowers, redispatchingMethod,
             speed, activationCost, variationCosts
         );
+
+        getCrac().getRedispatchingRangeActions().forEach(rd -> {
+            if (!Collections.disjoint(rd.getNetworkElementsIds(), distributionKeysPerNetworkElement.keySet())) {
+                throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network element");
+            }
+        });
+
         getCrac().addRedispatchingRangeAction(redispatchingRangeAction);
         return redispatchingRangeAction;
     }
