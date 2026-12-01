@@ -17,7 +17,6 @@ import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
 import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.NcAggregator;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.LimitType;
@@ -50,8 +49,8 @@ public class NcCnecCreator {
         this.crac = crac;
         this.network = network;
         this.nativeAssessedElements = nativeCrac.getAssessedElements();
-        this.nativeAssessedElementWithContingenciesPerNativeAssessedElement = new NcAggregator<>(AssessedElementWithContingency::assessedElement)
-            .aggregate(nativeCrac.getAssessedElementWithContingencies());
+        this.nativeAssessedElementWithContingenciesPerNativeAssessedElement = NcCracUtils.aggregateOn(
+            nativeCrac.getAssessedElementWithContingencies(), AssessedElementWithContingency::assessedElement);
         this.nativeVoltageLimitPerId = nativeCrac.getVoltageLimits().stream()
             .collect(Collectors.toMap(VoltageLimit::mrid, voltageLimit -> voltageLimit));
         this.nativeVoltageAngleLimitPerId = nativeCrac.getVoltageAngleLimits().stream()
@@ -121,39 +120,36 @@ public class NcCnecCreator {
         }
 
         switch (limitType) {
-            case CURRENT ->
-                new FlowCnecCreator(
-                    crac,
-                    network,
-                    nativeAssessedElement,
-                    combinableContingencies,
-                    ncCnecCreationContexts,
-                    rejectedLinksAssessedElementContingency,
-                    cracCreationParameters,
-                    nativeCurrentLimitPerBranch
-                ).addFlowCnecs();
-            case VOLTAGE ->
-                new VoltageCnecCreator(
-                    crac,
-                    network,
-                    nativeAssessedElement,
-                    nativeVoltageLimitPerId.get(nativeAssessedElement.operationalLimit()),
-                    combinableContingencies,
-                    ncCnecCreationContexts,
-                    rejectedLinksAssessedElementContingency,
-                    cracCreationParameters
-                ).addVoltageCnecs();
-            case ANGLE ->
-                new AngleCnecCreator(
-                    crac,
-                    network,
-                    nativeAssessedElement,
-                    nativeVoltageAngleLimitPerId.get(nativeAssessedElement.operationalLimit()),
-                    combinableContingencies,
-                    ncCnecCreationContexts,
-                    rejectedLinksAssessedElementContingency,
-                    cracCreationParameters
-                ).addAngleCnecs();
+            case CURRENT -> new FlowCnecCreator(
+                crac,
+                network,
+                nativeAssessedElement,
+                combinableContingencies,
+                ncCnecCreationContexts,
+                rejectedLinksAssessedElementContingency,
+                cracCreationParameters,
+                nativeCurrentLimitPerBranch
+            ).addFlowCnecs();
+            case VOLTAGE -> new VoltageCnecCreator(
+                crac,
+                network,
+                nativeAssessedElement,
+                nativeVoltageLimitPerId.get(nativeAssessedElement.operationalLimit()),
+                combinableContingencies,
+                ncCnecCreationContexts,
+                rejectedLinksAssessedElementContingency,
+                cracCreationParameters
+            ).addVoltageCnecs();
+            case ANGLE -> new AngleCnecCreator(
+                crac,
+                network,
+                nativeAssessedElement,
+                nativeVoltageAngleLimitPerId.get(nativeAssessedElement.operationalLimit()),
+                combinableContingencies,
+                ncCnecCreationContexts,
+                rejectedLinksAssessedElementContingency,
+                cracCreationParameters
+            ).addAngleCnecs();
             default -> throw new OpenRaoException("Unexpected limit type: " + limitType);
         }
     }
