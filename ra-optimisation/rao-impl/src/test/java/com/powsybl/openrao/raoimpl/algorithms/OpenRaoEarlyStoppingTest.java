@@ -116,7 +116,6 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(1);
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        // FastRAO only needs one iteration so results are the final ones, from interrupted CASTOR
         checkFastRaoResults(raoInput, raoResult);
     }
 
@@ -137,7 +136,7 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(10000);
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        checkFastRaoResults(raoInput, raoResult);
+        checkCastorResultsWith2P(raoInput, raoResult);
     }
 
     /**
@@ -283,18 +282,18 @@ class OpenRaoEarlyStoppingTest {
         assertNotNull(raoResult);
 
         State preventiveState = raoInput.getCrac().getPreventiveState();
-        // assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(preventiveState).size());
-        // assertTrue(raoResult.isActivated(preventiveState, raoInput.getCrac().getNetworkAction("open_fr1_fr2")));
+        assertTrue(raoResult.getActivatedNetworkActionsDuringState(preventiveState).isEmpty());
+        assertTrue(raoResult.getActivatedRangeActionsDuringState(preventiveState).isEmpty());
 
         State curativeState = raoInput.getCrac().getState("co1_fr2_fr3_1", raoInput.getCrac().getInstant("curative"));
-        // assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(curativeState).size());
-        // assertTrue(raoResult.isActivated(curativeState, raoInput.getCrac().getNetworkAction("open_fr1_fr3")));
+        assertEquals(1, raoResult.getActivatedNetworkActionsDuringState(curativeState).size());
+        assertTrue(raoResult.isActivated(curativeState, raoInput.getCrac().getNetworkAction("open_fr1_fr3")));
 
         Metadata metadata = raoResult.getExtension(Metadata.class);
         assertNotNull(metadata);
         Optional<String> executionDetails = metadata.getExecutionDetails();
         assertTrue(executionDetails.isPresent());
-        assertEquals("Second preventive improved first preventive results", executionDetails.get());
+        assertEquals("RAO was interrupted after contingency scenarios optimization.", executionDetails.get());
     }
 
     private static void checkMarmotResults(TimeCoupledRaoInput raoInput, RaoResult raoResult) {

@@ -14,12 +14,12 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.openrao.data.crac.api.Identifiable;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.io.json.JsonExport;
 import com.powsybl.openrao.data.crac.io.json.JsonImport;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
@@ -34,7 +34,6 @@ import com.powsybl.openrao.raoapi.RaoInterruptedException;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
@@ -59,7 +58,6 @@ import org.jgrapht.alg.util.Pair;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -192,7 +190,7 @@ class FastRao {
                 FastRaoReports.reportFastRaoIterationIntermediateResult(iterationReportNode, counter, stepResult, parameters, NUMBER_LOGGED_ELEMENTS_DURING_RAO);
 
                 worstCnec = stepResult.getMostLimitingElements(1).getFirst();
-                earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
+                earlyStoppingStep = "RAO was interrupted after FastRAO iteration n°" + counter + ".";
                 counter++;
 
                 // results have been produces => RAO can be hard stopped from now on
@@ -286,25 +284,8 @@ class FastRao {
         RaoResult raoResult;
         try {
             raoResult = new CastorFullOptimization(filteredRaoInput, parameters, targetEndInstant, filteredRaoReportNode, raoStopCondition).run().get();
-            List<String> preventiveNetworkActions = new ArrayList<>();
-            if (!Objects.isNull(crac.getPreventiveState())) {
-                preventiveNetworkActions = raoResult.getActivatedNetworkActionsDuringState(crac.getPreventiveState()).stream()
-                    .map(Identifiable::getId)
-                    .toList();
-            }
-            // Define combinations to improve performance
-            if (preventiveNetworkActions.size() >= 2) {
-                List<List<String>> predefinedCombinations = parameters.getExtension(OpenRaoSearchTreeParameters.class).getTopoOptimizationParameters().getPredefinedCombinations();
-                if (!predefinedCombinations.contains(preventiveNetworkActions)) {
-                    predefinedCombinations.add(preventiveNetworkActions);
-                }
-                parameters.getExtension(OpenRaoSearchTreeParameters.class).getTopoOptimizationParameters().setPredefinedCombinations(predefinedCombinations);
-            }
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof RaoInterruptedException raoInterruptedException) {
-                throw raoInterruptedException;
-            }
-            throw new OpenRaoException("Error while running filtered RAO", e);
+        } catch (RaoInterruptedException raoInterruptedException) {
+            raoResult = raoInterruptedException.getRaoResult().orElseThrow(() -> raoInterruptedException);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new OpenRaoException("Error while running filtered RAO", e);
@@ -404,13 +385,15 @@ class FastRao {
                     RaoUtil.getOperatorsNotSharingCras(crac, parameters)
                 )
             );
-        crac.getStates().forEach(state -> {
+
+        for (State state : crac.getStates()) {
             raoResult.getActivatedNetworkActionsDuringState(state)
                 .forEach(networkAction -> fastRaoResultBuilder.addNetworkActionActivation(networkAction, state));
-            raoResult.getActivatedRangeActionsDuringState(state)
-                .forEach(rangeAction -> fastRaoResultBuilder.addRangeActionActivation(
-                    rangeAction, state, raoResult.getOptimizedSetPointOnState(state, rangeAction)));
-        });
+            for (RangeAction<?> rangeAction : raoResult.getActivatedRangeActionsDuringState(state)) {
+                fastRaoResultBuilder.addRangeActionActivation(
+                    rangeAction, state, raoResult.getOptimizedSetPointOnState(state, rangeAction));
+            }
+        }
 
         RaoResultImpl fastRaoResult = fastRaoResultBuilder.build();
 
