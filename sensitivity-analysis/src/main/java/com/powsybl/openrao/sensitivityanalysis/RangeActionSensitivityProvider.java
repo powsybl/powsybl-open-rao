@@ -130,9 +130,9 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = counterTradeRangeAction.getGeneratorOrdering();
 
         List<GlskGeneratorAllocation> orderUp = counterTradeGeneratorOrdering.upwardOrder();
-        List<GlskGeneratorAllocation> orderDown = counterTradeRangeAction.getGeneratorOrdering().downwardOrder();
-        int lastUp = counterTradeRangeAction.getGeneratorOrdering().upwardLastStage();
-        int lastDown = counterTradeRangeAction.getGeneratorOrdering().downwardLastStage();
+        List<GlskGeneratorAllocation> orderDown = counterTradeGeneratorOrdering.downwardOrder();
+        int lastUp = counterTradeGeneratorOrdering.upwardLastStage();
+        int lastDown = counterTradeGeneratorOrdering.downwardLastStage();
 
         String tailIdUp = "counterTrade_" + counterTradeRangeAction.getId() + "_tail_UPWARD";
         double tailWeightUp = orderUp.subList(lastUp, orderUp.size()).stream().mapToDouble(GlskGeneratorAllocation::weight).sum();
