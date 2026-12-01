@@ -15,6 +15,7 @@ import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import com.powsybl.sensitivity.WeightedSensitivityVariable;
 
@@ -29,10 +30,22 @@ public class InjectionRangeActionSensiHandler implements RangeActionSensiHandler
 
     private static final String POSITIVE_GLSK_SUFFIX = "-positiveInjections";
     private static final String NEGATIVE_GLSK_SUFFIX = "-negativeInjections";
-    private final InjectionRangeAction injectionRangeAction;
+    private final String rangeActionId;
+    private final String rangeActionType;
+    private final Map<String, Double> injectionDistributionKeys;
 
     public InjectionRangeActionSensiHandler(InjectionRangeAction injectionRangeAction) {
-        this.injectionRangeAction = injectionRangeAction;
+        this(injectionRangeAction.getId(), "InjectionRangeAction", injectionRangeAction.getInjectionDistributionKeysIds());
+    }
+
+    public InjectionRangeActionSensiHandler(RedispatchingRangeAction redispatchingRangeAction) {
+        this(redispatchingRangeAction.getId(), "RedispatchingRangeAction", redispatchingRangeAction.getInjectionDistributionKeysIds());
+    }
+
+    private InjectionRangeActionSensiHandler(String rangeActionId, String rangeActionType, Map<String, Double> injectionDistributionKeys) {
+        this.rangeActionId = rangeActionId;
+        this.rangeActionType = rangeActionType;
+        this.injectionDistributionKeys = injectionDistributionKeys;
     }
 
     @Override
@@ -49,22 +62,22 @@ public class InjectionRangeActionSensiHandler implements RangeActionSensiHandler
 
     @Override
     public void checkConsistency(Network network) {
-        injectionRangeAction.getInjectionDistributionKeysIds().forEach((k, v) -> {
+        injectionDistributionKeys.forEach((k, v) -> {
             Identifiable<?> identifiable = network.getIdentifiable(k);
             if (!(identifiable instanceof Generator || identifiable instanceof Load)) {
-                throw new OpenRaoException(String.format("Unable to create sensitivity variable for InjectionRangeAction %s, on element %s", injectionRangeAction.getId(), k));
+                throw new OpenRaoException(String.format("Unable to create sensitivity variable for %s %s, on element %s", rangeActionType, rangeActionId, k));
             }
         });
     }
 
     public Map<String, Float> getPositiveGlskMap() {
-        return injectionRangeAction.getInjectionDistributionKeysIds().entrySet()
+        return injectionDistributionKeys.entrySet()
                 .stream().filter(e -> e.getValue() > 0)
                 .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().floatValue()));
     }
 
     public Map<String, Float> getNegativeGlskMap() {
-        return injectionRangeAction.getInjectionDistributionKeysIds().entrySet()
+        return injectionDistributionKeys.entrySet()
                 .stream().filter(e -> e.getValue() < 0)
                 .collect(Collectors.toMap(Map.Entry::getKey, e -> -e.getValue().floatValue()));
     }
@@ -84,10 +97,10 @@ public class InjectionRangeActionSensiHandler implements RangeActionSensiHandler
     }
 
     public String getPositiveGlskMapId() {
-        return injectionRangeAction.getId() + POSITIVE_GLSK_SUFFIX;
+        return rangeActionId + POSITIVE_GLSK_SUFFIX;
     }
 
     public String getNegativeGlskMapId() {
-        return injectionRangeAction.getId() + NEGATIVE_GLSK_SUFFIX;
+        return rangeActionId + NEGATIVE_GLSK_SUFFIX;
     }
 }
