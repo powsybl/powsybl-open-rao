@@ -7,7 +7,6 @@
 
 package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem;
 
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.ProblemFillerHelper;
@@ -29,7 +28,7 @@ public class LinearProblemBuilder {
     private double relativeMipGap = SearchTreeRaoRangeActionsOptimizationParameters.LinearOptimizationSolver.DEFAULT_RELATIVE_MIP_GAP;
     private String solverSpecificParameters = SearchTreeRaoRangeActionsOptimizationParameters.LinearOptimizationSolver.DEFAULT_SOLVER_SPECIFIC_PARAMETERS;
     private RangeActionActivationResult initialRangeActionActivationResult;
-    private RaoInterrupter raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
+    private RaoInterrupter raoInterrupter = new RaoInterrupter(() -> false);
 
     public LinearProblem buildFromInputsAndParameters(IteratingLinearOptimizerInput inputs, IteratingLinearOptimizerParameters parameters, final RaoInterrupter raoInterrupter) {
         Objects.requireNonNull(inputs);

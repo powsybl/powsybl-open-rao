@@ -21,7 +21,6 @@ import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
@@ -35,7 +34,14 @@ import com.powsybl.openrao.raoimpl.commons.adapter.BranchResultAdapter;
 import com.powsybl.openrao.raoimpl.commons.adapter.SensitivityResultAdapter;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
-import com.powsybl.openrao.raoimpl.result.api.*;
+import com.powsybl.openrao.raoimpl.result.api.FlowResult;
+import com.powsybl.openrao.raoimpl.result.api.LinearOptimizationResult;
+import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
+import com.powsybl.openrao.raoimpl.result.api.NetworkActionsResult;
+import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
+import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.IteratingLinearOptimizationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
@@ -50,9 +56,16 @@ import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
 
 import java.lang.reflect.Method;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -153,7 +166,7 @@ class IteratingLinearOptimizerTest {
 
         when(input.outageInstant()).thenReturn(outageInstant);
 
-        raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
+        raoInterrupter = new RaoInterrupter(() -> false);
     }
 
     @AfterEach

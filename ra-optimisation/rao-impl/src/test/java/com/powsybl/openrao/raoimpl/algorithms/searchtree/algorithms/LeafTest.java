@@ -31,7 +31,6 @@ import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.openrao.data.crac.impl.NetworkActionImpl;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.IteratingLinearOptimizer;
@@ -155,7 +154,7 @@ class LeafTest {
         linearProblemMockedStatic = mockStatic(LinearProblem.class);
         iteratingLinearOptimizerMockedStatic = mockStatic(IteratingLinearOptimizer.class);
 
-        raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
+        raoInterrupter = new RaoInterrupter(() -> false);
     }
 
     @AfterEach

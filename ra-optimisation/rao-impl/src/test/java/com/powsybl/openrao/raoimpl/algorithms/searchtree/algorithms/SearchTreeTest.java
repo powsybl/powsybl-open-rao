@@ -28,7 +28,6 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
@@ -125,7 +124,7 @@ class SearchTreeTest {
     @BeforeEach
     void setUp() {
         reportNode = ReportsTestUtils.getTestRootNode();
-        raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
+        raoInterrupter = new RaoInterrupter(() -> false);
         setSearchTreeInput();
         searchTreeParameters = Mockito.mock(SearchTreeParameters.class);
         setSearchTreeParameters();

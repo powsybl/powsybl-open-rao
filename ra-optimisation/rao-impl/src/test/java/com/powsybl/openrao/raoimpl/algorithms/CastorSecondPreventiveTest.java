@@ -24,7 +24,6 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
@@ -154,7 +153,7 @@ class CastorSecondPreventiveTest {
         autoInstant = Mockito.mock(Instant.class);
         State preventiveState = Mockito.mock(State.class);
         when(crac.getPreventiveState()).thenReturn(preventiveState);
-        raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
+        raoInterrupter = new RaoInterrupter(() -> false);
     }
 
     @Test

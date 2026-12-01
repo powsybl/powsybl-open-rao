@@ -22,6 +22,7 @@ import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoInterruptedException;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
@@ -84,6 +85,7 @@ class CastorFullOptimization {
     private final RaoParameters raoParameters;
     private final java.time.Instant targetEndInstant;
     private final ReportNode reportNode;
+    private final RaoStopCondition raoStopCondition;
     private final RaoInterrupter raoInterrupter;
 
     CastorFullOptimization(final RaoInput raoInput,
@@ -97,7 +99,8 @@ class CastorFullOptimization {
         this.raoParameters = raoParameters;
         this.targetEndInstant = targetEndInstant;
         this.reportNode = reportNode;
-        this.raoInterrupter = new RaoInterrupter(raoStopCondition);
+        this.raoStopCondition = raoStopCondition;
+        this.raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
     }
 
     CompletableFuture<RaoResult> run() {
@@ -224,7 +227,7 @@ class CastorFullOptimization {
             );
 
             // results have been produces => RAO can be hard stopped from now on
-            raoInterrupter.setHardStop();
+            raoInterrupter.updateMustStopSupplier(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
 
             // ----- SECOND PREVENTIVE PERIMETER OPTIMIZATION -----
             currentStep = "second preventive optimization";

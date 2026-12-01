@@ -10,7 +10,6 @@ package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.MnecParameters;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
@@ -98,7 +97,7 @@ class LinearProblemBuilderTest {
         when(inputs.optimizationPerimeter()).thenReturn(optimizationPerimeter);
         when(optimizationPerimeter.getMainOptimizationState()).thenReturn(optimizationState);
 
-        raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
+        raoInterrupter = new RaoInterrupter(() -> false);
     }
 
     @Test

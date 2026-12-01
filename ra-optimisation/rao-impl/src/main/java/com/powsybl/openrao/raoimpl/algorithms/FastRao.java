@@ -32,6 +32,7 @@ import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoInterruptedException;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
@@ -108,7 +109,7 @@ class FastRao {
             return RaoResultGenerator.failed(raoInput.getCrac(), "Fast Rao does not support multi-curative optimization");
         }
 
-        RaoInterrupter raoInterrupter = new RaoInterrupter(raoStopCondition);
+        RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
 
         RaoResultImpl raoResult = RaoResultImpl.builder(raoInput.getCrac()).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
@@ -197,7 +198,7 @@ class FastRao {
                 counter++;
 
                 // results have been produces => RAO can be hard stopped from now on
-                raoInterrupter.setHardStop();
+                raoInterrupter.updateMustStopSupplier(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
 
             } while (!(consideredCnecs.contains(worstCnec) && consideredCnecs.containsAll(getCostlyVirtualCnecs(stepResult))));
 

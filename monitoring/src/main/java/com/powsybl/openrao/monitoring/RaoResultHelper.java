@@ -23,7 +23,6 @@ import com.powsybl.openrao.data.raoresult.api.extension.FlowResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.PostPerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
@@ -110,7 +109,7 @@ final class RaoResultHelper {
         String initialVariant = network.getVariantManager().getWorkingVariantId();
         Set<String> initialVariants = new HashSet<>(network.getVariantManager().getVariantIds());
 
-        final RaoInterrupter raoInterrupter = new RaoInterrupter(RaoStopCondition.NO_OP);
+        final RaoInterrupter raoInterrupter = new RaoInterrupter(() -> false);
 
         try {
             final ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(

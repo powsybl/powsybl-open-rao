@@ -9,36 +9,28 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.raoapi.RaoInterruptedException;
-import com.powsybl.openrao.raoapi.RaoInterruptionKind;
-import com.powsybl.openrao.raoapi.RaoStopCondition;
+
+import java.util.function.Supplier;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public class RaoInterrupter {
 
-    private final RaoStopCondition raoStopCondition;
-    private boolean hardStop;
+    private Supplier<Boolean> mustStopSupplier;
 
-    public RaoInterrupter(RaoStopCondition raoStopCondition) {
-        this.raoStopCondition = raoStopCondition;
-        this.hardStop = false;
+    public RaoInterrupter(Supplier<Boolean> mustStopSupplier) {
+        this.mustStopSupplier = mustStopSupplier;
     }
 
-    public void setHardStop() {
-        this.hardStop = true;
+    public void updateMustStopSupplier(Supplier<Boolean> mustStopSupplier) {
+        this.mustStopSupplier = mustStopSupplier;
     }
 
     public void throwIfMustInterrupt() {
-        if (mustInterrupt()) {
+        if (mustStopSupplier.get()) {
             OpenRaoLoggerProvider.BUSINESS_WARNS.warn("RAO interruption.");
             throw new RaoInterruptedException();
         }
-    }
-
-    private boolean mustInterrupt() {
-        RaoInterruptionKind interruptionKind = raoStopCondition.getInterruptionKind();
-        return interruptionKind != RaoInterruptionKind.DO_NOT_STOP && hardStop
-            || interruptionKind == RaoInterruptionKind.AS_SOON_AS_POSSIBLE;
     }
 }
