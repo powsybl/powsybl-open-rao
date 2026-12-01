@@ -105,6 +105,15 @@ class OpenRaoEarlyStoppingTest {
         checkCastorResultsWith2P(raoInput, raoResult);
     }
 
+    @Test
+    void testStopCastorImmediately() throws IOException {
+        RaoInput raoInput = createRaoInput();
+        RaoParameters raoParameters = getRaoParameters();
+
+        RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, () -> RaoInterruptionKind.AS_SOON_AS_POSSIBLE).join();
+        checkEmptyResults(raoResult);
+    }
+
     /**
      * FastRAO
      */
@@ -137,6 +146,15 @@ class OpenRaoEarlyStoppingTest {
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
         checkCastorResultsWith2P(raoInput, raoResult);
+    }
+
+    @Test
+    void testStopFastRaoImmediately() throws IOException {
+        RaoInput raoInput = createRaoInput();
+        RaoParameters raoParameters = getRaoParametersWithFastRaoExtension();
+
+        RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, () -> RaoInterruptionKind.AS_SOON_AS_POSSIBLE).join();
+        checkEmptyResults(raoResult);
     }
 
     /**
@@ -173,6 +191,15 @@ class OpenRaoEarlyStoppingTest {
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
         checkMarmotResults(raoInput, raoResult);
+    }
+
+    @Test
+    void testStopMarmotImmediately() throws IOException {
+        TimeCoupledRaoInput raoInput = createTimeCoupledRaoInput();
+        RaoParameters raoParameters = getRaoParametersForTimeCoupledComputation();
+
+        RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, () -> RaoInterruptionKind.AS_SOON_AS_POSSIBLE).join();
+        checkEmptyResults(raoResult);
     }
 
     private static RaoInput createRaoInput() throws IOException {
@@ -326,6 +353,17 @@ class OpenRaoEarlyStoppingTest {
         Optional<String> executionDetails = metadata.getExecutionDetails();
         assertTrue(executionDetails.isPresent());
         assertEquals("RAO went through independent topological optimizations and global time-coupled linear optimization.", executionDetails.get());
+    }
+
+    private static void checkEmptyResults(RaoResult raoResult) {
+        assertNotNull(raoResult);
+
+        Metadata metadata = raoResult.getExtension(Metadata.class);
+        assertNotNull(metadata);
+
+        Optional<String> executionDetails = metadata.getExecutionDetails();
+        assertTrue(executionDetails.isPresent());
+        assertEquals("RAO was interrupted before any result could be produced.", executionDetails.get());
     }
 
 }
