@@ -26,11 +26,7 @@ public class RaoStopConditionImpl implements RaoStopCondition {
         return atomicInterruptionKind.get();
     }
 
-    public void sendSoftStopSignal() {
-        atomicInterruptionKind.set(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE);
-    }
-
-    public void sendHardStopSignal() {
-        atomicInterruptionKind.set(RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
+    public void sendStopSignal(RaoInterruptionKind kind) {
+        atomicInterruptionKind.set(kind);
     }
 }

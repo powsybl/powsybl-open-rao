@@ -21,11 +21,11 @@ class RaoStopConditionImplTest {
         assertEquals(RaoInterruptionKind.DO_NOT_STOP, raoStopConditionImpl.getInterruptionKind());
 
         // user manually sets the soft stop condition
-        raoStopConditionImpl.sendSoftStopSignal();
+        raoStopConditionImpl.sendStopSignal(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE);
         assertEquals(RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE, raoStopConditionImpl.getInterruptionKind());
 
         // user manually sets the hard stop condition
-        raoStopConditionImpl.sendHardStopSignal();
+        raoStopConditionImpl.sendStopSignal(RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
         assertEquals(RaoInterruptionKind.AS_SOON_AS_POSSIBLE, raoStopConditionImpl.getInterruptionKind());
     }
 }
