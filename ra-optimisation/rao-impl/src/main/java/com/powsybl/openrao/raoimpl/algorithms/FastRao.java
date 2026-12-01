@@ -206,7 +206,7 @@ class FastRao {
             double cost = costResult.getVirtualCost(instant, costName);
             if (Double.isNaN(cost) || cost < initialCost) {
                 builder.addFunctionalCostResult(instant, costResult.getFunctionalCost(instant));
-                costResult.getVirtualCostNames(instant).stream().filter(name -> !name.equals(costName))
+                costResult.getVirtualCostNames().stream().filter(name -> !name.equals(costName))
                     .forEach(name -> builder.addVirtualCostResult(instant, name, costResult.getVirtualCost(instant, name)));
                 builder.addVirtualCostResult(instant, costName, initialCost);
             }
