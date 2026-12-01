@@ -116,9 +116,35 @@ class RedispatchingRangeActionImplTest {
     }
 
     @Test
+    void rejectTwoActionWithSameId() {
+        addRedispatchingAction(
+            crac.newRedispatchingRangeAction()
+                .withNetworkElementAndKey(0.25, GENERATOR_ID)
+                .withInitialPower(GENERATOR_ID, 100d)
+        );
+
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
+            .withId("redispatching-action")
+            .newRange().withMin(-500d).withMax(500d).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+            .withNetworkElementAndKey(0.25, LOAD_ID)
+            .withInitialPower(LOAD_ID, 100d)
+            .add()
+        );
+
+        assertEquals("A remedial action with id redispatching-action already exists", e.getMessage());
+    }
+
+    @Test
     void rejectsUnsupportedDispatchMethodAndEmptyInjectionSet() {
         OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(crac.newRedispatchingRangeAction()));
         assertEquals("Cannot add RedispatchingRangeAction without a injection distribution key. Please use withNetworkElementAndKey()", e.getMessage());
+    }
+
+    @Test
+    void rejectNonZeroInitialSetpoint() {
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(crac.newRedispatchingRangeAction().withInitialSetpoint(100d)));
+        assertEquals("RedispatchingRangeAction initial setpoint must be zero", e.getMessage());
     }
 
     @Test
