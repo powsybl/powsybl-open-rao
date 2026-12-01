@@ -31,7 +31,6 @@ import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
 import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.NcAggregator;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.RemedialActionDependencyKind;
@@ -88,11 +87,8 @@ public class NcRemedialActionsCreator {
         this.pstRangeActionCreator = new PstRangeActionCreator(this.crac, network);
         this.equivalentHvdcRangeActionCreator = new EquivalentHvdcRangeActionCreator(this.crac, network);
 
-        this.linkedAeWithRa = new NcAggregator<>(AssessedElementWithRemedialAction::remedialAction)
-            .aggregate(nativeCrac.getAssessedElementWithRemedialActions());
-
-        this.linkedCoWithRa = new NcAggregator<>(ContingencyWithRemedialAction::remedialAction)
-            .aggregate(nativeCrac.getContingencyWithRemedialActions());
+        this.linkedAeWithRa = NcCracUtils.aggregateOn(nativeCrac.getAssessedElementWithRemedialActions(), AssessedElementWithRemedialAction::remedialAction);
+        this.linkedCoWithRa = NcCracUtils.aggregateOn(nativeCrac.getContingencyWithRemedialActions(), ContingencyWithRemedialAction::remedialAction);
 
         this.counterTradingRangeActionCreator = new CounterTradingRangeActionCreator(this.crac, network, ncParameters);
         this.countertradeRemedialActions = new HashSet<>(nativeCrac.getCountertradeRemedialActions());

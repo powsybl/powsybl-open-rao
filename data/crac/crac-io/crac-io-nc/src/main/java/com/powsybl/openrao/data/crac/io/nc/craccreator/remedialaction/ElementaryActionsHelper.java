@@ -8,7 +8,7 @@
 package com.powsybl.openrao.data.crac.io.nc.craccreator.remedialaction;
 
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.NcAggregator;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.objects.ContingencyWithRemedialAction;
 import com.powsybl.openrao.data.crac.io.nc.objects.EquivalentInjectionAction;
 import com.powsybl.openrao.data.crac.io.nc.objects.RemedialActionDependency;
@@ -39,24 +39,19 @@ public class ElementaryActionsHelper {
     public ElementaryActionsHelper(NcCrac nativeCrac) {
         this.nativeRemedialActionGroups = nativeCrac.getRemedialActionGroups();
 
-        this.nativeRemedialActionDependencyPerNativeRemedialActionGroup = new NcAggregator<>(RemedialActionDependency::dependingRemedialActionGroup)
-            .aggregate(nativeCrac.getRemedialActionDependencies());
+        this.nativeRemedialActionDependencyPerNativeRemedialActionGroup = NcCracUtils.aggregateOn(nativeCrac.getRemedialActionDependencies(), RemedialActionDependency::dependingRemedialActionGroup);
+        this.nativeContingencyWithRemedialActionPerNativeRemedialAction = NcCracUtils.aggregateOn(nativeCrac.getContingencyWithRemedialActions(), ContingencyWithRemedialAction::remedialAction);
+        // the id here is the id of the subclass of gridStateAlteration (tapPositionAction, RotatingMachine, ..)
+        this.nativeStaticPropertyRangesPerNativeGridStateAlteration = NcCracUtils.aggregateOn(nativeCrac.getStaticPropertyRanges(), StaticPropertyRange::gridStateAlteration);
 
-        this.nativeContingencyWithRemedialActionPerNativeRemedialAction = new NcAggregator<>(ContingencyWithRemedialAction::remedialAction)
-            .aggregate(nativeCrac.getContingencyWithRemedialActions());
-        this.nativeStaticPropertyRangesPerNativeGridStateAlteration = new NcAggregator<>(StaticPropertyRange::gridStateAlteration)
-            .aggregate(nativeCrac.getStaticPropertyRanges()); // the id here is the id of the subclass of gridStateAlteration (tapPositionAction, RotatingMachine, ..)
-
-        this.nativeTopologyActionsPerNativeRemedialAction = new NcAggregator<>(TopologyAction::gridStateAlterationRemedialAction)
-            .aggregate(nativeCrac.getTopologyActions());
-        this.nativeRotatingMachineActionsPerNativeRemedialAction = new NcAggregator<>(RotatingMachineAction::gridStateAlterationRemedialAction)
-            .aggregate(nativeCrac.getRotatingMachineActions());
-        this.nativeShuntCompensatorModificationsPerNativeRemedialAction = new NcAggregator<>(ShuntCompensatorModification::gridStateAlterationRemedialAction)
-            .aggregate(nativeCrac.getShuntCompensatorModifications());
-        this.nativeTapPositionActionsPerNativeRemedialAction = new NcAggregator<>(TapPositionAction::gridStateAlterationRemedialAction)
-            .aggregate(nativeCrac.getTapPositionActions());
-        this.nativeEquivalentInjectionActionPerNativeRemedialAction = new NcAggregator<>(EquivalentInjectionAction::gridStateAlterationRemedialAction)
-            .aggregate(nativeCrac.getEquivalentInjectionActions());
+        this.nativeTopologyActionsPerNativeRemedialAction = NcCracUtils.aggregateOn(nativeCrac.getTopologyActions(), TopologyAction::gridStateAlterationRemedialAction);
+        this.nativeRotatingMachineActionsPerNativeRemedialAction = NcCracUtils.aggregateOn(nativeCrac.getRotatingMachineActions(), RotatingMachineAction::gridStateAlterationRemedialAction);
+        this.nativeShuntCompensatorModificationsPerNativeRemedialAction = NcCracUtils.aggregateOn(
+            nativeCrac.getShuntCompensatorModifications(),
+            ShuntCompensatorModification::gridStateAlterationRemedialAction
+        );
+        this.nativeTapPositionActionsPerNativeRemedialAction = NcCracUtils.aggregateOn(nativeCrac.getTapPositionActions(), TapPositionAction::gridStateAlterationRemedialAction);
+        this.nativeEquivalentInjectionActionPerNativeRemedialAction = NcCracUtils.aggregateOn(nativeCrac.getEquivalentInjectionActions(), EquivalentInjectionAction::gridStateAlterationRemedialAction);
     }
 
     public Map<String, Set<RemedialActionDependency>> getNativeRemedialActionDependencyPerNativeRemedialActionGroup() {

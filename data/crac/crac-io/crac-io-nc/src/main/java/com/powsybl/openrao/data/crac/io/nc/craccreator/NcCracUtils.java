@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -171,5 +172,14 @@ public final class NcCracUtils {
     }
 
     public record CurrentLimitData(String limitId, String branchId, TwoSides twoSides, int acceptableDuration, double value) {
+    }
+
+    public static <T> Map<String, Set<T>> aggregateOn(Set<T> objects, Function<T, String> on) {
+        Map<String, Set<T>> ncObjectsPerAttribute = new HashMap<>();
+        for (T ncObject : objects) {
+            String attributeValue = on.apply(ncObject);
+            ncObjectsPerAttribute.computeIfAbsent(attributeValue, k -> new HashSet<>()).add(ncObject);
+        }
+        return ncObjectsPerAttribute;
     }
 }
