@@ -380,7 +380,7 @@ class FastRao {
                 PhysicalParameter.FLOW,
                 RaoUtil.computeSecurityStatus(
                     crac.getFlowCnecs(),
-                    postPraSensi.get().prePerimeterResultForAllFollowingStates(),
+                    postCraSensi.get().prePerimeterResultForAllFollowingStates(),
                     RaoUtil.getFlowUnit(parameters),
                     RaoUtil.getOperatorsNotSharingCras(crac, parameters)
                 )
