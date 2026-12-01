@@ -157,9 +157,18 @@ class RaoTest {
         assertNotNull(runner.run(raoInput, parameters, targetEndInstant));
         assertNotNull(runner.run(raoInput, parameters, ReportNode.NO_OP));
         assertNotNull(runner.run(raoInput, parameters));
+        assertNotNull(runner.run(raoInput, RaoStopCondition.NO_OP));
+        assertNotNull(runner.run(raoInput, ReportNode.NO_OP));
+        assertNotNull(runner.run(raoInput));
         assertNotNull(runner.runAsync(raoInput, parameters, targetEndInstant, ReportNode.NO_OP).join());
+        assertNotNull(runner.runAsync(raoInput, parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join());
         assertNotNull(runner.runAsync(raoInput, parameters, targetEndInstant).join());
         assertNotNull(runner.runAsync(raoInput, parameters, ReportNode.NO_OP).join());
+        assertNotNull(runner.runAsync(raoInput, parameters).join());
+        assertNotNull(runner.runAsync(raoInput, ReportNode.NO_OP).join());
+        assertNotNull(runner.runAsync(raoInput).join());
+        assertNotNull(runner.runAsync(raoInput, targetEndInstant, ReportNode.NO_OP).join());
+        assertNotNull(runner.runAsync(raoInput, targetEndInstant).join());
     }
 
     @Test
