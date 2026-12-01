@@ -430,7 +430,7 @@ public class CastorContingencyScenarios {
         Set<FlowCnec> loopFlowCnecs = AbstractOptimizationPerimeter.getLoopFlowCnecs(flowCnecs, preSolveRaoParameters, network);
 
         PrePerimeterResult preSolvePrePerimeterResult = new PrePerimeterSensitivityAnalysis(
-            crac, flowCnecs, crac.getRangeActions(curativeState), preSolveRaoParameters, presolve.getToolProvider(), false)
+            crac, flowCnecs, crac.getRangeActions(curativeState), preSolveRaoParameters, presolve.getToolProvider(), false, raoInterrupter)
             .runBasedOnInitialResults(network, presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), new AppliedRemedialActions(), reportNode);
         if (preSolvePrePerimeterResult.getSensitivityStatus() == ComputationStatus.FAILURE) {
             CastorReports.reportCurativePreSolveSensitivityAnalysisFailed(reportNode);
@@ -449,7 +449,7 @@ public class CastorContingencyScenarios {
 
         OptimizationResult preSolveResult = runSearchTree(network, preSolveOptPerimeter, preSolveObjectiveFunction,
             presolve.getInitialOutput(), preSolvePrePerimeterResult, new AppliedRemedialActions(), presolve.getToolProvider(), crac.getOutageInstant(),
-            preSolveSearchTreeParameters, false, reportNode);
+            preSolveSearchTreeParameters, false, reportNode, raoInterrupter);
         CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());
         return preSolveResult.getActivatedNetworkActions();
     }

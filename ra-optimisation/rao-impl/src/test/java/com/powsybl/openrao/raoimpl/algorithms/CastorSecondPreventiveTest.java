@@ -283,7 +283,8 @@ class CastorSecondPreventiveTest {
         searchTreeParameters.getSecondPreventiveRaoParameters().setExecutionCondition(SecondPreventiveRaoParameters.ExecutionCondition.POSSIBLE_CURATIVE_IMPROVEMENT);
         // Default objective function parameters are enough for SecondPreventiveRaoParameters to be true if there is enough time
         java.time.Instant targetEndInstant = java.time.Instant.now().plusSeconds(200);
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)), targetEndInstant, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)),
+            targetEndInstant, ReportNode.NO_OP, raoInterrupter);
 
         // Enough time
         assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 100));

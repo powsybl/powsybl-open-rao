@@ -56,9 +56,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-import static com.powsybl.openrao.raoimpl.commons.HvdcUtils.getHvdcRangeActionsOnHvdcLineInAcEmulation;
-
-import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.*;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.buildSearchTreeParameters;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.injectPreSolveCombination;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.runSearchTree;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyRemedialActions;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 
@@ -215,7 +215,7 @@ class CastorFullOptimization {
             intermediateRaoResult = RaoResultGenerator.preventiveAndCurative(
                 crac,
                 earlyStoppingStep,
-                context.getInitialOutput(),
+                context.getMainSolve().getInitialOutput(),
                 context.getPostPreventiveResult(),
                 context.getPostContingencyResults(),
                 raoParameters,
@@ -301,7 +301,7 @@ class CastorFullOptimization {
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();
             PrePerimeterSensitivityAnalysis preSolvePrePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
-                crac, crac.getFlowCnecs(), crac.getRangeActions(), presolve.getRaoParameters(), presolve.getToolProvider(), true);
+                crac, crac.getFlowCnecs(), crac.getRangeActions(), presolve.getRaoParameters(), presolve.getToolProvider(), true, raoInterrupter);
             PrePerimeterResult preSolveInitialOutput = preSolvePrePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, optimizationReportNode);
             if (preSolveInitialOutput.getSensitivityStatus() == ComputationStatus.FAILURE) {
                 context.setPreSolveEnabled(false);
@@ -720,7 +720,7 @@ class CastorFullOptimization {
 
         OptimizationResult preSolveResult = runSearchTree(network, preSolveOptPerimeter, preSolveObjectiveFunction,
             preSolveInitialOutput, preSolveInitialOutput, new AppliedRemedialActions(), presolve.getToolProvider(), crac.getOutageInstant(),
-            preSolveSearchTreeParameters, false, reportNode);
+            preSolveSearchTreeParameters, false, reportNode, raoInterrupter);
         CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());
         return preSolveResult.getActivatedNetworkActions();
     }

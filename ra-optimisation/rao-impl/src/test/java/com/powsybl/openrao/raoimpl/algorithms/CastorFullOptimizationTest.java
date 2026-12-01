@@ -170,7 +170,7 @@ class CastorFullOptimizationTest {
         enableDcPreSolve(raoParameters, SolutionUsage.HINT);
         List<ILoggingEvent> technicalLogs = ReportsTestUtils.getTechnicalLogs().list;
 
-        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP).run().join();
+        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).run().join();
         CostResult costResult = raoResult.getExtension(CostResult.class);
         assertEquals(371.88, costResult.getFunctionalCost(null), 1.);
         assertEquals(493.56, costResult.getFunctionalCost(crac.getPreventiveInstant()), 1.);
@@ -188,7 +188,7 @@ class CastorFullOptimizationTest {
         enableDcPreSolve(raoParameters, SolutionUsage.FORCED);
         List<ILoggingEvent> technicalLogs = ReportsTestUtils.getTechnicalLogs().list;
 
-        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP).run().join();
+        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).run().join();
         CostResult costResult = raoResult.getExtension(CostResult.class);
         assertEquals(371.88, costResult.getFunctionalCost(null), 1.);
         assertEquals(493.56, costResult.getFunctionalCost(crac.getPreventiveInstant()), 1.);
@@ -205,7 +205,7 @@ class CastorFullOptimizationTest {
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/parameters/RaoParameters_2P_v2.json"), ReportNode.NO_OP);
         enableDcPreSolve(raoParameters, SolutionUsage.HINT);
 
-        CastorFullOptimization castorFullOptimization = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP);
+        CastorFullOptimization castorFullOptimization = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP);
         RaoRunContext context = new RaoRunContext(new SearchTreeRunContext(ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters), raoParameters));
 
         // mock ToolProvider to return FAILURE status
@@ -239,7 +239,7 @@ class CastorFullOptimizationTest {
         enableDcPreSolve(raoParameters, SolutionUsage.HINT);
         List<ILoggingEvent> technicalLogs = ReportsTestUtils.getTechnicalLogs().list;
 
-        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP).run().join();
+        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).run().join();
         CostResult costResult = raoResult.getExtension(CostResult.class);
         assertEquals(371.88, costResult.getFunctionalCost(null), 1.);
         assertEquals(694.30, costResult.getFunctionalCost(crac.getPreventiveInstant()), 1.);
@@ -259,7 +259,7 @@ class CastorFullOptimizationTest {
         enableDcPreSolve(raoParameters, SolutionUsage.FORCED);
         List<ILoggingEvent> technicalLogs = ReportsTestUtils.getTechnicalLogs().list;
 
-        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP).run().join();
+        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).run().join();
         CostResult costResult = raoResult.getExtension(CostResult.class);
         assertEquals(371.88, costResult.getFunctionalCost(null), 1.);
         assertEquals(694.30, costResult.getFunctionalCost(crac.getPreventiveInstant()), 1.);
@@ -278,7 +278,7 @@ class CastorFullOptimizationTest {
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/parameters/RaoParameters_2P_v2.json"), ReportNode.NO_OP);
         raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getTopoOptimizationParameters().setMaxPreventiveSearchTreeDepth(1);
 
-        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP).run().join();
+        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).run().join();
         assertEquals(Set.of(crac.getNetworkAction("close_fr1_fr5")), raoResult.getActivatedNetworkActionsDuringState(crac.getPreventiveState()));
         assertEquals(536.82, raoResult.getExtension(CostResult.class).getFunctionalCost(crac.getPreventiveInstant()), 1.);
     }
@@ -296,7 +296,7 @@ class CastorFullOptimizationTest {
         preSolveParameters.setPreventiveSolutionUsage(SolutionUsage.HINT);
         raoParameters.getExtension(OpenRaoSearchTreeParameters.class).setPreSolveParameters(preSolveParameters);
 
-        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP).run().join();
+        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).run().join();
         assertEquals(Set.of(crac.getNetworkAction("close_de3_de4"), crac.getNetworkAction("close_fr1_fr5")), raoResult.getActivatedNetworkActionsDuringState(crac.getPreventiveState()));
         assertEquals(493.56, raoResult.getExtension(CostResult.class).getFunctionalCost(crac.getPreventiveInstant()), 1.);
     }
@@ -314,7 +314,7 @@ class CastorFullOptimizationTest {
         preSolveParameters.setPreventiveSolutionUsage(SolutionUsage.FORCED);
         raoParameters.getExtension(OpenRaoSearchTreeParameters.class).setPreSolveParameters(preSolveParameters);
 
-        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP).run().join();
+        RaoResult raoResult = new CastorFullOptimization(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).run().join();
         assertEquals(Set.of(crac.getNetworkAction("close_de3_de4"), crac.getNetworkAction("close_fr1_fr5")), raoResult.getActivatedNetworkActionsDuringState(crac.getPreventiveState()));
         assertEquals(493.56, raoResult.getExtension(CostResult.class).getFunctionalCost(crac.getPreventiveInstant()), 1.);
     }
