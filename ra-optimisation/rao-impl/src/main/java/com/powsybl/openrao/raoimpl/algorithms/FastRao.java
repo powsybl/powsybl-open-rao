@@ -14,6 +14,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.Identifiable;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -34,6 +35,7 @@ import com.powsybl.openrao.raoapi.RaoInterruptedException;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
@@ -58,6 +60,7 @@ import org.jgrapht.alg.util.Pair;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -289,6 +292,21 @@ class FastRao {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new OpenRaoException("Error while running filtered RAO", e);
+        }
+
+        List<String> preventiveNetworkActions = new ArrayList<>();
+        if (!Objects.isNull(crac.getPreventiveState())) {
+            preventiveNetworkActions = raoResult.getActivatedNetworkActionsDuringState(crac.getPreventiveState()).stream()
+                .map(Identifiable::getId)
+                .toList();
+        }
+        // Define combinations to improve performance
+        if (preventiveNetworkActions.size() >= 2) {
+            List<List<String>> predefinedCombinations = parameters.getExtension(OpenRaoSearchTreeParameters.class).getTopoOptimizationParameters().getPredefinedCombinations();
+            if (!predefinedCombinations.contains(preventiveNetworkActions)) {
+                predefinedCombinations.add(preventiveNetworkActions);
+            }
+            parameters.getExtension(OpenRaoSearchTreeParameters.class).getTopoOptimizationParameters().setPredefinedCombinations(predefinedCombinations);
         }
 
         FastRaoReports.reportFastRaoIterationRunFilteredRaoEnd(counter);
