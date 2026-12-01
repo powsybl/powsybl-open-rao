@@ -56,10 +56,11 @@ class RedispatchingRangeActionImplTest {
         assertEquals(0d, action.getInitialSetpoint());
 
         action.apply(network, 40d);
-        assertEquals(110d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
-        assertEquals(170d, network.getLoad(LOAD_ID).getP0(), 1e-6);
+        assertEquals(100d + 0.25 * 40d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
+        assertEquals(-1* (-200d + 0.75 * 40d), network.getLoad(LOAD_ID).getP0(), 1e-6);
         assertEquals(40d, action.getCurrentSetpoint(network), 1e-6);
 
+        // Applying it twice give the same result
         action.apply(network, 40d);
         assertEquals(110d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
         assertEquals(170d, network.getLoad(LOAD_ID).getP0(), 1e-6);
@@ -81,7 +82,8 @@ class RedispatchingRangeActionImplTest {
         action.apply(network, 20d);
         network.getLoad(LOAD_ID).setP0(170d);
 
-        assertThrows(OpenRaoException.class, () -> action.getCurrentSetpoint(network));
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> action.getCurrentSetpoint(network));
+        assertEquals("Cannot evaluate reference setpoint of RedispatchingRangeAction, as the injections are not distributed according to their key", e.getMessage());
     }
 
     @Test
@@ -89,9 +91,10 @@ class RedispatchingRangeActionImplTest {
         assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction().withNetworkElementAndKey(0d, GENERATOR_ID));
         assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction().withNetworkElementAndKey(Double.NaN, GENERATOR_ID));
 
-        assertThrows(OpenRaoException.class, () -> addRedispatchingAction(
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(
             crac.newRedispatchingRangeAction().withNetworkElementAndKey(1d, GENERATOR_ID)
         ));
+        assertEquals("RedispatchingRangeAction must define one initial power for each injection distribution key", e.getMessage());
     }
 
     @Test
@@ -103,7 +106,8 @@ class RedispatchingRangeActionImplTest {
                 .withRedispatchingMethod(RedispatchingMethod.MERIT_ORDER)
         ));
 
-        assertThrows(OpenRaoException.class, () -> addRedispatchingAction(crac.newRedispatchingRangeAction()));
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(crac.newRedispatchingRangeAction()));
+        assertEquals("Cannot add RedispatchingRangeAction without a injection distribution key. Please use withNetworkElementAndKey()", e.getMessage());
     }
 
     @Test
