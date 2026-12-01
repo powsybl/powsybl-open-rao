@@ -22,9 +22,12 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.dontOptimizeCnecConstraintId;
 import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.flowConstraintId;
@@ -104,6 +107,8 @@ public final class LinearProblem {
     private final RangeActionActivationResult raActivationFromParentLeaf;
     private final double relativeMipGap;
     private final String solverSpecificParameters;
+    private Set<String> variablesToRemove;
+    private Set<String> constraintsToRemove;
     final RaoInterrupter raoInterrupter;
 
     public enum AbsExtension {
@@ -169,9 +174,13 @@ public final class LinearProblem {
         this.solverSpecificParameters = solverSpecificParameters;
         this.raoInterrupter = raoInterrupter;
         this.solver.setMinimization();
+        this.variablesToRemove = new HashSet<>();
+        this.constraintsToRemove = new HashSet<>();
     }
 
     public void reset() {
+        this.variablesToRemove = new HashSet<>();
+        this.constraintsToRemove = new HashSet<>();
         solver.resetModel();
     }
 
@@ -196,6 +205,9 @@ public final class LinearProblem {
     public LinearProblemStatus solve() {
         solver.setRelativeMipGap(relativeMipGap);
         solver.setSolverSpecificParametersAsString(solverSpecificParameters);
+        if (!variablesToRemove.isEmpty() || !constraintsToRemove.isEmpty()) {
+            solver.removeVariablesAndConstraints(variablesToRemove, constraintsToRemove);
+        }
         raoInterrupter.throwIfMustInterrupt(); // checkpoint: before MIP
         LinearProblemStatus status = solver.solve();
         raoInterrupter.throwIfMustInterrupt(); // checkpoint: after MIP
@@ -341,6 +353,19 @@ public final class LinearProblem {
 
     public OpenRaoMPConstraint getRangeActionGroupSetpointConstraint(RangeAction<?> rangeAction, State state) {
         return solver.getConstraint(rangeActionGroupSetpointConstraintId(rangeAction, state));
+    }
+
+    public void removeRangeActionGroups(Map<State, Set<RangeAction<?>>> rangeActionsPerState) {
+        Set<String> variableNames = new HashSet<>();
+        Set<String> constraintNames = new HashSet<>();
+        rangeActionsPerState.forEach((state, rangeActions) -> rangeActions.forEach(rangeAction ->
+            rangeAction.getGroupId().ifPresent(groupId -> {
+                variableNames.add(rangeActionGroupSetpointVariableId(groupId, state));
+                constraintNames.add(rangeActionGroupSetpointConstraintId(rangeAction, state));
+            })
+        ));
+        this.variablesToRemove.addAll(variableNames);
+        this.constraintsToRemove.addAll(constraintNames);
     }
 
     public OpenRaoMPConstraint addPstGroupTapConstraint(double lb, double ub, PstRangeAction rangeAction, State state) {
