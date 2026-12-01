@@ -60,6 +60,7 @@ public final class LinearProblemIdGenerator {
     private static final String COUNTERTRADE_BALANCE = "countertradebalance";
     private static final String COUNTERTRADE_EXCHANGE = "countertradeexchange";
     private static final String COUNTERTRADE_EXCLUSIVITY = "countertradeexclusivity";
+    private static final String COUNTERTRADE_DIRECTION = "countertradedirection";
     private static final String COUNTERTRADE_DECOMPOSITION = "countertradedecomposition";
     private static final String COUNTERTRADE_DISPATCH = "countertradedispatch";
     private static final String COUNTERTRADE_SATURATION = "countertradesaturation";
@@ -125,7 +126,7 @@ public final class LinearProblemIdGenerator {
     }
 
     public static String counterTradeDirectionBinaryVariableId(String area, State state) {
-        return formatName(area, state.getId(), COUNTERTRADE_EXCLUSIVITY, VARIABLE_SUFFIX);
+        return formatName(area, state.getId(), COUNTERTRADE_DIRECTION, VARIABLE_SUFFIX);
     }
 
     public static String counterTradeSetpointDecompositionConstraintId(String area, State state) {
@@ -133,7 +134,7 @@ public final class LinearProblemIdGenerator {
     }
 
     public static String counterTradeExclusivityConstraintId(String area, State state, LinearProblem.VariationDirectionExtension variation) {
-        return formatName(COUNTERTRADE_DECOMPOSITION, area, state.getId(), variation.toString(), CONSTRAINT_SUFFIX);
+        return formatName(COUNTERTRADE_EXCLUSIVITY, area, state.getId(), variation.toString(), CONSTRAINT_SUFFIX);
     }
 
     public static String counterTradeGeneratorDispatchVariableId(String generatorId, String area, State state, LinearProblem.VariationDirectionExtension variation) {

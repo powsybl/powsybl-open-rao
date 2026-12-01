@@ -1,7 +1,7 @@
 Feature: 7.1: Simple CT Actions
   This features covers preventive CT Actions defined per area (proportional GLSK).
   7.1.1 to 7.1.9: nominal cases on 2 and 3 areas, with and without generator saturation.
-  7.1.10 to 7.1.24: robustness and edge cases (multi-area, generators, GLSK, CRAC definition, other remedial actions).
+  7.1.10 to 7.1.25: robustness and edge cases (multi-area, generators, GLSK, CRAC definition, other remedial actions).
   Reading the expected values:
   - a positive CT setpoint means the area produces more, a negative one that it produces less;
   - CT cost = activation cost + variation cost (up or down) x |setpoint|;
@@ -402,3 +402,15 @@ Feature: 7.1: Simple CT Actions
     Then the setpoint of RangeAction "counterTradingAction_ES" should be -50 MW in preventive
     Then the setpoint of RangeAction "counterTradingAction_FR" should be -350 MW in preventive
     Then the value of the objective function after PRA should be 38020.0
+
+  @rao @counter-trading
+  Scenario: 7.1.25: A curative CT action is rejected
+    Covers: only preventive CT actions are supported, so a CT action usable at a curative instant stops the RAO.
+    Situation: same case as 7.1.2, but FR's CT action is available at the curative instant instead of preventive.
+    Given network file is "counter-trading/2Nodes.uct"
+    Given crac file is "counter-trading/crac-2-nodes-curative-ct.json"
+    Given configuration file is "counter-trading/rao-parameters-ct.json"
+    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    When I launch rao at "2021-04-30 22:30"
+    Then the calculation fails
+    Then the execution details should be "RAO failed during data initialization : Counter trading action counterTradingActionFR is available at instant curative: only preventive counter trading actions are supported"
