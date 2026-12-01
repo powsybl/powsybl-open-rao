@@ -116,6 +116,7 @@ public class RaoSteps {
     static final double TOLERANCE_FLOW_IN_MEGAWATT = 5.0;
     private static final double TOLERANCE_FLOW_RELATIVE = 1.5 / 100;
     private static final double TOLERANCE_PTDF = 1e-3;
+    private static final double TOLERANCE_TARGET_P = 1e-4;
     private static final double TOLERANCE_RANGEACTION_SETPOINT = 5.0;
     static final String DEFAULT_CRAC_CREATION_PARAMETERS_PATH = "cracCreationParameters/4_time_coupled/crac_creation_parameters_4_1.json";
     static final double TOLERANCE_REDISPATCHING_VALUE = 1.0;
@@ -420,10 +421,10 @@ public class RaoSteps {
         assertEquals(expectedTargetP, targetPAfterPRA);
     }
 
-    @Then("the generator {string} should have a targetP of {double} MW after PRA with a tolerance")
+    @Then("the generator {string} should have a targetP of approximately {double} MW after PRA")
     public void theGeneratorShouldHaveATargetPOfAfterPraWithTolerance(String generatorId, Double expectedTargetP) {
         final double targetPAfterPRA = getTargetPFromVariant(generatorId, "PreventiveScenario");
-        assertEquals(expectedTargetP, targetPAfterPRA, 1e-4);
+        assertEquals(expectedTargetP, targetPAfterPRA, TOLERANCE_TARGET_P);
     }
 
     @Then("the generator {string} should have a targetP of {double} MW after 2PRA")

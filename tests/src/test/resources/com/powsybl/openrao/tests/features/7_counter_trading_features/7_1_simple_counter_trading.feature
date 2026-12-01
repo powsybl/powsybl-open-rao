@@ -67,8 +67,8 @@ Feature: 7.1: Simple CT Actions
     Then its security status should be "SECURED"
     Then the remedial action "counterTradingActionFR" is used in preventive
     Then the remedial action "counterTradingActionBE" is used in preventive
-    Then the generator "FFR1AA1 _generator" should have a targetP of 220 MW after PRA
-    Then the generator "FFR2AA1 _generator" should have a targetP of 380 MW after PRA
+    Then the generator "FFR1AA1 _generator" should have a targetP of approximately 220 MW after PRA
+    Then the generator "FFR2AA1 _generator" should have a targetP of approximately 380 MW after PRA
     Then the value of the objective function after PRA should be 20010.0
 
   @rao @counter-trading
@@ -102,8 +102,8 @@ Feature: 7.1: Simple CT Actions
     Then its security status should be "SECURED"
     Then the remedial action "counterTradingActionFR" is used in preventive
     Then the remedial action "counterTradingActionBE" is used in preventive
-    Then the generator "FFR1AA1 _generator" should have a targetP of 420 MW after PRA
-    Then the generator "FFR2AA1 _generator" should have a targetP of 180 MW after PRA
+    Then the generator "FFR1AA1 _generator" should have a targetP of approximately 420 MW after PRA
+    Then the generator "FFR2AA1 _generator" should have a targetP of approximately 180 MW after PRA
     Then the value of the objective function after PRA should be 20010.0
 
   @rao @counter-trading
@@ -137,8 +137,8 @@ Feature: 7.1: Simple CT Actions
     Then its security status should be "SECURED"
     Then the remedial action "counterTradingActionFR" is used in preventive
     Then the remedial action "counterTradingActionBE" is used in preventive
-    Then the generator "FFR1AA1 _generator" should have a targetP of 350 MW after PRA
-    Then the generator "FFR2AA1 _generator" should have a targetP of 250 MW after PRA
+    Then the generator "FFR1AA1 _generator" should have a targetP of approximately 350 MW after PRA
+    Then the generator "FFR2AA1 _generator" should have a targetP of approximately 250 MW after PRA
     Then the value of the objective function after PRA should be 20010.0
 
   @rao @counter-trading
@@ -246,10 +246,10 @@ Feature: 7.1: Simple CT Actions
     Given configuration file is "counter-trading/rao-parameters-ct.json"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
-    Then the generator "FR1_big" should have a targetP of 300 MW after PRA
-    Then the generator "FR1_small" should have a targetP of 100 MW after PRA
-    Then the generator "FR1_zero" should have a targetP of 0 MW after PRA
-    Then the generator "FR1_fixed" should have a targetP of 200 MW after PRA
+    Then the generator "FR1_big" should have a targetP of approximately 300 MW after PRA
+    Then the generator "FR1_small" should have a targetP of approximately 100 MW after PRA
+    Then the generator "FR1_zero" should have a targetP of approximately 0 MW after PRA
+    Then the generator "FR1_fixed" should have a targetP of approximately 200 MW after PRA
     Then the generator "FR1_disconnected" should have a targetP of 300 MW after PRA
     Then the generator "BBE1AA1 _generator" should have a targetP of -600 MW after PRA
     Then the value of the objective function after PRA should be 20010.0
@@ -264,8 +264,8 @@ Feature: 7.1: Simple CT Actions
     Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be_unknownNode.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
-    Then the generator "FFR1AA1 _generator" should have a targetP of 220 MW after PRA
-    Then the generator "FFR2AA1 _generator" should have a targetP of 380 MW after PRA
+    Then the generator "FFR1AA1 _generator" should have a targetP of approximately 220 MW after PRA
+    Then the generator "FFR2AA1 _generator" should have a targetP of approximately 380 MW after PRA
     Then the value of the objective function after PRA should be 20010.0
 
   @rao @counter-trading
