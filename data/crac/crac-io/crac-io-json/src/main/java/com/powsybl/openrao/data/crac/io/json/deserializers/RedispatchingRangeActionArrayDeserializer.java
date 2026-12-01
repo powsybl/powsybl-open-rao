@@ -84,9 +84,6 @@ public final class RedispatchingRangeActionArrayDeserializer {
                                                                Map<String, Double> distributionKeys) throws IOException {
         while (!jsonParser.nextToken().isStructEnd()) {
             String networkElementId = jsonParser.currentName();
-            if (distributionKeys.containsKey(networkElementId)) {
-                throw new OpenRaoException(String.format("RedispatchingRangeAction contains duplicate injection %s", networkElementId));
-            }
             jsonParser.nextToken();
             double key = jsonParser.getDoubleValue();
             adder.withNetworkElementAndKey(key, networkElementId);
