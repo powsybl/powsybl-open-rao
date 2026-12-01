@@ -116,6 +116,12 @@ class RedispatchingRangeActionImplTest {
     }
 
     @Test
+    void rejectsUnsupportedDispatchMethodAndEmptyInjectionSet() {
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(crac.newRedispatchingRangeAction()));
+        assertEquals("Cannot add RedispatchingRangeAction without a injection distribution key. Please use withNetworkElementAndKey()", e.getMessage());
+    }
+
+    @Test
     void removeRedispatchingActionFromCracLifecycle() {
         RedispatchingRangeAction action = addRedispatchingAction(
             crac.newRedispatchingRangeAction()

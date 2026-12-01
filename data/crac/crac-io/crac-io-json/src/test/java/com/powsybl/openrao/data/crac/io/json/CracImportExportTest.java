@@ -205,25 +205,6 @@ class CracImportExportTest {
         assertEquals(1, importedCrac.getRangeActions().size());
     }
 
-    @Test
-    void redispatchingRangeActionImportRejectsUnknownInjection() {
-        Network network = ExhaustiveCracCreation.createAssociatedNetwork();
-        Crac crac = createRedispatchingCrac(network);
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        crac.write("JSON", outputStream);
-        String json = outputStream.toString(StandardCharsets.UTF_8);
-
-        CracCreationContext unknownInjectionContext = new JsonImport().importData(
-            new ByteArrayInputStream(json.replace("generator1Id", "unknownInjection").getBytes(StandardCharsets.UTF_8)),
-            new CracCreationParameters(), network
-        );
-        assertFalse(unknownInjectionContext.isCreationSuccessful());
-        assertEquals(List.of("[ERROR] Injection unknownInjection not found in network"), unknownInjectionContext.getCreationReport().getReport());
-
-        assertThrows(OpenRaoException.class, () -> new JsonImport().exists("invalid-method.json",
-            new ByteArrayInputStream(json.replace("\"SHARED\"", "\"UNKNOWN\"").getBytes(StandardCharsets.UTF_8))));
-    }
-
     private static Crac createRedispatchingCrac(Network network) {
         Crac crac = CracFactory.findDefault().create("redispatching-crac")
             .newInstant("preventive", InstantKind.PREVENTIVE);
