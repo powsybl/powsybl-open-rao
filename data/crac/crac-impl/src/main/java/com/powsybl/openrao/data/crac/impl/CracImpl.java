@@ -36,6 +36,8 @@ import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 
 import java.time.OffsetDateTime;
@@ -72,6 +74,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
     private final Map<String, PstRangeAction> pstRangeActions = new HashMap<>();
     private final Map<String, HvdcRangeAction> hvdcRangeActions = new HashMap<>();
     private final Map<String, InjectionRangeAction> injectionRangeActions = new HashMap<>();
+    private final Map<String, RedispatchingRangeAction> redispatchingRangeActions = new HashMap<>();
     private final Map<String, CounterTradeRangeAction> counterTradeRangeActions = new HashMap<>();
     private final Map<String, NetworkAction> networkActions = new HashMap<>();
     private final Map<Instant, RaUsageLimits> raUsageLimitsPerInstant = new HashMap<>();
@@ -636,6 +639,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
         remedialActions.addAll(pstRangeActions.values());
         remedialActions.addAll(hvdcRangeActions.values());
         remedialActions.addAll(injectionRangeActions.values());
+        remedialActions.addAll(redispatchingRangeActions.values());
         remedialActions.addAll(networkActions.values());
         return remedialActions;
     }
@@ -684,6 +688,11 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
     }
 
     @Override
+    public RedispatchingRangeActionAdder newRedispatchingRangeAction() {
+        return new RedispatchingRangeActionAdderImpl(this);
+    }
+
+    @Override
     public CounterTradeRangeActionAdder newCounterTradeRangeAction() {
         return new CounterTradeRangeActionAdderImpl(this);
     }
@@ -701,6 +710,11 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
     @Override
     public Set<InjectionRangeAction> getInjectionRangeActions() {
         return new HashSet<>(injectionRangeActions.values());
+    }
+
+    @Override
+    public Set<RedispatchingRangeAction> getRedispatchingRangeActions() {
+        return new HashSet<>(redispatchingRangeActions.values());
     }
 
     @Override
@@ -724,6 +738,11 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
     }
 
     @Override
+    public RedispatchingRangeAction getRedispatchingRangeAction(String redispatchingRangeActionId) {
+        return redispatchingRangeActions.get(redispatchingRangeActionId);
+    }
+
+    @Override
     public CounterTradeRangeAction getCounterTradeRangeAction(String counterTradeRangActionId) {
         return counterTradeRangeActions.get(counterTradeRangActionId);
     }
@@ -733,6 +752,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
         Set<RangeAction<?>> rangeActionsSet = new HashSet<>(pstRangeActions.values());
         rangeActionsSet.addAll(hvdcRangeActions.values());
         rangeActionsSet.addAll(injectionRangeActions.values());
+        rangeActionsSet.addAll(redispatchingRangeActions.values());
         rangeActionsSet.addAll(counterTradeRangeActions.values());
         return rangeActionsSet;
     }
@@ -742,6 +762,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
         Set<RangeAction<?>> rangeActionsSet = new HashSet<>(filterRangeActionsAvailableForState(pstRangeActions, state));
         rangeActionsSet.addAll(filterRangeActionsAvailableForState(hvdcRangeActions, state));
         rangeActionsSet.addAll(filterRangeActionsAvailableForState(injectionRangeActions, state));
+        rangeActionsSet.addAll(filterRangeActionsAvailableForState(redispatchingRangeActions, state));
         rangeActionsSet.addAll(filterRangeActionsAvailableForState(counterTradeRangeActions, state));
         return rangeActionsSet;
     }
@@ -760,6 +781,8 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
             return hvdcRangeActions.get(id);
         } else if (injectionRangeActions.get(id) != null) {
             return injectionRangeActions.get(id);
+        } else if (redispatchingRangeActions.get(id) != null) {
+            return redispatchingRangeActions.get(id);
         } else {
             return counterTradeRangeActions.get(id);
         }
@@ -770,6 +793,10 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
             removePstRangeAction(id);
         } else if (hvdcRangeActions.get(id) != null) {
             removeHvdcRangeAction(id);
+        } else if (redispatchingRangeActions.get(id) != null) {
+            removeRedispatchingRangeAction(id);
+        } else if (injectionRangeActions.get(id) != null) {
+            removeInjectionRangeAction(id);
         } else {
             removeInjectionRangeAction(id);
         }
@@ -824,6 +851,22 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
         safeRemoveStates(associatedStatesIds);
     }
 
+    @Override
+    public void removeRedispatchingRangeAction(String id) {
+        RedispatchingRangeAction rangeActionToRemove = redispatchingRangeActions.get(id);
+        if (Objects.isNull(rangeActionToRemove)) {
+            return;
+        }
+
+        Set<String> associatedNetworkElementsIds = rangeActionToRemove.getNetworkElementsIds();
+        Set<String> associatedStatesIds = getAssociatedStates(rangeActionToRemove).stream().map(State::getId).collect(Collectors.toSet());
+
+        redispatchingRangeActions.remove(id);
+
+        safeRemoveNetworkElements(associatedNetworkElementsIds);
+        safeRemoveStates(associatedStatesIds);
+    }
+
     void addPstRangeAction(PstRangeAction pstRangeAction) {
         pstRangeActions.put(pstRangeAction.getId(), pstRangeAction);
     }
@@ -834,6 +877,10 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
 
     void addInjectionRangeAction(InjectionRangeAction injectionRangeAction) {
         injectionRangeActions.put(injectionRangeAction.getId(), injectionRangeAction);
+    }
+
+    void addRedispatchingRangeAction(RedispatchingRangeAction redispatchingRangeAction) {
+        redispatchingRangeActions.put(redispatchingRangeAction.getId(), redispatchingRangeAction);
     }
 
     void addCounterTradeRangeAction(CounterTradeRangeAction counterTradeRangeAction) {

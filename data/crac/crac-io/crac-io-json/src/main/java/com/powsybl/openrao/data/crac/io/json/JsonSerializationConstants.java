@@ -42,7 +42,7 @@ public final class JsonSerializationConstants {
     private JsonSerializationConstants() {
     }
 
-    public static final String CRAC_IO_VERSION = "2.13";
+    public static final String CRAC_IO_VERSION = "2.14";
     /*
     v1.1: addition of switchPairs
     v1.2: addition of injectionRangeAction
@@ -67,6 +67,7 @@ public final class JsonSerializationConstants {
     v2.11: removal of networkElementsNamePerId, renaming counter-trade actions' importingCountry to importingArea, and exportingCountry to exportingArea
     v2.12: removal of counter-trade actions' exportingArea and importingArea, replaced by the mandatory area and the optional connectedAreas
     v2.13: removal of percent_imax unit in threshold definition + for a given cnec, side and bound (max or min) -> can only define threshold in one unit
+    v2.14: addition of redispatchingRangeActions
      */
 
     // headers
@@ -124,6 +125,7 @@ public final class JsonSerializationConstants {
     public static final String PST_RANGE_ACTIONS = "pstRangeActions";
     public static final String HVDC_RANGE_ACTIONS = "hvdcRangeActions";
     public static final String INJECTION_RANGE_ACTIONS = "injectionRangeActions";
+    public static final String REDISPATCHING_RANGE_ACTIONS = "redispatchingRangeActions";
     public static final String COUNTER_TRADE_RANGE_ACTIONS = "counterTradeRangeActions";
 
     public static final String NETWORK_ACTIONS = "networkActions";
@@ -168,6 +170,7 @@ public final class JsonSerializationConstants {
     public static final String RANGE_TYPE = "rangeType";
     public static final String INITIAL_SETPOINT = "initialSetpoint";
     public static final String INITIAL_TAP = "initialTap";
+    public static final String REDISPATCHING_METHOD = "redispatchingMethod";
     public static final String TAP_TO_ANGLE_CONVERSION_MAP = "tapToAngleConversionMap";
 
     public static final String UNIT = "unit";

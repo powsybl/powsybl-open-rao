@@ -84,9 +84,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
 
     @Override
     public RedispatchingRangeActionAdder withRedispatchingMethod(RedispatchingMethod method) {
-        if (method != RedispatchingMethod.SHARED) {
-            throw new OpenRaoException("The only redispatching method supported for now is SHARED");
-        }
         this.redispatchingMethod = Objects.requireNonNull(method, "Redispatching method must not be null");
         return this;
     }
