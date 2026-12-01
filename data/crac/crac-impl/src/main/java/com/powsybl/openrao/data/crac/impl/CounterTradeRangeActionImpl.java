@@ -135,8 +135,9 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
 
     @Override
     public double getCurrentSetpoint(Network network) {
-        return 0;
-        // TODO: need to change this after application.
+        return generatorOrdering.initialTargetP().entrySet().stream()
+                .mapToDouble(e -> network.getGenerator(e.getKey()).getTargetP() - e.getValue())
+                .sum();
     }
 
     @Override
