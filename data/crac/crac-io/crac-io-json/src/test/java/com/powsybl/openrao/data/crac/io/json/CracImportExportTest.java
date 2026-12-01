@@ -42,7 +42,6 @@ import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.range.TapRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingMethod;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
@@ -197,7 +196,6 @@ class CracImportExportTest {
         assertEquals(10d, action.getActivationCost().orElseThrow());
         assertEquals(20d, action.getVariationCost(VariationDirection.UP).orElseThrow());
         assertEquals(30d, action.getVariationCost(VariationDirection.DOWN).orElseThrow());
-        assertEquals(RedispatchingMethod.SHARED, action.getRedispatchingMethod());
         assertEquals(Map.of("generator1Id", 0.25, "generator2Id", 0.75), action.getInjectionDistributionKeysIds());
         assertEquals(Map.of("generator1Id", 50d, "generator2Id", -50d), action.getInitialPowers());
         assertEquals(0d, action.getInitialSetpoint());
@@ -208,19 +206,12 @@ class CracImportExportTest {
     }
 
     @Test
-    void redispatchingRangeActionImportRejectsUnsupportedMethodAndUnknownInjection() {
+    void redispatchingRangeActionImportRejectsUnknownInjection() {
         Network network = ExhaustiveCracCreation.createAssociatedNetwork();
         Crac crac = createRedispatchingCrac(network);
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         crac.write("JSON", outputStream);
         String json = outputStream.toString(StandardCharsets.UTF_8);
-
-        CracCreationContext unsupportedMethodContext = new JsonImport().importData(
-            new ByteArrayInputStream(json.replace("\"SHARED\"", "\"MERIT_ORDER\"").getBytes(StandardCharsets.UTF_8)),
-            new CracCreationParameters(), network
-        );
-        assertFalse(unsupportedMethodContext.isCreationSuccessful());
-        assertEquals(List.of("[ERROR] Redispatching method MERIT_ORDER is not supported yet"), unsupportedMethodContext.getCreationReport().getReport());
 
         CracCreationContext unknownInjectionContext = new JsonImport().importData(
             new ByteArrayInputStream(json.replace("generator1Id", "unknownInjection").getBytes(StandardCharsets.UTF_8)),
@@ -249,7 +240,6 @@ class CracImportExportTest {
             .withInitialPower("generator1Id", network.getGenerator("generator1Id").getTargetP())
             .withNetworkElementAndKey(0.75, "generator2Id")
             .withInitialPower("generator2Id", network.getGenerator("generator2Id").getTargetP())
-            .withRedispatchingMethod(RedispatchingMethod.SHARED)
             .newRange().withMin(-500d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant("preventive").add()
             .add();

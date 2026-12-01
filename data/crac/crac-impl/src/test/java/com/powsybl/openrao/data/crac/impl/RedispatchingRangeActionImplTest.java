@@ -11,7 +11,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
-import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingMethod;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
@@ -52,12 +51,11 @@ class RedispatchingRangeActionImplTest {
         );
 
         assertEquals(Map.of(GENERATOR_ID, 100d, LOAD_ID, -200d), action.getInitialPowers());
-        assertEquals(RedispatchingMethod.SHARED, action.getRedispatchingMethod());
         assertEquals(0d, action.getInitialSetpoint());
 
         action.apply(network, 40d);
         assertEquals(100d + 0.25 * 40d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
-        assertEquals(-1* (-200d + 0.75 * 40d), network.getLoad(LOAD_ID).getP0(), 1e-6);
+        assertEquals(-1 * (-200d + 0.75 * 40d), network.getLoad(LOAD_ID).getP0(), 1e-6);
         assertEquals(40d, action.getCurrentSetpoint(network), 1e-6);
 
         // Applying it twice give the same result
@@ -98,26 +96,12 @@ class RedispatchingRangeActionImplTest {
     }
 
     @Test
-    void rejectsUnsupportedDispatchMethodAndEmptyInjectionSet() {
-        assertThrows(OpenRaoException.class, () -> addRedispatchingAction(
-            crac.newRedispatchingRangeAction()
-                .withNetworkElementAndKey(1d, GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
-                .withRedispatchingMethod(RedispatchingMethod.MERIT_ORDER)
-        ));
-
-        OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(crac.newRedispatchingRangeAction()));
-        assertEquals("Cannot add RedispatchingRangeAction without a injection distribution key. Please use withNetworkElementAndKey()", e.getMessage());
-    }
-
-    @Test
     void rejectIfTwoRedispatchingActionOnSameGenerator() {
         addRedispatchingAction(
             crac.newRedispatchingRangeAction()
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
                 .withInitialPower(GENERATOR_ID, 100d)
         );
-
 
         OpenRaoException e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
             .withId("redispatching-action-duplicate")

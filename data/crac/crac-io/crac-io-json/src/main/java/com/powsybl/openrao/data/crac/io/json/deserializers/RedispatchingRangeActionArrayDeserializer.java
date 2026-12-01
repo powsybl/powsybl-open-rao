@@ -15,7 +15,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingMethod;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 import com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper;
 import com.powsybl.openrao.data.crac.io.json.JsonSerializationConstants;
@@ -44,16 +43,6 @@ public final class RedispatchingRangeActionArrayDeserializer {
                 if (JsonSerializationConstants.ID.equals(fieldName)) {
                     actionId = jsonParser.nextTextValue();
                     adder.withId(actionId);
-                } else if (JsonSerializationConstants.REDISPATCHING_METHOD.equals(fieldName)) {
-                    String methodName = jsonParser.nextTextValue();
-                    if (methodName == null) {
-                        throw new OpenRaoException(String.format("Invalid redispatching method '%s' for action %s", methodName, actionId));
-                    }
-                    try {
-                        adder.withRedispatchingMethod(RedispatchingMethod.valueOf(methodName));
-                    } catch (IllegalArgumentException e) {
-                        throw new OpenRaoException(String.format("Invalid redispatching method '%s' for action %s", methodName, actionId), e);
-                    }
                 } else if (StandardRangeActionDeserializer.addCommonElement(adder, jsonParser, version)) {
                     continue;
                 } else if (JsonSerializationConstants.NETWORK_ELEMENT_IDS_AND_KEYS.equals(fieldName)) {

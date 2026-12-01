@@ -15,7 +15,6 @@ import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.range.StandardRange;
-import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingMethod;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
@@ -35,17 +34,15 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
     private final Map<String, Double> injectionDistributionKeys;
     private final Map<String, Double> initialPowers;
     private final List<StandardRange> ranges;
-    private final RedispatchingMethod redispatchingMethod;
 
     RedispatchingRangeActionImpl(String id, String name, String operator, String groupId, Set<UsageRule> usageRules,
                                  List<StandardRange> ranges, Map<String, Double> injectionDistributionKeys,
-                                 Map<String, Double> initialPowers, RedispatchingMethod redispatchingMethod,
+                                 Map<String, Double> initialPowers,
                                  Integer speed, Double activationCost, Map<VariationDirection, Double> variationCosts) {
         super(id, name, operator, usageRules, groupId, speed, activationCost, variationCosts);
         this.ranges = List.copyOf(ranges);
         this.injectionDistributionKeys = Map.copyOf(injectionDistributionKeys);
         this.initialPowers = Map.copyOf(initialPowers);
-        this.redispatchingMethod = redispatchingMethod;
     }
 
     @Override
@@ -61,11 +58,6 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
     @Override
     public Map<String, Double> getInitialPowers() {
         return initialPowers;
-    }
-
-    @Override
-    public RedispatchingMethod getRedispatchingMethod() {
-        return redispatchingMethod;
     }
 
     @Override
@@ -158,8 +150,7 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
         RedispatchingRangeActionImpl other = (RedispatchingRangeActionImpl) o;
         return injectionDistributionKeys.equals(other.injectionDistributionKeys)
             && initialPowers.equals(other.initialPowers)
-            && ranges.equals(other.ranges)
-            && redispatchingMethod == other.redispatchingMethod;
+            && ranges.equals(other.ranges);
     }
 
     @Override
@@ -167,7 +158,6 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
         int hashCode = super.hashCode();
         hashCode = 31 * hashCode + injectionDistributionKeys.hashCode();
         hashCode = 31 * hashCode + initialPowers.hashCode();
-        hashCode = 31 * hashCode + ranges.hashCode();
-        return 31 * hashCode + redispatchingMethod.hashCode();
+        return 31 * hashCode + ranges.hashCode();
     }
 }

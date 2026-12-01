@@ -24,7 +24,6 @@ public class RedispatchingRangeActionSerializer extends AbstractJsonSerializer<R
     public void serialize(RedispatchingRangeAction value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
         gen.writeStartObject();
         StandardRangeActionSerializer.serializeCommon(value, gen);
-        gen.writeStringField(JsonSerializationConstants.REDISPATCHING_METHOD, value.getRedispatchingMethod().name());
         gen.writeFieldName(JsonSerializationConstants.NETWORK_ELEMENT_IDS_AND_KEYS);
         gen.writeStartObject();
         List<String> sortedNetworkElementList = value.getInjectionDistributionKeysIds().keySet().stream().sorted().toList();

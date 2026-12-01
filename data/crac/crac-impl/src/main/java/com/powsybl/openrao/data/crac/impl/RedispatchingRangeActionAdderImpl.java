@@ -8,14 +8,12 @@
 package com.powsybl.openrao.data.crac.impl;
 
 import com.powsybl.openrao.commons.OpenRaoException;
-import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingMethod;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
 import static com.powsybl.openrao.data.crac.impl.AdderUtils.assertAttributeNotEmpty;
@@ -29,7 +27,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
     private static final String REDISPATCHING_RANGE_ACTION = "RedispatchingRangeAction";
     private final Map<String, Double> distributionKeysPerNetworkElement = new HashMap<>();
     private final Map<String, Double> initialPowers = new HashMap<>();
-    private RedispatchingMethod redispatchingMethod = RedispatchingMethod.SHARED;
 
     RedispatchingRangeActionAdderImpl(CracImpl owner) {
         super(owner);
@@ -82,12 +79,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
     }
 
     @Override
-    public RedispatchingRangeActionAdder withRedispatchingMethod(RedispatchingMethod method) {
-        this.redispatchingMethod = Objects.requireNonNull(method, "Redispatching method must not be null");
-        return this;
-    }
-
-    @Override
     public RedispatchingRangeActionAdder withInitialSetpoint(Double initialSetpoint) {
         if (initialSetpoint != null && Double.compare(initialSetpoint, 0d) != 0) {
             throw new OpenRaoException("RedispatchingRangeAction initial setpoint must be zero");
@@ -102,12 +93,9 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         if (!distributionKeysPerNetworkElement.keySet().equals(initialPowers.keySet())) {
             throw new OpenRaoException("RedispatchingRangeAction must define one initial power for each injection distribution key");
         }
-        if (redispatchingMethod != RedispatchingMethod.SHARED) {
-            throw new OpenRaoException(String.format("Redispatching method %s is not supported yet", redispatchingMethod));
-        }
 
         RedispatchingRangeAction redispatchingRangeAction = new RedispatchingRangeActionImpl(
-            id, name, operator, groupId, usageRules, ranges, distributionKeysPerNetworkElement, initialPowers, redispatchingMethod,
+            id, name, operator, groupId, usageRules, ranges, distributionKeysPerNetworkElement, initialPowers,
             speed, activationCost, variationCosts
         );
 

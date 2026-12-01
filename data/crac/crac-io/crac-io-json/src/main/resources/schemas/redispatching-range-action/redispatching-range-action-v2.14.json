@@ -33,12 +33,6 @@
     "speed": {
       "type": "number"
     },
-    "redispatchingMethod": {
-      "enum": [
-        "SHARED",
-        "MERIT_ORDER"
-      ]
-    },
     "networkElementIdsAndKeys": {
       "type": "object",
       "additionalProperties": {
