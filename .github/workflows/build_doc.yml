@@ -44,11 +44,19 @@ jobs:
           fail: true
           # Checks every generated HTML page (local + external links); fails on any status outside
           # 2xx + 403 (the Slack workspace home page 403s headless clients) + 429 (transient rate
-          # limiting by the target host — never a broken link; a real 404 still fails).
+          # limiting by the target host — never a broken link; a real 404 still fails) + 503 (transient
+          # server overload, same class as 429: a real 404 still fails, and a link is only accepted on
+          # 503 if it 503s through ALL retries below).
           # NOTE: lychee's -a flag REPLACES the default accepted list, so the 2xx range must be
           # spelled out explicitly (a CI run with only "-a 403" rejected every 200 link).
+          # Transient-error hardening (lychee v0.24.2): the action already exports GITHUB_TOKEN and
+          # lychee uses it to authenticate github.com requests, so GitHub is barely rate-limited.
+          # For the remaining hosts: --max-retries 5 + --retry-wait-time 3 (a link is only accepted
+          # on 429/503 after ~15s+ of sustained server errors, so a real 404 surfaces once the
+          # server recovers), --max-concurrency 16 / --host-concurrency 5 to keep request pressure
+          # low (defaults: 128 and 10).
           # --cache=false: cache is disabled in CI because GitHub reuses runner VMs across runs and a
           # stale .lycheecache replayed cached failures from a previous run (verified on a CI run).
           # HTML only: Sphinx's _sources/*.md.txt dumps are covered by their HTML equivalent, and scanning the
           # raw sources would pick up bare URIs that are not links (XML namespace identifiers inside code blocks).
-          args: --no-progress --cache=false -a 200..=299,403,429 './build-docs/**/*.html'
+          args: --no-progress --cache=false --max-retries 5 --retry-wait-time 3 --max-concurrency 16 --host-concurrency 5 -a 200..=299,403,429,503 './build-docs/**/*.html'

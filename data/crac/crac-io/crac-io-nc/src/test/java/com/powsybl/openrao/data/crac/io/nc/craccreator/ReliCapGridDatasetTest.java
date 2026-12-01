@@ -7,7 +7,12 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
+import com.powsybl.iidm.network.Branch;
+import com.powsybl.iidm.network.CurrentLimits;
+import com.powsybl.iidm.network.LoadingLimits;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.OperationalLimitsGroup;
+import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -18,12 +23,15 @@ import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
+import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -56,6 +64,30 @@ public class ReliCapGridDatasetTest {
         NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext(NC_PATH, network, TIMESTAMP, cracCreationParameters);
         Crac crac = cracCreationContext.getCrac();
         assertNotNull(crac);
+
+        Map<String, Pair<String, TwoSides>> branchPerLimit = new HashMap<>();
+        for (Branch<?> branch : network.getBranches()) {
+            for (TwoSides twoSides : TwoSides.values()) {
+                for (String operationalLimitGroupId : branch.getAllSelectedOperationalLimitsGroupIds(twoSides)) {
+                    OperationalLimitsGroup group = twoSides == TwoSides.ONE
+                        ? branch.getOperationalLimitsGroup1(operationalLimitGroupId).orElseThrow()
+                        : branch.getOperationalLimitsGroup2(operationalLimitGroupId).orElseThrow();
+                    Optional<CurrentLimits> currentLimits = group.getCurrentLimits();
+                    if (currentLimits.isPresent()) {
+                        String patlId = group.getProperty("CGMES.OperationalLimit_CurrentLimit_patl", null);
+                        if (patlId != null) {
+                            branchPerLimit.put(patlId, Pair.of(branch.getId(), twoSides));
+                        }
+                        for (LoadingLimits.TemporaryLimit tatl : currentLimits.get().getTemporaryLimits()) {
+                            String tatlId = tatl.getProperty("CGMES.OperationalLimit_CurrentLimit_tatl_" + tatl.getAcceptableDuration(), null);
+                            if (tatlId != null) {
+                                branchPerLimit.put(tatlId, Pair.of(branch.getId(), twoSides));
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // check base CRAC data
         List<Instant> instants = crac.getSortedInstants();
@@ -136,6 +168,9 @@ public class ReliCapGridDatasetTest {
         assertHasOnContingencyStateUsageRule(pstRangeAction, "curative", "62eac668-82a1-4739-8cfc-de929b78ef7e");
         assertHasOnContingencyStateUsageRule(pstRangeAction, "curative", "b6b780cb-9fe5-4c45-989d-447a927c3874");
         assertHasOnContingencyStateUsageRule(pstRangeAction, "curative", "ce19dd34-429e-4b72-8813-7615cc57b4a4");
+
+        List<InjectionRangeAction> equivalentHvdcRangeActions = crac.getInjectionRangeActions().stream().sorted(Comparator.comparing(InjectionRangeAction::getId)).toList();
+        assertEquals(2, equivalentHvdcRangeActions.size());
     }
 
     private static void assertInstant(Instant instant, InstantKind expectedInstantKind, String expectedId) {

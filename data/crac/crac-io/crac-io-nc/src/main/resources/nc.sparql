@@ -163,31 +163,6 @@ GRAPH <%s> {
 }
 }
 
-# query: currentLimit
-PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
-PREFIX entsoe: <http://entsoe.eu/CIM/SchemaExtension/3/1#>
-SELECT *
-{
-    GRAPH <%s> {
-        ?currentLimit
-            rdf:type cim:CurrentLimit ;
-            cim:CurrentLimit.value ?value ;
-            cim:OperationalLimit.OperationalLimitSet ?operationalLimitSet ;
-            cim:OperationalLimit.OperationalLimitType ?operationalLimitType .
-        ?operationalLimitSet
-            rdf:type cim:OperationalLimitSet ;
-            cim:OperationalLimitSet.Terminal ?terminal .
-        ?operationalLimitType
-            rdf:type cim:OperationalLimitType ;
-            entsoe:OperationalLimitType.limitType ?limitType ;
-            cim:OperationalLimitType.direction ?direction .
-        OPTIONAL {
-            ?operationalLimitType
-                cim:OperationalLimitType.acceptableDuration ?acceptableDuration .
-        }
-    }
-}
-
 # query: voltageLimit
 PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
 PREFIX entsoe: <http://entsoe.eu/CIM/SchemaExtension/3/1#>
@@ -727,70 +702,6 @@ GRAPH <%s> {
 }
 }
 
-# query: topologyActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?topologyAction
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
-# query: rotatingMachineActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?rotatingMachineAction
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
-# query: shuntCompensatorModificationOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?shuntCompensatorModification
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
-# query: tapPositionActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?tapPositionAction
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
 # query: staticPropertyRangeOverriding
 PREFIX nc: <http://entsoe.eu/ns/nc#>
 PREFIX dcat: <http://www.w3.org/ns/dcat#>
@@ -836,21 +747,6 @@ GRAPH <%s> {
     ?voltageAngleLimit
         rdf:type nc:VoltageAngleLimit ;
         nc:VoltageAngleLimit.value ?value .
-}
-}
-
-# query: currentLimitOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX md: <http://iec.ch/TC57/61970-552/ModelDescription/1#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        md:Model.scenarioTime ?scenarioTime ;
-        md:Model.profile ?profile .
-    ?currentLimit
-        rdf:type nc:CurrentLimit ;
-        nc:CurrentLimit.value ?value .
 }
 }
 
@@ -916,23 +812,5 @@ GRAPH <%s> {
     ?remedialActionDependency
         rdf:type nc:RemedialActionDependency ;
         nc:RemedialActionDependency.enabled ?enabled .
-}
-}
-
-# query: tapChanger
-PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
-SELECT *
-{
-VALUES ?type { cim:PhaseTapChangerSymmetrical cim:PhaseTapChangerAsymmetrical cim:PhaseTapChangerLinear cim:PhaseTapChangerTabular cim:RatioTapChanger }
-GRAPH <%s> {
-    ?tapChanger rdf:type ?type .
-
-    # Conditionally bind the correct TransformerEnd based on the type of the tap changer
-    BIND(IF(?type = cim:RatioTapChanger, cim:RatioTapChanger.TransformerEnd, cim:PhaseTapChanger.TransformerEnd) AS ?transformerEndProperty)
-
-    ?tapChanger ?transformerEndProperty ?transformerEnd .
-
-    ?transformerEnd rdf:type cim:PowerTransformerEnd ;
-                    cim:PowerTransformerEnd.PowerTransformer ?powerTransformer .
 }
 }

@@ -188,31 +188,6 @@ GRAPH <%s> {
 }
 }
 
-# query: currentLimit
-PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
-PREFIX entsoe: <http://entsoe.eu/CIM/SchemaExtension/3/1#>
-SELECT *
-{
-    GRAPH <%s> {
-        ?currentLimit
-            rdf:type cim:CurrentLimit ;
-            cim:CurrentLimit.value ?value ;
-            cim:OperationalLimit.OperationalLimitSet ?operationalLimitSet ;
-            cim:OperationalLimit.OperationalLimitType ?operationalLimitType .
-        ?operationalLimitSet
-            rdf:type cim:OperationalLimitSet ;
-            cim:OperationalLimitSet.Terminal ?terminal .
-        ?operationalLimitType
-            rdf:type cim:OperationalLimitType ;
-            entsoe:OperationalLimitType.limitType ?limitType ;
-            cim:OperationalLimitType.direction ?direction .
-        OPTIONAL {
-            ?operationalLimitType
-                cim:OperationalLimitType.acceptableDuration ?acceptableDuration .
-        }
-    }
-}
-
 # query: voltageLimit
 PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
 PREFIX entsoe: <http://entsoe.eu/CIM/SchemaExtension/3/1#>
@@ -464,6 +439,30 @@ GRAPH <%s> {
             ?tapPositionAction nc:GridStateAlteration.GridStateAlterationCollection ?gridStateAlterationCollection .
         }
 }
+}
+
+# query: equivalentInjectionAction
+PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <https://cim.ucaiug.io/ns#>
+SELECT *
+{
+GRAPH <%s> {
+    ?equivalentInjectionAction
+        rdf:type nc:EquivalentInjectionAction ;
+        cim:IdentifiedObject.mRID ?mRID ;
+        nc:EquivalentInjectionAction.EquivalentInjection ?equivalentInjectionId ;
+        nc:GridStateAlteration.PropertyReference ?propertyReference ;
+
+        OPTIONAL {
+            ?equivalentInjectionAction nc:GridStateAlteration.normalEnabled ?normalEnabled .
+        }
+        OPTIONAL {
+            ?equivalentInjectionAction nc:GridStateAlteration.GridStateAlterationRemedialAction ?gridStateAlterationRemedialAction .
+        }
+        OPTIONAL {
+            ?equivalentInjectionAction nc:GridStateAlteration.GridStateAlterationCollection ?gridStateAlterationCollection .
+        }
+    }
 }
 
 # query: remedialActionSchedule
@@ -749,71 +748,7 @@ GRAPH <%s> {
     ?gridStateAlteration
         rdf:type nc:GridStateAlteration ;
         nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
-# query: topologyActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?topologyAction
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
-# query: rotatingMachineActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?rotatingMachineAction
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
-# query: shuntCompensatorModificationOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?shuntCompensatorModification
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
-}
-
-# query: tapPositionActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        dcat:startDate ?startDate ;
-        dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
-    ?tapPositionAction
-        rdf:type nc:GridStateAlteration ;
-        nc:GridStateAlteration.enabled ?enabled .
-}
+    }
 }
 
 # query: staticPropertyRangeOverriding
@@ -864,21 +799,6 @@ GRAPH <%s> {
 }
 }
 
-# query: currentLimitOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX md: <http://iec.ch/TC57/61970-552/ModelDescription/1#>
-SELECT *
-{
-GRAPH <%s> {
-    ?fullModel
-        md:Model.scenarioTime ?scenarioTime ;
-        md:Model.profile ?profile .
-    ?currentLimit
-        rdf:type nc:CurrentLimit ;
-        nc:CurrentLimit.value ?value .
-}
-}
-
 # query: voltageLimitOverriding
 PREFIX nc: <https://cim4.eu/ns/nc#>
 PREFIX md: <http://iec.ch/TC57/61970-552/ModelDescription/1#>
@@ -918,13 +838,17 @@ GRAPH <%s> {
     ?remedialActionDependency
         rdf:type nc:RemedialActionDependency ;
         nc:RemedialActionDependency.kind ?kind ;
-        nc:RemedialActionDependency.mRID ?mRID ;
-        nc:RemedialActionDependency.RemedialAction ?remedialAction ;
-        nc:RemedialActionDependency.DependingRemedialActionGroup ?dependingRemedialActionGroup ;
+        cim:IdentifiedObject.mRID ?mRID ;
+        OPTIONAL {
+            ?remedialActionDependency nc:RemedialActionDependency.RemedialAction ?remedialAction .
+        }
+        OPTIONAL {
+            ?remedialActionDependency nc:RemedialActionDependency.DependingRemedialActionGroup ?dependingRemedialActionGroup .
+        }
         OPTIONAL {
             ?remedialActionDependency nc:RemedialActionDependency.normalEnabled ?normalEnabled .
         }
-}
+    }
 }
 
 
@@ -941,24 +865,6 @@ GRAPH <%s> {
     ?remedialActionDependency
         rdf:type nc:RemedialActionDependency ;
         nc:RemedialActionDependency.enabled ?enabled .
-}
-}
-
-# query: tapChanger
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-SELECT *
-{
-VALUES ?type { cim:PhaseTapChangerSymmetrical cim:PhaseTapChangerAsymmetrical cim:PhaseTapChangerLinear cim:PhaseTapChangerTabular cim:RatioTapChanger }
-GRAPH <%s> {
-    ?tapChanger rdf:type ?type .
-
-    # Conditionally bind the correct TransformerEnd based on the type of the tap changer
-    BIND(IF(?type = cim:RatioTapChanger, cim:RatioTapChanger.TransformerEnd, cim:PhaseTapChanger.TransformerEnd) AS ?transformerEndProperty)
-
-    ?tapChanger ?transformerEndProperty ?transformerEnd .
-
-    ?transformerEnd rdf:type cim:PowerTransformerEnd ;
-                    cim:PowerTransformerEnd.PowerTransformer ?powerTransformer .
 }
 }
 

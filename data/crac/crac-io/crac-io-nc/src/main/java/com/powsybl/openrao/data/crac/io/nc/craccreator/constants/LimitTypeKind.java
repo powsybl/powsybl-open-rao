@@ -23,7 +23,7 @@ public enum LimitTypeKind {
 
     private final String name;
     private static final String URL = NcConstants.ENTSOE_URL + "LimitTypeKind.";
-    private static final String URL_25 = NcConstants.NC25_ENTSOE_URL + "LimitTypeKind.";
+    private static final String URL_25 = "http://iec.ch/TC57/CIM100-European#LimitKind.";
 
     @Override
     public String toString() {
