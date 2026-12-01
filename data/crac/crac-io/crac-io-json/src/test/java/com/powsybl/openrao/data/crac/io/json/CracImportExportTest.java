@@ -28,7 +28,9 @@ import com.powsybl.openrao.commons.logs.RaoBusinessWarns;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracCreationContext;
+import com.powsybl.openrao.data.crac.api.CracFactory;
 import com.powsybl.openrao.data.crac.api.Instant;
+import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.RaUsageLimits;
 import com.powsybl.openrao.data.crac.api.cnec.AngleCnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -40,6 +42,8 @@ import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.range.TapRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
@@ -173,6 +177,53 @@ class CracImportExportTest {
         Crac crac = ExhaustiveCracCreation.create();
         Crac importedCrac = implicitJsonRoundTrip(crac, ExhaustiveCracCreation.createAssociatedNetwork());
         checkContent(importedCrac);
+    }
+
+    @Test
+    void redispatchingRangeActionRoundTripTest() {
+        Network network = ExhaustiveCracCreation.createAssociatedNetwork();
+        Crac crac = createRedispatchingCrac(network);
+
+        Crac importedCrac = implicitJsonRoundTrip(crac, network);
+        RedispatchingRangeAction action = importedCrac.getRedispatchingRangeAction("redispatchingRangeId");
+
+        assertNotNull(action);
+        assertEquals("redispatchingRangeName", action.getName());
+        assertEquals("RTE", action.getOperator());
+        assertEquals("redispatchingGroup", action.getGroupId().orElseThrow());
+        assertEquals(60, action.getSpeed().orElseThrow());
+        assertEquals(10d, action.getActivationCost().orElseThrow());
+        assertEquals(20d, action.getVariationCost(VariationDirection.UP).orElseThrow());
+        assertEquals(30d, action.getVariationCost(VariationDirection.DOWN).orElseThrow());
+        assertEquals(Map.of("generator1Id", 0.25, "generator2Id", 0.75), action.getInjectionDistributionKeysIds());
+        assertEquals(Map.of("generator1Id", 50d, "generator2Id", -50d), action.getInitialPowers());
+        assertEquals(0d, action.getInitialSetpoint());
+        assertEquals(1, action.getUsageRules().size());
+        assertEquals(-500d, action.getMinAdmissibleSetpoint(0d));
+        assertEquals(500d, action.getMaxAdmissibleSetpoint(0d));
+        assertEquals(1, importedCrac.getRangeActions().size());
+    }
+
+    private static Crac createRedispatchingCrac(Network network) {
+        Crac crac = CracFactory.findDefault().create("redispatching-crac")
+            .newInstant("preventive", InstantKind.PREVENTIVE);
+        crac.newRedispatchingRangeAction()
+            .withId("redispatchingRangeId")
+            .withName("redispatchingRangeName")
+            .withOperator("RTE")
+            .withGroupId("redispatchingGroup")
+            .withSpeed(60)
+            .withActivationCost(10d)
+            .withVariationCost(20d, VariationDirection.UP)
+            .withVariationCost(30d, VariationDirection.DOWN)
+            .withNetworkElementAndKey(0.25, "generator1Id")
+            .withInitialPower("generator1Id", network.getGenerator("generator1Id").getTargetP())
+            .withNetworkElementAndKey(0.75, "generator2Id")
+            .withInitialPower("generator2Id", network.getGenerator("generator2Id").getTargetP())
+            .newRange().withMin(-500d).withMax(500d).add()
+            .newOnInstantUsageRule().withInstant("preventive").add()
+            .add();
+        return crac;
     }
 
     @Test

@@ -20,6 +20,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.StandardRangeAction;
 import com.powsybl.openrao.raoapi.parameters.RangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
@@ -227,7 +228,7 @@ public abstract class AbstractCoreProblemFiller implements ProblemFiller {
             return sensitivity >= getPstSensitivityThreshold(rangeActionParametersExtension);
         } else if (rangeAction instanceof HvdcRangeAction) {
             return sensitivity >= getHvdcSensitivityThreshold(rangeActionParametersExtension);
-        } else if (rangeAction instanceof InjectionRangeAction) {
+        } else if (rangeAction instanceof InjectionRangeAction || rangeAction instanceof RedispatchingRangeAction) {
             return sensitivity >= getInjectionRaSensitivityThreshold(rangeActionParametersExtension);
         } else {
             throw new OpenRaoException("Type of RangeAction not yet handled by the LinearRao.");
@@ -244,7 +245,8 @@ public abstract class AbstractCoreProblemFiller implements ProblemFiller {
     }
 
     private void addGlobalInjectionBalanceConstraint(LinearProblem linearProblem, State state) {
-        if (optimizationContext.getRangeActionsPerState().get(state).stream().anyMatch(InjectionRangeAction.class::isInstance)) {
+        if (optimizationContext.getRangeActionsPerState().get(state).stream().anyMatch(rangeAction ->
+            rangeAction instanceof InjectionRangeAction || rangeAction instanceof RedispatchingRangeAction)) {
             linearProblem.addInjectionBalanceConstraint(state);
         }
     }
@@ -288,7 +290,7 @@ public abstract class AbstractCoreProblemFiller implements ProblemFiller {
      * variation variables, and bounds the set-point in an admissible range.
      * S[r,s] = initialSetPoint[r,s] + upwardVariation[r,s] - downwardVariation[r,s]
      *
-     * If r in an injection action, add contribution of its variation to the global balancing constraint (as defined below)
+     * If r in an injection action or a redispatching action, add contribution of its variation to the global balancing constraint (as defined below)
      * sum{r InjectionRangeAction} (upwardVariation[r,s] - downwardVariation[r,s]) x sum{distribution keys of r} = 0
      */
     protected abstract void buildConstraintsForRangeActionAndState(LinearProblem linearProblem, RangeAction<?> rangeAction, State state);
@@ -348,10 +350,18 @@ public abstract class AbstractCoreProblemFiller implements ProblemFiller {
 
         if (rangeAction instanceof InjectionRangeAction injectionRangeAction) {
             double totalShiftKey = injectionRangeAction.getInjectionDistributionKeysIds().values().stream().mapToDouble(v -> v).sum();
-            OpenRaoMPConstraint injectionBalanceConstraint = linearProblem.getInjectionBalanceConstraint(state);
-            injectionBalanceConstraint.setCoefficient(upwardVariationVariable, totalShiftKey);
-            injectionBalanceConstraint.setCoefficient(downwardVariationVariable, -totalShiftKey);
+            addInjectionBalanceCoefficients(linearProblem, state, totalShiftKey, upwardVariationVariable, downwardVariationVariable);
+        } else if (rangeAction instanceof RedispatchingRangeAction redispatchingRangeAction) {
+            double totalShiftKey = redispatchingRangeAction.getInjectionDistributionKeysIds().values().stream().mapToDouble(v -> v).sum();
+            addInjectionBalanceCoefficients(linearProblem, state, totalShiftKey, upwardVariationVariable, downwardVariationVariable);
         }
+    }
+
+    private static void addInjectionBalanceCoefficients(LinearProblem linearProblem, State state, double totalShiftKey,
+                                                        OpenRaoMPVariable upwardVariationVariable, OpenRaoMPVariable downwardVariationVariable) {
+        OpenRaoMPConstraint injectionBalanceConstraint = linearProblem.getInjectionBalanceConstraint(state);
+        injectionBalanceConstraint.setCoefficient(upwardVariationVariable, totalShiftKey);
+        injectionBalanceConstraint.setCoefficient(downwardVariationVariable, -totalShiftKey);
     }
 
     protected static List<Double> getMinAndMaxAbsoluteAndRelativeSetpoints(RangeAction<?> rangeAction, double infinity) {
@@ -446,7 +456,7 @@ public abstract class AbstractCoreProblemFiller implements ProblemFiller {
             return rangeActionParameters.getPstRAMinImpactThreshold();
         } else if (rangeAction instanceof HvdcRangeAction) {
             return rangeActionParameters.getHvdcRAMinImpactThreshold();
-        } else if (rangeAction instanceof InjectionRangeAction) {
+        } else if (rangeAction instanceof InjectionRangeAction || rangeAction instanceof RedispatchingRangeAction) {
             return rangeActionParameters.getInjectionRAMinImpactThreshold();
         } else {
             throw new OpenRaoException("Unexpected type of range action: '%s'.".formatted(rangeAction.getClass().getSimpleName()));

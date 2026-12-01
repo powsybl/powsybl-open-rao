@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RangeActionsOptimizationParameters;
@@ -208,6 +209,40 @@ class CostCoreProblemFillerTest extends AbstractFillerTest {
 
         // check objective
         assertEquals(15.0, linearProblem.getObjective().getCoefficient(activationVariable));
+    }
+
+    @Test
+    void fillTestOnPreventiveRedispatchingRangeActionInjectionBalance() {
+        RedispatchingRangeAction redispatchingRangeAction = Mockito.mock(RedispatchingRangeAction.class);
+        when(redispatchingRangeAction.getId()).thenReturn("redispatching-range-action");
+        when(redispatchingRangeAction.getInjectionDistributionKeysIds()).thenReturn(Map.of("generator1", 0.7, "generator2", 0.6));
+        when(redispatchingRangeAction.getActivationCost()).thenReturn(Optional.empty());
+        when(redispatchingRangeAction.getVariationCost(VariationDirection.UP)).thenReturn(Optional.empty());
+        when(redispatchingRangeAction.getVariationCost(VariationDirection.DOWN)).thenReturn(Optional.empty());
+        when(redispatchingRangeAction.getMinAdmissibleSetpoint(0.0)).thenReturn(-10.0);
+        when(redispatchingRangeAction.getMaxAdmissibleSetpoint(0.0)).thenReturn(10.0);
+
+        initialRangeActionSetpointResult = new RangeActionSetpointResultImpl(Map.of(
+            pstRangeAction, initialAlpha,
+            redispatchingRangeAction, 0.0
+        ));
+        initializeForPreventive(1e-6, 1e-6, 1e-6);
+
+        State state = cnec1.getState();
+        Mockito.when(optimizationPerimeter.getRangeActionsPerState()).thenReturn(Map.of(state, Set.of(redispatchingRangeAction)));
+        Mockito.when(optimizationPerimeter.getRangeActions()).thenReturn(Set.of(redispatchingRangeAction));
+        buildLinearProblem();
+
+        OpenRaoMPVariable upwardVariationVariable = linearProblem.getRangeActionVariationVariable(
+            redispatchingRangeAction, state, LinearProblem.VariationDirectionExtension.UPWARD);
+        OpenRaoMPVariable downwardVariationVariable = linearProblem.getRangeActionVariationVariable(
+            redispatchingRangeAction, state, LinearProblem.VariationDirectionExtension.DOWNWARD);
+        OpenRaoMPConstraint injectionBalanceConstraint = linearProblem.getInjectionBalanceConstraint(state);
+
+        assertEquals(0.0, injectionBalanceConstraint.lb(), DOUBLE_TOLERANCE);
+        assertEquals(0.0, injectionBalanceConstraint.ub(), DOUBLE_TOLERANCE);
+        assertEquals(1.3, injectionBalanceConstraint.getCoefficient(upwardVariationVariable), DOUBLE_TOLERANCE);
+        assertEquals(-1.3, injectionBalanceConstraint.getCoefficient(downwardVariationVariable), DOUBLE_TOLERANCE);
     }
 
     @Test
