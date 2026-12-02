@@ -908,15 +908,15 @@ SELECT *
             cim:IdentifiedObject.mRID ?mRID .
 
         OPTIONAL {
-            ?redispatchRemedialAction nc:PowerShiftKeyStrategy.PowerRemedialAction ?powerRemedialAction .
+            ?powerShiftKeyStrategy nc:PowerShiftKeyStrategy.PowerRemedialAction ?powerRemedialAction .
         }
 
         OPTIONAL {
-            ?method nc:PowerShiftKeyStrategy.method ?method .
+            ?powerShiftKeyStrategy nc:PowerShiftKeyStrategy.method ?method .
         }
 
         OPTIONAL {
-            ?powerShiftKey nc:PowerShiftKeyStrategy.powerShiftKey ?powerShiftKey .
+            ?powerShiftKeyStrategy nc:PowerShiftKeyStrategy.powerShiftKey ?powerShiftKey .
         }
     }
 }
