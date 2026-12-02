@@ -9,7 +9,6 @@ package com.powsybl.openrao.data.crac.api.rangeaction;
 
 import com.google.common.annotations.Beta;
 import com.powsybl.glsk.commons.ZonalData;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.sensitivity.SensitivityVariableSet;
@@ -38,7 +37,7 @@ public interface CounterTradeRangeAction extends StandardRangeAction<CounterTrad
      */
     void setGlsk(ZonalData<SensitivityVariableSet> glsk);
 
-    void setGlsk(Network network);
+    void setGlsk(Map<String, Double> weights);
 
     /**
      * Get the Glsk
@@ -47,6 +46,7 @@ public interface CounterTradeRangeAction extends StandardRangeAction<CounterTrad
 
     CounterTradeGeneratorOrdering getGeneratorOrdering();
 
-    void computeGeneratorOrdering(Network network, double tolerance);
+    void setGeneratorOrdering(CounterTradeGeneratorOrdering counterTradeGeneratorOrdering);
+
 }
 

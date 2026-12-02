@@ -175,68 +175,38 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
 
     @Override
     public void setGlsk(ZonalData<SensitivityVariableSet> zonalGlsk) {
-        this.glsk = new HashMap<>();
-        this.glsk.put(area, new HashMap<>());
-
-        SensitivityVariableSet areaGlsk = zonalGlsk.getData(area);
-        if (areaGlsk == null) {
+        SensitivityVariableSet set = zonalGlsk.getData(area);
+        if (set == null) {
             throw new OpenRaoException(String.format("No GLSK found for area %s of counter-trading action %s", area, getId()));
         }
-        areaGlsk.getVariablesById()
-                 .forEach((id, variable) -> glsk.get(area).put(id, variable.getWeight()));
+        Map<String, Double> weights = new LinkedHashMap<>();
+        set.getVariablesById().forEach((id, variable) -> weights.put(id, variable.getWeight()));
+        setGlsk(weights);
     }
 
     @Override
-    public void setGlsk(Network network) {
-        this.glsk = new HashMap<>();
-        this.glsk.put(area, computeProportionalShares(network));
-    }
-
-    private static double pseudoTargetP(Generator generator) {
-        return Math.max(1e-5, Math.abs(generator.getTargetP()));
-    }
-
-    private Map<String, Double> computeProportionalShares(Network network) {
-        Objects.requireNonNull(network);
-        Country country = toCountry(area);
-
-        List<Generator> generators = network.getGeneratorStream()
-                .filter(g -> g.getTerminal().getVoltageLevel().getSubstation()
-                        .flatMap(Substation::getCountry)
-                        .filter(country::equals)
-                        .isPresent())
-                .filter(g -> g.getTerminal().isConnected()
-                        && g.getTerminal().getBusView().getBus() != null
-                        && g.getTerminal().getBusView().getBus().isInMainSynchronousComponent())
-                .toList();
-        double totalP = generators.stream().mapToDouble(CounterTradeRangeActionImpl::pseudoTargetP).sum();
-
-        Map<String, Double> shares = new LinkedHashMap<>();
-        generators.forEach(g -> shares.put(g.getId(), pseudoTargetP(g) / totalP));
-        return shares;
-    }
-
-    private static Country toCountry(String areaId) {
-        try {
-            return Country.valueOf(areaId);
-        } catch (IllegalArgumentException e) {
-            throw new OpenRaoException("Area " + areaId + " is not a country code");
+    public void setGlsk(Map<String, Double> weights) {
+        Objects.requireNonNull(weights);
+        if (weights.isEmpty()) {
+            throw new OpenRaoException("Empty GLSK for counter-trade action " + getId());
         }
+        weights.forEach((generatorId, weight) -> {
+            if (weight == null || weight.isNaN() || weight < 0) {
+                throw new OpenRaoException(String.format(
+                        "Invalid GLSK weight for generator %s of counter-trade action %s (negative weights are not supported)",
+                        generatorId, getId()));
+            }
+        });
+        this.glsk = Map.of(area, Map.copyOf(weights));
+        this.generatorOrdering = null;
     }
 
     public Map<String, Map<String, Double>> getGlsk() {
         return glsk;
     }
 
-    public void computeGeneratorOrdering(Network network, double tolerance) {
-        Map<String, Double> weights = getGlsk().get(area);
-        this.generatorOrdering = GeneratorOrderingComputer.compute(
-                weights,
-                network,
-                tolerance,
-                getMinAdmissibleSetpoint(0),
-                getMaxAdmissibleSetpoint(0)
-        );
+    public void setGeneratorOrdering(CounterTradeGeneratorOrdering counterTradeGeneratorOrdering) {
+        generatorOrdering = counterTradeGeneratorOrdering;
     }
 
     public CounterTradeGeneratorOrdering getGeneratorOrdering() {

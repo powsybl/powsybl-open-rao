@@ -9,8 +9,8 @@ package com.powsybl.openrao.data.crac.impl;
 
 import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.glsk.commons.ZonalDataImpl;
-import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.VariantManager;
+import com.powsybl.iidm.network.*;
+import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -22,10 +22,7 @@ import com.powsybl.sensitivity.SensitivityVariableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -46,6 +43,19 @@ class CounterTradeRangeActionImplTest {
         network = NetworkImportsUtil.import12NodesNetwork();
         crac = new CracImplFactory().create("test-crac")
             .newInstant(PREVENTIVE_INSTANT_ID, InstantKind.PREVENTIVE);
+    }
+
+    // used to compute proportional weights
+    static Map<String, Double> weightsForCountry(Network network, Country country) {
+        List<Generator> generators = network.getGeneratorStream()
+                .filter(g -> g.getTerminal().getVoltageLevel().getSubstation()
+                        .flatMap(Substation::getCountry).filter(country::equals).isPresent())
+                .sorted(Comparator.comparing(Generator::getId))
+                .toList();
+        double total = generators.stream().mapToDouble(Generator::getTargetP).sum();
+        Map<String, Double> weights = new LinkedHashMap<>();
+        generators.forEach(g -> weights.put(g.getId(), g.getTargetP() / total));
+        return weights;
     }
 
     @Test
@@ -69,8 +79,9 @@ class CounterTradeRangeActionImplTest {
                 .newRange().withMin(-1000).withMax(1000).add()
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        counterTradeRangeAction.setGlsk(network);
-        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-10);
+        counterTradeRangeAction.setGlsk(weightsForCountry(network, Country.FR));
+        counterTradeRangeAction.setGeneratorOrdering(GeneratorOrderingComputer.compute(
+                counterTradeRangeAction.getGlsk().get(counterTradeRangeAction.getAreaId()), network, 1e-3, -1000, 1000));
         Set<String> frGenerators = counterTradeRangeAction.getGlsk().get("FR").keySet();
         double initialProduction = frGenerators.stream().mapToDouble(id -> network.getGenerator(id).getTargetP()).sum();
 
@@ -118,8 +129,9 @@ class CounterTradeRangeActionImplTest {
                 .withInitialSetpoint(100d)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        counterTradeRangeAction.setGlsk(network);
-        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-6);
+        counterTradeRangeAction.setGlsk(weightsForCountry(network, Country.FR));
+        counterTradeRangeAction.setGeneratorOrdering(GeneratorOrderingComputer.compute(
+                counterTradeRangeAction.getGlsk().get(counterTradeRangeAction.getAreaId()), network, 1e-3, -1000, 1000));
         assertEquals(0, counterTradeRangeAction.getCurrentSetpoint(network), 1e-6);
     }
 
@@ -132,7 +144,7 @@ class CounterTradeRangeActionImplTest {
                 .withInitialSetpoint(100d)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        counterTradeRangeAction.setGlsk(network);
+        counterTradeRangeAction.setGlsk(weightsForCountry(network, Country.FR));
         assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.getCurrentSetpoint(network));
     }
 
@@ -145,8 +157,9 @@ class CounterTradeRangeActionImplTest {
                 .withInitialSetpoint(100d)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        counterTradeRangeAction.setGlsk(network);
-        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-6);
+        counterTradeRangeAction.setGlsk(weightsForCountry(network, Country.FR));
+        counterTradeRangeAction.setGeneratorOrdering(GeneratorOrderingComputer.compute(
+                counterTradeRangeAction.getGlsk().get(counterTradeRangeAction.getAreaId()), network, 1e-3, -1000, 1000));
 
         VariantManager variantManager = network.getVariantManager();
         String initialVariant = variantManager.getWorkingVariantId();
@@ -256,8 +269,9 @@ class CounterTradeRangeActionImplTest {
                 .newRange().withMin(-1000).withMax(1000).add()
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        counterTradeRangeAction.setGlsk(network);
-        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-10);
+        counterTradeRangeAction.setGlsk(weightsForCountry(network, Country.FR));
+        counterTradeRangeAction.setGeneratorOrdering(GeneratorOrderingComputer.compute(
+                counterTradeRangeAction.getGlsk().get(counterTradeRangeAction.getAreaId()), network, 1e-3, -1000, 1000));
         Set<String> frGenerators = counterTradeRangeAction.getGlsk().get("FR").keySet();
 
         Map<String, Double> initialTargetP = new HashMap<>();

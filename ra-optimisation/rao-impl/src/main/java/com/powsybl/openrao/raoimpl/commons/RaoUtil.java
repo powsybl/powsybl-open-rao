@@ -14,6 +14,7 @@ import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
+import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -62,7 +63,7 @@ import java.util.stream.StreamSupport;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getLoadFlowProvider;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.getPstModel;
-import static com.powsybl.openrao.raoimpl.commons.CounterTradingUtils.updateCounterTradeRangeActionGlsks;
+import static com.powsybl.openrao.raoimpl.commons.CounterTradingUtils.*;
 import static com.powsybl.openrao.raoimpl.commons.HvdcUtils.addNetworkActionAssociatedWithHvdcRangeAction;
 import static com.powsybl.openrao.raoimpl.commons.HvdcUtils.updateHvdcRangeActionInitialSetpoint;
 import static java.lang.String.format;
@@ -71,6 +72,8 @@ import static java.lang.String.format;
  * @author Joris Mancini {@literal <joris.mancini at rte-france.com>}
  */
 public final class RaoUtil {
+    private static final double WEIGHT_TOLERANCE = 1e-10;
+
     private RaoUtil() {
     }
 
@@ -80,22 +83,40 @@ public final class RaoUtil {
         initNetwork(raoInput.getNetwork(), raoInput.getNetworkVariantId());
         updateHvdcRangeActionInitialSetpoint(raoInput.getCrac(), raoInput.getNetwork(), raoParameters, reportNode);
         addNetworkActionAssociatedWithHvdcRangeAction(raoInput.getCrac(), raoInput.getNetwork());
-        checkCounterTradingPreconditions(raoInput);
         checkCurativeRaUsageLimit(raoInput.getCrac());
-        if (raoInput.getGlskProvider() == null) {
-            updateCounterTradeRangeActionGlsks(raoInput.getCrac(), raoInput.getNetwork()); // proportional to generators
-        } else { // to be updated when proportional scalables can be read
-            updateCounterTradeRangeActionGlsks(raoInput.getCrac(), raoInput.getGlskProvider());
+        initCounterTrading(raoInput);
+    }
+
+    public static void initCounterTrading(RaoInput raoInput) {
+        checkCounterTradingPreconditions(raoInput);
+        Network network = raoInput.getNetwork();
+        for (CounterTradeRangeAction ra : raoInput.getCrac().getCounterTradeRangeActions()) {
+            initCounterTradeRangeAction(ra, network, raoInput);
         }
-        // create here the ordering for the glsks.
-        raoInput.getCrac().getRangeActions().stream()
-                .filter(CounterTradeRangeAction.class::isInstance)
-                .map(CounterTradeRangeAction.class::cast)
-                .forEach(ra -> ra.computeGeneratorOrdering(raoInput.getNetwork(), 1e-10));
-
-        // needs the GLSKs filled above
         checkCounterTradingInjectionOverlap(raoInput.getCrac());
+    }
 
+    /**
+     * This method initializes both the glsks and the ordering for the counter trade remedial action
+     * Depending on the glsk provider provided in input.
+     * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables will be available
+     */
+    static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput) {
+        // set glsks
+        if (raoInput.getGlskProvider() == null) {
+            ra.setGlsk(computeProportionalShares(ra.getAreaId(), network));
+        } else {
+            ra.setGlsk(raoInput.getGlskProvider());
+        }
+        // set ordering
+        Map<String, Double> weights = ra.getGlsk().get(ra.getAreaId());
+        ra.setGeneratorOrdering(GeneratorOrderingComputer.compute(
+                weights,
+                network,
+                WEIGHT_TOLERANCE,
+                ra.getMinAdmissibleSetpoint(0),
+                ra.getMaxAdmissibleSetpoint(0)
+        ));
     }
 
     /**

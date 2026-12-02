@@ -7,10 +7,16 @@
 
 package com.powsybl.openrao.raoimpl.commons;
 
-import com.powsybl.glsk.commons.ZonalData;
+import com.powsybl.iidm.network.Country;
+import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.sensitivity.SensitivityVariableSet;
+import com.powsybl.iidm.network.Substation;
+import com.powsybl.openrao.commons.OpenRaoException;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * @author Guillaume Verger {@literal <guillaume.verger at artelys.com>}
@@ -20,12 +26,44 @@ public final class CounterTradingUtils {
     private CounterTradingUtils() {
     }
 
-    public static void updateCounterTradeRangeActionGlsks(Crac crac, ZonalData<SensitivityVariableSet> glsk) {
-        crac.getCounterTradeRangeActions().forEach(action -> action.setGlsk(glsk));
+    /*
+    this method is just used here in the default computation of proportional shares
+    to reproduce the behaviour currently used in powsybl-entsoe
+    The reason is essentially to avoid division by 0.
+     */
+    private static double pseudoTargetP(Generator generator) {
+        return Math.max(1e-5, Math.abs(generator.getTargetP()));
     }
 
-    public static void updateCounterTradeRangeActionGlsks(Crac crac, Network network) {
-        crac.getCounterTradeRangeActions().forEach(action -> action.setGlsk(network));
+    /*
+    this method is just used here in the default computation of proportional shares
+    to reproduce the behaviour currently used in powsybl-entsoe.
+    */
+    public static Map<String, Double> computeProportionalShares(String areaId, Network network) {
+        Objects.requireNonNull(network);
+        Country country = toCountry(areaId);
+
+        List<Generator> generators = network.getGeneratorStream()
+                .filter(g -> g.getTerminal().getVoltageLevel().getSubstation()
+                        .flatMap(Substation::getCountry)
+                        .filter(country::equals)
+                        .isPresent())
+                .filter(g -> g.getTerminal().isConnected()
+                        && g.getTerminal().getBusView().getBus() != null
+                        && g.getTerminal().getBusView().getBus().isInMainSynchronousComponent())
+                .toList();
+        double totalP = generators.stream().mapToDouble(CounterTradingUtils::pseudoTargetP).sum();
+
+        Map<String, Double> shares = new LinkedHashMap<>();
+        generators.forEach(g -> shares.put(g.getId(), pseudoTargetP(g) / totalP));
+        return shares;
     }
 
+    private static Country toCountry(String areaId) {
+        try {
+            return Country.valueOf(areaId);
+        } catch (IllegalArgumentException e) {
+            throw new OpenRaoException("Area " + areaId + " is not a country code");
+        }
+    }
 }
