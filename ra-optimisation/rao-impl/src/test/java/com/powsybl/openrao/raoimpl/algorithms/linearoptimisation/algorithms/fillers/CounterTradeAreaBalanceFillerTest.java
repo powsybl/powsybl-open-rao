@@ -29,17 +29,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem.VariationDirectionExtension.DOWNWARD;
 import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem.VariationDirectionExtension.UPWARD;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
 /**
@@ -54,6 +48,7 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
     private State state;
     private CounterTradeRangeAction ctA;
     private CounterTradeRangeAction ctB;
+    private CounterTradeRangeAction ctC;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -66,6 +61,10 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         ctB = mockCounterTrade("ctB", "B", List.of("A"), new CounterTradeGeneratorOrdering(
                 List.of(new GlskGeneratorAllocation("gB1", 1.0, 0., 0., 100.)),
                 List.of(new GlskGeneratorAllocation("gB1", 1.0, 0., 0., 100.)),
+                0, 100., 0, 100., Map.of(), Set.of()));
+        ctC = mockCounterTrade("ctC", "C", List.of("A"), new CounterTradeGeneratorOrdering(
+                List.of(new GlskGeneratorAllocation("gC1", 1.0, 0., 0., 100.)),
+                List.of(new GlskGeneratorAllocation("gC1", 1.0, 0., 0., 100.)),
                 0, 100., 0, 100., Map.of(), Set.of()));
     }
 
@@ -86,7 +85,7 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
     }
 
     private CounterTradeAreaBalanceFiller buildFiller(Set<FlowCnec> flowCnecs, Set<CounterTradeRangeAction> counterTrades) {
-        Set<RangeAction<?>> rangeActions = new HashSet<>(counterTrades);
+        Set<RangeAction<?>> rangeActions = new LinkedHashSet<>(counterTrades);
         OptimizationPerimeter perimeter = Mockito.mock(OptimizationPerimeter.class);
         when(perimeter.getFlowCnecs()).thenReturn(flowCnecs);
         when(perimeter.getRangeActionsPerState()).thenReturn(Map.of(state, rangeActions));
@@ -148,5 +147,26 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         CounterTradeAreaBalanceFiller filler = buildFiller(Set.of(), Set.of(ctA, isolatedCtB));
         LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
         assertThrows(OpenRaoException.class, () -> filler.fill(linearProblem, flowResult, sensitivityResult, null));
+    }
+
+    // check that the order of the counter trade remedial actions is fixed
+    @Test
+    void creationOrderDoesNotDependOnInputOrder() {
+        CounterTradeAreaBalanceFiller forward = buildFiller(Set.of(cnec1, cnec2), new LinkedHashSet<>(List.of(ctA, ctB, ctC)));
+        CounterTradeAreaBalanceFiller backward = buildFiller(Set.of(cnec1, cnec2), new LinkedHashSet<>(List.of(ctC, ctB, ctA)));
+
+        List<String> expected = List.of("ctA", "ctB", "ctC");
+        assertEquals(expected, ids(forward));
+        assertEquals(expected, ids(backward));
+
+        assertEquals(new ArrayList<>(forward.getCounterTradeActions().keySet()),
+                new ArrayList<>(backward.getCounterTradeActions().keySet()));
+    }
+
+    private List<String> ids(CounterTradeAreaBalanceFiller filler) {
+        return filler.getCounterTradeActions().values().stream()
+                .flatMap(List::stream)
+                .map(CounterTradeRangeAction::getId)
+                .toList();
     }
 }

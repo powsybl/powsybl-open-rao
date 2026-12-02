@@ -36,7 +36,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
 
     protected final OptimizationPerimeter optimizationContext;
     protected final Set<FlowCnec> flowCnecs;
-    private final Map<State, Set<CounterTradeRangeAction>> counterTradeActions;
+    private final Map<State, List<CounterTradeRangeAction>> counterTradeActions;
     protected final SearchTreeRaoRangeActionsOptimizationParameters rangeActionParametersExtension;
     protected final Unit unit;
     private final OffsetDateTime timestamp;
@@ -49,10 +49,15 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         this.optimizationContext = optimizationContext;
         this.flowCnecs = new TreeSet<>(Comparator.comparing(Identifiable::getId));
         this.flowCnecs.addAll(optimizationContext.getFlowCnecs());
-        this.counterTradeActions = counterTradeActions;
         this.rangeActionParametersExtension = rangeActionParametersExtension;
         this.unit = unit;
         this.timestamp = timestamp;
+        Map<State, List<CounterTradeRangeAction>> sorted = new LinkedHashMap<>();
+        counterTradeActions.entrySet().stream()
+                .sorted(Comparator.comparingInt(e -> e.getKey().getInstant().getOrder()))
+                .forEach(e -> sorted.put(e.getKey(),
+                        e.getValue().stream().sorted(Comparator.comparing(CounterTradeRangeAction::getId)).toList()));
+        this.counterTradeActions = Collections.unmodifiableMap(sorted);
     }
 
     @Override
@@ -190,7 +195,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
                     .sorted((firstState, secondState) -> Integer.compare(secondState.getInstant().getOrder(), firstState.getInstant().getOrder())).toList();
             Set<String> alreadyConsideredAreas = new HashSet<>();
             for (State state : statesBeforeCnec) {
-                for (CounterTradeRangeAction ra : counterTradeActions.getOrDefault(state, Set.of())) {
+                for (CounterTradeRangeAction ra : counterTradeActions.getOrDefault(state, List.of())) {
                     if (alreadyConsideredAreas.add(ra.getAreaId())) {
                         CounterTradeGeneratorOrdering ordering = ra.getGeneratorOrdering();
                         double currentSetpoint = activationResult.getOptimizedSetpoint(ra, state);
@@ -271,6 +276,10 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
                 }
             }
         });
+    }
+
+    Map<State, List<CounterTradeRangeAction>> getCounterTradeActions() {
+        return counterTradeActions;
     }
 
     @Override
