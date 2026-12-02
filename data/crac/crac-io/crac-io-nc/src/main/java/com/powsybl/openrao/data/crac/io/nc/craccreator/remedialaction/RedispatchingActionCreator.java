@@ -9,7 +9,7 @@ package com.powsybl.openrao.data.crac.io.nc.craccreator.remedialaction;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeActionAdder;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper;
@@ -40,17 +40,17 @@ public class RedispatchingActionCreator {
         this.ncCracCreationParameters = ncParameters;
     }
 
-    public InjectionRangeActionAdder getRedispatchingActionAdder(RedispatchRemedialAction redispatchRemedialAction,
-                                                                 String remedialActionId,
-                                                                 Set<PowerShiftKeyStrategy> linkedPowerShiftKeyStrategies,
-                                                                 Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies,
-                                                                 Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid,
-                                                                 Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule,
-                                                                 Set<PowerBidSchedule> powerBidSchedules,
-                                                                 Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
-                                                                 List<String> alterations) {
+    public RedispatchingRangeActionAdder getRedispatchingActionAdder(RedispatchRemedialAction redispatchRemedialAction,
+                                                                     String remedialActionId,
+                                                                     Set<PowerShiftKeyStrategy> linkedPowerShiftKeyStrategies,
+                                                                     Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies,
+                                                                     Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid,
+                                                                     Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule,
+                                                                     Set<PowerBidSchedule> powerBidSchedules,
+                                                                     Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
+                                                                     List<String> alterations) {
 
-        InjectionRangeActionAdder injectionRangeActionAdder = crac.newInjectionRangeAction().withId(remedialActionId).withName(redispatchRemedialAction.name());
+        RedispatchingRangeActionAdder redispatchingRangeActionAdder = crac.newRedispatchingRangeAction().withId(remedialActionId).withName(redispatchRemedialAction.name());
 
         Map<String, Double> distributionKeyPerGeneratorUnit = addNetworkElementAndDistributionKey(remedialActionId,
             linkedPowerShiftKeyStrategies,
@@ -58,24 +58,27 @@ public class RedispatchingActionCreator {
             linkedPowerShiftKeySchedulesWithMrid,
             linkedParticipationFactorTimePointsWithPskSchedule,
             ncCracCreationParameters.getTimestamp(),
-            injectionRangeActionAdder,
+            redispatchingRangeActionAdder,
             network,
             alterations);
 
         addCostAndRange(remedialActionId,
-            injectionRangeActionAdder,
+            redispatchingRangeActionAdder,
             powerBidSchedules,
             linkedPowerBidScheduleTimePointWithPowerBidSchedule,
             ncCracCreationParameters.getTimestamp());
 
-        double initialSetpoint = IidmInjectionHelper.getCurrentSetpoint(network, distributionKeyPerGeneratorUnit);
-        injectionRangeActionAdder.withInitialSetpoint(initialSetpoint);
+        redispatchingRangeActionAdder.withInitialSetpoint(0.);
 
-        return injectionRangeActionAdder;
+        distributionKeyPerGeneratorUnit.keySet().forEach(networkElementId ->
+            redispatchingRangeActionAdder.withInitialPower(networkElementId, IidmInjectionHelper.getInjectionSetpoint(network, networkElementId, 1.))
+        );
+
+        return redispatchingRangeActionAdder;
     }
 
     private static void addCostAndRange(String remedialActionId,
-                                        InjectionRangeActionAdder injectionRangeActionAdder,
+                                        RedispatchingRangeActionAdder redispatchingRangeActionAdder,
                                         Set<PowerBidSchedule> powerBidSchedules,
                                         Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
                                         OffsetDateTime dateTime) {
@@ -89,7 +92,7 @@ public class RedispatchingActionCreator {
 
         PowerBidSchedule powerBidSchedule = powerBidSchedules.iterator().next();
 
-        injectionRangeActionAdder.withActivationCost(powerBidSchedule.activationCost());
+        redispatchingRangeActionAdder.withActivationCost(powerBidSchedule.activationCost());
 
         VariationDirection variationDirection;
         if (MarketRegulationDirectionKind.UP.matches(powerBidSchedule.direction())) {
@@ -129,17 +132,16 @@ public class RedispatchingActionCreator {
             );
         }
 
-        injectionRangeActionAdder.withVariationCost(powerBidScheduleTimePoint.price(), variationDirection);
+        redispatchingRangeActionAdder.withVariationCost(powerBidScheduleTimePoint.price(), variationDirection);
         double p = powerBidScheduleTimePoint.p();
 
-        // TODO: this is not going to work redispatching action here is considered a bid aka a variation of a generator or a load
         if (p > 0) {
-            injectionRangeActionAdder.newRange()
+            redispatchingRangeActionAdder.newRange()
                 .withMin(0)
                 .withMax(p)
                 .add();
         } else {
-            injectionRangeActionAdder.newRange()
+            redispatchingRangeActionAdder.newRange()
                 .withMin(p)
                 .withMax(0)
                 .add();
@@ -153,7 +155,7 @@ public class RedispatchingActionCreator {
                                                             Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid,
                                                             Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule,
                                                             OffsetDateTime dateTime,
-                                                            InjectionRangeActionAdder injectionRangeActionAdder,
+                                                            RedispatchingRangeActionAdder redispatchingRangeActionAdder,
                                                             Network network,
                                                             List<String> alterations) {
         if (linkedPowerShiftKeyStrategies == null || linkedPowerShiftKeyStrategies.isEmpty()) {
@@ -277,7 +279,7 @@ public class RedispatchingActionCreator {
 
             double total = participationFactorPerGeneratorUnit.values().stream().mapToDouble(Double::doubleValue).sum();
             participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
-                injectionRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
+                redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
                 distributionKeyPerGeneratorUnit.put(generatorId, participationFactor / total);
             });
 

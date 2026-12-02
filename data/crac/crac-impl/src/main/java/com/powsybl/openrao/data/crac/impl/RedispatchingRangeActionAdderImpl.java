@@ -44,7 +44,9 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
             throw new OpenRaoException("RedispatchingRangeAction distribution keys must be finite and non-zero");
         }
         if (distributionKeysPerNetworkElement.containsKey(networkElementId)) {
-            distributionKeysPerNetworkElement.merge(networkElementId, key, Double::sum);
+            if (key != distributionKeysPerNetworkElement.get(networkElementId)) {
+                throw new OpenRaoException("Cannot define distribution key on the same network element twice with two different keys");
+            }
         } else {
             distributionKeysPerNetworkElement.put(networkElementId, key);
         }
@@ -99,12 +101,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
             speed, activationCost, variationCosts
         );
 
-        getCrac().getRedispatchingRangeActions().forEach(rd -> {
-            if (!Collections.disjoint(rd.getNetworkElementsIds(), distributionKeysPerNetworkElement.keySet())) {
-                throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network element");
-            }
-        });
-
         getCrac().addRedispatchingRangeAction(redispatchingRangeAction);
         return redispatchingRangeAction;
     }
@@ -115,6 +111,11 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         if (getCrac().getRemedialAction(id) != null) {
             throw new OpenRaoException(String.format("A remedial action with id %s already exists", id));
         }
+
+        if (!distributionKeysPerNetworkElement.keySet().equals(initialPowers.keySet())) {
+            throw new OpenRaoException("RedispatchingRangeAction must define one initial power for each injection distribution key");
+        }
+
         assertAttributeNotEmpty(distributionKeysPerNetworkElement.keySet(), REDISPATCHING_RANGE_ACTION, "injection distribution key", "withNetworkElementAndKey()");
         distributionKeysPerNetworkElement.forEach((networkElementId, distributionKey) -> {
             assertAttributeNotNull(networkElementId, REDISPATCHING_RANGE_ACTION, "network element", "withNetworkElementAndKey()");
@@ -126,5 +127,11 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         if (usageRules.isEmpty()) {
             BUSINESS_WARNS.warn("RedispatchingRangeAction {} does not contain any usage rule, by default it will never be available", id);
         }
+
+        getCrac().getRedispatchingRangeActions().forEach(rd -> {
+            if (!Collections.disjoint(rd.getNetworkElementsIds(), distributionKeysPerNetworkElement.keySet())) {
+                throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network element");
+            }
+        });
     }
 }

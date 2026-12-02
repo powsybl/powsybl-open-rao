@@ -22,7 +22,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeActionAdder;
-import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeActionAdder;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
@@ -36,15 +36,7 @@ import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.RemedialActionDependencyKind;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.RemedialActionKind;
-import com.powsybl.openrao.data.crac.io.nc.objects.AssessedElementWithRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.ContingencyWithRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.CountertradeRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.EquivalentInjectionAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.GridStateAlterationRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.NativeRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.RemedialActionDependency;
-import com.powsybl.openrao.data.crac.io.nc.objects.RemedialActionGroup;
-import com.powsybl.openrao.data.crac.io.nc.objects.TapPositionAction;
+import com.powsybl.openrao.data.crac.io.nc.objects.*;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
 
 import java.util.ArrayList;
@@ -103,7 +95,7 @@ public class NcRemedialActionsCreator {
         this.countertradeRemedialActions = new HashSet<>(nativeCrac.getCountertradeRemedialActions());
 
         this.redispatchingActionCreator = new RedispatchingActionCreator(this.crac, network, ncParameters);
-        this.redispatchRemedialActions = new HashSet<>(nativeCrac.getRedispatchRemedialActions());
+        this.redispatchRemedialActions = nativeCrac.getRedispatchRemedialActions();
         this.linkedPowerShiftKeyStrategiesWithRa = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyStrategies(), PowerShiftKeyStrategy::powerRemedialAction);
         this.linkedPskDistributionWithPskStrategies = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyDistributions(), PowerShiftKeyDistribution::powerShiftKeyStrategy);
         this.linkedPowerShiftKeySchedulesWithMrid = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeySchedules(), PowerShiftKeySchedule::mrid);
@@ -229,7 +221,7 @@ public class NcRemedialActionsCreator {
                         raId)
                 );
             }
-            InjectionRangeActionAdder redispatchingRangeActionAdder = redispatchingActionCreator.getRedispatchingActionAdder(
+            RedispatchingRangeActionAdder redispatchingRangeActionAdder = redispatchingActionCreator.getRedispatchingActionAdder(
                 redispatchRemedialAction,
                 raId,
                 linkedPowerShiftKeyStrategiesWithRa.get(raId),
