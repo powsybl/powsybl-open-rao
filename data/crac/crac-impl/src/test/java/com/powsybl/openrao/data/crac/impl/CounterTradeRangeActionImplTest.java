@@ -10,6 +10,7 @@ package com.powsybl.openrao.data.crac.impl;
 import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.glsk.commons.ZonalDataImpl;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.VariantManager;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -61,19 +62,19 @@ class CounterTradeRangeActionImplTest {
 
     @Test
     void applyTest() {
-        CounterTradeRangeActionImpl ra = (CounterTradeRangeActionImpl) crac.newCounterTradeRangeAction()
+        CounterTradeRangeAction counterTradeRangeAction = crac.newCounterTradeRangeAction()
                 .withId("counterTradeFr")
                 .withAreaId("FR")
                 .withInitialSetpoint(0d)
                 .newRange().withMin(-1000).withMax(1000).add()
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        ra.setGlsk(network);
-        ra.computeGeneratorOrdering(network, 1e-10);
-        Set<String> frGenerators = ra.getGlsk().get("FR").keySet();
+        counterTradeRangeAction.setGlsk(network);
+        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-10);
+        Set<String> frGenerators = counterTradeRangeAction.getGlsk().get("FR").keySet();
         double initialProduction = frGenerators.stream().mapToDouble(id -> network.getGenerator(id).getTargetP()).sum();
 
-        ra.apply(network, 100.);
+        counterTradeRangeAction.apply(network, 100.);
         double production = frGenerators.stream().mapToDouble(id -> network.getGenerator(id).getTargetP()).sum();
         assertEquals(initialProduction + 100., production, 1e-6);
     }
@@ -109,17 +110,65 @@ class CounterTradeRangeActionImplTest {
     }
 
     @Test
-    void getCurrentSetpointTest() {
+    void getCurrentSetpointIsZeroOnInitialNetwork() {
         CounterTradeRangeAction counterTradeRangeAction = crac.newCounterTradeRangeAction()
-                .withId("injectionRangeActionId")
-                .newRange().withMin(-1000).withMax(1000).add()
-                .newRange().withMin(-1300).withMax(400).add()
+                .withId("counterTradeRangeActionId")
+                .newRange().withRangeType(RangeType.ABSOLUTE).withMin(-50).withMax(50).add()
                 .withAreaId("FR")
-                .withInitialSetpoint(0d)
+                .withInitialSetpoint(100d)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        assertEquals(0, counterTradeRangeAction.getCurrentSetpoint(network));
+        counterTradeRangeAction.setGlsk(network);
+        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-6);
+        assertEquals(0, counterTradeRangeAction.getCurrentSetpoint(network), 1e-6);
+    }
 
+    @Test
+    void getCurrentSetpointFailsWithoutOrdering() {
+        CounterTradeRangeAction counterTradeRangeAction = crac.newCounterTradeRangeAction()
+                .withId("counterTradeRangeActionId")
+                .newRange().withRangeType(RangeType.ABSOLUTE).withMin(-50).withMax(50).add()
+                .withAreaId("FR")
+                .withInitialSetpoint(100d)
+                .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+                .add();
+        counterTradeRangeAction.setGlsk(network);
+        assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.getCurrentSetpoint(network));
+    }
+
+    @Test
+    void currentSetpointDependsOnlyOnTheWorkingVariant() {
+        CounterTradeRangeAction counterTradeRangeAction = crac.newCounterTradeRangeAction()
+                .withId("counterTradeRangeActionId")
+                .newRange().withRangeType(RangeType.ABSOLUTE).withMin(-50).withMax(50).add()
+                .withAreaId("FR")
+                .withInitialSetpoint(100d)
+                .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+                .add();
+        counterTradeRangeAction.setGlsk(network);
+        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-6);
+
+        VariantManager variantManager = network.getVariantManager();
+        String initialVariant = variantManager.getWorkingVariantId();
+        variantManager.cloneVariant(initialVariant, "ctV1");
+        variantManager.cloneVariant(initialVariant, "ctV2");
+        try {
+            variantManager.setWorkingVariant("ctV1");
+            counterTradeRangeAction.apply(network, 100);
+            variantManager.setWorkingVariant("ctV2");
+            counterTradeRangeAction.apply(network, -30);
+
+            variantManager.setWorkingVariant("ctV1");
+            assertEquals(100, counterTradeRangeAction.getCurrentSetpoint(network), 1e-6);
+            variantManager.setWorkingVariant("ctV2");
+            assertEquals(-30, counterTradeRangeAction.getCurrentSetpoint(network), 1e-6);
+            variantManager.setWorkingVariant(initialVariant);
+            assertEquals(0, counterTradeRangeAction.getCurrentSetpoint(network), 1e-6);
+        } finally {
+            variantManager.setWorkingVariant(initialVariant);
+            variantManager.removeVariant("ctV1");
+            variantManager.removeVariant("ctV2");
+        }
     }
 
     @Test
@@ -201,34 +250,34 @@ class CounterTradeRangeActionImplTest {
 
     @Test
     void reapplyingSetpointDoesNotAccumulateTest() {
-        CounterTradeRangeActionImpl ra = (CounterTradeRangeActionImpl) crac.newCounterTradeRangeAction()
+        CounterTradeRangeAction counterTradeRangeAction = crac.newCounterTradeRangeAction()
                 .withId("counterTradeFr")
                 .withAreaId("FR")
                 .newRange().withMin(-1000).withMax(1000).add()
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        ra.setGlsk(network);
-        ra.computeGeneratorOrdering(network, 1e-10);
-        Set<String> frGenerators = ra.getGlsk().get("FR").keySet();
+        counterTradeRangeAction.setGlsk(network);
+        counterTradeRangeAction.computeGeneratorOrdering(network, 1e-10);
+        Set<String> frGenerators = counterTradeRangeAction.getGlsk().get("FR").keySet();
 
         Map<String, Double> initialTargetP = new HashMap<>();
         for (String id : frGenerators) {
             initialTargetP.put(id, network.getGenerator(id).getTargetP());
         }
 
-        ra.apply(network, 100.);
+        counterTradeRangeAction.apply(network, 100.);
         Map<String, Double> targetPAfterFirstApply = new HashMap<>();
         for (String id : frGenerators) {
             targetPAfterFirstApply.put(id, network.getGenerator(id).getTargetP());
         }
         assertNotEquals(initialTargetP, targetPAfterFirstApply);
 
-        ra.apply(network, 100.);
+        counterTradeRangeAction.apply(network, 100.);
         for (String id : frGenerators) {
             assertEquals(targetPAfterFirstApply.get(id), network.getGenerator(id).getTargetP(), 1e-6);
         }
 
-        ra.apply(network, 0.);
+        counterTradeRangeAction.apply(network, 0.);
         for (String id : frGenerators) {
             assertEquals(initialTargetP.get(id), network.getGenerator(id).getTargetP(), 1e-6);
         }

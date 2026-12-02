@@ -135,6 +135,9 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
 
     @Override
     public double getCurrentSetpoint(Network network) {
+        if (generatorOrdering == null) {
+            throw new OpenRaoException("Generator ordering of " + getId() + " has not been computed");
+        }
         return generatorOrdering.initialTargetP().entrySet().stream()
                 .mapToDouble(e -> network.getGenerator(e.getKey()).getTargetP() - e.getValue())
                 .sum();
