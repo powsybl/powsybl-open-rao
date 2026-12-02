@@ -50,6 +50,7 @@ public final class GeneratorOrderingComputer {
         // Notation: lambda_i = normalised glsk weight, v+_i / v-_i = up / down available capacity, P0_i = initial targetP,
         // M+ = maxUpwardMagnitude, M- = -maxDownwardMagnitude (both positive), eps = tolerance.
         Set<String> zeroWeightIds = new HashSet<>();
+        Set<String> outOfRangeIds = new HashSet<>();
         Map<String, Double> nonZeroWeights = new HashMap<>();
         List<RawAllocation> upwardRaw = new ArrayList<>();
         List<RawAllocation> downwardRaw = new ArrayList<>();
@@ -60,12 +61,12 @@ public final class GeneratorOrderingComputer {
         }
 
         glskWeights.forEach((generatorId, weight) -> {
-            if (!(weight > tolerance) ||
-                    network.getGenerator(generatorId) == null ||
-                    Double.isNaN(network.getGenerator(generatorId).getTargetP()) ||
-                    !hasUsableActivePowerRange(network.getGenerator(generatorId))
-            ) {
+            Generator generator = network.getGenerator(generatorId);
+            if (!(weight > tolerance) || generator == null || Double.isNaN(generator.getTargetP())) {
                 zeroWeightIds.add(generatorId);
+            } else if (!hasUsableActivePowerRange(generator)) {
+                zeroWeightIds.add(generatorId);
+                outOfRangeIds.add(generatorId);
             } else {
                 nonZeroWeights.put(generatorId, weight);
             }
@@ -102,7 +103,8 @@ public final class GeneratorOrderingComputer {
                 downwardLastStage,
                 max(0, -maxDownwardMagnitude),
                 initialTargetP,
-                zeroWeightIds);
+                zeroWeightIds,
+                outOfRangeIds);
     }
 
     private static boolean hasUsableActivePowerRange(Generator generator) {

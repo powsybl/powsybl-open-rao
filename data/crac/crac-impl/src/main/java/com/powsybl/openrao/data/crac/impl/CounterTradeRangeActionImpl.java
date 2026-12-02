@@ -24,6 +24,8 @@ import com.powsybl.sensitivity.SensitivityVariableSet;
 
 import java.util.*;
 
+import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
+
 /**
  * @author Gabriel Plante {@literal <gabriel.plante_externe at rte-france.com>}
  */
@@ -234,6 +236,16 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
                 getMinAdmissibleSetpoint(0),
                 getMaxAdmissibleSetpoint(0)
         );
+        warnAboutNetworkLimits(network);
+    }
+
+    // Remark : this function will be call both for proportional and merit order cases
+    private void warnAboutNetworkLimits(Network network) {
+        for (String generatorId : new TreeSet<>(generatorOrdering.outOfRangeGeneratorIds())) {
+            Generator generator = network.getGenerator(generatorId);
+            BUSINESS_WARNS.warn("Counter trade range action {}: generator {} is ignored because its targetP {} MW is outside its [minP, maxP] range [{}, {}] MW in the network",
+                getId(), generatorId, generator.getTargetP(), generator.getMinP(), generator.getMaxP());
+        }
     }
 
     public CounterTradeGeneratorOrdering getGeneratorOrdering() {
