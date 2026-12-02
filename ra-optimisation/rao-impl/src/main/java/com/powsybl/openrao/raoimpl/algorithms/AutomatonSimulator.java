@@ -426,6 +426,8 @@ public final class AutomatonSimulator {
                                                                 PrePerimeterResult preAutomatonsPerimeterResult,
                                                                 Map<RangeAction<?>, Double> setPoints,
                                                                 final ReportNode simulationReportNode) {
+        // state of the network before this batch of topological automatons (it is not read in the network)
+        LogicalNetworkState currentState = getCurrentState(previouslyActivatedTopologicalAutomatons, setPoints);
         // -- Apply network actions
         // -- First get forced network actions: except for AC emulation deactivation network actions, it will be deactivated when the range action is optimized.
         Set<FlowCnec> flowCnecs = crac.getFlowCnecs(automatonState);
@@ -435,7 +437,7 @@ public final class AutomatonSimulator {
             .filter(ra -> RaoUtil.canRemedialActionBeUsed(ra, automatonState, preAutomatonsPerimeterResult, flowCnecs, network, raoParameters))
             .filter(ra -> getSpeed(ra) == speed)
             .forEach(networkAction -> {
-                if (networkAction.hasImpactOnNetwork(network)) {
+                if (hasImpact(networkAction, currentState, network)) {
                     appliedNetworkActions.add(networkAction);
                 } else {
                     AutomatonSimulatorReports.reportAutomatonSkipped(simulationReportNode, networkAction.getId(), networkAction.getName());
@@ -856,6 +858,14 @@ public final class AutomatonSimulator {
      */
     private LogicalNetworkState getCurrentState(Set<NetworkAction> activatedNetworkActions, Map<RangeAction<?>, Double> modifiedSetpoints) {
         return preAutomatonsNetworkState.withNetworkActions(activatedNetworkActions).withSetpoints(modifiedSetpoints);
+    }
+
+    private static boolean hasImpact(NetworkAction networkAction, LogicalNetworkState currentState, Network network) {
+        // the network is only read when the state cannot answer: when it does not track the network elements (i.e.
+        // outside of Castor), or when the answer depends on a topological computation
+        return currentState.tracksNetworkElements() && !currentState.requiresTopologicalComputation(networkAction)
+            ? currentState.hasImpact(networkAction)
+            : networkAction.hasImpactOnNetwork(network);
     }
 
     private double getCurrentSetpoint(RangeAction<?> rangeAction, Map<RangeAction<?>, Double> modifiedSetpoints) {

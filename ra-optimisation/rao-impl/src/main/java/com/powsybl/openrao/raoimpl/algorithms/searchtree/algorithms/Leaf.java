@@ -131,12 +131,21 @@ public class Leaf implements OptimizationResult {
             this.appliedNetworkActionsInPrimaryState = alreadyAppliedNetworkActionsInPrimaryState;
         }
         this.appliedRemedialActionsInSecondaryStates = appliedRemedialActionsInSecondaryStates;
-        // state of the network of the leaf: the network actions of the leaf are applied on the pre-perimeter state
-        this.networkState = prePerimeterNetworkState.withNetworkActions(appliedNetworkActionsInPrimaryState);
 
         // apply Network Actions on initial network
+        // The state of the network of the leaf is built at the same time: the network actions of the leaf are applied
+        // one after the other on the pre-perimeter state. It tells whether each network action can be applied,
+        // without reading the network.
+        LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
+            // (except when it depends on a topological computation, which the state cannot do)
+            Boolean canBeApplied = leafNetworkState.tracksNetworkElements() && !leafNetworkState.requiresTopologicalComputation(na) ? leafNetworkState.canBeApplied(na) : null;
+            leafNetworkState = leafNetworkState.withNetworkActions(List.of(na));
             boolean applicationSuccess = na.apply(network);
+            if (canBeApplied != null && canBeApplied != applicationSuccess) {
+                // as long as the remedial actions are also applied on the network, check that both agree
+                throw new OpenRaoException(String.format("The applicability of %s deduced from the state of the network is not consistent with its application on the network", na.getId()));
+            }
             if (!applicationSuccess) {
                 throw new OpenRaoException(String.format("%s could not be applied on the network", na.getId()));
             }
@@ -147,6 +156,7 @@ public class Leaf implements OptimizationResult {
                 throwAnErrorIfIslandIsCreated(optimizationPerimeter, network, na, initialNumberOfConnectedComponent);
             }
         }
+        this.networkState = leafNetworkState;
 
         this.status = Status.CREATED;
     }

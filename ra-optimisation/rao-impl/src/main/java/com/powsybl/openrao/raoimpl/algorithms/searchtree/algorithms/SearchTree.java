@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
@@ -102,7 +103,7 @@ public class SearchTree {
 
         // build from inputs
         this.purelyVirtual = input.getOptimizationPerimeter().getOptimizedFlowCnecs().isEmpty();
-        this.bloomer = new SearchTreeBloomer(input, parameters);
+        this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingNetworkState);
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
             this.initialNumberOfConnectedComponent = getNumberOfConnectedComponent(input.getNetwork());
@@ -171,6 +172,19 @@ public class SearchTree {
         rootLeaf = makeLeaf(input.getOptimizationPerimeter(), input.getNetwork(), input.getPrePerimeterResult(), input.getPreOptimizationAppliedRemedialActions());
         optimalLeaf = rootLeaf;
         previousDepthOptimalLeaf = rootLeaf;
+    }
+
+    /**
+     * State of the network on which the impact of the network actions is evaluated when blooming: the state before
+     * the optimization of the perimeter, on which the range actions optimized on the root leaf are applied (as the
+     * root leaf is optimized on the network of the search tree).
+     */
+    private LogicalNetworkState getBloomingNetworkState() {
+        LogicalNetworkState networkState = input.getNetworkState();
+        if (rootLeaf == null || !rootLeaf.getStatus().equals(Leaf.Status.OPTIMIZED)) {
+            return networkState;
+        }
+        return networkState.withSetpoints(rootLeaf.getOptimizedSetpointsOnState(input.getOptimizationPerimeter().getMainOptimizationState()));
     }
 
     Leaf makeLeaf(OptimizationPerimeter optimizationPerimeter, Network network, PrePerimeterResult prePerimeterOutput, AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {

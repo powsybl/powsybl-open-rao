@@ -12,6 +12,7 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.modification.NetworkModificationImpact;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.reports.SearchTreeReports;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
@@ -19,6 +20,7 @@ import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -27,9 +29,15 @@ import java.util.stream.Collectors;
  */
 public class IneffectiveActionsFilter implements NetworkActionCombinationFilter {
     private final Network network;
+    private final Supplier<LogicalNetworkState> networkStateSupplier;
 
-    public IneffectiveActionsFilter(Network network) {
+    /**
+     * @param network              only read for the actions whose impact depends on a topological computation
+     * @param networkStateSupplier gives the state of the network on which the impact of the actions is evaluated
+     */
+    public IneffectiveActionsFilter(Network network, Supplier<LogicalNetworkState> networkStateSupplier) {
         this.network = network;
+        this.networkStateSupplier = networkStateSupplier;
     }
 
     @Override
@@ -75,10 +83,11 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
      */
     private boolean extractElementaryActionsWithImpact(NetworkActionCombination networkActionCombination, Set<Set<Action>> elementaryActions) {
         Set<Action> effectiveActions = new HashSet<>();
+        LogicalNetworkState networkState = networkStateSupplier.get();
 
         for (NetworkAction networkAction : networkActionCombination.getNetworkActionSet()) {
             for (Action action : networkAction.getElementaryActions()) {
-                if (action.toModification().hasImpactOnNetwork(network) == NetworkModificationImpact.HAS_IMPACT_ON_NETWORK) {
+                if (hasImpact(action, networkState)) {
                     effectiveActions.add(action);
                 }
             }
@@ -90,5 +99,14 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
 
         elementaryActions.add(effectiveActions);
         return true;
+    }
+
+    private boolean hasImpact(Action action, LogicalNetworkState networkState) {
+        // the network is only read when the state cannot answer: when it does not track the network elements, or when
+        // the answer depends on a topological computation
+        if (networkState.tracksNetworkElements() && !networkState.requiresTopologicalComputation(action)) {
+            return networkState.hasImpact(action);
+        }
+        return action.toModification().hasImpactOnNetwork(network) == NetworkModificationImpact.HAS_IMPACT_ON_NETWORK;
     }
 }

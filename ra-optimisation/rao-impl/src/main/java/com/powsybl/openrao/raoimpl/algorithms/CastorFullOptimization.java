@@ -256,7 +256,7 @@ class CastorFullOptimization {
 
         context.getMainSolve().setInitialOutput(prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, optimizationReportNode));
         // the state of the network is read here once and for all: afterwards it is deduced from the applied remedial actions
-        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, context.getMainSolve().getInitialOutput()));
+        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, crac, context.getMainSolve().getInitialOutput()));
 
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();

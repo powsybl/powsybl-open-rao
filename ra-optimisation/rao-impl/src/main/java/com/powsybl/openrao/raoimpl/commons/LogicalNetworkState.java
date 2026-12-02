@@ -6,7 +6,9 @@
  */
 package com.powsybl.openrao.raoimpl.commons;
 
+import com.powsybl.action.Action;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
@@ -18,6 +20,7 @@ import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,21 +43,34 @@ public final class LogicalNetworkState {
     private final RangeActionSetpointResult setpoints;
     // network actions applied since the initial network, in the order of their application
     private final List<NetworkAction> appliedNetworkActions;
+    // state of the network elements targeted by the remedial actions (switches, taps, injections...)
+    private final NetworkElementsState elementsState;
 
-    private LogicalNetworkState(HvdcLinesState initialHvdcLinesState, RangeActionSetpointResult setpoints, List<NetworkAction> appliedNetworkActions) {
+    private LogicalNetworkState(HvdcLinesState initialHvdcLinesState, RangeActionSetpointResult setpoints, List<NetworkAction> appliedNetworkActions,
+                                NetworkElementsState elementsState) {
         this.initialHvdcLinesState = initialHvdcLinesState;
         this.setpoints = setpoints;
         this.appliedNetworkActions = appliedNetworkActions;
+        this.elementsState = elementsState;
     }
 
     /**
      * Reads the state in the network. This must only be used on a network whose state is known, i.e. the initial
      * network of the RAO: afterwards, the state must be deduced from this one with the {@code with...} methods.
      *
+     * @param crac      the CRAC whose remedial actions define the network elements to track
      * @param setpoints set-points of the range actions in this network
      */
+    public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints) {
+        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac));
+    }
+
+    /**
+     * Same as {@link #fromNetwork(Network, Crac, RangeActionSetpointResult)}, without tracking the network elements
+     * targeted by the network actions: {@link #hasImpact} and {@link #canBeApplied} cannot be used on such a state.
+     */
     public static LogicalNetworkState fromNetwork(Network network, RangeActionSetpointResult setpoints) {
-        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of());
+        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.empty());
     }
 
     /**
@@ -64,19 +80,40 @@ public final class LogicalNetworkState {
      * @param setpoints      set-points of the range actions
      */
     public static LogicalNetworkState of(HvdcLinesState hvdcLinesState, RangeActionSetpointResult setpoints) {
-        return new LogicalNetworkState(hvdcLinesState, setpoints, List.of());
+        return new LogicalNetworkState(hvdcLinesState, setpoints, List.of(), NetworkElementsState.empty());
     }
 
     /**
-     * State once the network actions are applied
+     * State once the network actions are applied, in the given order. As on a network, a network action which cannot
+     * be applied has no effect.
+     * <p>
+     * The set-points of the range actions acting on a PST or an injection modified by a network action are updated.
      */
     public LogicalNetworkState withNetworkActions(Collection<NetworkAction> networkActions) {
         if (networkActions.isEmpty()) {
             return this;
         }
         List<NetworkAction> newAppliedNetworkActions = new ArrayList<>(appliedNetworkActions);
-        newAppliedNetworkActions.addAll(networkActions);
-        return new LogicalNetworkState(initialHvdcLinesState, setpoints, newAppliedNetworkActions);
+        NetworkElementsState newElementsState = elementsState;
+        Set<String> modifiedElements = new HashSet<>();
+        for (NetworkAction networkAction : networkActions) {
+            if (!newElementsState.isEmpty()) {
+                Set<String> hvdcLinesInAcEmulation = initialHvdcLinesState.withNetworkActions(newAppliedNetworkActions).linesInAcEmulation();
+                newElementsState = newElementsState.withNetworkAction(networkAction, hvdcLinesInAcEmulation, modifiedElements);
+            }
+            newAppliedNetworkActions.add(networkAction);
+        }
+        RangeActionSetpointResult newSetpoints = setpoints;
+        if (!modifiedElements.isEmpty()) {
+            Map<RangeAction<?>, Double> modifiedSetpoints = new HashMap<>();
+            for (RangeAction<?> rangeAction : setpoints.getRangeActions()) {
+                if (newElementsState.isTargetedBy(rangeAction, modifiedElements)) {
+                    modifiedSetpoints.put(rangeAction, newElementsState.getSetpoint(rangeAction));
+                }
+            }
+            newSetpoints = RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, modifiedSetpoints);
+        }
+        return new LogicalNetworkState(initialHvdcLinesState, newSetpoints, newAppliedNetworkActions, newElementsState);
     }
 
     /**
@@ -87,15 +124,63 @@ public final class LogicalNetworkState {
         if (newSetpoints.isEmpty()) {
             return this;
         }
-        return new LogicalNetworkState(initialHvdcLinesState, RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, newSetpoints), appliedNetworkActions);
+        return new LogicalNetworkState(initialHvdcLinesState, RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, newSetpoints), appliedNetworkActions,
+            elementsState.withSetpoints(newSetpoints));
     }
 
     /**
-     * State once the remedial actions of an optimization result are applied on a given state: the activated network
-     * actions and the optimized set-points on this state.
+     * State once the remedial actions of an optimization result are applied on a given state, exactly as
+     * {@code RaoUtil::applyRemedialActions} applies them on a network: the activated network actions, then the
+     * optimized set-points of the range actions activated on this state.
      */
     public LogicalNetworkState withOptimizationResult(OptimizationResult optimizationResult, State state) {
-        return withNetworkActions(optimizationResult.getActivatedNetworkActions()).withSetpoints(optimizationResult.getOptimizedSetpointsOnState(state));
+        Map<RangeAction<?>, Double> activatedSetpoints = new HashMap<>();
+        optimizationResult.getActivatedRangeActions(state).forEach(rangeAction -> activatedSetpoints.put(rangeAction, optimizationResult.getOptimizedSetpoint(rangeAction, state)));
+        return withNetworkActions(optimizationResult.getActivatedNetworkActions()).withSetpoints(activatedSetpoints);
+    }
+
+    /**
+     * Whether the network elements targeted by the network actions are tracked, i.e. whether {@link #hasImpact} and
+     * {@link #canBeApplied} can be used
+     */
+    public boolean tracksNetworkElements() {
+        return !elementsState.isEmpty();
+    }
+
+    /**
+     * Whether the impact or the applicability of the network action depends on a topological computation, in which
+     * case {@link #hasImpact} and {@link #canBeApplied} cannot evaluate it: connection or disconnection of an element
+     * with a terminal in a node/breaker voltage level.
+     */
+    public boolean requiresTopologicalComputation(NetworkAction networkAction) {
+        return elementsState.requiresTopologicalComputation(networkAction);
+    }
+
+    public boolean requiresTopologicalComputation(Action elementaryAction) {
+        return elementsState.requiresTopologicalComputation(elementaryAction);
+    }
+
+    /**
+     * Whether the network action would modify the network. Same as {@code NetworkAction::hasImpactOnNetwork}, without
+     * reading the network.
+     */
+    public boolean hasImpact(NetworkAction networkAction) {
+        return elementsState.hasImpact(networkAction, getHvdcLinesInAcEmulation());
+    }
+
+    /**
+     * Whether an elementary action would modify the network
+     */
+    public boolean hasImpact(Action elementaryAction) {
+        return elementsState.hasImpact(elementaryAction, getHvdcLinesInAcEmulation());
+    }
+
+    /**
+     * Whether the network action can be applied. Same as {@code NetworkAction::canBeApplied}, without reading the
+     * network.
+     */
+    public boolean canBeApplied(NetworkAction networkAction) {
+        return elementsState.canBeApplied(networkAction, getHvdcLinesInAcEmulation());
     }
 
     /**
