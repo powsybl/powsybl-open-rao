@@ -1,0 +1,80 @@
+/*
+ * Copyright (c) 2026, RTE (http://www.rte-france.com)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+package com.powsybl.openrao.sensitivityanalysis;
+
+import com.powsybl.action.HvdcAction;
+import com.powsybl.iidm.network.HvdcLine;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
+import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * State of the HVDC lines in the situation on which a sensitivity analysis is run. It is given by the caller, so that
+ * the sensitivity analysis does not have to read it in the network.
+ *
+ * @param linesInAcEmulation          ids of the HVDC lines operated in AC emulation (angle-droop active power control enabled)
+ * @param linesWithInvertedConverters ids of the HVDC lines whose converters mode is SIDE_1_INVERTER_SIDE_2_RECTIFIER
+ */
+public record HvdcLinesState(Set<String> linesInAcEmulation, Set<String> linesWithInvertedConverters) {
+
+    public HvdcLinesState {
+        linesInAcEmulation = Set.copyOf(linesInAcEmulation);
+        linesWithInvertedConverters = Set.copyOf(linesWithInvertedConverters);
+    }
+
+    /**
+     * Reads the state of the HVDC lines in the network. It must only be used when the network is known to be in the
+     * situation on which the sensitivity analysis is run (e.g. initial network).
+     */
+    public static HvdcLinesState fromNetwork(Network network) {
+        Set<String> linesInAcEmulation = new HashSet<>();
+        Set<String> linesWithInvertedConverters = new HashSet<>();
+        for (HvdcLine hvdcLine : network.getHvdcLines()) {
+            HvdcAngleDroopActivePowerControl control = hvdcLine.getExtension(HvdcAngleDroopActivePowerControl.class);
+            if (control != null && control.isEnabled()) {
+                linesInAcEmulation.add(hvdcLine.getId());
+            }
+            if (hvdcLine.getConvertersMode() == HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER) {
+                linesWithInvertedConverters.add(hvdcLine.getId());
+            }
+        }
+        return new HvdcLinesState(linesInAcEmulation, linesWithInvertedConverters);
+    }
+
+    public boolean isInAcEmulation(String hvdcLineId) {
+        return linesInAcEmulation.contains(hvdcLineId);
+    }
+
+    public boolean hasInvertedConverters(String hvdcLineId) {
+        return linesWithInvertedConverters.contains(hvdcLineId);
+    }
+
+    /**
+     * State of the HVDC lines once the network actions are applied, in the given order: the HVDC actions which
+     * enable or disable the AC emulation are taken into account.
+     */
+    public HvdcLinesState withNetworkActions(Collection<NetworkAction> networkActions) {
+        Set<String> newLinesInAcEmulation = new HashSet<>(linesInAcEmulation);
+        boolean modified = false;
+        for (NetworkAction networkAction : networkActions) {
+            for (var elementaryAction : networkAction.getElementaryActions()) {
+                if (elementaryAction instanceof HvdcAction hvdcAction && hvdcAction.isAcEmulationEnabled().isPresent()) {
+                    if (Boolean.TRUE.equals(hvdcAction.isAcEmulationEnabled().get())) {
+                        modified |= newLinesInAcEmulation.add(hvdcAction.getHvdcId());
+                    } else {
+                        modified |= newLinesInAcEmulation.remove(hvdcAction.getHvdcId());
+                    }
+                }
+            }
+        }
+        return modified ? new HvdcLinesState(newLinesInAcEmulation, linesWithInvertedConverters) : this;
+    }
+}

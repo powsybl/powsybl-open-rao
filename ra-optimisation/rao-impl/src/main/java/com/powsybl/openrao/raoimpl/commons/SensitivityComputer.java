@@ -21,6 +21,7 @@ import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.SensitivityResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
@@ -39,8 +40,12 @@ public final class SensitivityComputer {
         // Should not be used
     }
 
-    public void compute(Network network) {
-        result = systematicSensitivityInterface.run(network);
+    /**
+     * @param hvdcLinesState state of the HVDC lines in the situation on which the sensitivity analysis is run (it is
+     *                       not read in the network)
+     */
+    public void compute(Network network, HvdcLinesState hvdcLinesState) {
+        result = systematicSensitivityInterface.run(network, hvdcLinesState);
     }
 
     public FlowResult getBranchResult(Network network) {

@@ -14,6 +14,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 
@@ -45,7 +46,7 @@ public class AutoOptimizationPerimeter extends AbstractOptimizationPerimeter {
     }
 
     @Override
-    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(Network network) {
+    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(LogicalNetworkState networkState) {
         return this;
     }
 }

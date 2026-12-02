@@ -17,6 +17,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 
@@ -107,12 +108,12 @@ public class CurativeOptimizationPerimeter extends AbstractOptimizationPerimeter
     }
 
     @Override
-    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(Network network) {
+    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(LogicalNetworkState networkState) {
         return new CurativeOptimizationPerimeter(
             this.getMainOptimizationState(),
             this.getFlowCnecs(),
             this.getLoopFlowCnecs(),
             this.getNetworkActions(),
-            this.getRangeActionsWithoutHvdcInAcEmulation(network));
+            this.getRangeActionsWithoutHvdcInAcEmulation(networkState));
     }
 }

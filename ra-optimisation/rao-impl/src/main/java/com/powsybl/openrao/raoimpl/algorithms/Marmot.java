@@ -37,6 +37,7 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMar
 import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils.LoggingAddedCnecs;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -391,7 +392,7 @@ class Marmot {
                 IteratingLinearOptimizerInput iteratingLinearOptimizerInput = IteratingLinearOptimizerInput.create()
                     .withNetwork(new LazyNetwork(individualRaoInput.getNetwork()))
                     .withOptimizationPerimeter(optimizationPerimeterPerTimestamp.getData(timestamp).orElseThrow()
-                        .copyWithFilteredAvailableHvdcRangeAction(individualRaoInput.getNetwork()))
+                        .copyWithFilteredAvailableHvdcRangeAction(LogicalNetworkState.fromNetwork(individualRaoInput.getNetwork(), new RangeActionSetpointResultImpl(Map.of()))))
                     .withInitialFlowResult(initialResults.getData(timestamp).orElseThrow())
                     .withPrePerimeterFlowResult(initialResults.getData(timestamp).orElseThrow())
                     .withPreOptimizationFlowResult(postTopologicalActionsResults.getData(timestamp).orElseThrow())

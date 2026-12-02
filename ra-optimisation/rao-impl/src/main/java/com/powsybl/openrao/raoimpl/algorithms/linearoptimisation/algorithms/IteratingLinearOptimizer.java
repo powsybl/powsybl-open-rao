@@ -37,6 +37,7 @@ import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Map;
@@ -152,7 +153,11 @@ public final class IteratingLinearOptimizer {
                 tmpSensitivityComputer = createSensitivityComputer(input.preOptimizationAppliedRemedialActions(), input, parameters, reportNode);
             }
         }
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode);
+        // the HVDC set-points of the main optimization state have just been applied: the converters mode follows them
+        HvdcLinesState hvdcLinesState = input.networkState()
+            .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()))
+            .getHvdcLinesState();
+        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), hvdcLinesState, iteration, reportNode);
         return tmpSensitivityComputer;
     }
 
@@ -314,9 +319,10 @@ public final class IteratingLinearOptimizer {
 
     private static void runSensitivityAnalysis(final SensitivityComputer sensitivityComputer,
                                                final Network network,
+                                               final HvdcLinesState hvdcLinesState,
                                                final int iteration,
                                                final ReportNode reportNode) {
-        sensitivityComputer.compute(network);
+        sensitivityComputer.compute(network, hvdcLinesState);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

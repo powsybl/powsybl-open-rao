@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
@@ -33,6 +34,10 @@ final class RaoRunContext {
     @Nullable
     private SearchTreeRunContext presolve;
     private boolean preSolveEnabled = false;
+    @Nullable
+    private LogicalNetworkState initialNetworkState;
+    @Nullable
+    private LogicalNetworkState postPraNetworkState;
     @Nullable
     private StateTree stateTree;
     @Nullable
@@ -60,6 +65,28 @@ final class RaoRunContext {
 
     RaoRunContext(@NonNull SearchTreeRunContext mainSolve) {
         this.mainSolve = Objects.requireNonNull(mainSolve);
+    }
+
+    void setInitialNetworkState(@NonNull LogicalNetworkState initialNetworkState) {
+        this.initialNetworkState = initialNetworkState;
+    }
+
+    /**
+     * State of the initial network, on which no remedial action is applied
+     */
+    @NonNull LogicalNetworkState getInitialNetworkState() {
+        return Objects.requireNonNull(initialNetworkState, "initialNetworkState has not been set yet");
+    }
+
+    void setPostPraNetworkState(@NonNull LogicalNetworkState postPraNetworkState) {
+        this.postPraNetworkState = postPraNetworkState;
+    }
+
+    /**
+     * State of the network once the preventive remedial actions of the first preventive optimization are applied
+     */
+    @NonNull LogicalNetworkState getPostPraNetworkState() {
+        return Objects.requireNonNull(postPraNetworkState, "postPraNetworkState has not been set yet");
     }
 
     @NonNull SearchTreeRunContext getMainSolve() {

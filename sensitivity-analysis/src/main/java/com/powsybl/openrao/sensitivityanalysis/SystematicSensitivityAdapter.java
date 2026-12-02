@@ -57,10 +57,12 @@ final class SystematicSensitivityAdapter {
 
     static SystematicSensitivityResult runSensitivity(Network network,
                                                       CnecSensitivityProvider cnecSensitivityProvider,
+                                                      HvdcLinesState hvdcLinesState,
                                                       SensitivityAnalysisParameters sensitivityComputationParameters,
                                                       String sensitivityProvider,
                                                       Instant outageInstant,
                                                       ComputationManager computationManager) {
+        cnecSensitivityProvider.setHvdcLinesState(hvdcLinesState);
         TECHNICAL_LOGS.debug(String.format("Systematic sensitivity analysis (%s) [start]", sensitivityComputationParameters.getLoadFlowParameters().isDc() ? "DC" : "AC"));
         SensitivityAnalysisResult result;
         try {
@@ -81,20 +83,22 @@ final class SystematicSensitivityAdapter {
             return new SystematicSensitivityResult(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
         }
         TECHNICAL_LOGS.debug(String.format("Systematic sensitivity analysis (%s) [end]", sensitivityComputationParameters.getLoadFlowParameters().isDc() ? "DC" : "AC"));
-        return new SystematicSensitivityResult().completeData(result, outageInstant.getOrder()).postTreatIntensities().postTreatHvdcs(network, cnecSensitivityProvider.getHvdcs());
+        return new SystematicSensitivityResult().completeData(result, outageInstant.getOrder()).postTreatIntensities().postTreatHvdcs(hvdcLinesState, cnecSensitivityProvider.getHvdcs());
     }
 
     static SystematicSensitivityResult runSensitivity(Network network,
                                                       CnecSensitivityProvider cnecSensitivityProvider,
                                                       AppliedRemedialActions appliedRemedialActions,
+                                                      HvdcLinesState hvdcLinesState,
                                                       SensitivityAnalysisParameters sensitivityComputationParameters,
                                                       String sensitivityProvider,
                                                       Instant outageInstant,
                                                       ComputationManager computationManager) {
         if (appliedRemedialActions == null || appliedRemedialActions.isEmpty()) {
-            return runSensitivity(network, cnecSensitivityProvider, sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager);
+            return runSensitivity(network, cnecSensitivityProvider, hvdcLinesState, sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager);
         }
 
+        cnecSensitivityProvider.setHvdcLinesState(hvdcLinesState);
         TECHNICAL_LOGS.debug(String.format("Systematic sensitivity analysis with applied RA (%s) [start]", sensitivityComputationParameters.getLoadFlowParameters().isDc() ? "DC" : "AC"));
         // Information : for contingencies with auto RA but no curative RA, SystematicSensitivityResult::getCnecStateResult will
         // retrieve sensi information for curative state from auto state to take into account auto RAs.
@@ -113,12 +117,13 @@ final class SystematicSensitivityAdapter {
 
         TECHNICAL_LOGS.debug("{} state(s) with RA", statesWithRa.size());
         cnecSensitivityProvider.disableFactorsForBaseCaseSituation();
-        runWithRemedialActions(result, network, cnecSensitivityProvider, sensitivityComputationParameters,
+        runWithRemedialActions(result, network, cnecSensitivityProvider, hvdcLinesState, sensitivityComputationParameters,
             sensitivityProvider, statesWithRa, appliedRemedialActions, computationManager);
         cnecSensitivityProvider.enableFactorsForBaseCaseSituation();
+        cnecSensitivityProvider.setHvdcLinesState(hvdcLinesState);
 
         TECHNICAL_LOGS.debug(String.format("Systematic sensitivity analysis with applied RA (%s) [end]", sensitivityComputationParameters.getLoadFlowParameters().isDc() ? "DC" : "AC"));
-        return result.postTreatIntensities().postTreatHvdcs(network, cnecSensitivityProvider.getHvdcs());
+        return result.postTreatIntensities().postTreatHvdcs(hvdcLinesState, cnecSensitivityProvider.getHvdcs());
     }
 
     private static SystematicSensitivityResult runWithoutRemedialActions(Network network,
@@ -157,6 +162,7 @@ final class SystematicSensitivityAdapter {
     private static void runWithRemedialActions(SystematicSensitivityResult result,
                                                Network network,
                                                CnecSensitivityProvider cnecSensitivityProvider,
+                                               HvdcLinesState hvdcLinesState,
                                                SensitivityAnalysisParameters sensitivityComputationParameters,
                                                String sensitivityProvider,
                                                Set<State> statesWithRa,
@@ -184,7 +190,7 @@ final class SystematicSensitivityAdapter {
         }
         if (!statesAppliedOnNetwork.isEmpty()) {
             TECHNICAL_LOGS.debug("{} state(s) with RA not supported by operator strategies: running one sensitivity analysis per state", statesAppliedOnNetwork.size());
-            runWithRemedialActionsAppliedOnNetwork(result, network, cnecSensitivityProvider, sensitivityComputationParameters,
+            runWithRemedialActionsAppliedOnNetwork(result, network, cnecSensitivityProvider, hvdcLinesState, sensitivityComputationParameters,
                 sensitivityProvider, statesAppliedOnNetwork, appliedRemedialActions, computationManager);
         }
     }
@@ -245,6 +251,7 @@ final class SystematicSensitivityAdapter {
     private static void runWithRemedialActionsAppliedOnNetwork(SystematicSensitivityResult result,
                                                                Network network,
                                                                CnecSensitivityProvider cnecSensitivityProvider,
+                                                               HvdcLinesState hvdcLinesState,
                                                                SensitivityAnalysisParameters sensitivityComputationParameters,
                                                                String sensitivityProvider,
                                                                Set<State> statesWithRa,
@@ -263,6 +270,8 @@ final class SystematicSensitivityAdapter {
                 network.getVariantManager().cloneVariant(workingVariantId, variantForState, true);
                 network.getVariantManager().setWorkingVariant(variantForState);
                 appliedRemedialActions.applyOnNetwork(state, network);
+                // the factors depend on the HVDC lines in AC emulation, which the remedial actions of the state may modify
+                cnecSensitivityProvider.setHvdcLinesState(appliedRemedialActions.getHvdcLinesState(state, hvdcLinesState));
 
                 List<Contingency> contingencyList = Collections.singletonList(contingency);
                 List<SensitivityFactor> factors = cnecSensitivityProvider.getContingencyFactors(network, contingencyList);

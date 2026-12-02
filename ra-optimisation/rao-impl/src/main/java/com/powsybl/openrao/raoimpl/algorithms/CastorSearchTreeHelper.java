@@ -19,6 +19,7 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolvePar
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms.SearchTree;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -46,7 +47,7 @@ final class CastorSearchTreeHelper {
     static SearchTreeParameters buildSearchTreeParameters(final RaoParameters raoParameters,
                                                            final TreeParameters treeParameters,
                                                            final Crac crac,
-                                                           final Network network,
+                                                           final LogicalNetworkState networkState,
                                                            final Set<String> operatorsNotSharingCras,
                                                            final ReportNode reportNode) {
         SearchTreeParameters.SearchTreeParametersBuilder searchTreeParametersBuilder = SearchTreeParameters.create(reportNode)
@@ -54,7 +55,7 @@ final class CastorSearchTreeHelper {
             .withTreeParameters(treeParameters)
             .withUnoptimizedCnecParameters(UnoptimizedCnecParameters.build(raoParameters.getNotOptimizedCnecsParameters(), operatorsNotSharingCras));
 
-        if (!getHvdcRangeActionsOnHvdcLineInAcEmulation(crac.getHvdcRangeActions(), network).isEmpty()) {
+        if (!getHvdcRangeActionsOnHvdcLineInAcEmulation(crac.getHvdcRangeActions(), networkState).isEmpty()) {
             LoadFlowAndSensitivityParameters loadFlowAndSensitivityParameters =
                 raoParameters.hasExtension(OpenRaoSearchTreeParameters.class)
                     ? raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getLoadFlowAndSensitivityParameters()
@@ -65,7 +66,11 @@ final class CastorSearchTreeHelper {
         return searchTreeParametersBuilder.build();
     }
 
+    /**
+     * @param networkState state of the network before the optimization of the perimeter (it is not read in the network)
+     */
     static OptimizationResult runSearchTree(final Network network,
+                                            final LogicalNetworkState networkState,
                                             final OptimizationPerimeter optPerimeter,
                                             final ObjectiveFunction objectiveFunction,
                                             final FlowResult initialFlowResult,
@@ -78,6 +83,7 @@ final class CastorSearchTreeHelper {
                                             final ReportNode reportNode) {
         SearchTreeInput searchTreeInput = SearchTreeInput.create()
             .withNetwork(network)
+            .withNetworkState(networkState)
             .withOptimizationPerimeter(optPerimeter)
             .withInitialFlowResult(initialFlowResult)
             .withPrePerimeterResult(prePerimeterResult)

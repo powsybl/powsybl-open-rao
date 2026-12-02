@@ -42,4 +42,12 @@ public interface CnecSensitivityProvider extends ContingenciesProvider {
     List<SensitivityVariableSet> getVariableSets();
 
     Map<String, HvdcRangeAction> getHvdcs();
+
+    /**
+     * Sets the state of the HVDC lines in the situation for which the next factors will be requested, so that it is
+     * not read in the network.
+     */
+    default void setHvdcLinesState(HvdcLinesState hvdcLinesState) {
+        // nothing to do by default: most providers do not depend on the state of the HVDC lines
+    }
 }

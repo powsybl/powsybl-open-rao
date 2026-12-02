@@ -16,12 +16,14 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.*;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -60,7 +62,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
      *     <li> the initialFlowResult to be able to compute mnec and loopflow thresholds </li>
      *     <li> the previousResults for countries not sharing CRAs </li>
      *     <li> the optimizationResult of the given perimeter for action cost </li>
-     *     <li> the set-points of the range actions once the optimizationResult is applied (they are not read in the network) </li>
+     *     <li> the state of the network once the optimizationResult is applied (it is not read in the network) </li>
      * </ul>
      */
     public PostPerimeterResult runBasedOnInitialPreviousAndOptimizationResults(final Network network,
@@ -68,7 +70,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                final PrePerimeterResult previousResults,
                                                                                final Set<String> operatorsNotSharingCras,
                                                                                final OptimizationResult optimizationResult,
-                                                                               final RangeActionSetpointResult postOptimizationSetpoints,
+                                                                               final LogicalNetworkState postOptimizationState,
                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
                                                                                final ReportNode reportNode) {
 
@@ -79,7 +81,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             SensitivityComputer sensitivityComputer = buildSensitivityComputer(initialFlowResult, appliedCurativeRemedialActions, reportNode);
 
             int oldThreadCount = setNewThreadCountAndGetOldValue();
-            sensitivityComputer.compute(network);
+            sensitivityComputer.compute(network, postOptimizationState.getHvdcLinesState());
             resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());
@@ -107,7 +109,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
         return new PostPerimeterResult(optimizationResult, new PrePerimeterSensitivityResultImpl(
             flowResult.get(),
             sensitivityResult.get(),
-            RangeActionSetpointResultImpl.buildFromPreviousSetpoints(rangeActions, postOptimizationSetpoints, Map.of()),
+            postOptimizationState.getSetpoints(rangeActions),
             objectiveFunctionResult
         ));
     }
@@ -169,7 +171,8 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             );
 
             int oldThreadCount = PostPerimeterSensitivityAnalysis.this.setNewThreadCountAndGetOldValue();
-            sensitivityComputer.compute(network);
+            // FastRao only: the state of the HVDC lines is still read in the network
+            sensitivityComputer.compute(network, HvdcLinesState.fromNetwork(network));
             PostPerimeterSensitivityAnalysis.this.resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());

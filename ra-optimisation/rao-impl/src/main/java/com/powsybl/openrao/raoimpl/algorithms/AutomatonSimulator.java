@@ -25,6 +25,7 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -64,6 +65,8 @@ public final class AutomatonSimulator {
     private final ToolProvider toolProvider;
     private final FlowResult initialFlowResult;
     private final PrePerimeterResult prePerimeterSensitivityOutput;
+    // state of the network before the automatons, i.e. the one on which prePerimeterSensitivityOutput has been computed
+    private final LogicalNetworkState preAutomatonsNetworkState;
     private final Set<String> operatorsNotSharingCras;
     private final int numberLoggedElementsDuringRao;
     private final ReportNode reportNode;
@@ -73,6 +76,7 @@ public final class AutomatonSimulator {
                               final ToolProvider toolProvider,
                               final FlowResult initialFlowResult,
                               final PrePerimeterResult prePerimeterSensitivityOutput,
+                              final LogicalNetworkState preAutomatonsNetworkState,
                               final Set<String> operatorsNotSharingCras,
                               final int numberLoggedElementsDuringRao,
                               final ReportNode reportNode) {
@@ -82,6 +86,7 @@ public final class AutomatonSimulator {
         this.toolProvider = toolProvider;
         this.initialFlowResult = initialFlowResult;
         this.prePerimeterSensitivityOutput = prePerimeterSensitivityOutput;
+        this.preAutomatonsNetworkState = preAutomatonsNetworkState;
         this.operatorsNotSharingCras = operatorsNotSharingCras;
         this.numberLoggedElementsDuringRao = numberLoggedElementsDuringRao;
         this.reportNode = reportNode;
@@ -460,7 +465,7 @@ public final class AutomatonSimulator {
                 initialFlowResult,
                 operatorsNotSharingCras,
                 null,
-                getCurrentSetpoints(setPoints),
+                getCurrentState(allAppliedAutomatons, setPoints),
                 simulationReportNode
             );
             if (automatonRangeActionOptimizationSensitivityAnalysisOutput.getSensitivityStatus(automatonState) == ComputationStatus.FAILURE) {
@@ -530,7 +535,8 @@ public final class AutomatonSimulator {
         }
 
         if (!activatedRangeActions.isEmpty()) {
-            finalPostAutoResult = runPostRangeAutomatonsSensitivityComputation(automatonState, curativeStates, network, speed, rangeActionsWithSetpoint, simulationReportNode);
+            finalPostAutoResult = runPostRangeAutomatonsSensitivityComputation(automatonState, curativeStates, network, speed,
+                topoSimulationResult.getActivatedNetworkActions(), rangeActionsWithSetpoint, simulationReportNode);
             if (finalPostAutoResult.getSensitivityStatus(automatonState) == ComputationStatus.FAILURE) {
                 return new RangeAutomatonSimulationResult(finalPostAutoResult, allActivatedRangeAutomatons, initialSetPoints, rangeActionsWithSetpoint);
             }
@@ -605,7 +611,7 @@ public final class AutomatonSimulator {
      * This function returns a prePerimeterResult that will be used to build an AutomatonPerimeterResult.
      */
     private PrePerimeterResult runPostRangeAutomatonsSensitivityComputation(State automatonState, Set<State> curativeStates, Network network, int speed,
-                                                                            Map<RangeAction<?>, Double> setPoints, ReportNode simulationReportNode) {
+                                                                            Set<NetworkAction> activatedNetworkActions, Map<RangeAction<?>, Double> setPoints, ReportNode simulationReportNode) {
         // -- Run sensitivity computation before running curative RAO later
         // -- Get curative range actions
         Set<RangeAction<?>> curativeRangeActions = new HashSet<>();
@@ -625,7 +631,8 @@ public final class AutomatonSimulator {
 
         // Run computation
         AutomatonSimulatorReports.reportRunPostRangeSensitivityAnalysisForStateAndSpeed(simulationReportNode, automatonState.getId(), speed);
-        return prePerimeterSensitivityAnalysis.runBasedOnInitialResults(network, initialFlowResult, operatorsNotSharingCras, null, getCurrentSetpoints(setPoints), simulationReportNode);
+        return prePerimeterSensitivityAnalysis.runBasedOnInitialResults(network, initialFlowResult, operatorsNotSharingCras, null,
+            getCurrentState(activatedNetworkActions, setPoints), simulationReportNode);
     }
 
     /**
@@ -645,7 +652,8 @@ public final class AutomatonSimulator {
 
         // Get HVDC range actions affected by AC emulation
         Set<HvdcRangeAction> hvdcRasWithControl =
-            getHvdcRangeActionsOnHvdcLineInAcEmulation(alignedRa.stream().filter(HvdcRangeAction.class::isInstance).map(HvdcRangeAction.class::cast).collect(Collectors.toSet()), network);
+            getHvdcRangeActionsOnHvdcLineInAcEmulation(alignedRa.stream().filter(HvdcRangeAction.class::isInstance).map(HvdcRangeAction.class::cast).collect(Collectors.toSet()),
+                getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPoints));
 
         Map<HvdcRangeAction, Double> activePowerSetpoints = new HashMap<>();
 
@@ -678,7 +686,7 @@ public final class AutomatonSimulator {
             initialFlowResult,
             operatorsNotSharingCras,
             null,
-            getCurrentSetpoints(setPointsWithHvdcs),
+            getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPointsWithHvdcs),
             simulationReportNode
         );
         MostLimitingElementsReports.reportTechnicalMostLimitingElements(
@@ -809,7 +817,7 @@ public final class AutomatonSimulator {
                 initialFlowResult,
                 operatorsNotSharingCras,
                 null,
-                getCurrentSetpoints(currentSetPoints),
+                getCurrentState(topoSimulationResult.getActivatedNetworkActions(), currentSetPoints),
                 simulationReportNode
             );
             // If sensitivity analysis fails, stop shifting and return all applied range actions
@@ -843,15 +851,15 @@ public final class AutomatonSimulator {
     }
 
     /**
-     * Current set-points of all the range actions, i.e. the set-points before the automaton simulation updated with
-     * the set-points modified by the automatons (they are not read in the network).
+     * Current state of the network, i.e. the state before the automaton simulation on which the network actions
+     * activated and the set-points modified by the automatons are applied (it is not read in the network).
      */
-    private RangeActionSetpointResult getCurrentSetpoints(Map<RangeAction<?>, Double> modifiedSetpoints) {
-        return RangeActionSetpointResultImpl.buildFromPreviousSetpoints(prePerimeterSensitivityOutput, modifiedSetpoints);
+    private LogicalNetworkState getCurrentState(Set<NetworkAction> activatedNetworkActions, Map<RangeAction<?>, Double> modifiedSetpoints) {
+        return preAutomatonsNetworkState.withNetworkActions(activatedNetworkActions).withSetpoints(modifiedSetpoints);
     }
 
     private double getCurrentSetpoint(RangeAction<?> rangeAction, Map<RangeAction<?>, Double> modifiedSetpoints) {
-        return RangeActionSetpointResultImpl.buildFromPreviousSetpoints(Set.of(rangeAction), prePerimeterSensitivityOutput, modifiedSetpoints).getSetpoint(rangeAction);
+        return RangeActionSetpointResultImpl.buildFromPreviousSetpoints(Set.of(rangeAction), preAutomatonsNetworkState.getSetpoints(), modifiedSetpoints).getSetpoint(rangeAction);
     }
 
     private double computeTotalSensitivityValue(List<RangeAction<?>> alignedRangeActions,

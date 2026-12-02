@@ -60,6 +60,7 @@ class SystematicSensitivityAdapterTest {
         SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
             network,
             factorProvider,
+            HvdcLinesState.fromNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             outageInstant,
@@ -101,6 +102,7 @@ class SystematicSensitivityAdapterTest {
         SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
             network,
             factorProvider,
+            HvdcLinesState.fromNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             outageInstant,
@@ -159,6 +161,7 @@ class SystematicSensitivityAdapterTest {
             network,
             factorProvider,
             appliedRemedialActions,
+            HvdcLinesState.fromNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),
@@ -383,6 +386,7 @@ class SystematicSensitivityAdapterTest {
         SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
             network,
             factorProvider,
+            HvdcLinesState.fromNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             outageInstant,
@@ -419,6 +423,7 @@ class SystematicSensitivityAdapterTest {
             network,
             factorProvider,
             appliedRemedialActions,
+            HvdcLinesState.fromNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),
@@ -455,6 +460,7 @@ class SystematicSensitivityAdapterTest {
             network,
             factorProvider,
             appliedRemedialActions,
+            HvdcLinesState.fromNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),

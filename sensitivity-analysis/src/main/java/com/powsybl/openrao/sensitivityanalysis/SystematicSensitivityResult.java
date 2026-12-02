@@ -8,8 +8,6 @@
 package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.contingency.Contingency;
-import com.powsybl.iidm.network.HvdcLine;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
@@ -194,18 +192,17 @@ public class SystematicSensitivityResult {
             });
     }
 
-    public SystematicSensitivityResult postTreatHvdcs(Network network, Map<String, HvdcRangeAction> hvdcRangeActions) {
-        postTreatHvdcsOnState(network, hvdcRangeActions, nStateResult);
+    public SystematicSensitivityResult postTreatHvdcs(HvdcLinesState hvdcLinesState, Map<String, HvdcRangeAction> hvdcRangeActions) {
+        postTreatHvdcsOnState(hvdcLinesState, hvdcRangeActions, nStateResult);
         postContingencyResults.values().forEach(stringStateResultMap ->
-            stringStateResultMap.values().forEach(stateResult -> postTreatHvdcsOnState(network, hvdcRangeActions, stateResult))
+            stringStateResultMap.values().forEach(stateResult -> postTreatHvdcsOnState(hvdcLinesState, hvdcRangeActions, stateResult))
         );
         return this;
     }
 
-    private void postTreatHvdcsOnState(Network network, Map<String, HvdcRangeAction> hvdcRangeActions, StateResult stateResult) {
+    private void postTreatHvdcsOnState(HvdcLinesState hvdcLinesState, Map<String, HvdcRangeAction> hvdcRangeActions, StateResult stateResult) {
         hvdcRangeActions.forEach((networkElementId, hvdcRangeAction) -> {
-            HvdcLine hvdcLine = network.getHvdcLine(networkElementId);
-            if (hvdcLine.getConvertersMode() == HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER) {
+            if (hvdcLinesState.hasInvertedConverters(networkElementId)) {
                 stateResult.getFlowSensitivities().forEach((cnecId, cnecFlowSensis) -> {
                     if (cnecFlowSensis.containsKey(networkElementId)) {
                         cnecFlowSensis.put(networkElementId, invertMapValues(cnecFlowSensis.get(networkElementId)));

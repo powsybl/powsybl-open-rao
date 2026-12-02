@@ -14,6 +14,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -23,7 +24,6 @@ import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import java.util.Collections;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -68,18 +68,18 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
         objectiveFunction = ObjectiveFunction.buildForInitialSensitivityComputation(flowCnecs, raoParameters, optimizedStates);
 
         // the network is in its initial state: this is the only place where the set-points are read in the network
-        return runAndGetResult(network, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions), objectiveFunction, reportNode);
+        return runAndGetResult(network, LogicalNetworkState.fromNetwork(network, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions)), objectiveFunction, reportNode);
     }
 
     /**
-     * @param currentSetpoints the set-points of the range actions in the situation on which the sensitivity analysis
-     *                         is run (they are not read in the network)
+     * @param networkState the state of the network in the situation on which the sensitivity analysis is run (it is
+     *                     not read in the network)
      */
     public PrePerimeterResult runBasedOnInitialResults(final Network network,
                                                        final FlowResult initialFlowResult,
                                                        final Set<String> operatorsNotSharingCras,
                                                        final AppliedRemedialActions appliedCurativeRemedialActions,
-                                                       final RangeActionSetpointResult currentSetpoints,
+                                                       final LogicalNetworkState networkState,
                                                        final ReportNode reportNode) {
 
         sensitivityComputer = buildSensitivityComputer(initialFlowResult, appliedCurativeRemedialActions, reportNode);
@@ -93,7 +93,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
             Objects.isNull(crac.getPreventiveState()) ? Collections.emptySet() : Set.of(crac.getPreventiveState())
         );
 
-        return runAndGetResult(network, RangeActionSetpointResultImpl.buildFromPreviousSetpoints(rangeActions, currentSetpoints, Map.of()), objectiveFunction, reportNode);
+        return runAndGetResult(network, networkState, objectiveFunction, reportNode);
     }
 
     public ObjectiveFunction getObjectiveFunction() {
@@ -108,10 +108,11 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
     }
 
     private PrePerimeterResult runAndGetResult(final Network network,
-                                               final RangeActionSetpointResult rangeActionSetpointResult,
+                                               final LogicalNetworkState networkState,
                                                final ObjectiveFunction objectiveFunction, final ReportNode reportNode) {
+        RangeActionSetpointResult rangeActionSetpointResult = networkState.getSetpoints(rangeActions);
         int oldThreadCount = setNewThreadCountAndGetOldValue();
-        sensitivityComputer.compute(network);
+        sensitivityComputer.compute(network, networkState.getHvdcLinesState());
         resetThreadCount(oldThreadCount);
         FlowResult flowResult = sensitivityComputer.getBranchResult(network);
         SensitivityResult sensitivityResult = sensitivityComputer.getSensitivityResult();

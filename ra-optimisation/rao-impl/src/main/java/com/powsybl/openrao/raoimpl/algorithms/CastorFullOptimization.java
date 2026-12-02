@@ -25,6 +25,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -35,7 +36,6 @@ import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
-import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.impl.*;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.jspecify.annotations.NonNull;
@@ -255,6 +255,8 @@ class CastorFullOptimization {
         context.setPrePerimeterSensitivityAnalysis(prePerimeterSensitivityAnalysis);
 
         context.getMainSolve().setInitialOutput(prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, optimizationReportNode));
+        // the state of the network is read here once and for all: afterwards it is deduced from the applied remedial actions
+        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, context.getMainSolve().getInitialOutput()));
 
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();
@@ -307,14 +309,15 @@ class CastorFullOptimization {
         network.getVariantManager().setWorkingVariant(PREVENTIVE_SCENARIO);
         applyRemedialActions(network, preventiveResult, crac.getPreventiveState());
 
-        // the set-points after PRAs are deduced from the preventive result, they are not read in the network
-        RangeActionSetpointResult postPraSetpoints = Objects.isNull(crac.getPreventiveState()) ? initialOutput :
-            RangeActionSetpointResultImpl.buildFromPreviousSetpoints(initialOutput, preventiveResult.getOptimizedSetpointsOnState(crac.getPreventiveState()));
+        // the state of the network after PRAs is deduced from the preventive result, it is not read in the network
+        LogicalNetworkState postPraNetworkState = Objects.isNull(crac.getPreventiveState()) ? context.getInitialNetworkState() :
+            context.getInitialNetworkState().withOptimizationResult(preventiveResult, crac.getPreventiveState());
+        context.setPostPraNetworkState(postPraNetworkState);
         PostPerimeterResult postPreventiveResult = new PostPerimeterSensitivityAnalysis(
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true)
             .runBasedOnInitialPreviousAndOptimizationResults(
                 network, initialOutput, initialOutput, Collections.emptySet(),
-                preventiveResult, postPraSetpoints, null, postPraSensiAnalysisReportNode);
+                preventiveResult, postPraNetworkState, null, postPraSensiAnalysisReportNode);
         context.setPostPreventiveResult(postPreventiveResult);
         context.setPreCurativeSensitivityAnalysisOutput(postPreventiveResult.prePerimeterResultForAllFollowingStates());
     }
@@ -327,6 +330,7 @@ class CastorFullOptimization {
         context.setPostContingencyResults(castorContingencyScenarios.optimizeContingencyScenarios(
             network,
             context.getPreCurativeSensitivityAnalysisOutput(),
+            context.getPostPraNetworkState(),
             false,
             postContingencyPerimeterOptimReportNode
         ));
@@ -608,7 +612,7 @@ class CastorFullOptimization {
         );
 
         SearchTreeParameters searchTreeParameters = buildSearchTreeParameters(
-            raoParameters, TreeParameters.buildForPreventivePerimeter(raoParameters), crac, network,
+            raoParameters, TreeParameters.buildForPreventivePerimeter(raoParameters), crac, context.getInitialNetworkState(),
             stateTree.getOperatorsNotSharingCras(), preventivePerimeterOptimReportNode);
 
         Set<NetworkAction> preSolveCombination = Set.of();
@@ -630,7 +634,7 @@ class CastorFullOptimization {
             raoParameters,
             statesToOptimize
         );
-        OptimizationResult optResult = runSearchTree(network, optPerimeter, objectiveFunction,
+        OptimizationResult optResult = runSearchTree(network, context.getInitialNetworkState(), optPerimeter, objectiveFunction,
             initialResult, initialResult, new AppliedRemedialActions(), context.getMainSolve().getToolProvider(), crac.getOutageInstant(), searchTreeParameters,
             true, preventivePerimeterOptimReportNode);
         if (!preSolveCombination.isEmpty()) {
@@ -653,7 +657,7 @@ class CastorFullOptimization {
             stateTree.getBasecaseScenario(), crac, network, preSolveRaoParameters, preSolveInitialOutput, reportNode);
 
         SearchTreeParameters preSolveSearchTreeParameters = buildSearchTreeParameters(
-            preSolveRaoParameters, TreeParameters.buildForPreventivePerimeterPreSolve(preSolveRaoParameters), crac, network,
+            preSolveRaoParameters, TreeParameters.buildForPreventivePerimeterPreSolve(preSolveRaoParameters), crac, context.getInitialNetworkState(),
             stateTree.getOperatorsNotSharingCras(), reportNode);
 
         Set<State> preSolveStatesToOptimize = new HashSet<>(preSolveOptPerimeter.getMonitoredStates());
@@ -669,7 +673,7 @@ class CastorFullOptimization {
             preSolveStatesToOptimize
         );
 
-        OptimizationResult preSolveResult = runSearchTree(network, preSolveOptPerimeter, preSolveObjectiveFunction,
+        OptimizationResult preSolveResult = runSearchTree(network, context.getInitialNetworkState(), preSolveOptPerimeter, preSolveObjectiveFunction,
             preSolveInitialOutput, preSolveInitialOutput, new AppliedRemedialActions(), presolve.getToolProvider(), crac.getOutageInstant(),
             preSolveSearchTreeParameters, false, reportNode);
         CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());

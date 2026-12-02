@@ -230,7 +230,7 @@ class SystematicSensitivityResultTest {
         SystematicSensitivityResult result = new SystematicSensitivityResult()
             .completeData(sensitivityAnalysisResult, outageInstantOrder)
             .postTreatIntensities()
-            .postTreatHvdcs(network, hvdcs);
+            .postTreatHvdcs(HvdcLinesState.fromNetwork(network), hvdcs);
 
         assertEquals(30., result.getReferenceFlow(nStateCnec, TwoSides.ONE), EPSILON);
         assertEquals(40., result.getReferenceIntensity(nStateCnec, TwoSides.ONE), EPSILON);
@@ -254,7 +254,7 @@ class SystematicSensitivityResultTest {
         SystematicSensitivityResult result = new SystematicSensitivityResult()
             .completeData(sensitivityAnalysisResult, outageInstantOrder)
             .postTreatIntensities()
-            .postTreatHvdcs(network, hvdcs);
+            .postTreatHvdcs(HvdcLinesState.fromNetwork(network), hvdcs);
 
         assertEquals(30., result.getReferenceFlow(nStateCnec, TwoSides.ONE), EPSILON);
         assertEquals(40., result.getReferenceIntensity(nStateCnec, TwoSides.ONE), EPSILON);

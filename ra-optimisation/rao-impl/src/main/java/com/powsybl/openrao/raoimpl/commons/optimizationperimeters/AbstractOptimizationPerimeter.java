@@ -18,6 +18,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.loopflowextension.LoopFlowThreshold;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 
@@ -129,12 +130,12 @@ public abstract class AbstractOptimizationPerimeter implements OptimizationPerim
         return availableRangeActions.values().stream().flatMap(Collection::stream).collect(Collectors.toSet());
     }
 
-    public Set<RangeAction<?>> getRangeActionsWithoutHvdcInAcEmulation(Network network) {
-        return removeHvdcInAcEmulation(network, availableRangeActions).values().stream().flatMap(Collection::stream).collect(Collectors.toSet());
+    public Set<RangeAction<?>> getRangeActionsWithoutHvdcInAcEmulation(LogicalNetworkState networkState) {
+        return removeHvdcInAcEmulation(networkState, availableRangeActions).values().stream().flatMap(Collection::stream).collect(Collectors.toSet());
     }
 
-    public Map<State, Set<RangeAction<?>>> getRangeActionsWithoutHvdcInAcEmulationPerState(Network network) {
-        return removeHvdcInAcEmulation(network, availableRangeActions);
+    public Map<State, Set<RangeAction<?>>> getRangeActionsWithoutHvdcInAcEmulationPerState(LogicalNetworkState networkState) {
+        return removeHvdcInAcEmulation(networkState, availableRangeActions);
     }
 
     public static Set<FlowCnec> getLoopFlowCnecs(Set<FlowCnec> flowCnecs, RaoParameters raoParameters, Network network) {
@@ -193,12 +194,12 @@ public abstract class AbstractOptimizationPerimeter implements OptimizationPerim
         }
     }
 
-    private Map<State, Set<RangeAction<?>>> removeHvdcInAcEmulation(Network network, Map<State, Set<RangeAction<?>>> allAvailableRangeActionsPerState) {
+    private Map<State, Set<RangeAction<?>>> removeHvdcInAcEmulation(LogicalNetworkState networkState, Map<State, Set<RangeAction<?>>> allAvailableRangeActionsPerState) {
         return allAvailableRangeActionsPerState.entrySet().stream()
             .collect(Collectors.toMap(
                 Map.Entry::getKey,
                 entry ->
-                    HvdcUtils.filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(entry.getValue(), network)
+                    HvdcUtils.filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(entry.getValue(), networkState)
             ));
     }
 

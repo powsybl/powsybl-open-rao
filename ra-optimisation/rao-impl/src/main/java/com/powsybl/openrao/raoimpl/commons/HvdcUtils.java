@@ -175,16 +175,25 @@ public final class HvdcUtils {
      * Filter out from rangeActions set all the HVDC range actions that are associated with HVDC Line AC Emulation
      *
      * @param rangeActions set of range actions to filter
-     * @param network
-     * @return
+     * @param networkState state of the network (the AC emulation is not read in the network)
      */
-    public static Set<RangeAction<?>> filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(Set<RangeAction<?>> rangeActions, Network network) {
+    public static Set<RangeAction<?>> filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(Set<RangeAction<?>> rangeActions, LogicalNetworkState networkState) {
         return rangeActions.stream().filter(ra -> {
-            if (ra instanceof HvdcRangeAction) {
-                return !((HvdcRangeAction) ra).isAngleDroopActivePowerControlEnabled(network);
+            if (ra instanceof HvdcRangeAction hvdcRangeAction) {
+                return !networkState.isInAcEmulation(hvdcRangeAction);
             }
             return true;
         }).collect(Collectors.toSet());
+    }
+
+    /**
+     * Same as {@link #getHvdcRangeActionsOnHvdcLineInAcEmulation(Set, Network)}, the AC emulation being given by the
+     * state of the network instead of being read in the network
+     */
+    public static Set<HvdcRangeAction> getHvdcRangeActionsOnHvdcLineInAcEmulation(Set<HvdcRangeAction> hvdcRangeActions, LogicalNetworkState networkState) {
+        return hvdcRangeActions.stream()
+            .filter(networkState::isInAcEmulation)
+            .collect(Collectors.toSet());
     }
 
     /**

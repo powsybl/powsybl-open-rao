@@ -29,6 +29,7 @@ import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -92,7 +93,8 @@ public final class MarmotUtils {
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
             false
-        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, Set.of()), reportNode);
+        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, LogicalNetworkState.fromNetwork(network,
+            RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, Set.of())), reportNode);
     }
 
     public static TemporalData<AppliedRemedialActions> getAppliedRemedialActionsInCurative(TemporalData<Crac> cracs, TemporalData<RaoResult> raoResults) {
@@ -128,7 +130,8 @@ public final class MarmotUtils {
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
-            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions), reportNode);
+            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, LogicalNetworkState.fromNetwork(network,
+                RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions)), reportNode);
     }
 
     public static void fillRaoResult(TemporalData<Crac> cracs,

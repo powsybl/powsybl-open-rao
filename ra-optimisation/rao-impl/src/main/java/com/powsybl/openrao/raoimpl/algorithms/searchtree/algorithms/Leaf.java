@@ -27,6 +27,7 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.Iteratin
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -83,6 +84,7 @@ public class Leaf implements OptimizationResult {
     private final Set<NetworkAction> appliedNetworkActionsInPrimaryState;
     private final AppliedRemedialActions appliedRemedialActionsInSecondaryStates; // for 2nd prev
     private Network network;
+    private LogicalNetworkState networkState;
     private final RangeActionActivationResult raActivationResultFromParentLeaf;
     private final RangeActionSetpointResult prePerimeterSetpoints;
 
@@ -101,8 +103,13 @@ public class Leaf implements OptimizationResult {
      */
     private boolean optimizationDataPresent = true;
 
+    /**
+     * @param prePerimeterNetworkState state of the network before the optimization of the perimeter (it is not read
+     *                                 in the network)
+     */
     Leaf(OptimizationPerimeter optimizationPerimeter,
          Network network,
+         LogicalNetworkState prePerimeterNetworkState,
          Set<NetworkAction> alreadyAppliedNetworkActionsInPrimaryState,
          NetworkActionCombination newCombinationToApply,
          RangeActionActivationResult raActivationResultFromParentLeaf,
@@ -124,6 +131,8 @@ public class Leaf implements OptimizationResult {
             this.appliedNetworkActionsInPrimaryState = alreadyAppliedNetworkActionsInPrimaryState;
         }
         this.appliedRemedialActionsInSecondaryStates = appliedRemedialActionsInSecondaryStates;
+        // state of the network of the leaf: the network actions of the leaf are applied on the pre-perimeter state
+        this.networkState = prePerimeterNetworkState.withNetworkActions(appliedNetworkActionsInPrimaryState);
 
         // apply Network Actions on initial network
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
@@ -144,10 +153,12 @@ public class Leaf implements OptimizationResult {
 
     Leaf(OptimizationPerimeter optimizationPerimeter,
          Network network,
+         LogicalNetworkState prePerimeterNetworkState,
          PrePerimeterResult prePerimeterOutput,
          AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
         this(optimizationPerimeter,
             network,
+            prePerimeterNetworkState,
             Collections.emptySet(),
             null,
             new RangeActionActivationResultImpl(prePerimeterOutput), prePerimeterOutput, appliedRemedialActionsInSecondaryStates, true, null
@@ -215,7 +226,11 @@ public class Leaf implements OptimizationResult {
             return;
         }
         TECHNICAL_LOGS.debug("Evaluating {}", this);
-        sensitivityComputer.compute(network);
+        // the network holds the network actions of the leaf, and the range action set-points inherited from the
+        // parent leaf on the main optimization state
+        sensitivityComputer.compute(network, networkState
+            .withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState()))
+            .getHvdcLinesState());
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;
@@ -252,7 +267,7 @@ public class Leaf implements OptimizationResult {
             TECHNICAL_LOGS.debug("Optimizing leaf...");
 
             // make a deep copy and change availableRangeAction
-            OptimizationPerimeter optimizationPerimeterWithFilteredHvdcRangeAction = searchTreeInput.getOptimizationPerimeter().copyWithFilteredAvailableHvdcRangeAction(network);
+            OptimizationPerimeter optimizationPerimeterWithFilteredHvdcRangeAction = searchTreeInput.getOptimizationPerimeter().copyWithFilteredAvailableHvdcRangeAction(networkState);
 
             // check if there are still range actions to optimize
             if (optimizationPerimeterWithFilteredHvdcRangeAction.getRangeActions().isEmpty()) {
@@ -263,6 +278,7 @@ public class Leaf implements OptimizationResult {
             // build input
             IteratingLinearOptimizerInput linearOptimizerInput = IteratingLinearOptimizerInput.create()
                     .withNetwork(network)
+                    .withNetworkState(networkState)
                     .withOptimizationPerimeter(optimizationPerimeterWithFilteredHvdcRangeAction)
                     .withInitialFlowResult(searchTreeInput.getInitialFlowResult())
                     .withPrePerimeterFlowResult(searchTreeInput.getPrePerimeterResult())

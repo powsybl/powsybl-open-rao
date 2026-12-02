@@ -28,17 +28,16 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.PostPerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
-import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.OptimizationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 
 import java.util.Collections;
@@ -120,6 +119,8 @@ final class RaoResultHelper {
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true
             );
             final PrePerimeterResult initialFlowResult = initialPrePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, reportNode);
+            // the state of the network is read here, before any remedial action is applied
+            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, initialFlowResult);
 
             // create a new network variant from initial variant to perform the results merging
             final String variantName = "RaoResultMerging";
@@ -139,14 +140,16 @@ final class RaoResultHelper {
             );
 
             // this result is only used as a data holder for flows: it does not contain the proper objective function value in costly
-            // the set-points after PRAs are deduced from the RAO result, they are not read in the network
+            // the state of the network after PRAs is deduced from the RAO result, it is not read in the network
             final Map<RangeAction<?>, Double> preventiveSetpoints = new HashMap<>();
             raoResult.getActivatedRangeActionsDuringState(preventiveState).forEach(
                 rangeAction -> preventiveSetpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(preventiveState, rangeAction))
             );
-            final RangeActionSetpointResult postPraSetpoints = RangeActionSetpointResultImpl.buildFromPreviousSetpoints(initialFlowResult, preventiveSetpoints);
+            final LogicalNetworkState postPraNetworkState = initialNetworkState
+                .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(preventiveState))
+                .withSetpoints(preventiveSetpoints);
             final PrePerimeterResult preventivePrePerimeterResult = initialPrePerimeterSensitivityAnalysis.runBasedOnInitialResults(
-                network, initialFlowResult, Set.of(), new AppliedRemedialActions(), postPraSetpoints, reportNode
+                network, initialFlowResult, Set.of(), new AppliedRemedialActions(), postPraNetworkState, reportNode
             );
 
             RangeActionActivationResultImpl preventiveRangeActionActivationResult = new RangeActionActivationResultImpl(initialFlowResult);
@@ -165,7 +168,7 @@ final class RaoResultHelper {
             final PostPerimeterResult preventivePostPerimeterResult =
                 new PostPerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true)
                     .runBasedOnInitialPreviousAndOptimizationResults(
-                        network, initialFlowResult, preventivePrePerimeterResult, Set.of(), preventiveResult, postPraSetpoints, new AppliedRemedialActions(), reportNode);
+                        network, initialFlowResult, preventivePrePerimeterResult, Set.of(), preventiveResult, postPraNetworkState, new AppliedRemedialActions(), reportNode);
 
             final Map<State, PostPerimeterResult> postMergingContingencyResults = new ConcurrentHashMap<>();
 
@@ -182,7 +185,7 @@ final class RaoResultHelper {
                         networkPool,
                         contingency,
                         appliedRemedialAction,
-                        postOutageInstants, initialFlowResult, preventivePostPerimeterResult, postMergingContingencyResults, toolProvider, raoParameters,
+                        postOutageInstants, initialFlowResult, preventivePostPerimeterResult, postPraNetworkState, postMergingContingencyResults, toolProvider, raoParameters,
                         reportNode
                     )))
                     .toList();
@@ -261,6 +264,7 @@ final class RaoResultHelper {
                                                    List<Instant> postOutageInstants,
                                                    PrePerimeterResult initialFlowResult,
                                                    PostPerimeterResult preventivePostPerimeterResult,
+                                                   LogicalNetworkState postPraNetworkState,
                                                    Map<State, PostPerimeterResult> postMergingContingencyResults,
                                                    ToolProvider toolProvider,
                                                    RaoParameters raoParameters,
@@ -269,8 +273,7 @@ final class RaoResultHelper {
         final AppliedRemedialActions allAppliedRemedialActions = new AppliedRemedialActions();
 
         PrePerimeterResult contingencyPrePerimeterResult = preventivePostPerimeterResult.prePerimeterResultForAllFollowingStates();
-        // post-contingency remedial actions are not applied on the network: its set-points remain the ones after PRAs
-        final RangeActionSetpointResult postPraSetpoints = preventivePostPerimeterResult.prePerimeterResultForAllFollowingStates();
+        // post-contingency remedial actions are not applied on the network: its state remains the one after PRAs
 
         for (final Instant instant : postOutageInstants) {
             final State state = crac.getState(contingency, instant);
@@ -299,7 +302,7 @@ final class RaoResultHelper {
                 );
 
                 final PrePerimeterResult statePrePerimeterResult = statePrePerimeterSensitivityAnalysis.runBasedOnInitialResults(
-                    network, initialFlowResult, Collections.emptySet(), allAppliedRemedialActions, postPraSetpoints, reportNode
+                    network, initialFlowResult, Collections.emptySet(), allAppliedRemedialActions, postPraNetworkState, reportNode
                 );
 
                 final OptimizationResult stateOptimizationResult = new OptimizationResultImpl(
@@ -322,7 +325,7 @@ final class RaoResultHelper {
                             contingencyPrePerimeterResult,
                             Set.of(),
                             stateOptimizationResult,
-                            postPraSetpoints,
+                            postPraNetworkState,
                             allAppliedRemedialActions,
                             reportNode
                         );

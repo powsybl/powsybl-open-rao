@@ -10,9 +10,7 @@ package com.powsybl.openrao.sensitivityanalysis;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.contingency.ContingencyContextType;
-import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -45,11 +43,17 @@ import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_L
 public class RangeActionSensitivityProvider extends LoadflowProvider {
     private final Set<RangeAction<?>> rangeActions;
     private final Map<String, SensitivityVariableSet> glsks;
+    private HvdcLinesState hvdcLinesState;
 
     RangeActionSensitivityProvider(Set<RangeAction<?>> rangeActions, Set<FlowCnec> cnecs, Set<Unit> units) {
         super(cnecs, units);
         this.rangeActions = rangeActions;
         glsks = new HashMap<>();
+    }
+
+    @Override
+    public void setHvdcLinesState(HvdcLinesState hvdcLinesState) {
+        this.hvdcLinesState = hvdcLinesState;
     }
 
     @Override
@@ -97,12 +101,14 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
     }
 
     private void fillSensitivityVariablesAndGlskIds(Network network, Map<String, SensitivityVariableType> sensitivityVariables, Set<String> glskIds) {
+        // the state of the HVDC lines is given by SystematicSensitivityAdapter: it is only read in the network when
+        // the provider is used on its own
+        HvdcLinesState currentHvdcLinesState = hvdcLinesState != null ? hvdcLinesState : HvdcLinesState.fromNetwork(network);
         for (RangeAction<?> ra : rangeActions) {
             if (ra instanceof PstRangeAction pstRangeAction) {
                 sensitivityVariables.put(pstRangeAction.getNetworkElementId(), SensitivityVariableType.TRANSFORMER_PHASE);
             } else if (ra instanceof HvdcRangeAction hvdcRangeAction) {
-                HvdcLine hvdcLine = network.getHvdcLine(hvdcRangeAction.getNetworkElementId());
-                if (hvdcLine.getExtension(HvdcAngleDroopActivePowerControl.class) != null && hvdcLine.getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled()) {
+                if (currentHvdcLinesState.isInAcEmulation(hvdcRangeAction.getNetworkElementId())) {
                     continue;
                 }
                 sensitivityVariables.put(hvdcRangeAction.getNetworkElementId(), SensitivityVariableType.HVDC_LINE_ACTIVE_POWER);

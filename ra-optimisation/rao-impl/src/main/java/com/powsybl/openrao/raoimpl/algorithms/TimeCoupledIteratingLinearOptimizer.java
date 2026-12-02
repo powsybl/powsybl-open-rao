@@ -40,6 +40,7 @@ import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.LinearProblemResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import org.apache.commons.lang3.tuple.Pair;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -396,7 +397,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
                                                final Network network,
                                                final int iteration,
                                                final ReportNode reportNode) {
-        sensitivityComputer.compute(network);
+        sensitivityComputer.compute(network, HvdcLinesState.fromNetwork(network));
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

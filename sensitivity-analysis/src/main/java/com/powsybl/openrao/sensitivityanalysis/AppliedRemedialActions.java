@@ -146,6 +146,25 @@ public class AppliedRemedialActions {
         }
     }
 
+    /**
+     * State of the HVDC lines once the remedial actions of the given state (and of the states before it) are applied
+     * on a situation whose state of the HVDC lines is {@code baseCaseHvdcLinesState}. Only the AC emulation is
+     * updated: the converters mode remains the one of the base case.
+     */
+    public HvdcLinesState getHvdcLinesState(State state, HvdcLinesState baseCaseHvdcLinesState) {
+        List<NetworkAction> networkActions = new ArrayList<>();
+        getStatesBeforeOrEqualTo(state).forEach(stateBefore -> networkActions.addAll(appliedRa.get(stateBefore).networkActions));
+        return baseCaseHvdcLinesState.withNetworkActions(networkActions);
+    }
+
+    private List<State> getStatesBeforeOrEqualTo(State state) {
+        return appliedRa.keySet().stream().filter(stateBefore ->
+                (stateBefore.getInstant().comesBefore(state.getInstant()) || stateBefore.getInstant().equals(state.getInstant()))
+                    && (stateBefore.getContingency().isEmpty() || stateBefore.getContingency().equals(state.getContingency())))
+            .sorted(Comparator.comparingInt(stateBefore -> stateBefore.getInstant().getOrder()))
+            .toList();
+    }
+
     public void applyOnNetwork(State state, Network network) {
         // Apply remedial actions from all states before or equal to given state
         appliedRa.keySet().stream().filter(stateBefore ->

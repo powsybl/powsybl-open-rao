@@ -32,19 +32,21 @@ import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.AutomatonPerimeterResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,6 +66,8 @@ import static org.mockito.Mockito.when;
  */
 class AutomatonSimulatorTest {
     private AutomatonSimulator automatonSimulator;
+    private RaoParameters raoParameters;
+    private ToolProvider toolProvider;
 
     private Crac crac;
     private Network network;
@@ -261,7 +265,7 @@ class AutomatonSimulatorTest {
 
         autoState = crac.getState(contingency1, autoInstant);
 
-        RaoParameters raoParameters = new RaoParameters(ReportNode.NO_OP);
+        raoParameters = new RaoParameters(ReportNode.NO_OP);
         raoParameters.addExtension(OpenRaoSearchTreeParameters.class, new OpenRaoSearchTreeParameters(ReportNode.NO_OP));
         OpenRaoSearchTreeParameters searchTreeParameters = raoParameters.getExtension(OpenRaoSearchTreeParameters.class);
         raoParameters.getObjectiveFunctionParameters().setType(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_RELATIVE_MARGIN);
@@ -274,21 +278,26 @@ class AutomatonSimulatorTest {
         FlowResult mockedFlowResult = mock(FlowResult.class);
         when(mockedPrePerimeterResult.getFlowResult()).thenReturn(mockedFlowResult);
 
-        ToolProvider toolProvider = Mockito.mock(ToolProvider.class);
+        toolProvider = Mockito.mock(ToolProvider.class);
         when(toolProvider.getLoopFlowCnecs(any())).thenReturn(Collections.emptySet());
-        // the set-points before automatons are given by the pre-perimeter result: they are not read in the network
-        Set<RangeAction<?>> rangeActionsInNetwork = new HashSet<>();
+        automatonSimulator = createAutomatonSimulator();
+    }
+
+    /**
+     * The state before automatons is given to the simulator (it is not read in the network afterwards): the simulator
+     * must be created again if the test modifies the network.
+     */
+    private AutomatonSimulator createAutomatonSimulator() {
+        Map<RangeAction<?>, Double> setpointsInNetwork = new HashMap<>();
         crac.getRangeActions().forEach(ra -> {
             try {
-                double setpoint = ra.getCurrentSetpoint(network);
-                when(mockedPrePerimeterResult.getSetpoint(ra)).thenReturn(setpoint);
-                rangeActionsInNetwork.add(ra);
+                setpointsInNetwork.put(ra, ra.getCurrentSetpoint(network));
             } catch (OpenRaoException e) {
                 // range action on an element which is not in the network
             }
         });
-        when(mockedPrePerimeterResult.getRangeActions()).thenReturn(rangeActionsInNetwork);
-        automatonSimulator = new AutomatonSimulator(crac, raoParameters, toolProvider, null, mockedPrePerimeterResult, null, 0, ReportNode.NO_OP);
+        LogicalNetworkState preAutomatonsNetworkState = LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(setpointsInNetwork));
+        return new AutomatonSimulator(crac, raoParameters, toolProvider, null, mockedPrePerimeterResult, preAutomatonsNetworkState, null, 0, ReportNode.NO_OP);
     }
 
     @Test
@@ -395,6 +404,7 @@ class AutomatonSimulatorTest {
 
         // Test on an HVDC with no HvdcAngleDroopActivePowerControl
         network.getHvdcLine("BBE2AA11 FFR3AA11 1").removeExtension(HvdcAngleDroopActivePowerControl.class);
+        automatonSimulator = createAutomatonSimulator();
         Pair<PrePerimeterResult, Map<HvdcRangeAction, Double>> result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
             List.of(hvdcRa1), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );

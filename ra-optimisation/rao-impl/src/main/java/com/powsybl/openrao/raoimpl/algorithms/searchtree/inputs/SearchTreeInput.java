@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Instant;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -23,6 +24,8 @@ public final class SearchTreeInput {
 
     private final Network network;
 
+    private final LogicalNetworkState networkState;
+
     private final OptimizationPerimeter optimizationPerimeter;
 
     private final FlowResult initialFlowResult;
@@ -34,6 +37,7 @@ public final class SearchTreeInput {
     private final Instant outageInstant;
 
     private SearchTreeInput(Network network,
+                            LogicalNetworkState networkState,
                             OptimizationPerimeter optimizationPerimeter,
                             FlowResult initialFlowResult,
                             PrePerimeterResult prePerimeterResult,
@@ -42,6 +46,7 @@ public final class SearchTreeInput {
                             ToolProvider toolProvider,
                             Instant outageInstant) {
         this.network = network;
+        this.networkState = networkState;
         this.optimizationPerimeter = optimizationPerimeter;
         this.initialFlowResult = initialFlowResult;
         this.prePerimeterResult = prePerimeterResult;
@@ -53,6 +58,13 @@ public final class SearchTreeInput {
 
     public Network getNetwork() {
         return network;
+    }
+
+    /**
+     * State of the network before the optimization of the perimeter (it is not read in the network)
+     */
+    public LogicalNetworkState getNetworkState() {
+        return networkState;
     }
 
     public OptimizationPerimeter getOptimizationPerimeter() {
@@ -90,6 +102,7 @@ public final class SearchTreeInput {
     public static class SearchTreeInputBuilder {
 
         private Network network;
+        private LogicalNetworkState networkState;
         private OptimizationPerimeter optimizationPerimeter;
         private FlowResult initialFlowResult;
         private PrePerimeterResult prePerimeterResult;
@@ -100,6 +113,11 @@ public final class SearchTreeInput {
 
         public SearchTreeInputBuilder withNetwork(Network network) {
             this.network = network;
+            return this;
+        }
+
+        public SearchTreeInputBuilder withNetworkState(LogicalNetworkState networkState) {
+            this.networkState = networkState;
             return this;
         }
 
@@ -140,6 +158,7 @@ public final class SearchTreeInput {
 
         public SearchTreeInput build() {
             return new SearchTreeInput(network,
+                networkState,
                 optimizationPerimeter,
                 initialFlowResult,
                 prePerimeterResult,
