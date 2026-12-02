@@ -105,6 +105,9 @@ public class RedispatchingActionCreator {
                 String.format("Redispatching action %s will not be imported because its market regulation direction %s is not supported", remedialActionId, powerBidSchedule.direction().toString())
             );
         }
+
+        redispatchingRangeActionAdder.withVariationDirection(variationDirection);
+
         // TODO: check that currency is euros ? convert if not the case ? check that all the actions' cost are given in same currency ?
 
         if (linkedPowerBidScheduleTimePointWithPowerBidSchedule == null || !linkedPowerBidScheduleTimePointWithPowerBidSchedule.containsKey(powerBidSchedule.mrid())) {
@@ -133,6 +136,7 @@ public class RedispatchingActionCreator {
         }
 
         redispatchingRangeActionAdder.withVariationCost(powerBidScheduleTimePoint.price(), variationDirection);
+        
         double p = powerBidScheduleTimePoint.p();
 
         if (p > 0) {
