@@ -198,7 +198,7 @@ class FastRao {
                 counter++;
 
                 // results have been produces => RAO can be hard stopped from now on
-                raoInterrupter.updateMustStopSupplier(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
+                raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
 
             } while (!(consideredCnecs.contains(worstCnec) && consideredCnecs.containsAll(getCostlyVirtualCnecs(stepResult))));
 
@@ -275,7 +275,7 @@ class FastRao {
                                                                           final int counter,
                                                                           final ReportNode reportNode,
                                                                           final RaoStopCondition raoStopCondition,
-                                                                          final RaoInterrupter raoInterrupter) throws ExecutionException, InterruptedException {
+                                                                          RaoInterrupter raoInterrupter) throws ExecutionException, InterruptedException {
         Crac crac = raoInput.getCrac();
 
         // Filter CRAC to only keep flowCnecsToKeep

@@ -40,7 +40,7 @@ public final class SensitivityComputer {
         // Should not be used
     }
 
-    public void compute(Network network, final RaoInterrupter raoInterrupter) {
+    public void compute(Network network, RaoInterrupter raoInterrupter) {
         raoInterrupter.throwIfMustInterrupt(); // checkpoint: before sensitivity computation
         result = systematicSensitivityInterface.run(network);
         raoInterrupter.throwIfMustInterrupt(); // checkpoint: after sensitivity computation

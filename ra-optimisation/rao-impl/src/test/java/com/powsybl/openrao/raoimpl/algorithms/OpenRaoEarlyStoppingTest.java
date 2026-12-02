@@ -135,7 +135,8 @@ class OpenRaoEarlyStoppingTest {
         RaoStopCondition raoStopCondition = new MaxCallsRaoStopCondition(23); // some time during first iteration
 
         RaoResult raoResult = new OpenRao().run(raoInput, raoParameters, ReportNode.NO_OP, raoStopCondition).join();
-        checkFastRaoResults(raoInput, raoResult);
+        // FastRAO awaits the end of the first iteration
+        checkCastorResultsWith2P(raoInput, raoResult);
     }
 
     @Test

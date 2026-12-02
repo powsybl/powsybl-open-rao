@@ -17,13 +17,9 @@ import java.util.function.Supplier;
  */
 public class RaoInterrupter {
 
-    private Supplier<Boolean> mustStopSupplier;
+    private final Supplier<Boolean> mustStopSupplier;
 
     public RaoInterrupter(Supplier<Boolean> mustStopSupplier) {
-        this.mustStopSupplier = mustStopSupplier;
-    }
-
-    public void updateMustStopSupplier(Supplier<Boolean> mustStopSupplier) {
         this.mustStopSupplier = mustStopSupplier;
     }
 

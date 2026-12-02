@@ -681,7 +681,7 @@ class Marmot {
 
         final MarmotParameters marmotParameters = raoParameters.getExtension(MarmotParameters.class);
 
-        final RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
+        RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
 
         // Initiate lazy networks
         TemporalData<Crac> cracs = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getCrac);
@@ -862,7 +862,7 @@ class Marmot {
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
 
                 // results have been produces => RAO can be hard stopped from now on
-                raoInterrupter.updateMustStopSupplier(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
+                raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
             } while (
                 shouldContinueAndAddCnecs(sensiResults, consideredCnecs, getFlowUnit(raoParameters), marmotParameters, globalRangeActionsOptimizationReportNode)
                     && counter < marmotParameters.getMaxMipIterations()); // Stop if the worst element of each TS has been considered during MIP

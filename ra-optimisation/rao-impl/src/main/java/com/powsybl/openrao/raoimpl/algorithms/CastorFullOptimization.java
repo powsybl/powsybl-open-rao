@@ -86,7 +86,7 @@ class CastorFullOptimization {
     private final java.time.Instant targetEndInstant;
     private final ReportNode reportNode;
     private final RaoStopCondition raoStopCondition;
-    private final RaoInterrupter raoInterrupter;
+    private RaoInterrupter raoInterrupter;
 
     CastorFullOptimization(final RaoInput raoInput,
                            final RaoParameters raoParameters,
@@ -227,7 +227,7 @@ class CastorFullOptimization {
             );
 
             // results have been produces => RAO can be hard stopped from now on
-            raoInterrupter.updateMustStopSupplier(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
+            raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
 
             // ----- SECOND PREVENTIVE PERIMETER OPTIMIZATION -----
             currentStep = "second preventive optimization";
