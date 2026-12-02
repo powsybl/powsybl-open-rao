@@ -28,9 +28,7 @@ import com.powsybl.openrao.commons.logs.RaoBusinessWarns;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracCreationContext;
-import com.powsybl.openrao.data.crac.api.CracFactory;
 import com.powsybl.openrao.data.crac.api.Instant;
-import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.RaUsageLimits;
 import com.powsybl.openrao.data.crac.api.cnec.AngleCnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -180,53 +178,6 @@ class CracImportExportTest {
     }
 
     @Test
-    void redispatchingRangeActionRoundTripTest() {
-        Network network = ExhaustiveCracCreation.createAssociatedNetwork();
-        Crac crac = createRedispatchingCrac(network);
-
-        Crac importedCrac = implicitJsonRoundTrip(crac, network);
-        RedispatchingRangeAction action = importedCrac.getRedispatchingRangeAction("redispatchingRangeId");
-
-        assertNotNull(action);
-        assertEquals("redispatchingRangeName", action.getName());
-        assertEquals("RTE", action.getOperator());
-        assertEquals("redispatchingGroup", action.getGroupId().orElseThrow());
-        assertEquals(60, action.getSpeed().orElseThrow());
-        assertEquals(10d, action.getActivationCost().orElseThrow());
-        assertEquals(20d, action.getVariationCost(VariationDirection.UP).orElseThrow());
-        assertEquals(30d, action.getVariationCost(VariationDirection.DOWN).orElseThrow());
-        assertEquals(Map.of("generator1Id", 0.25, "generator2Id", 0.75), action.getInjectionDistributionKeysIds());
-        assertEquals(Map.of("generator1Id", 50d, "generator2Id", -50d), action.getInitialPowers());
-        assertEquals(0d, action.getInitialSetpoint());
-        assertEquals(1, action.getUsageRules().size());
-        assertEquals(-500d, action.getMinAdmissibleSetpoint(0d));
-        assertEquals(500d, action.getMaxAdmissibleSetpoint(0d));
-        assertEquals(1, importedCrac.getRangeActions().size());
-    }
-
-    private static Crac createRedispatchingCrac(Network network) {
-        Crac crac = CracFactory.findDefault().create("redispatching-crac")
-            .newInstant("preventive", InstantKind.PREVENTIVE);
-        crac.newRedispatchingRangeAction()
-            .withId("redispatchingRangeId")
-            .withName("redispatchingRangeName")
-            .withOperator("RTE")
-            .withGroupId("redispatchingGroup")
-            .withSpeed(60)
-            .withActivationCost(10d)
-            .withVariationCost(20d, VariationDirection.UP)
-            .withVariationCost(30d, VariationDirection.DOWN)
-            .withNetworkElementAndKey(0.25, "generator1Id")
-            .withInitialPower("generator1Id", network.getGenerator("generator1Id").getTargetP())
-            .withNetworkElementAndKey(0.75, "generator2Id")
-            .withInitialPower("generator2Id", network.getGenerator("generator2Id").getTargetP())
-            .newRange().withMin(-500d).withMax(500d).add()
-            .newOnInstantUsageRule().withInstant("preventive").add()
-            .add();
-        return crac;
-    }
-
-    @Test
     void importCounterTradeRangeActionWithoutConnectedAreasTest() throws IOException {
         // without connected areas in the JSON, all the areas sharing a border with BE in the network are used
         Crac crac = Crac.read("cracCounterTradeWithoutConnectedAreas.json",
@@ -298,7 +249,7 @@ class CracImportExportTest {
         assertEquals(7, crac.getFlowCnecs().size());
         assertEquals(1, crac.getAngleCnecs().size());
         assertEquals(1, crac.getVoltageCnecs().size());
-        assertEquals(9, crac.getRangeActions().size());
+        assertEquals(10, crac.getRangeActions().size());
         assertEquals(7, crac.getNetworkActions().size());
 
         // --------------------------
@@ -390,6 +341,32 @@ class CracImportExportTest {
         // ---------------------------------
 
         testCounterTradeRangeAction(crac, curativeInstant);
+
+        // ---------------------------------
+        // --- test RedispatchingRangeAction ---
+        // ---------------------------------
+
+        testRedispatchingAction(crac, preventiveInstant);
+    }
+
+    void testRedispatchingAction(Crac crac, Instant preventiveInstant) {
+        RedispatchingRangeAction action = crac.getRedispatchingRangeAction("redispatchingRangeId");
+        assertNotNull(action);
+        assertEquals("redispatchingRangeName", action.getName());
+        assertEquals("RTE", action.getOperator());
+        assertEquals("redispatchingGroup", action.getGroupId().orElseThrow());
+        assertEquals(60, action.getSpeed().orElseThrow());
+        assertEquals(10d, action.getActivationCost().orElseThrow());
+        assertEquals(20d, action.getVariationCost(VariationDirection.UP).orElseThrow());
+        assertEquals(VariationDirection.UP, action.getVariationDirection());
+        assertTrue(action.getVariationCost(VariationDirection.DOWN).isEmpty());
+        assertEquals(Map.of("generator1Id", 0.25, "generator2Id", 0.75), action.getInjectionDistributionKeysIds());
+        assertEquals(Map.of("generator1Id", 50d, "generator2Id", -50d), action.getInitialPowers());
+        assertEquals(0d, action.getInitialSetpoint());
+        assertEquals(1, action.getUsageRules().size());
+        assertTrue(action.getUsageRules().stream().allMatch(usageRule -> usageRule.getInstant().equals(preventiveInstant)));
+        assertEquals(-500d, action.getMinAdmissibleSetpoint(0d));
+        assertEquals(500d, action.getMaxAdmissibleSetpoint(0d));
     }
 
     private static void testCounterTradeRangeAction(Crac crac, Instant curativeInstant) {

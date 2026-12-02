@@ -34,15 +34,17 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
     private final Map<String, Double> injectionDistributionKeys;
     private final Map<String, Double> initialPowers;
     private final List<StandardRange> ranges;
+    private final VariationDirection variationDirection;
 
     RedispatchingRangeActionImpl(String id, String name, String operator, String groupId, Set<UsageRule> usageRules,
                                  List<StandardRange> ranges, Map<String, Double> injectionDistributionKeys,
                                  Map<String, Double> initialPowers,
-                                 Integer speed, Double activationCost, Map<VariationDirection, Double> variationCosts) {
+                                 Integer speed, Double activationCost, Map<VariationDirection, Double> variationCosts, VariationDirection variationDirection) {
         super(id, name, operator, usageRules, groupId, speed, activationCost, variationCosts);
         this.ranges = List.copyOf(ranges);
         this.injectionDistributionKeys = Map.copyOf(injectionDistributionKeys);
         this.initialPowers = Map.copyOf(initialPowers);
+        this.variationDirection = variationDirection;
     }
 
     @Override
@@ -72,12 +74,19 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
 
     @Override
     public double getMinAdmissibleSetpoint(double previousInstantSetPoint) {
-        return StandardRangeActionUtils.getMinAdmissibleSetpoint(previousInstantSetPoint, ranges, 0d);
+        double min = StandardRangeActionUtils.getMinAdmissibleSetpoint(previousInstantSetPoint, ranges, 0d);
+        return min;
     }
 
     @Override
     public double getMaxAdmissibleSetpoint(double previousInstantSetPoint) {
-        return StandardRangeActionUtils.getMaxAdmissibleSetpoint(previousInstantSetPoint, ranges, 0d);
+        double max = StandardRangeActionUtils.getMaxAdmissibleSetpoint(previousInstantSetPoint, ranges, 0d);
+        return max;
+    }
+
+    @Override
+    public VariationDirection getVariationDirection() {
+        return variationDirection;
     }
 
     @Override
@@ -130,8 +139,13 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
             double currentPower = IidmInjectionHelper.getInjectionSetpoint(network, injectionId, 1d);
             currentDeltas.add((currentPower - initialPowers.get(injectionId)) / key);
         });
+
         if (currentDeltas.size() == 1 || Math.abs(currentDeltas.first() - currentDeltas.last()) < 1d) {
-            return currentDeltas.first();
+            if (currentDeltas.first() > 0 && variationDirection.equals(VariationDirection.UP) || currentDeltas.first() < 0 && variationDirection.equals(VariationDirection.DOWN)) {
+                return currentDeltas.first();
+            } else {
+                return 0;
+            }
         }
         throw new OpenRaoException("Cannot evaluate reference setpoint of RedispatchingRangeAction, as the injections are not distributed according to their key");
     }

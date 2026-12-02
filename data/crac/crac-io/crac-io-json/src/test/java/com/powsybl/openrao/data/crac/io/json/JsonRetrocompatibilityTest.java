@@ -37,6 +37,7 @@ import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.range.TapRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
@@ -471,6 +472,15 @@ class JsonRetrocompatibilityTest {
 
         Crac crac = Crac.read(cracFilePath, cracFile, network);
         testContentOfV2Point13Crac(crac);
+    }
+
+    @Test
+    void importV2Point14Test() throws IOException {
+        String cracFilePath = "/retrocompatibility/v2/crac-v2.14.json";
+        InputStream cracFile = getClass().getResourceAsStream(cracFilePath);
+
+        Crac crac = Crac.read(cracFilePath, cracFile, network);
+        testContentOfV2Point14Crac(crac);
     }
 
     @ParameterizedTest
@@ -1117,5 +1127,23 @@ class JsonRetrocompatibilityTest {
         assertFalse(crac.getFlowCnec("cnec2prevId").getRawLowerBound(TwoSides.TWO, Unit.AMPERE).isPresent());
         assertFalse(crac.getFlowCnec("cnec2prevId").getRawUpperBound(TwoSides.ONE, Unit.AMPERE).isPresent());
         assertEquals(1200, crac.getFlowCnec("cnec2prevId").getRawUpperBound(TwoSides.TWO, Unit.AMPERE).get());
+    }
+
+    private void testContentOfV2Point14Crac(Crac crac) {
+        testContentOfV2Point13Crac(crac);
+
+        RedispatchingRangeAction action = crac.getRedispatchingRangeAction("redispatchingRangeActionId");
+        assertEquals("redispatchingRangeActionName", action.getName());
+        assertEquals("RTE", action.getOperator());
+        assertEquals(30, action.getSpeed().orElseThrow());
+        assertEquals(800., action.getActivationCost().orElseThrow());
+        assertEquals(2000., action.getVariationCost(VariationDirection.UP).orElseThrow());
+        assertEquals(VariationDirection.UP, action.getVariationDirection());
+        assertTrue(action.getVariationCost(VariationDirection.DOWN).isEmpty());
+        assertEquals(Map.of("generator1Id", 1.0, "generator2Id", -1.0), action.getInjectionDistributionKeysIds());
+        assertEquals(Map.of("generator1Id", 50d, "generator2Id", -50d), action.getInitialPowers());
+        assertEquals(0d, action.getInitialSetpoint());
+        assertEquals(-500d, action.getMinAdmissibleSetpoint(0d));
+        assertEquals(500d, action.getMaxAdmissibleSetpoint(0d));
     }
 }

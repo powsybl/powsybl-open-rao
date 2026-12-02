@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema#",
+  "$id": "resource:/schemas/variation-direction/variation-direction-v2.14.json",
+  "enum": [
+    "up",
+    "down"
+  ],
+  "additionalProperties": false
+}

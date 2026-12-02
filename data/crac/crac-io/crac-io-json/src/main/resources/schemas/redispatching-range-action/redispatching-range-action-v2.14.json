@@ -24,6 +24,9 @@
     "variationCosts": {
       "$ref": "../variation-costs/variation-costs-v2.6.json"
     },
+    "variationDirection": {
+      "$ref": "../variation-direction/variation-direction-v2.14.json"
+    },
     "groupId": {
       "type": [
         "string",

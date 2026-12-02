@@ -10,6 +10,7 @@ package com.powsybl.openrao.data.crac.impl;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
+import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -27,6 +28,7 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
     private static final String REDISPATCHING_RANGE_ACTION = "RedispatchingRangeAction";
     private final Map<String, Double> distributionKeysPerNetworkElement = new HashMap<>();
     private final Map<String, Double> initialPowers = new HashMap<>();
+    private VariationDirection variationDirection = null;
 
     RedispatchingRangeActionAdderImpl(CracImpl owner) {
         super(owner);
@@ -88,22 +90,19 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
     }
 
     @Override
+    public RedispatchingRangeActionAdder withVariationDirection(VariationDirection variationDirection) {
+        this.variationDirection = variationDirection;
+        return this;
+    }
+
+    @Override
     public RedispatchingRangeAction add() {
         runCheckBeforeAdding();
-        if (!distributionKeysPerNetworkElement.keySet().equals(initialPowers.keySet())) {
-            throw new OpenRaoException("RedispatchingRangeAction must define one initial power for each injection distribution key");
-        }
 
         RedispatchingRangeAction redispatchingRangeAction = new RedispatchingRangeActionImpl(
             id, name, operator, groupId, usageRules, ranges, distributionKeysPerNetworkElement, initialPowers,
-            speed, activationCost, variationCosts
+            speed, activationCost, variationCosts, variationDirection
         );
-
-        getCrac().getRedispatchingRangeActions().forEach(rd -> {
-            if (!Collections.disjoint(rd.getNetworkElementsIds(), distributionKeysPerNetworkElement.keySet())) {
-                throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network element");
-            }
-        });
 
         getCrac().addRedispatchingRangeAction(redispatchingRangeAction);
         return redispatchingRangeAction;
@@ -115,6 +114,11 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         if (getCrac().getRemedialAction(id) != null) {
             throw new OpenRaoException(String.format("A remedial action with id %s already exists", id));
         }
+
+        if (!distributionKeysPerNetworkElement.keySet().equals(initialPowers.keySet())) {
+            throw new OpenRaoException("RedispatchingRangeAction must define one initial power for each injection distribution key");
+        }
+
         assertAttributeNotEmpty(distributionKeysPerNetworkElement.keySet(), REDISPATCHING_RANGE_ACTION, "injection distribution key", "withNetworkElementAndKey()");
         distributionKeysPerNetworkElement.forEach((networkElementId, distributionKey) -> {
             assertAttributeNotNull(networkElementId, REDISPATCHING_RANGE_ACTION, "network element", "withNetworkElementAndKey()");
@@ -126,5 +130,23 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         if (usageRules.isEmpty()) {
             BUSINESS_WARNS.warn("RedispatchingRangeAction {} does not contain any usage rule, by default it will never be available", id);
         }
+
+        assertAttributeNotNull(variationDirection, REDISPATCHING_RANGE_ACTION, "variation direction", "withVariationDirection()");
+
+        getCrac().getRedispatchingRangeActions().forEach(rd -> {
+            if (!Collections.disjoint(rd.getNetworkElementsIds(), distributionKeysPerNetworkElement.keySet())) {
+                // if range actions are not available in the same direction or same instant we can add both of them since it won't interfere
+                if (checkIfAvailableOnSameState(rd)) {
+                    if (rd.getVariationDirection().equals(variationDirection)) {
+                        throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network " +
+                            "element available on the same state with the same variation direction");
+                    }
+                }
+            }
+        });
+    }
+
+    private boolean checkIfAvailableOnSameState(RedispatchingRangeAction redispatchingRangeAction) {
+        return getCrac().getStates().stream().anyMatch(state -> redispatchingRangeAction.isAvailableForState(state) && usageRules.stream().anyMatch(usageRule -> usageRule.isDefinedForState(state)));
     }
 }

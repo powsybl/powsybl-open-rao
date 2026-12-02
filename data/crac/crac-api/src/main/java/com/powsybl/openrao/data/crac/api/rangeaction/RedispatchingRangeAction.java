@@ -21,4 +21,6 @@ public interface RedispatchingRangeAction extends StandardRangeAction<Redispatch
      * Get initial active powers in generator convention, independently of distribution keys.
      */
     Map<String, Double> getInitialPowers();
+
+    VariationDirection getVariationDirection();
 }
