@@ -32,6 +32,7 @@ public class RedispatchingRangeActionSerializer extends AbstractJsonSerializer<R
         }
         gen.writeEndObject();
         serializeRemedialActionSpeed(value, gen);
+        gen.writeStringField(JsonSerializationConstants.VARIATION_DIRECTION, value.getVariationDirection().toString().toLowerCase());
         gen.writeEndObject();
     }
 }

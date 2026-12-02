@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.powsybl.openrao.data.crac.io.json.JsonSerializationConstants.deserializeVariationDirection;
+
 /**
  * Deserializes redispatching range actions and captures their per-injection baseline powers from the network.
  */
@@ -48,6 +50,8 @@ public final class RedispatchingRangeActionArrayDeserializer {
                 } else if (JsonSerializationConstants.NETWORK_ELEMENT_IDS_AND_KEYS.equals(fieldName)) {
                     jsonParser.nextToken();
                     deserializeInjectionDistributionKeys(jsonParser, adder, distributionKeys);
+                } else if (JsonSerializationConstants.VARIATION_DIRECTION.equals(fieldName)) {
+                    adder.withVariationDirection(deserializeVariationDirection(jsonParser.nextTextValue()));
                 } else {
                     throw new OpenRaoException("Unexpected field in RedispatchingRangeAction: " + fieldName);
                 }

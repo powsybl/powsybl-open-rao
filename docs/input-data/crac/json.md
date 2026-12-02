@@ -1400,6 +1400,8 @@ An InjectionRangeAction sets each injection's absolute power to key_i × setpoin
 
 For example, a generator initially producing 100 MW, with a key of 0.5, reaches 110 MW when the redispatching set-point is 20 MW.
 
+> Warning: We cannot define two redispatching range actions in the CRAC that are defined on the same network element available on the same state with the same variation direction.
+
 ::::{tabs}
 :::{group-tab} JAVA creation API
 ~~~java
@@ -1411,16 +1413,17 @@ For example, a generator initially producing 100 MW, with a key of 0.5, reaches 
         .withNetworkElementAndKey(-0.5, "network-element-2")
         .withInitialPower("network-element-1", 100)
         .withInitialPower("network-element-2", 200)
+        .withVariationDirection(VariationDirection.UP)
         .newRange()
             .withRangeType(RangeType.ABSOLUTE)
-            .withMin(-1200)
+            .withMin(0)
             .withMax(500)
             .add()
         .newOnInstantUsageRule().withInstant(Instant.PREVENTIVE).add()
         .add();     
 ~~~
 In that case, the validity domain of the redispatching range action's reference set-point is [-1200; 500].  
-This means the set-point of "network-element-1" (key = 1) can be changed between 100-1200 and 100+500, while that of "network-element-2" (key = -0.5) will be changed between 200-250 and 200+600. 
+This means the set-point of "network-element-1" (key = 1) can be changed between 100 and 100+500, while that of "network-element-2" (key = -0.5) will be changed between 200-0 and 200+600. 
 The initial setpoint of the range action is always 0.
 :::
 :::{group-tab} JSON file
@@ -1432,13 +1435,14 @@ The initial setpoint of the range action is always 0.
     "onInstantUsageRules" : [ {
       "instant" : "preventive"
     } ],
+    "variationDirection" : "up",
     "networkElementIdsAndKeys" : {
 		"network-element-1" : 1.0,
 		"network-element-2" : -0.5
 	},
     "ranges" : [ {
       "rangeType" : "absolute",
-      "min" : -1200.0,
+      "min" : 0,
       "max" : 500.0
     } ]
 } ]
@@ -1460,6 +1464,7 @@ The initial setpoint of the range action is always 0.
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🔴 **rangeType**: must be one of ABSOLUTE, RELATIVE_TO_PREVIOUS_INSTANT, RELATIVE_TO_INITIAL_NETWORK or RELATIVE_TO_PREVIOUS_TIME_STEP  
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🔵 **min**: at least one of min/max should be defined  
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🔵 **max**: at least one of min/max should be defined  
+🔴⭐ **variationDirection**
 ⚪ **onInstant usage rules**: list of 0 to N OnInstant usage rules (see paragraph on usage rules)  
 ⚪ **onContingencyState usage rules**: list of 0 to N OnContingencyState usage rules (see paragraph on usage rules)  
 ⚪ **onConstraint usage rules**: list of 0 to N OnConstraint usage rules (see paragraph on usage rules)  

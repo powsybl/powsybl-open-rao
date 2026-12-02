@@ -171,6 +171,7 @@ public final class JsonSerializationConstants {
     public static final String INITIAL_SETPOINT = "initialSetpoint";
     public static final String INITIAL_TAP = "initialTap";
     public static final String TAP_TO_ANGLE_CONVERSION_MAP = "tapToAngleConversionMap";
+    public static final String VARIATION_DIRECTION = "variationDirection";
 
     public static final String UNIT = "unit";
     public static final String RULE = "rule"; // retro-compatibility only
