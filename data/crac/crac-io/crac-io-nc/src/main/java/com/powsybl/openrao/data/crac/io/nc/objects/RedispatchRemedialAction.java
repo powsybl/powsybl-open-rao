@@ -19,7 +19,7 @@ public record RedispatchRemedialAction(String mrid, String name, String operator
         return new RedispatchRemedialAction(
             propertyBag.getId(NcConstants.REDISPATCH_REMEDIAL_ACTION),
             propertyBag.get(NcConstants.REMEDIAL_ACTION_NAME),
-            propertyBag.get(NcConstants.TSO),
+            propertyBag.get(NcConstants.BIDDING_ZONE),
             propertyBag.get(NcConstants.KIND),
             Boolean.parseBoolean(propertyBag.get(NcConstants.NORMAL_AVAILABLE)),
             propertyBag.get(NcConstants.TIME_TO_IMPLEMENT),
