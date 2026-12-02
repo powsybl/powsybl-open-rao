@@ -112,7 +112,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
                                                final ObjectiveFunction objectiveFunction,
                                                final ReportNode reportNode) {
         int oldThreadCount = setNewThreadCountAndGetOldValue();
-        sensitivityComputer.compute(network, raoInterrupter);
+        sensitivityComputer.compute(network, raoInterrupter, reportNode);
         resetThreadCount(oldThreadCount);
         FlowResult flowResult = sensitivityComputer.getBranchResult(network);
         SensitivityResult sensitivityResult = sensitivityComputer.getSensitivityResult();

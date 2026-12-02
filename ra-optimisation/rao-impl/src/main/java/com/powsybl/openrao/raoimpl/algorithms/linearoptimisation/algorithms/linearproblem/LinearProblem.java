@@ -7,6 +7,7 @@
 
 package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem;
 
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -109,6 +110,7 @@ public final class LinearProblem {
     private final String solverSpecificParameters;
     private Set<String> variablesToRemove;
     private Set<String> constraintsToRemove;
+    final ReportNode reportNode;
     final RaoInterrupter raoInterrupter;
 
     public enum AbsExtension {
@@ -165,13 +167,15 @@ public final class LinearProblem {
                   SearchTreeRaoRangeActionsOptimizationParameters.Solver solver,
                   double relativeMipGap,
                   String solverSpecificParameters,
-                  final RaoInterrupter raoInterrupter) {
+                  final RaoInterrupter raoInterrupter,
+                  final ReportNode reportNode) {
         Objects.requireNonNull(raoInterrupter);
         this.solver = new OpenRaoMPSolver(OPT_PROBLEM_NAME, solver);
         this.fillerList = fillerList;
         this.raActivationFromParentLeaf = raActivationFromParentLeaf;
         this.relativeMipGap = relativeMipGap;
         this.solverSpecificParameters = solverSpecificParameters;
+        this.reportNode = reportNode;
         this.raoInterrupter = raoInterrupter;
         this.solver.setMinimization();
         this.variablesToRemove = new HashSet<>();
@@ -208,9 +212,9 @@ public final class LinearProblem {
         if (!variablesToRemove.isEmpty() || !constraintsToRemove.isEmpty()) {
             solver.removeVariablesAndConstraints(variablesToRemove, constraintsToRemove);
         }
-        raoInterrupter.throwIfMustInterrupt(); // checkpoint: before MIP
+        raoInterrupter.throwIfMustInterrupt(reportNode); // checkpoint: before MIP
         LinearProblemStatus status = solver.solve();
-        raoInterrupter.throwIfMustInterrupt(); // checkpoint: after MIP
+        raoInterrupter.throwIfMustInterrupt(reportNode); // checkpoint: after MIP
         return status;
     }
 

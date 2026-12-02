@@ -90,7 +90,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             SensitivityComputer sensitivityComputer = buildSensitivityComputer(initialFlowResult, appliedCurativeRemedialActions, reportNode);
 
             int oldThreadCount = setNewThreadCountAndGetOldValue();
-            sensitivityComputer.compute(network, raoInterrupter);
+            sensitivityComputer.compute(network, raoInterrupter, reportNode);
             resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());
@@ -180,7 +180,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             );
 
             int oldThreadCount = PostPerimeterSensitivityAnalysis.this.setNewThreadCountAndGetOldValue();
-            sensitivityComputer.compute(network, raoInterrupter);
+            sensitivityComputer.compute(network, raoInterrupter, reportNode);
             PostPerimeterSensitivityAnalysis.this.resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());

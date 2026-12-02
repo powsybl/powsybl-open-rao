@@ -144,15 +144,16 @@ public class RaoInterrupter {
         this.mustStopSupplier = mustStopSupplier;
     }
 
-    public void throwIfMustInterrupt() {
+    public void throwIfMustInterrupt(ReportNode reportNode) {
         boolean mustStop;
         try {
             mustStop = mustStopSupplier.get();
         } catch (Exception e) {
+            OpenRaoReports.reportErrorCheckingStopCondition(reportNode, e);
             throw new OpenRaoException("An error occurred while checking the RAO stop condition. Error was: " + e.getMessage(), e);
         }
         if (mustStop) {
-            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("RAO interruption.");
+            OpenRaoReports.reportRaoInterruption(reportNode);
             throw new RaoInterruptedException();
         }
     }
@@ -165,7 +166,7 @@ The algorithm passes `RaoInterrupter` down to computationally intensive subrouti
 - Linear problem generation and solver iterations
 - Contingency scenario optimizations
 
-At each of these checkpoints, `raoInterrupter.throwIfMustInterrupt()` is invoked.
+At each of these checkpoints, `raoInterrupter.throwIfMustInterrupt(reportNode)` is invoked.
 
 ### Two-Phase Interruption Strategy
 
@@ -200,7 +201,7 @@ sequenceDiagram
     Caller->>OpenRao: run(raoInput, params, node, stopCondition)
     OpenRao->>Algorithm: run()
     loop Optimization Checkpoints
-        Algorithm->>RaoInterrupter: throwIfMustInterrupt()
+        Algorithm->>RaoInterrupter: throwIfMustInterrupt(reportNode)
         RaoInterrupter->>RaoStopCondition: getInterruptionKind()
         alt Must interrupt
             RaoInterrupter-->>Algorithm: throws RaoInterruptedException

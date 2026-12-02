@@ -40,10 +40,10 @@ public final class SensitivityComputer {
         // Should not be used
     }
 
-    public void compute(Network network, RaoInterrupter raoInterrupter) {
-        raoInterrupter.throwIfMustInterrupt(); // checkpoint: before sensitivity computation
+    public void compute(Network network, RaoInterrupter raoInterrupter, ReportNode reportNode) {
+        raoInterrupter.throwIfMustInterrupt(reportNode); // checkpoint: before sensitivity computation
         result = systematicSensitivityInterface.run(network);
-        raoInterrupter.throwIfMustInterrupt(); // checkpoint: after sensitivity computation
+        raoInterrupter.throwIfMustInterrupt(reportNode); // checkpoint: after sensitivity computation
     }
 
     public FlowResult getBranchResult(Network network) {

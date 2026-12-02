@@ -305,7 +305,7 @@ public final class IteratingLinearOptimizer {
                                                final int iteration,
                                                final ReportNode reportNode,
                                                final RaoInterrupter raoInterrupter) {
-        sensitivityComputer.compute(network, raoInterrupter);
+        sensitivityComputer.compute(network, raoInterrupter, reportNode);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

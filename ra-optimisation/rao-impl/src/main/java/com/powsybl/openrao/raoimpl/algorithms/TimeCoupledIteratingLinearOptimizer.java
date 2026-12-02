@@ -90,7 +90,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
         // 2. Initialize linear problem using input data
         TemporalData<List<ProblemFiller>> problemFillers = getProblemFillersPerTimestamp(input, parameters);
         List<ProblemFiller> timeCoupledProblemFillers = getTimeCoupledProblemFillers(input, parameters);
-        LinearProblem linearProblem = buildLinearProblem(problemFillers, timeCoupledProblemFillers, parameters, raoInterrupter);
+        LinearProblem linearProblem = buildLinearProblem(problemFillers, timeCoupledProblemFillers, parameters, raoInterrupter, reportNode);
         fillLinearProblem(
             linearProblem,
             problemFillers,
@@ -295,9 +295,11 @@ public final class TimeCoupledIteratingLinearOptimizer {
     private static LinearProblem buildLinearProblem(TemporalData<List<ProblemFiller>> problemFillers,
                                                     List<ProblemFiller> timeCoupledProblemFillers,
                                                     IteratingLinearOptimizerParameters parameters,
-                                                    final RaoInterrupter raoInterrupter) {
+                                                    final RaoInterrupter raoInterrupter,
+                                                    final ReportNode reportNode) {
         LinearProblemBuilder linearProblemBuilder = LinearProblem.create()
             .withRaoInterrupter(raoInterrupter)
+            .withReportNode(reportNode)
             .withSolver(parameters.getSolverParameters().getSolver())
             .withRelativeMipGap(parameters.getSolverParameters().getRelativeMipGap())
             .withSolverSpecificParameters(parameters.getSolverParameters().getSolverSpecificParameters());
@@ -418,7 +420,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
                                                final int iteration,
                                                final ReportNode reportNode,
                                                final RaoInterrupter raoInterrupter) {
-        sensitivityComputer.compute(network, raoInterrupter);
+        sensitivityComputer.compute(network, raoInterrupter, reportNode);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

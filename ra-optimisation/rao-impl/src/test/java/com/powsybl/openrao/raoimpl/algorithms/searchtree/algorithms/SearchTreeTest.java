@@ -306,7 +306,7 @@ class SearchTreeTest {
         when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.DEFAULT);
         when(sensitivityComputer.getBranchResult(network)).thenReturn(null);
-        Mockito.doNothing().when(sensitivityComputer).compute(network, raoInterrupter);
+        Mockito.doNothing().when(sensitivityComputer).compute(network, raoInterrupter, ReportNode.NO_OP);
         ObjectiveFunction objectiveFunction = Mockito.mock(ObjectiveFunction.class);
         when(objectiveFunction.evaluate(any(), any(), any())).thenReturn(null);
         leaf.evaluate(objectiveFunction, sensitivityComputer, reportNode, raoInterrupter);
