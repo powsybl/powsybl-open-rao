@@ -13,6 +13,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
@@ -33,6 +34,7 @@ import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.IteratingLinearOptimizationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.LinearProblemResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.apache.commons.lang3.tuple.Pair;
@@ -97,7 +99,7 @@ public final class IteratingLinearOptimizer {
             RangeActionActivationResult currentRangeActionActivationResult = roundResult(linearProblemResult, bestResult, input, parameters, iteration);
             currentRangeActionActivationResult = reSolveIfApproximatedIntegerOrHybridPstModel(
                 bestResult, linearProblem, iteration, currentRangeActionActivationResult, input, parameters);
-            currentRangeActionActivationResult = updateWithHvdcRangeActionIfNecessary((RangeActionActivationResultImpl) currentRangeActionActivationResult, input);
+            currentRangeActionActivationResult = updateWithHvdcRangeActionIfNecessary((RangeActionActivationResultImpl) currentRangeActionActivationResult, bestResult, input);
 
             if (!hasAnyRangeActionChanged(currentRangeActionActivationResult, previousResult, input.optimizationPerimeter())) {
                 // If the solution has not changed, no need to run a new sensitivity computation and iteration can stop
@@ -157,6 +159,7 @@ public final class IteratingLinearOptimizer {
     // If an AcEmulationDeactivation action was used in the leaf, add the associated HVDC range action to the list of activated range actions automatically
     // even if MIP did not activate the range action
     private static RangeActionActivationResult updateWithHvdcRangeActionIfNecessary(RangeActionActivationResultImpl currentRangeActionActivationResult,
+                                                                                    RangeActionActivationResult bestResult,
                                                                                     IteratingLinearOptimizerInput input) {
 
         Set<NetworkAction> acEmulationDeactivationActions = input.appliedNetworkActionsInPrimaryState()
@@ -164,6 +167,14 @@ public final class IteratingLinearOptimizer {
             .stream()
             .filter(action -> isAcEmulationDeactivationAction(action))
             .collect(Collectors.toSet());
+
+        if (acEmulationDeactivationActions.isEmpty()) {
+            return currentRangeActionActivationResult;
+        }
+        // set-points currently applied on the main optimization state, i.e. the ones of the best result found so far
+        // (they are not read in the network)
+        State mainOptimizationState = input.optimizationPerimeter().getMainOptimizationState();
+        Map<RangeAction<?>, Double> appliedSetpoints = bestResult.getOptimizedSetpointsOnState(mainOptimizationState);
 
         for (NetworkAction action : acEmulationDeactivationActions) {
             for (String hvdcLineId : action.getNetworkElementsIds()) {
@@ -179,7 +190,7 @@ public final class IteratingLinearOptimizer {
                             currentRangeActionActivationResult.putResult(
                                 hvdcRangeAction,
                                 state,
-                                hvdcRangeAction.getCurrentSetpoint(input.network())
+                                RangeActionSetpointResultImpl.buildFromPreviousSetpoints(Set.of(hvdcRangeAction), input.prePerimeterSetpoints(), appliedSetpoints).getSetpoint(hvdcRangeAction)
                             );
                         }
                     })
@@ -262,7 +273,11 @@ public final class IteratingLinearOptimizer {
 
             optimizationContext.getRangeActionsPerState().entrySet().stream()
                 .filter(e -> !e.getKey().equals(optimizationContext.getMainOptimizationState())) // remove preventive state
-                .forEach(e -> e.getValue().forEach(ra -> appliedRemedialActions.addAppliedRangeAction(e.getKey(), ra, rangeActionActivationResult.getOptimizedSetpoint(ra, e.getKey()))));
+                .forEach(e -> e.getValue().forEach(ra -> {
+                    appliedRemedialActions.addAppliedRangeAction(e.getKey(), ra, rangeActionActivationResult.getOptimizedSetpoint(ra, e.getKey()));
+                    // set-point of the range action in the base case, i.e. the one of the main optimization state
+                    appliedRemedialActions.setBaseCaseSetpoint(ra, rangeActionActivationResult.getOptimizedSetpoint(ra, optimizationContext.getMainOptimizationState()));
+                }));
             return appliedRemedialActions;
         } else {
             return null;
@@ -358,7 +373,6 @@ public final class IteratingLinearOptimizer {
         if (pstModel.equals(PstModel.CONTINUOUS) || pstModel.equals(PstModel.HYBRID) && iteration == 1) {
             return BestTapFinder.round(
                 linearProblemResult,
-                input.network(),
                 input.optimizationPerimeter(),
                 input.prePerimeterSetpoints(),
                 previousResult,

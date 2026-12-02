@@ -29,6 +29,8 @@ import com.powsybl.openrao.raoimpl.commons.AbsolutePtdfSumsComputation;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
@@ -59,12 +61,14 @@ class PrePerimeterSensitivityAnalysisTest {
     private RaoParameters raoParameters;
     private PrePerimeterSensitivityAnalysis prePerimeterSensitivityAnalysis;
     private OptimizationResult optimizationResult;
+    private RangeActionSetpointResult rangeActionSetpoints;
     private Map<FlowCnec, Map<TwoSides, Double>> ptdfPerCnec;
 
     @BeforeEach
     public void setUp() {
         final Crac crac = CommonCracCreation.create();
         network = NetworkImportsUtil.import12NodesNetwork();
+        rangeActionSetpoints = RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, crac.getRangeActions());
         raoParameters = new RaoParameters(ReportNode.NO_OP);
         cnec = Mockito.mock(FlowCnec.class);
 
@@ -106,7 +110,7 @@ class PrePerimeterSensitivityAnalysisTest {
         PrePerimeterResult result = prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, ReportNode.NO_OP);
         assertNotNull(result.getSensitivityResult());
 
-        result = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(network, optimizationResult, Collections.emptySet(), new AppliedRemedialActions(), ReportNode.NO_OP);
+        result = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(network, optimizationResult, Collections.emptySet(), new AppliedRemedialActions(), rangeActionSetpoints, ReportNode.NO_OP);
         assertNotNull(result.getSensitivityResult());
     }
 
@@ -150,7 +154,8 @@ class PrePerimeterSensitivityAnalysisTest {
         raoParameters.getObjectiveFunctionParameters().setType(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_RELATIVE_MARGIN);
         mockSystematicSensitivityInterface(false, false);
 
-        PrePerimeterResult result = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(network, optimizationResult, Collections.emptySet(), new AppliedRemedialActions(), ReportNode.NO_OP);
+        PrePerimeterResult result = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(
+            network, optimizationResult, Collections.emptySet(), new AppliedRemedialActions(), rangeActionSetpoints, ReportNode.NO_OP);
         assertNotNull(result.getSensitivityResult());
         assertEquals(Map.of(cnec, Map.of(TwoSides.ONE, 0.1)), result.getFlowResult().getPtdfZonalSums());
         assertEquals(150., result.getFlowResult().getCommercialFlow(cnec, TwoSides.ONE, Unit.MEGAWATT), DOUBLE_TOLERANCE);
@@ -169,7 +174,8 @@ class PrePerimeterSensitivityAnalysisTest {
         raoParameters.getObjectiveFunctionParameters().setType(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_RELATIVE_MARGIN);
         mockSystematicSensitivityInterface(true, true);
 
-        PrePerimeterResult result = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(network, optimizationResult, Collections.emptySet(), new AppliedRemedialActions(), ReportNode.NO_OP);
+        PrePerimeterResult result = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(
+            network, optimizationResult, Collections.emptySet(), new AppliedRemedialActions(), rangeActionSetpoints, ReportNode.NO_OP);
         assertNotNull(result.getSensitivityResult());
         assertEquals(ptdfPerCnec, result.getFlowResult().getPtdfZonalSums());
     }

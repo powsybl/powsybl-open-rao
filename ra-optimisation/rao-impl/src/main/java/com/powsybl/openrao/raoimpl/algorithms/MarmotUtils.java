@@ -38,6 +38,7 @@ import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import java.time.OffsetDateTime;
@@ -91,7 +92,7 @@ public final class MarmotUtils {
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
             false
-        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, reportNode);
+        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, Set.of()), reportNode);
     }
 
     public static TemporalData<AppliedRemedialActions> getAppliedRemedialActionsInCurative(TemporalData<Crac> cracs, TemporalData<RaoResult> raoResults) {
@@ -127,7 +128,7 @@ public final class MarmotUtils {
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
-            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, reportNode);
+            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions), reportNode);
     }
 
     public static void fillRaoResult(TemporalData<Crac> cracs,

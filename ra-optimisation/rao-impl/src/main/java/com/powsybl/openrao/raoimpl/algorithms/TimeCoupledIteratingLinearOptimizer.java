@@ -549,7 +549,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
             || pstModel.equals(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID) && iteration == 1) {
             RangeActionActivationResultImpl roundedResult = BestTapFinder.round(
                 linearProblemResult,
-                input.network(),
                 input.optimizationPerimeter(),
                 input.prePerimeterSetpoints(),
                 previousResult,

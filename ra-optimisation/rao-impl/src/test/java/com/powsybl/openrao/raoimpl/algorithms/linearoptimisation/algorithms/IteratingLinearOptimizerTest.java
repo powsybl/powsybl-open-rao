@@ -405,14 +405,14 @@ class IteratingLinearOptimizerTest {
 
         try (MockedStatic<BestTapFinder> bestTapFinder = Mockito.mockStatic(BestTapFinder.class)) {
             bestTapFinder.when(() -> BestTapFinder.round(
-                linearProblemResult, network, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
+                linearProblemResult, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
             )).thenReturn(roundedResult);
 
             assertSame(roundedResult, IteratingLinearOptimizer.roundResult(linearProblemResult, previousResult, input, parameters, 1));
             assertNotSame(roundedResult, IteratingLinearOptimizer.roundResult(linearProblemResult, previousResult, input, parameters, 2));
 
             bestTapFinder.verify(() -> BestTapFinder.round(
-                linearProblemResult, network, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
+                linearProblemResult, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
             ), Mockito.times(1));
         }
     }
@@ -466,7 +466,6 @@ class IteratingLinearOptimizerTest {
         when(hvdcRangeAction.getNetworkElementId()).thenReturn("hvdc-line");
         when(hvdcRangeAction.getNetworkElementsIds()).thenReturn(Set.of("hvdc-line"));
         when(hvdcRangeAction.getInitialSetpoint()).thenReturn(823.0);
-        when(hvdcRangeAction.getCurrentSetpoint(network)).thenReturn(796.0);
 
         RangeActionSetpointResultImpl setpointResult = new RangeActionSetpointResultImpl(Map.of(hvdcRangeAction, 823.0));
         RangeActionActivationResultImpl activationResult = new RangeActionActivationResultImpl(setpointResult);
@@ -485,11 +484,18 @@ class IteratingLinearOptimizerTest {
         Method method = IteratingLinearOptimizer.class.getDeclaredMethod(
             "updateWithHvdcRangeActionIfNecessary",
             RangeActionActivationResultImpl.class,
+            RangeActionActivationResult.class,
             IteratingLinearOptimizerInput.class
         );
         method.setAccessible(true);
 
-        RangeActionActivationResult result = (RangeActionActivationResult) method.invoke(null, activationResult, input);
+        // the set-point currently applied on the HVDC is the one of the best result, it is not read in the network
+        when(optimizationPerimeter.getMainOptimizationState()).thenReturn(optimizedState);
+        when(input.prePerimeterSetpoints()).thenReturn(setpointResult);
+        RangeActionActivationResult bestResult = Mockito.mock(RangeActionActivationResult.class);
+        when(bestResult.getOptimizedSetpointsOnState(optimizedState)).thenReturn(Map.of(hvdcRangeAction, 796.0));
+
+        RangeActionActivationResult result = (RangeActionActivationResult) method.invoke(null, activationResult, bestResult, input);
 
         assertTrue(result.getActivatedRangeActions(optimizedState).contains(hvdcRangeAction));
         assertEquals(796.0, result.getOptimizedSetpoint(hvdcRangeAction, optimizedState), DOUBLE_TOLERANCE);

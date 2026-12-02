@@ -35,6 +35,7 @@ import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.impl.*;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.jspecify.annotations.NonNull;
@@ -306,11 +307,14 @@ class CastorFullOptimization {
         network.getVariantManager().setWorkingVariant(PREVENTIVE_SCENARIO);
         applyRemedialActions(network, preventiveResult, crac.getPreventiveState());
 
+        // the set-points after PRAs are deduced from the preventive result, they are not read in the network
+        RangeActionSetpointResult postPraSetpoints = Objects.isNull(crac.getPreventiveState()) ? initialOutput :
+            RangeActionSetpointResultImpl.buildFromPreviousSetpoints(initialOutput, preventiveResult.getOptimizedSetpointsOnState(crac.getPreventiveState()));
         PostPerimeterResult postPreventiveResult = new PostPerimeterSensitivityAnalysis(
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true)
             .runBasedOnInitialPreviousAndOptimizationResults(
                 network, initialOutput, initialOutput, Collections.emptySet(),
-                preventiveResult, null, postPraSensiAnalysisReportNode);
+                preventiveResult, postPraSetpoints, null, postPraSensiAnalysisReportNode);
         context.setPostPreventiveResult(postPreventiveResult);
         context.setPreCurativeSensitivityAnalysisOutput(postPreventiveResult.prePerimeterResultForAllFollowingStates());
     }

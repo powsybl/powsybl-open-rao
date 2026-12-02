@@ -7,7 +7,6 @@
 
 package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms;
 
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.ValidationException;
 import com.powsybl.openrao.commons.OpenRaoException;
@@ -49,22 +48,24 @@ public final class BestTapFinder {
      *
      */
     public static RangeActionActivationResultImpl round(RangeActionActivationResult linearProblemResult,
-                                                    Network network,
                                                     OptimizationPerimeter optimizationContext,
                                                     RangeActionSetpointResult prePerimeterSetpoint,
                                                     LinearOptimizationResult linearOptimizationResult,
                                                     Unit unit) {
         RangeActionActivationResultImpl roundedResult = new RangeActionActivationResultImpl(prePerimeterSetpoint);
-        findBestTapOfPstRangeActions(linearProblemResult, network, optimizationContext, linearOptimizationResult, roundedResult, unit);
+        findBestTapOfPstRangeActions(linearProblemResult, optimizationContext, linearOptimizationResult, roundedResult, unit);
         return roundedResult;
     }
 
     private static void findBestTapOfPstRangeActions(RangeActionActivationResult linearProblemResult,
-                                                     Network network,
                                                      OptimizationPerimeter optimizationContext,
                                                      LinearOptimizationResult linearOptimizationResult,
                                                      RangeActionActivationResultImpl roundedResult,
                                                      Unit unit) {
+        // The flows and sensitivities of linearOptimizationResult have been computed with the set-points of the main
+        // optimization state applied on the network: these set-points are the reference of the linear approximation.
+        // They are taken from the result, not read in the network.
+        State mainOptimizationState = optimizationContext.getMainOptimizationState();
         for (State state : optimizationContext.getRangeActionOptimizationStates()) {
 
             Map<PstRangeAction, Map<Integer, Double>> minMarginPerTap = new HashMap<>();
@@ -74,7 +75,12 @@ public final class BestTapFinder {
                 .map(PstRangeAction.class::cast)
                 .forEach(pstRangeAction -> minMarginPerTap.put(
                     pstRangeAction,
-                    computeMinMarginsForBestTaps(network, pstRangeAction, linearProblemResult.getOptimizedSetpoint(pstRangeAction, state), linearOptimizationResult, unit)
+                    computeMinMarginsForBestTaps(
+                        pstRangeAction,
+                        linearOptimizationResult.getOptimizedSetpoint(pstRangeAction, mainOptimizationState),
+                        linearProblemResult.getOptimizedSetpoint(pstRangeAction, state),
+                        linearOptimizationResult,
+                        unit)
                 ));
 
             Map<String, Integer> bestTapPerPstGroup = computeBestTapPerPstGroup(minMarginPerTap);
@@ -143,8 +149,8 @@ public final class BestTapFinder {
      * @param unit                     the unit of the evaluators (MW or A)
      * @return a map containing the minimum margin for each best tap position (one or two taps)
      */
-    static Map<Integer, Double> computeMinMarginsForBestTaps(Network network,
-                                                             PstRangeAction pstRangeAction,
+    static Map<Integer, Double> computeMinMarginsForBestTaps(PstRangeAction pstRangeAction,
+                                                             double currentSetPoint,
                                                              double angle,
                                                              LinearOptimizationResult linearOptimizationResult,
                                                              Unit unit) {
@@ -163,7 +169,7 @@ public final class BestTapFinder {
         if (Math.abs(angle - approxLimitAngle) / Math.abs(closestAngle - otherAngle) < 0.15) {
             // Angle is too close to the limit between two tap positions
             // Choose the tap that maximizes the margin on the most limiting element
-            Pair<Double, Double> margins = computeMinMargins(network, pstRangeAction, closestAngle, otherAngle, linearOptimizationResult, unit);
+            Pair<Double, Double> margins = computeMinMargins(pstRangeAction, currentSetPoint, closestAngle, otherAngle, linearOptimizationResult, unit);
             if (margins.getRight() > margins.getLeft()) {
                 return Map.of(closestTap, margins.getLeft(), otherTap, margins.getRight());
             }
@@ -226,8 +232,8 @@ public final class BestTapFinder {
      * @param unit                     the unit of the evaluators (MW or A)
      * @return a pair of two minimum margins (margin for angle1, margin for angle2)
      */
-    static Pair<Double, Double> computeMinMargins(Network network,
-                                                  PstRangeAction pstRangeAction,
+    static Pair<Double, Double> computeMinMargins(PstRangeAction pstRangeAction,
+                                                  double currentSetPoint,
                                                   double angle1,
                                                   double angle2,
                                                   LinearOptimizationResult linearOptimizationResult,
@@ -237,7 +243,6 @@ public final class BestTapFinder {
         for (FlowCnec flowCnec : linearOptimizationResult.getMostLimitingElements(10)) {
             for (TwoSides side : flowCnec.getMonitoredSides()) {
                 double sensitivity = linearOptimizationResult.getSensitivityValue(flowCnec, side, pstRangeAction, unit);
-                double currentSetPoint = pstRangeAction.getCurrentSetpoint(network);
                 double referenceFlow = linearOptimizationResult.getFlow(flowCnec, side, unit);
 
                 double flow1 = sensitivity * (angle1 - currentSetPoint) + referenceFlow;

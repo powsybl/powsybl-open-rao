@@ -52,9 +52,63 @@ public class RangeActionSetpointResultImpl implements RangeActionSetpointResult 
         return pstRangeAction.convertAngleToTap(getSetpoint(pstRangeAction));
     }
 
+    /**
+     * Reads the set-points in the network. This must only be used on the initial network (i.e. before any remedial
+     * action has been applied on it): afterwards, the set-points must be deduced from the optimization results with
+     * {@link #buildFromPreviousSetpoints}, so that the RAO does not depend on the state of the network.
+     */
     public static RangeActionSetpointResult buildWithSetpointsFromNetwork(Network network, Set<RangeAction<?>> rangeActions) {
         return new RangeActionSetpointResultImpl(rangeActions.stream()
             .collect(Collectors.toMap(Function.identity(), rangeAction -> rangeAction.getCurrentSetpoint(network))));
+    }
+
+    /**
+     * Builds the set-points of {@code rangeActions} without reading the network: a set-point is looked for in
+     * {@code newSetpoints} first, then in {@code previousSetpoints}. In both sources, a range action which is not
+     * present is resolved through a range action acting on the same network elements (as they share the same
+     * physical set-point).
+     */
+    public static RangeActionSetpointResult buildFromPreviousSetpoints(Set<RangeAction<?>> rangeActions,
+                                                                       RangeActionSetpointResult previousSetpoints,
+                                                                       Map<RangeAction<?>, Double> newSetpoints) {
+        Map<String, Double> newSetpointsPerNetworkElements = new HashMap<>();
+        newSetpoints.forEach((ra, setpoint) -> newSetpointsPerNetworkElements.put(concatenateNetworkElementsIds(ra), setpoint));
+        Map<String, Double> previousSetpointsPerNetworkElements = new HashMap<>();
+        previousSetpoints.getRangeActions().forEach(ra -> previousSetpointsPerNetworkElements.put(concatenateNetworkElementsIds(ra), previousSetpoints.getSetpoint(ra)));
+        Set<RangeAction<?>> previousRangeActions = previousSetpoints.getRangeActions();
+
+        Map<RangeAction<?>, Double> setPoints = new HashMap<>();
+        for (RangeAction<?> rangeAction : rangeActions) {
+            String networkElementsIds = concatenateNetworkElementsIds(rangeAction);
+            Double setpoint = newSetpoints.get(rangeAction);
+            if (setpoint == null) {
+                setpoint = newSetpointsPerNetworkElements.get(networkElementsIds);
+            }
+            if (setpoint == null && previousRangeActions.contains(rangeAction)) {
+                setpoint = previousSetpoints.getSetpoint(rangeAction);
+            }
+            if (setpoint == null) {
+                setpoint = previousSetpointsPerNetworkElements.get(networkElementsIds);
+            }
+            if (setpoint == null) {
+                throw new OpenRaoException(format("unable to find the current set-point of range action %s", rangeAction.getName()));
+            }
+            setPoints.put(rangeAction, setpoint);
+        }
+        return new RangeActionSetpointResultImpl(setPoints);
+    }
+
+    /**
+     * Same as {@link #buildFromPreviousSetpoints(Set, RangeActionSetpointResult, Map)}, on all the range actions of
+     * {@code previousSetpoints}
+     */
+    public static RangeActionSetpointResult buildFromPreviousSetpoints(RangeActionSetpointResult previousSetpoints,
+                                                                       Map<RangeAction<?>, Double> newSetpoints) {
+        return buildFromPreviousSetpoints(previousSetpoints.getRangeActions(), previousSetpoints, newSetpoints);
+    }
+
+    private static String concatenateNetworkElementsIds(RangeAction<?> rangeAction) {
+        return rangeAction.getNetworkElementsIds().stream().sorted().collect(Collectors.joining("+"));
     }
 
     public static RangeActionSetpointResult buildFromActivationOfRangeActionAtState(RangeActionActivationResult raar, State state) {

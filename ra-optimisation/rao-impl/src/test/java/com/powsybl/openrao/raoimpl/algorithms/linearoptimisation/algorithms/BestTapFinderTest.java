@@ -127,8 +127,8 @@ class BestTapFinderTest {
 
     private Map<Integer, Double> computeMinMarginsForBestTaps(double startingSetPoint) {
         return BestTapFinder.computeMinMarginsForBestTaps(
-            network,
             pstRangeAction,
+            INITIAL_PST_SET_POINT,
             startingSetPoint,
             linearOptimizationResult,
             Unit.MEGAWATT
@@ -138,7 +138,6 @@ class BestTapFinderTest {
     private RangeActionActivationResult computeUpdatedRangeActionResult() {
         RangeActionActivationResultImpl roundedResult = BestTapFinder.round(
             rangeActionActivationResult,
-            network,
             optimizationPerimeter,
             rangeActionSetpointResult,
             linearOptimizationResult,
@@ -156,7 +155,7 @@ class BestTapFinderTest {
 
     private PstRangeAction createPst() {
         PstRangeAction pst = Mockito.mock(PstRangeAction.class);
-        when(pst.getCurrentSetpoint(network)).thenReturn(INITIAL_PST_SET_POINT);
+        when(linearOptimizationResult.getOptimizedSetpoint(Mockito.eq(pst), Mockito.any())).thenReturn(INITIAL_PST_SET_POINT);
         when(pst.getId()).thenReturn("pst" + pstCounter);
         when(pst.getNetworkElementsIds()).thenReturn(Set.of("pstNE" + pstCounter++));
         mockPstRangeAction(pst);

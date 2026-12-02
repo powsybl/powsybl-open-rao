@@ -91,7 +91,7 @@ final class SystematicSensitivityAdapter {
                                                       String sensitivityProvider,
                                                       Instant outageInstant,
                                                       ComputationManager computationManager) {
-        if (appliedRemedialActions == null || appliedRemedialActions.isEmpty(network)) {
+        if (appliedRemedialActions == null || appliedRemedialActions.isEmpty()) {
             return runSensitivity(network, cnecSensitivityProvider, sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager);
         }
 
@@ -100,7 +100,7 @@ final class SystematicSensitivityAdapter {
         // retrieve sensi information for curative state from auto state to take into account auto RAs.
         // (When auto AND curative RAs are applied, they will both be included in statesWithRa and both sensis
         // are computed.)
-        Set<State> statesWithRa = appliedRemedialActions.getStatesWithRa(network);
+        Set<State> statesWithRa = appliedRemedialActions.getStatesWithRa();
         Set<State> statesWithoutRa = cnecSensitivityProvider.getFlowCnecs().stream().map(Cnec::getState).collect(Collectors.toSet());
         statesWithoutRa.removeAll(statesWithRa);
 

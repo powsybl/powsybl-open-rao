@@ -218,6 +218,8 @@ public class CastorSecondPreventive {
                 initialOutput,
                 Collections.emptySet(),
                 appliedArasAndCras,
+                // the network holds the second preventive RAs: same set-points as the post-PRA sensitivity analysis
+                secondPreventiveRaoResult.postPraSensitivityAnalysisOutput,
                 secondPreventiveReportNode
             );
         if (postCraSensitivityAnalysisOutput.getSensitivityStatus() == ComputationStatus.FAILURE) {
@@ -285,14 +287,14 @@ public class CastorSecondPreventive {
         // If any sensitivity computation fails, fail and fall back to 1st preventive result
         // TODO: can we / do we want to improve this behavior by excluding the failed contingencies?
         PrePerimeterResult sensiWithPostContingencyRemedialActions = prePerimeterSensitivityAnalysis
-            .runBasedOnInitialResults(network, initialOutput, stateTree.getOperatorsNotSharingCras(), appliedArasAndCras, secondPreventiveReportNode);
+            .runBasedOnInitialResults(network, initialOutput, stateTree.getOperatorsNotSharingCras(), appliedArasAndCras, initialOutput, secondPreventiveReportNode);
         if (sensiWithPostContingencyRemedialActions.getSensitivityStatus() == FAILURE) {
             throw new OpenRaoException("Systematic sensitivity analysis after curative remedial actions before second preventive optimization failed");
         }
         CastorReports.reportCastorSystematicSensitivityAnalysisAfterCraResults(secondPreventiveReportNode,
             prePerimeterSensitivityAnalysis.getObjectiveFunction(),
             new RemedialActionActivationResultImpl(
-                new RangeActionActivationResultImpl(RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, crac.getRangeActions())),
+                new RangeActionActivationResultImpl(RangeActionSetpointResultImpl.buildFromPreviousSetpoints(crac.getRangeActions(), initialOutput, Map.of())),
                 new NetworkActionsResultImpl(getAllAppliedNetworkAraAndCra(appliedArasAndCras))
             ),
             sensiWithPostContingencyRemedialActions,
@@ -311,6 +313,7 @@ public class CastorSecondPreventive {
             initialOutput,
             stateTree.getOperatorsNotSharingCras(),
             null,
+            RangeActionSetpointResultImpl.buildFromPreviousSetpoints(initialOutput, secondPreventiveResult.getOptimizedSetpointsOnState(crac.getPreventiveState())),
             secondPreventiveReportNode
         );
         if (postPraSensitivityAnalysisOutput.getSensitivityStatus() == ComputationStatus.FAILURE) {
@@ -413,7 +416,7 @@ public class CastorSecondPreventive {
 
         PrePerimeterResult preSolvePrePerimeterResult = new PrePerimeterSensitivityAnalysis(
             crac, crac.getFlowCnecs(), crac.getRangeActions(), preSolveRaoParameters, presolve.getToolProvider(), true)
-            .runBasedOnInitialResults(network, presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), appliedCras, reportNode);
+            .runBasedOnInitialResults(network, presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), appliedCras, presolve.getInitialOutput(), reportNode);
         if (preSolvePrePerimeterResult.getSensitivityStatus() == ComputationStatus.FAILURE) {
             CastorReports.reportSecondPreventivePreSolveSensitivityAnalysisFailed(reportNode);
             return Set.of();

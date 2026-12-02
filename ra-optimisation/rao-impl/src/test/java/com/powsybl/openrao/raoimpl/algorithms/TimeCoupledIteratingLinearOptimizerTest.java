@@ -113,14 +113,14 @@ class TimeCoupledIteratingLinearOptimizerTest {
 
         try (MockedStatic<BestTapFinder> bestTapFinder = Mockito.mockStatic(BestTapFinder.class)) {
             bestTapFinder.when(() -> BestTapFinder.round(
-                linearProblemResult, network, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
+                linearProblemResult, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
             )).thenReturn(roundedResult);
 
             assertSame(roundedResult, TimeCoupledIteratingLinearOptimizer.roundResult(linearProblemResult, previousResult, input, parameters, 1));
             assertNotSame(roundedResult, TimeCoupledIteratingLinearOptimizer.roundResult(linearProblemResult, previousResult, input, parameters, 2));
 
             bestTapFinder.verify(() -> BestTapFinder.round(
-                linearProblemResult, network, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
+                linearProblemResult, optimizationPerimeter, prePerimeterSetpoints, previousResult, Unit.MEGAWATT
             ), Mockito.times(1));
         }
     }

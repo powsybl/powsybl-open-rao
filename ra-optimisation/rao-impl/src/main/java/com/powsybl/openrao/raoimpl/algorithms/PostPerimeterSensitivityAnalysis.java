@@ -60,6 +60,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
      *     <li> the initialFlowResult to be able to compute mnec and loopflow thresholds </li>
      *     <li> the previousResults for countries not sharing CRAs </li>
      *     <li> the optimizationResult of the given perimeter for action cost </li>
+     *     <li> the set-points of the range actions once the optimizationResult is applied (they are not read in the network) </li>
      * </ul>
      */
     public PostPerimeterResult runBasedOnInitialPreviousAndOptimizationResults(final Network network,
@@ -67,6 +68,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                final PrePerimeterResult previousResults,
                                                                                final Set<String> operatorsNotSharingCras,
                                                                                final OptimizationResult optimizationResult,
+                                                                               final RangeActionSetpointResult postOptimizationSetpoints,
                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
                                                                                final ReportNode reportNode) {
 
@@ -105,7 +107,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
         return new PostPerimeterResult(optimizationResult, new PrePerimeterSensitivityResultImpl(
             flowResult.get(),
             sensitivityResult.get(),
-            RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions),
+            RangeActionSetpointResultImpl.buildFromPreviousSetpoints(rangeActions, postOptimizationSetpoints, Map.of()),
             objectiveFunctionResult
         ));
     }

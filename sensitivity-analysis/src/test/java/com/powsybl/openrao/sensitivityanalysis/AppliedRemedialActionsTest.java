@@ -76,9 +76,9 @@ class AppliedRemedialActionsTest {
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", curativeInstant), pstRangeAction, 3.1);
 
         // check object
-        assertFalse(appliedRemedialActions.isEmpty(network));
-        assertEquals(1, appliedRemedialActions.getStatesWithRa(network).size());
-        assertEquals("Contingency FR1 FR3", appliedRemedialActions.getStatesWithRa(network).iterator().next().getContingency().orElseThrow().getId());
+        assertFalse(appliedRemedialActions.isEmpty());
+        assertEquals(1, appliedRemedialActions.getStatesWithRa().size());
+        assertEquals("Contingency FR1 FR3", appliedRemedialActions.getStatesWithRa().iterator().next().getContingency().orElseThrow().getId());
 
         // apply remedial actions on network
         assertTrue(network.getBranch("BBE2AA1  FFR3AA1  1").getTerminal1().isConnected());
@@ -98,8 +98,8 @@ class AppliedRemedialActionsTest {
         appliedRemedialActions.addAppliedNetworkAction(crac.getState("Contingency FR1 FR3", curativeInstant), networkAction);
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR2", curativeInstant), pstRangeAction, 3.2);
 
-        assertFalse(appliedRemedialActions.isEmpty(network));
-        assertEquals(2, appliedRemedialActions.getStatesWithRa(network).size());
+        assertFalse(appliedRemedialActions.isEmpty());
+        assertEquals(2, appliedRemedialActions.getStatesWithRa().size());
 
         // apply remedial actions on network
         assertTrue(network.getBranch("BBE2AA1  FFR3AA1  1").getTerminal1().isConnected());
@@ -115,18 +115,25 @@ class AppliedRemedialActionsTest {
     void testEmptyAppliedRemedialActions() {
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
 
-        assertTrue(appliedRemedialActions.isEmpty(network));
-        assertEquals(0, appliedRemedialActions.getStatesWithRa(network).size());
+        assertTrue(appliedRemedialActions.isEmpty());
+        assertEquals(0, appliedRemedialActions.getStatesWithRa().size());
     }
 
     @Test
-    void testAppliedRangeActionWithSetpointEqualToInitialNetwork() {
+    void testAppliedRangeActionWithSetpointEqualToBaseCase() {
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR2", curativeInstant), pstRangeAction, 0.0);
-        // should not be taken into account, as PST setpoint is the same as in the initial network
+        // should not be taken into account, as PST setpoint is the same as in the base case
+        appliedRemedialActions.setBaseCaseSetpoint(pstRangeAction, 0.0);
 
-        assertTrue(appliedRemedialActions.isEmpty(network));
-        assertEquals(0, appliedRemedialActions.getStatesWithRa(network).size());
+        assertTrue(appliedRemedialActions.isEmpty());
+        assertEquals(0, appliedRemedialActions.getStatesWithRa().size());
+        assertTrue(appliedRemedialActions.copy().isEmpty());
+
+        // without a known base case set-point, the range action is considered as applied
+        AppliedRemedialActions withoutBaseCase = new AppliedRemedialActions();
+        withoutBaseCase.addAppliedRangeAction(crac.getState("Contingency FR1 FR2", curativeInstant), pstRangeAction, 0.0);
+        assertFalse(withoutBaseCase.isEmpty());
     }
 
     @Test
@@ -145,15 +152,15 @@ class AppliedRemedialActionsTest {
 
         // make a copy
         AppliedRemedialActions copyAra = originalAra.copy();
-        assertFalse(originalAra.isEmpty(network));
-        assertFalse(copyAra.isEmpty(network));
+        assertFalse(originalAra.isEmpty());
+        assertFalse(copyAra.isEmpty());
         assertEquals(1, copyAra.getAppliedNetworkActions(crac.getState("Contingency FR1 FR3", curativeInstant)).size());
         assertEquals(1, copyAra.getAppliedRangeActions(crac.getState("Contingency FR1 FR2", curativeInstant)).size());
 
         // reset the original one
         originalAra = new AppliedRemedialActions();
-        assertTrue(originalAra.isEmpty(network));
-        assertFalse(copyAra.isEmpty(network));
+        assertTrue(originalAra.isEmpty());
+        assertFalse(copyAra.isEmpty());
     }
 
     @Test
@@ -200,8 +207,8 @@ class AppliedRemedialActionsTest {
 
         // make a copy
         AppliedRemedialActions copyAra = originalAra.copyNetworkActionsAndAutomaticRangeActions();
-        assertFalse(originalAra.isEmpty(network));
-        assertFalse(copyAra.isEmpty(network));
+        assertFalse(originalAra.isEmpty());
+        assertFalse(copyAra.isEmpty());
         assertEquals(1, copyAra.getAppliedNetworkActions(crac.getState("Contingency FR1 FR3", curativeInstant)).size());
         assertEquals(0, copyAra.getAppliedRangeActions(crac.getState("Contingency FR1 FR2", curativeInstant)).size());
         assertEquals(1, copyAra.getAppliedNetworkActions(crac.getState("Contingency FR1 FR3", autoInstant)).size());
@@ -209,8 +216,8 @@ class AppliedRemedialActionsTest {
 
         // reset the original one
         originalAra = new AppliedRemedialActions();
-        assertTrue(originalAra.isEmpty(network));
-        assertFalse(copyAra.isEmpty(network));
+        assertTrue(originalAra.isEmpty());
+        assertFalse(copyAra.isEmpty());
     }
 
     @Test
