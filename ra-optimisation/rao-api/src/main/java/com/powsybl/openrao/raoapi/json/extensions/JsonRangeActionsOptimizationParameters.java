@@ -15,6 +15,7 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeAction
 
 import java.io.IOException;
 
+import static com.powsybl.openrao.raoapi.RaoParametersCommons.COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.HVDC_SENSITIVITY_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.INJECTION_RA_SENSITIVITY_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.LINEAR_OPTIMIZATION_SOLVER;
@@ -43,6 +44,7 @@ final class JsonRangeActionsOptimizationParameters {
         jsonGenerator.writeObjectField(PST_MODEL, parameters.getRangeActionsOptimizationParameters().getPstModel());
         jsonGenerator.writeNumberField(HVDC_SENSITIVITY_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getHvdcSensitivityThreshold());
         jsonGenerator.writeNumberField(INJECTION_RA_SENSITIVITY_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getInjectionRaSensitivityThreshold());
+        jsonGenerator.writeNumberField(COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getCounterTradeRaSensitivityThreshold());
         jsonGenerator.writeObjectField(RA_RANGE_SHRINKING, parameters.getRangeActionsOptimizationParameters().getRaRangeShrinking());
         jsonGenerator.writeObjectFieldStart(LINEAR_OPTIMIZATION_SOLVER);
         jsonGenerator.writeObjectField(SOLVER, parameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().getSolver());
@@ -73,6 +75,10 @@ final class JsonRangeActionsOptimizationParameters {
                 case INJECTION_RA_SENSITIVITY_THRESHOLD -> {
                     jsonParser.nextToken();
                     searchTreeParameters.getRangeActionsOptimizationParameters().setInjectionRaSensitivityThreshold(jsonParser.getDoubleValue());
+                }
+                case COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD -> {
+                    jsonParser.nextToken();
+                    searchTreeParameters.getRangeActionsOptimizationParameters().setCounterTradeRaSensitivityThreshold(jsonParser.getDoubleValue());
                 }
                 case LINEAR_OPTIMIZATION_SOLVER -> {
                     jsonParser.nextToken();

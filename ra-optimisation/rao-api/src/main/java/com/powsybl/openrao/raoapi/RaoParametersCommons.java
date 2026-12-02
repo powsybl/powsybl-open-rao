@@ -27,9 +27,10 @@ public final class RaoParametersCommons {
         3.4: add marmot-parameters
         3.5: add curative remedial actions synchronization parameters in marmot parameters && add allow-electrical-island-creation, remove pst-regulation-parameters
         3.6: add optional pre-solve-parameters block (max-preventive-search-tree-depth, max-curative-search-tree-depth, preventive-solution-usage, curative-solution-usage)
+        3.7: add counter-trade-ra-min-impact-threshold and counter-trade-ra-sensitivity-threshold
     */
 
-    public static final String RAO_PARAMETERS_VERSION = "3.6";
+    public static final String RAO_PARAMETERS_VERSION = "3.7";
 
     // header
     public static final String VERSION = "version";
@@ -56,6 +57,8 @@ public final class RaoParametersCommons {
     public static final String HVDC_SENSITIVITY_THRESHOLD = "hvdc-sensitivity-threshold";
     public static final String INJECTION_RA_MIN_IMPACT_THRESHOLD = "injection-ra-min-impact-threshold";
     public static final String INJECTION_RA_SENSITIVITY_THRESHOLD = "injection-ra-sensitivity-threshold";
+    public static final String COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD = "counter-trade-ra-min-impact-threshold";
+    public static final String COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD = "counter-trade-ra-sensitivity-threshold";
     public static final String LINEAR_OPTIMIZATION_SOLVER = "linear-optimization-solver";
     public static final String LINEAR_OPTIMIZATION_SOLVER_SECTION = "search-tree-linear-optimization-solver";
     public static final String SOLVER = "solver";
