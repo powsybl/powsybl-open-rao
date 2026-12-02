@@ -38,8 +38,7 @@ The creation of a small CRAC is for instance made in this test class of the Open
 :::
 :::{group-tab} JSON file
 An example of a small CRAC in the JSON internal format of OpenRAO is given below:  
-{src}`example on GitHub<data/crac/crac-io/crac-io-json/src/test/resources/retrocompatibility/v2/crac-v2.8.json>`
-<!-- TODO: point to the latest JSON CRAC version above -->
+{src}`example on GitHub<data/crac/crac-io/crac-io-json/src/test/resources/retrocompatibility/v2/crac-v2.13.json>`
 :::
 ::::
   
@@ -1142,7 +1141,7 @@ TapRanges can be of different types:
 The final validity range of the PstRangeAction is the intersection of its TapRanges, with the intersection of the min/max feasible taps of the PST.  
 The PstRangeAction also requires additional data, notably to be able to interpret the TapRanges. Those additional data are: the initial tap of the PST, and a conversion map which gives for each feasible tap of the PST its corresponding angle. Utility methods have been developed in OpenRAO to ease the management of these additional data during the creation of a PstRangeAction.
 
-Two or more [aligned PST range actions](#range-actions) must have the same (random) group ID defined. The RAO will
+Two or more [aligned PST range actions](#range-actions) must have the same (arbitrary) group ID defined. The RAO will
 make sure their optimized set-points are always equal.
 
 If the PstRangeAction is an automaton, it has to have a speed assigned. This is an integer that defines the relative
@@ -1304,21 +1303,28 @@ An InjectionRangeAction modifies given generators' & loads' injection set-points
 Each impacted generator or load has an associated "key", which is a coefficient of impact that is applied on its set-point.
 
 This range action has two main applications:
-* to represent redispatching remedial actions for [time-coupled computations](../../algorithms/castor/linear-problem/time-coupled-constraints.md)
+* to represent redispatching remedial actions
 * to represent an HVDC line in an AC equivalent model (where the line is disconnected and
 replaced by two injections, one on each side of the line, with opposite keys of 1 and -1) see [here](../../algorithms/castor/special-features/hvdc.md#italy-north-process-cse-crac)
 
+The definition of redispatching actions in the CRAC must follow certain guidelines:
 
-Two or more [aligned injection range actions](#range-actions) must have the same (random) group ID defined. The RAO will
+- A InjectionRangeAction does not take into account the Pmax or Pmin of the generator defined in the network it only respects the range defined in the CRAC.
+
+- When an injection range action has several generators/loads, each generator/load's value defined in the initial network divided by its key must be equal because an injection range action has a unique setpoint.
+
+- Two different redispatching actions cannot be defined on the same network element.
+  For example, if redispatchingAction1 uses "FFR2AA1 _generator", redispatchingAction2 can't use "FFR2AA1 _generator".
+> A warning will be thrown but not an error, so be careful!
+
+- Two or more [aligned injection range actions](#range-actions) must have the same (random) group ID defined. The RAO will
 make sure their optimized set-points are always equal.
 
-If the InjectionRangeAction is an automaton, it has to have a speed assigned. This is an integer that defines the relative
+- If the InjectionRangeAction is an automaton, it has to have a speed assigned. This is an integer that defines the relative
 speed of this range action compared to other range-action automatons (smaller "speed" value = faster range action).
 No two range-action automatons can have the same speed value, unless they are aligned.
 
-If the InjectionRangeAction uses a disconnected generator, the action will be filtered out and won't be used by the RAO.
-
-A InjectionRangeAction does not take into account the Pmax or Pmin of the generator defined in the network it only respects the range defined in the CRAC.
+- If the InjectionRangeAction uses a disconnected generator, the action will be filtered out and won't be used by the RAO.
 
 ::::{tabs}
 :::{group-tab} JAVA creation API
@@ -1338,7 +1344,7 @@ A InjectionRangeAction does not take into account the Pmax or Pmin of the genera
         .add();     
 ~~~
 In that case, the validity domain of the injection range action's reference set-point is [-1200; 500].  
-This means the set-point of "network-element-1" (key = 1) can be changed between -1200 and +500, while that of "network-element-2" (key = -0.5) will be changed between -250 and +600
+This means the set-point of "network-element-1" (key = 1) can be changed between -1200 and +500, while that of "network-element-2" (key = -0.5) will be changed between -250 and +600. And the initial set-point of the action = initial_setpoint_network_element_1/1 = initial_setpoint_network_element_2/-0.5
 :::
 :::{group-tab} JSON file
 ~~~json
