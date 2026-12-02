@@ -8,10 +8,24 @@
 package com.powsybl.openrao.raoapi;
 
 /**
+ * Defines the different interruption kinds that can be returned by a {@link RaoStopCondition}.
+ *
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public enum RaoInterruptionKind {
+    /**
+     * The RAO process should continue running normally without interruption.
+     */
     DO_NOT_STOP,
+
+    /**
+     * The RAO process should be stopped as soon as usable intermediate results are available.
+     */
     AS_SOON_AS_RESULTS_AVAILABLE,
+
+    /**
+     * The RAO process should be stopped immediately at the earliest checkpoint,
+     * even if no optimization results have been produced yet.
+     */
     AS_SOON_AS_POSSIBLE
 }
