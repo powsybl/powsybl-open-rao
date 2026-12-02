@@ -46,7 +46,10 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
             throw new OpenRaoException("RedispatchingRangeAction distribution keys must be finite and non-zero");
         }
         if (distributionKeysPerNetworkElement.containsKey(networkElementId)) {
-            distributionKeysPerNetworkElement.merge(networkElementId, key, Double::sum);
+            if (key != distributionKeysPerNetworkElement.get(networkElementId)) {
+                throw new OpenRaoException(String.format("Cannot define distribution key on the same network element %s twice with two different keys: %f and %f",
+                    networkElementId, key, distributionKeysPerNetworkElement.get(networkElementId)));
+            }
         } else {
             distributionKeysPerNetworkElement.put(networkElementId, key);
         }
