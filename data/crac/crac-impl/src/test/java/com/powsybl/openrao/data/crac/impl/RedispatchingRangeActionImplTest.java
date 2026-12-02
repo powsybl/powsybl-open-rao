@@ -99,7 +99,6 @@ class RedispatchingRangeActionImplTest {
                 .withInitialPower(GENERATOR_ID, 100d)
                 .add();
 
-
         assertEquals(Map.of(GENERATOR_ID, 100d), actionUp.getInitialPowers());
         assertEquals(0d, actionUp.getInitialSetpoint());
 
@@ -129,6 +128,18 @@ class RedispatchingRangeActionImplTest {
             crac.newRedispatchingRangeAction().withNetworkElementAndKey(1d, GENERATOR_ID)
         ));
         assertEquals("RedispatchingRangeAction must define one initial power for each injection distribution key", e.getMessage());
+    }
+
+    @Test
+    void rejectSameNetworkElementButDifferentKey() {
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(
+            crac.newRedispatchingRangeAction()
+                .withNetworkElementAndKey(0.25, GENERATOR_ID)
+                .withNetworkElementAndKey(0.25, GENERATOR_ID)
+                .withNetworkElementAndKey(0.3, GENERATOR_ID)
+                .withInitialPower(GENERATOR_ID, 100d)
+        ));
+        assertEquals("Cannot define distribution key on the same network element FFR2AA1 _generator twice with two different keys: 0,300000 and 0,250000", e.getMessage());
     }
 
     @Test
