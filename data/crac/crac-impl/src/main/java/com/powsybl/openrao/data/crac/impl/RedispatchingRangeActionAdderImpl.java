@@ -47,7 +47,7 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         }
         if (distributionKeysPerNetworkElement.containsKey(networkElementId)) {
             if (key != distributionKeysPerNetworkElement.get(networkElementId)) {
-                throw new OpenRaoException(String.format("Cannot define distribution key on the same network element %s twice with two different keys: %f and %f",
+                throw new OpenRaoException(String.format("Cannot define distribution key on the same network element %s twice with two different keys",
                     networkElementId, key, distributionKeysPerNetworkElement.get(networkElementId)));
             }
         } else {

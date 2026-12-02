@@ -139,7 +139,7 @@ class RedispatchingRangeActionImplTest {
                 .withNetworkElementAndKey(0.3, GENERATOR_ID)
                 .withInitialPower(GENERATOR_ID, 100d)
         ));
-        assertEquals("Cannot define distribution key on the same network element FFR2AA1 _generator twice with two different keys: 0,300000 and 0,250000", e.getMessage());
+        assertEquals("Cannot define distribution key on the same network element FFR2AA1 _generator twice with two different keys", e.getMessage());
     }
 
     @Test
