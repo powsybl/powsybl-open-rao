@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -198,6 +199,13 @@ public final class CostResult extends AbstractExtension<RaoResult> {
 
         public CostResultBuilder addVirtualCostResult(Instant optimizedInstant, String virtualCostName, double virtualCost) {
             getOrCreateAppropriateResult(optimizedInstant).setVirtualCost(virtualCostName, virtualCost);
+            return this;
+        }
+
+        /** Copies all costs effective at a non-null instant, including any fallback to an earlier result. */
+        public CostResultBuilder copyCostsForInstant(CostResult source, Instant instant) {
+            Objects.requireNonNull(instant);
+            costResultPerInstant.put(instant, new ElementaryCostResult(source.getAppropriateResult(instant)));
             return this;
         }
 

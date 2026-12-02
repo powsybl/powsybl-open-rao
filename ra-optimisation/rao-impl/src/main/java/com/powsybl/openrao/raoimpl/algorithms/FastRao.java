@@ -191,8 +191,8 @@ class FastRao {
 
     /**
      * Restores the full CRAC's initial failure cost and floors costs at every CRAC instant in the final result.
-     * Unlike CASTOR's preventive-only retention, this also covers later instants because the failed contingency
-     * may have been excluded from the filtered optimization. This is applied after optimization decisions.
+     * This is applied after optimization decisions because the failed contingency may have been excluded
+     * from the filtered optimization.
      */
     static CostResult retainInitialSensitivityFailureCost(CostResult costResult, ObjectiveFunctionResult initialResult, Crac crac) {
         String costName = SensitivityFailureOvercostEvaluator.getEvaluatorName();
@@ -205,9 +205,7 @@ class FastRao {
         crac.getSortedInstants().forEach(instant -> {
             double cost = costResult.getVirtualCost(instant, costName);
             if (Double.isNaN(cost) || cost < initialCost) {
-                builder.addFunctionalCostResult(instant, costResult.getFunctionalCost(instant));
-                costResult.getVirtualCostNames().stream().filter(name -> !name.equals(costName))
-                    .forEach(name -> builder.addVirtualCostResult(instant, name, costResult.getVirtualCost(instant, name)));
+                builder.copyCostsForInstant(costResult, instant);
                 builder.addVirtualCostResult(instant, costName, initialCost);
             }
         });

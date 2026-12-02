@@ -556,7 +556,7 @@ class CastorFullOptimization {
         }
 
         CostResult costResult = finalRaoResult.getExtension(CostResult.class);
-        CostResult retainedCostResult = CostResultExtensionHelper.retainInitialSensitivityFailureCost(costResult, crac.getPreventiveInstant());
+        CostResult retainedCostResult = CostResultExtensionHelper.retainInitialSensitivityFailureCost(costResult, crac);
         if (retainedCostResult != costResult) {
             finalRaoResult.removeExtension(CostResult.class);
             finalRaoResult.addExtension(CostResult.class, retainedCostResult);

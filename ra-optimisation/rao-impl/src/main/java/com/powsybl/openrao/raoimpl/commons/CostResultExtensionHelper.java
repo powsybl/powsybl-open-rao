@@ -32,22 +32,30 @@ public final class CostResultExtensionHelper {
     }
 
     /**
-     * Floors the final CASTOR preventive failure cost at the initial cost stored in the same result.
-     * Later instant costs are handled by the skipped contingency scenarios; FastRAO separately retains
-     * the full CRAC's initial cost at all instants because its filtered optimization can omit those scenarios.
+     * Floors the final CASTOR failure costs at the initial cost stored in the same result.
      *
      * @param costResult final cost result selected by CASTOR
-     * @param preventiveInstant preventive instant to update
+     * @param crac CRAC containing the instants to update
      * @return the original result if no update is needed, otherwise a copy with the retained cost
      */
-    public static CostResult retainInitialSensitivityFailureCost(CostResult costResult, Instant preventiveInstant) {
+    public static CostResult retainInitialSensitivityFailureCost(CostResult costResult, Crac crac) {
         String costName = SensitivityFailureOvercostEvaluator.getEvaluatorName();
         double initialCost = costResult.getVirtualCost(null, costName);
-        double preventiveCost = costResult.getVirtualCost(preventiveInstant, costName);
-        if (Double.isNaN(initialCost) || initialCost <= 0 || !Double.isNaN(preventiveCost) && preventiveCost >= initialCost) {
+        if (Double.isNaN(initialCost) || initialCost <= 0) {
             return costResult;
         }
-        return CostResult.builder(costResult).addVirtualCostResult(preventiveInstant, costName, initialCost).build();
+        CostResult.CostResultBuilder builder = null;
+        for (Instant instant : crac.getSortedInstants()) {
+            double cost = costResult.getVirtualCost(instant, costName);
+            if (Double.isNaN(cost) || cost < initialCost) {
+                if (builder == null) {
+                    builder = CostResult.builder(costResult);
+                }
+                builder.copyCostsForInstant(costResult, instant);
+                builder.addVirtualCostResult(instant, costName, initialCost);
+            }
+        }
+        return builder == null ? costResult : builder.build();
     }
 
     public static CostResult convertToExtension(ObjectiveFunctionResult initialResult) {
