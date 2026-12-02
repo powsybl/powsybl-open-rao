@@ -8,8 +8,16 @@ Feature: 0.3.1: Virtual hubs files tests
   and the import of the previously exported JSON configuration.
 
   @fast @virtual-hubs
-  Scenario: 0.3.1: Virtual hubs xml->json->json conversion
-    When I load XML virtual hubs configuration file "virtualhubs/roundtrip_virtualhubsconfig.xml"
-    And I export virtual hubs configuration to "virtualhubs/roundtrip_virtualhubsconfig.json" as JSON
-    And I load JSON virtual hubs configuration file "virtualhubs/roundtrip_virtualhubsconfig.json"
+  Scenario: 0.3.1.1: Virtual hubs XML and JSON conversions
+    Given XML virtual hubs configuration file is "virtualhubs/roundtrip_virtualhubsconfig.xml"
+    Given JSON virtual hubs configuration file is "virtualhubs/roundtrip_virtualhubsconfig.json"
+    When I load virtual hubs configurations
     Then the XML and JSON virtual hubs configurations are equal
+
+  @fast @virtual-hubs
+  Scenario: 0.3.1.2: JSON round-trip
+  This scenario ensures that the JSON virtual hubs exporter is consistent.
+    Given JSON virtual hubs configuration file is "virtualhubs/roundtrip_virtualhubsconfig.json"
+    When I load virtual hubs configurations
+    When I round trip JSON virtual hubs configurations
+    Then the both JSON virtual hubs configurations are equal
