@@ -26,6 +26,7 @@ import com.powsybl.openrao.data.crac.api.*;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
@@ -98,6 +99,20 @@ class RaoUtilTest {
             .withNetworkVariantId(variantId)
             .withGlskProvider(glskProvider)
             .build();
+    }
+
+    @Test
+    void defaultSharesAndOrderingAreSet() {
+        CounterTradeRangeAction ra = crac.newCounterTradeRangeAction()
+                .withId("ctFr")
+                .newRange().withMin(-1000).withMax(1000).add()
+                .withAreaId("FR")
+                .withInitialSetpoint(0d)
+                .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+                .add();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput);
+        assertNotNull(ra.getGlsk().get(ra.getAreaId()));
+        assertNotNull(ra.getGeneratorOrdering());
     }
 
     @Test
