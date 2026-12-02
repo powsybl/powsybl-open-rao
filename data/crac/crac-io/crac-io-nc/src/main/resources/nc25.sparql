@@ -888,7 +888,7 @@ SELECT *
             ?redispatchRemedialAction nc:RemedialAction.timeToImplement ?timeToImplement .
         }
         OPTIONAL {
-            ?redispatchRemedialAction nc:RemedialAction.RemedialActionSystemOperator ?tso .
+            ?redispatchRemedialAction nc:PowerRemedialAction.BiddingZone ?biddingZone .
         }
         OPTIONAL {
             ?redispatchRemedialAction nc:RemedialAction.isManual ?isManual .
