@@ -7,6 +7,7 @@
 
 package com.powsybl.openrao.raoimpl.algorithms;
 
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.raoapi.RaoInterruptedException;
 
@@ -24,7 +25,13 @@ public class RaoInterrupter {
     }
 
     public void throwIfMustInterrupt() {
-        if (mustStopSupplier.get()) {
+        boolean mustStop;
+        try {
+            mustStop = mustStopSupplier.get();
+        } catch (Exception e) {
+            throw new OpenRaoException("An error occurred while checking the RAO stop condition. Error was: " + e.getMessage(), e);
+        }
+        if (mustStop) {
             OpenRaoLoggerProvider.BUSINESS_WARNS.warn("RAO interruption.");
             throw new RaoInterruptedException();
         }

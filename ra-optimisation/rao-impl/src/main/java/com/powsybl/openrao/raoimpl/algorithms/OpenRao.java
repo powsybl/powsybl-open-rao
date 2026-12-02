@@ -18,7 +18,6 @@ import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoInterruptedException;
 import com.powsybl.openrao.raoapi.RaoProvider;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
-import com.powsybl.openrao.raoapi.TargetEndInstantRaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
@@ -27,6 +26,7 @@ import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 import java.time.Instant;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * OpenRAO main RAO provider dealing with topological, linear, single-timestamped and time-coupled situations.
@@ -43,11 +43,12 @@ public class OpenRao implements RaoProvider {
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         OpenRaoReports.reportTimeCoupledSituationDetected(reportNode);
+        Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build();
         try {
             return new Marmot().run(raoInput, parameters, reportNode, raoStopCondition);
         } catch (RaoInterruptedException interruptedException) {
             return CompletableFuture.completedFuture(
-                interruptedException.getRaoResult().orElse(RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build())
+                interruptedException.getRaoResult().orElse(defaultRaoResultSupplier.get())
             );
         }
     }
@@ -58,7 +59,7 @@ public class OpenRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0.
      */
     @Deprecated(since = "7.6.0")
     @Override
@@ -67,32 +68,32 @@ public class OpenRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
-     * This method will be made private in 8.0.0.
+     * @deprecated since 7.6.0.
      */
     @Deprecated(since = "7.6.0")
     public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         Crac crac = raoInput.getCrac();
         FastRaoParameters fastRaoParameters = parameters.getExtension(FastRaoParameters.class);
+        Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(crac).build();
         if (raoInput.getCrac().getInstants(InstantKind.CURATIVE).size() > 1) {
             OpenRaoReports.reportMultiCurativeSituationDetected(reportNode);
-            return wrapEngineWithInterruptionCheck(crac, () -> new CastorFullOptimization(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition).run());
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new CastorFullOptimization(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition).run());
         } else if (fastRaoParameters == null) {
             OpenRaoReports.reportCastorAlgorithmSelected(reportNode);
-            return wrapEngineWithInterruptionCheck(crac, () -> new CastorFullOptimization(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition).run());
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new CastorFullOptimization(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition).run());
         } else {
             OpenRaoReports.reportFastRaoAlgorithmSelected(reportNode);
-            return wrapEngineWithInterruptionCheck(crac, () -> new FastRao().run(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition));
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new FastRao().run(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition));
         }
     }
 
-    private static CompletableFuture<RaoResult> wrapEngineWithInterruptionCheck(Crac crac, Callable<CompletableFuture<RaoResult>> engine) {
+    private static CompletableFuture<RaoResult> wrapEngineWithInterruptionCheck(Supplier<RaoResult> defaultRaoResultSupplier, Callable<CompletableFuture<RaoResult>> engine) {
         try {
             return engine.call();
         } catch (RaoInterruptedException interruptedException) {
-            return CompletableFuture.completedFuture(interruptedException.getRaoResult().orElse(RaoResultImpl.builder(crac).build()));
+            return CompletableFuture.completedFuture(interruptedException.getRaoResult().orElse(defaultRaoResultSupplier.get()));
         } catch (Exception e) {
-            throw new OpenRaoException(e.getMessage());
+            throw new OpenRaoException(e.getMessage(), e);
         }
     }
 }

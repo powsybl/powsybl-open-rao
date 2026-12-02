@@ -226,7 +226,7 @@ class CastorFullOptimization {
                 reportNode
             );
 
-            // results have been produces => RAO can be hard stopped from now on
+            // results have been produced => RAO can be hard stopped from now on
             raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
 
             // ----- SECOND PREVENTIVE PERIMETER OPTIMIZATION -----

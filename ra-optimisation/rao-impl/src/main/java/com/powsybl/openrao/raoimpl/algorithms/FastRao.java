@@ -197,7 +197,7 @@ class FastRao {
                 earlyStoppingStep = "RAO was interrupted after FastRAO iteration n°" + counter + ".";
                 counter++;
 
-                // results have been produces => RAO can be hard stopped from now on
+                // results have been produced => RAO can be hard stopped from now on
                 raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
 
             } while (!(consideredCnecs.contains(worstCnec) && consideredCnecs.containsAll(getCostlyVirtualCnecs(stepResult))));

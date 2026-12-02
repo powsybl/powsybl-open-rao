@@ -49,8 +49,8 @@ import com.powsybl.openrao.loopflowcomputation.LoopFlowResult;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.Rao;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
-import com.powsybl.openrao.raoapi.TargetEndInstantRaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.result.extension.PreTimeCouplingOverloadedCnecs;
@@ -1353,6 +1353,19 @@ public class RaoSteps {
             return crac.getPreventiveState();
         } else {
             return crac.getState(contingencyId, crac.getInstant(instantId));
+        }
+    }
+
+    static class TargetEndInstantRaoStopCondition implements RaoStopCondition {
+        private final java.time.Instant targetEndInstant;
+
+        TargetEndInstantRaoStopCondition(java.time.Instant targetEndInstant) {
+            this.targetEndInstant = targetEndInstant;
+        }
+
+        @Override
+        public RaoInterruptionKind getInterruptionKind() {
+            return targetEndInstant.isBefore(java.time.Instant.now()) ? RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : RaoInterruptionKind.DO_NOT_STOP;
         }
     }
 }

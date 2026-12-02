@@ -16,7 +16,6 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoProvider;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
-import com.powsybl.openrao.raoapi.TargetEndInstantRaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
@@ -64,7 +63,7 @@ public class Castor implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
+     * @deprecated since 7.6.0.
      */
     @Deprecated(since = "7.6.0")
     @Override
@@ -73,8 +72,7 @@ public class Castor implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0, use {@link TargetEndInstantRaoStopCondition} instead of {@code targetEndInstant}.
-     * This method will be made private in 8.0.0.
+     * @deprecated since 7.6.0.
      */
     @Deprecated(since = "7.6.0")
     public CompletableFuture<RaoResult> run(final RaoInput raoInput,

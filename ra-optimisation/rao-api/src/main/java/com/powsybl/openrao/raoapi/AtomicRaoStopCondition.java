@@ -14,10 +14,10 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public class RaoStopConditionImpl implements RaoStopCondition {
+public class AtomicRaoStopCondition implements RaoStopCondition {
     private final AtomicReference<RaoInterruptionKind> atomicInterruptionKind;
 
-    public RaoStopConditionImpl() {
+    public AtomicRaoStopCondition() {
         this.atomicInterruptionKind = Atomics.newReference(RaoInterruptionKind.DO_NOT_STOP);
     }
 
