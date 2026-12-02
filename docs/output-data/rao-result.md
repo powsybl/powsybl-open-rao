@@ -362,6 +362,8 @@ or for the overall RAO (the status of the overall RAO is computed as the worst s
 It can have one of the following values:
 - **DEFAULT**: the sensitivity / load-flow computations converged normally
 - **FAILURE**: the sensitivity / load-flow computations failed
+- **INTERRUPTED_WITHOUT_RESULTS**: the RAO was interrupted early before producing usable optimization results
+- **INTERRUPTED_WITH_RESULTS**: the RAO was interrupted early after producing usable intermediate results
 
 When the results are returned to the user of your application, they should be sufficiently warned if any state's
 sensitivity / load-flow computation has failed.
@@ -400,6 +402,8 @@ The global computation status is automatically computed from the individual stat
 - **DEFAULT**: the sensitivity / load-flow computations converged normally for all states
 - **PARTIAL_FAILURE**: the sensitivity / load-flow computations failed for at least one state, but not the preventive one
 - **FAILURE**: the sensitivity / load-flow computations failed for all states or at least the preventive one
+- **INTERRUPTED_WITHOUT_RESULTS**: the RAO execution was interrupted before any usable results were available
+- **INTERRUPTED_WITH_RESULTS**: the RAO execution was interrupted after usable intermediate results were obtained
 
 ##### Execution details
 
@@ -440,6 +444,7 @@ The different possible execution details are:
 - **Second preventive improved first preventive results**: the second preventive RAO gave better or similar results than the first one (cost-wise), so its results were kept;
 - **Second preventive fell back to first preventive results**: the second preventive RAO did not improve on the first one, so the first preventive results were kept;
 - **Second preventive fell back to initial situation**: the second preventive RAO did not improve the situation, so the initial situation was kept;
+- **RAO was interrupted ...**: when early interruption is triggered, this field describes the step after which the RAO was stopped (e.g. `"RAO was interrupted after first preventive optimization."` or `"RAO was interrupted after contingency scenarios optimization."`);
 - **`<specific failure reason>`**: when the RAO fails, the field contains a message describing the cause of the failure.
 
 If the RAO went through angle or voltage [monitoring](../algorithms/monitoring.md), said monitoring(s) are appended to the execution details from the first flow RAO.

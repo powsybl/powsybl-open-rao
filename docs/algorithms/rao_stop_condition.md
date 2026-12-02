@@ -226,4 +226,6 @@ The exception flow ensures graceful termination:
        );
    }
    ```
-3. **Execution Metadata:** When a result is returned after early stopping, its {src}`Metadata<data/rao-result/rao-result-api/src/main/java/com/powsybl/openrao/data/raoresult/api/extension/Metadata.java>` extension contains details about the interruption step (for example: `"RAO was interrupted after contingency scenarios optimization."`).
+3. **Execution Metadata and Computation Status:** When a result is returned after early stopping, its {src}`Metadata<data/rao-result/rao-result-api/src/main/java/com/powsybl/openrao/data/raoresult/api/extension/Metadata.java>` extension contains details about the interruption step (for example: `"RAO was interrupted after contingency scenarios optimization."`), and its `ComputationStatus` is set accordingly:
+   - `ComputationStatus.INTERRUPTED_WITH_RESULTS` if usable intermediate results were obtained prior to stopping;
+   - `ComputationStatus.INTERRUPTED_WITHOUT_RESULTS` if the optimization was stopped before any results could be produced.
