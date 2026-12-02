@@ -15,13 +15,12 @@ import com.fasterxml.jackson.databind.SerializerProvider;
 import com.google.auto.service.AutoService;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.parameters.JsonCracCreationParameters;
-import com.powsybl.openrao.virtualhubs.HvdcPole;
-import com.powsybl.openrao.virtualhubs.InternalHvdc;
 
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author Roxane Chen {@literal <roxane.chen at rte-france.com>}
@@ -32,8 +31,8 @@ public class JsonFbConstraintCracCreationParameters implements JsonCracCreationP
     private static final String TIMESTAMP = "timestamp";
     private static final String ICS_COST_UP = "ics-cost-up";
     private static final String ICS_COST_DOWN = "ics-cost-down";
-    private static final String INTERNAL_HVDCS = "internal-hvdcs";
-    private static final String POLES = "poles";
+    private static final String HVDC_CONVERTERS = "hvdc-converters";
+    private static final String HVDC_LINES = "hvdc-lines";
 
     @Override
     public String getExtensionName() {
@@ -56,7 +55,8 @@ public class JsonFbConstraintCracCreationParameters implements JsonCracCreationP
         serializeTimestamp(fbConstraintParameters.getTimestamp(), jsonGenerator);
         jsonGenerator.writeNumberField(ICS_COST_UP, fbConstraintParameters.getIcsCostUp());
         jsonGenerator.writeNumberField(ICS_COST_DOWN, fbConstraintParameters.getIcsCostDown());
-        serializeInternalHvdcs(fbConstraintParameters.getInternalHvdcs(), jsonGenerator);
+        serializeHvdcConverters(fbConstraintParameters.getHvdcConverters(), jsonGenerator);
+        serializeHvdcLines(fbConstraintParameters.getHvdcLines(), jsonGenerator);
         jsonGenerator.writeEndObject();
     }
 
@@ -78,18 +78,15 @@ public class JsonFbConstraintCracCreationParameters implements JsonCracCreationP
                     jsonParser.nextToken();
                     parameters.setIcsCostDown(jsonParser.readValueAs(Double.class));
                 }
-                case INTERNAL_HVDCS -> {
+                case HVDC_CONVERTERS -> {
                     jsonParser.nextToken();
-                    parameters.setInternalHvdcs(jsonParser.readValueAs(new TypeReference<List<InternalHvdc>>() {
+                    parameters.addHvdcConverters(jsonParser.readValueAs(new TypeReference<Map<String, String>>() {
                     }));
                 }
-                case POLES -> {
+                case HVDC_LINES -> {
                     jsonParser.nextToken();
-                    parameters.getInternalHvdcs()
-                        .getLast()
-                        .poles()
-                        .addAll(jsonParser.readValueAs(new TypeReference<List<HvdcPole>>() {
-                        }));
+                    parameters.addHvdcLines(jsonParser.readValueAs(new TypeReference<List<HvdcLine>>() {
+                    }));
                 }
                 default -> throw new OpenRaoException("Unexpected field: " + jsonParser.currentName());
             }
@@ -104,28 +101,22 @@ public class JsonFbConstraintCracCreationParameters implements JsonCracCreationP
         }
     }
 
-    private void serializeInternalHvdcs(final List<InternalHvdc> internalHvdcs, final JsonGenerator jsonGenerator) throws IOException {
-        jsonGenerator.writeFieldName(INTERNAL_HVDCS);
-        jsonGenerator.writeStartArray();
-        for (final InternalHvdc internalHvdc : internalHvdcs) {
-            jsonGenerator.writeStartObject();
-            jsonGenerator.writeStringField("code", internalHvdc.code());
-            jsonGenerator.writeStringField("eic", internalHvdc.eic());
-            serializePoles(internalHvdc.poles(), jsonGenerator);
-            jsonGenerator.writeEndObject();
+    private void serializeHvdcConverters(final Map<String, String> hvdcConverters, final JsonGenerator jsonGenerator) throws IOException {
+        jsonGenerator.writeFieldName(HVDC_CONVERTERS);
+        jsonGenerator.writeStartObject();
+        for (final Map.Entry<String, String> hvdcConverter : hvdcConverters.entrySet()) {
+            jsonGenerator.writeStringField(hvdcConverter.getKey(), hvdcConverter.getValue());
         }
-        jsonGenerator.writeEndArray();
+        jsonGenerator.writeEndObject();
     }
 
-    private void serializePoles(final List<HvdcPole> poles, final JsonGenerator jsonGenerator) throws IOException {
-        jsonGenerator.writeFieldName(POLES);
+    private void serializeHvdcLines(final List<HvdcLine> hvdcLines, final JsonGenerator jsonGenerator) throws IOException {
+        jsonGenerator.writeFieldName(HVDC_LINES);
         jsonGenerator.writeStartArray();
-        for (final HvdcPole pole : poles) {
+        for (final HvdcLine hvdcLine : hvdcLines) {
             jsonGenerator.writeStartObject();
-            jsonGenerator.writeStringField("id", pole.id());
-            jsonGenerator.writeStringField("eic", pole.eic());
-            jsonGenerator.writeObjectField("converters", pole.converters());
-            jsonGenerator.writeObjectField("lines", pole.lines());
+            jsonGenerator.writeStringField("from", hvdcLine.from());
+            jsonGenerator.writeStringField("to", hvdcLine.to());
             jsonGenerator.writeEndObject();
         }
         jsonGenerator.writeEndArray();

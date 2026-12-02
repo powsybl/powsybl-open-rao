@@ -38,7 +38,7 @@ class FbConstraintImporterTest {
         final VirtualHubsConfiguration virtualHubsConfiguration = XmlVirtualHubsConfiguration.importConfiguration(getClass().getResourceAsStream("/hvdc/virtualhubsconfiguration.xml"));
         fbConstraintCracCreationParameters = new FbConstraintCracCreationParameters();
         fbConstraintCracCreationParameters.setTimestamp(OffsetDateTime.parse("2026-01-27T17:00Z"));
-        fbConstraintCracCreationParameters.setInternalHvdcs(virtualHubsConfiguration.getInternalHvdcs());
+        fbConstraintCracCreationParameters.addHvdcElementsFromInternalHvdcs(virtualHubsConfiguration.getInternalHvdcs());
         cracCreationParameters = new CracCreationParameters();
         cracCreationParameters.addExtension(FbConstraintCracCreationParameters.class, fbConstraintCracCreationParameters);
         network = Network.read("network_mini2.uct", getClass().getResourceAsStream("/hvdc/network.uct"));

@@ -4,7 +4,15 @@
     "FbConstraintCracCreatorParameters" : {
       "timestamp": "2025-01-10T05:00:00Z",
       "ics-cost-up": 50.0,
-      "ics-cost-down": 20.0
+      "ics-cost-down": 20.0,
+      "hvdc-converters" : {
+        "node1" : "station1",
+        "node2" : "station2"
+      },
+      "hvdc-lines" : [ {
+        "from" : "node1",
+        "to" : "node2"
+      } ]
     }
   }
 }

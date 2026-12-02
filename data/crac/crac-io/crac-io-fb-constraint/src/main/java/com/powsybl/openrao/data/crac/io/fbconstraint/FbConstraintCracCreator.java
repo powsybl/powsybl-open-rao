@@ -24,13 +24,10 @@ import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationCo
 import com.powsybl.openrao.data.crac.io.commons.ucte.UcteNetworkAnalyzer;
 import com.powsybl.openrao.data.crac.io.commons.ucte.UcteNetworkAnalyzerProperties;
 import com.powsybl.openrao.data.crac.io.fbconstraint.parameters.FbConstraintCracCreationParameters;
+import com.powsybl.openrao.data.crac.io.fbconstraint.parameters.HvdcLine;
 import com.powsybl.openrao.data.crac.io.fbconstraint.xsd.CriticalBranchType;
 import com.powsybl.openrao.data.crac.io.fbconstraint.xsd.FlowBasedConstraintDocument;
 import com.powsybl.openrao.data.crac.io.fbconstraint.xsd.IndependantComplexVariant;
-import com.powsybl.openrao.virtualhubs.HvdcConverter;
-import com.powsybl.openrao.virtualhubs.HvdcLine;
-import com.powsybl.openrao.virtualhubs.HvdcPole;
-import com.powsybl.openrao.virtualhubs.InternalHvdc;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -41,6 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -63,10 +61,12 @@ class FbConstraintCracCreator {
     FbConstraintCreationContext createCrac(FlowBasedConstraintDocument fbConstraintDocument, Network network, CracCreationParameters cracCreatorParameters) {
         FbConstraintCracCreationParameters fbConstraintCracCreationParameters = cracCreatorParameters.getExtension(FbConstraintCracCreationParameters.class);
         OffsetDateTime offsetDateTime = null;
-        List<InternalHvdc> internalHvdcs = new ArrayList<>();
+        Map<String, String> hvdcConverters = new TreeMap<>();
+        List<HvdcLine> hvdcLines = new ArrayList<>();
         if (fbConstraintCracCreationParameters != null) {
             offsetDateTime = fbConstraintCracCreationParameters.getTimestamp();
-            internalHvdcs = fbConstraintCracCreationParameters.getInternalHvdcs();
+            hvdcConverters = fbConstraintCracCreationParameters.getHvdcConverters();
+            hvdcLines = fbConstraintCracCreationParameters.getHvdcLines();
         }
         FbConstraintCreationContext creationContext = new FbConstraintCreationContext(offsetDateTime, network.getNameOrId());
         Crac crac = cracCreatorParameters.getCracFactory().create(fbConstraintDocument.getDocumentIdentification().getV(), fbConstraintDocument.getDocumentIdentification().getV(), offsetDateTime);
@@ -93,7 +93,7 @@ class FbConstraintCracCreator {
         readCriticalBranches(fbConstraintDocument, offsetDateTime, crac, creationContext, ucteNetworkAnalyzer, outageReaders, cracCreatorParameters.getDefaultMonitoredSides());
 
         // read Complex Variants information
-        readComplexVariants(fbConstraintDocument, offsetDateTime, crac, creationContext, ucteNetworkAnalyzer, outageReaders, internalHvdcs);
+        readComplexVariants(fbConstraintDocument, offsetDateTime, crac, creationContext, ucteNetworkAnalyzer, outageReaders, hvdcConverters, hvdcLines);
 
         // logs
         creationContext.buildCreationReport();
@@ -159,7 +159,8 @@ class FbConstraintCracCreator {
                                      final FbConstraintCreationContext creationContext,
                                      final UcteNetworkAnalyzer ucteNetworkAnalyzer,
                                      final List<OutageReader> outageReaders,
-                                     final List<InternalHvdc> internalHvdcs) {
+                                     final Map<String, String> hvdcConverters,
+                                     final List<HvdcLine> hvdcLines) {
         if (Objects.isNull(fbConstraintDocument.getComplexVariants())
             || Objects.isNull(fbConstraintDocument.getComplexVariants().getComplexVariant())
             || fbConstraintDocument.getComplexVariants().getComplexVariant().isEmpty()) {
@@ -167,7 +168,7 @@ class FbConstraintCracCreator {
         } else {
             final List<IndependantComplexVariant> remedialActionsForTimestamp = selectRemedialActionsForTimestamp(fbConstraintDocument, offsetDateTime);
             if (!isEmpty(remedialActionsForTimestamp)) {
-                createRemedialActions(crac, ucteNetworkAnalyzer, remedialActionsForTimestamp, outageReaders, creationContext, internalHvdcs);
+                createRemedialActions(crac, ucteNetworkAnalyzer, remedialActionsForTimestamp, outageReaders, creationContext, hvdcConverters, hvdcLines);
             } else {
                 creationContext.getCreationReport().warn("the flow-based constraint document does not contain any complex variant for the requested timestamp");
             }
@@ -180,7 +181,8 @@ class FbConstraintCracCreator {
                                        final List<IndependantComplexVariant> independantComplexVariants,
                                        final List<OutageReader> outageReaders,
                                        final FbConstraintCreationContext creationContext,
-                                       final List<InternalHvdc> internalHvdcs) {
+                                       final Map<String, String> hvdcConverters,
+                                       final List<HvdcLine> hvdcLines) {
         final Set<String> coIds = outageReaders.stream()
             .filter(OutageReader::isOutageValid)
             .map(reader -> reader.getOutage().getId())
@@ -205,7 +207,7 @@ class FbConstraintCracCreator {
         addInvalidComplexVariantReadersToCreationContext(complexVariantReadersGroupedByType.get(Optional.<ActionTypeEnum>empty()), creationContext);
         addPstAndTopoRemedialActionsToCrac(complexVariantReadersGroupedByType.get(Optional.of(ActionTypeEnum.PST)), crac, creationContext);
         addPstAndTopoRemedialActionsToCrac(complexVariantReadersGroupedByType.get(Optional.of(ActionTypeEnum.TOPO)), crac, creationContext);
-        addHvdcRemedialActionsToCrac(internalHvdcs, complexVariantReadersGroupedByType.get(Optional.of(ActionTypeEnum.HVDC)), crac, ucteNetworkAnalyzer, creationContext);
+        addHvdcRemedialActionsToCrac(hvdcConverters, hvdcLines, complexVariantReadersGroupedByType.get(Optional.of(ActionTypeEnum.HVDC)), crac, ucteNetworkAnalyzer, creationContext);
     }
 
     private static void addInvalidComplexVariantReadersToCreationContext(final List<ComplexVariantReader> complexVariantReaders,
@@ -226,25 +228,12 @@ class FbConstraintCracCreator {
         });
     }
 
-    private static void addHvdcRemedialActionsToCrac(final List<InternalHvdc> internalHvdcs,
+    private static void addHvdcRemedialActionsToCrac(final Map<String, String> nodeToStationMap,
+                                                     final List<HvdcLine> hvdcLines,
                                                      final List<ComplexVariantReader> complexVariantReaders,
                                                      final Crac crac,
                                                      final UcteNetworkAnalyzer ucteNetworkAnalyzer,
                                                      final FbConstraintCreationContext creationContext) {
-        final List<HvdcLine> hvdcLines = internalHvdcs.stream()
-            .map(InternalHvdc::poles)
-            .flatMap(List::stream)
-            .map(HvdcPole::lines)
-            .flatMap(List::stream)
-            .toList();
-
-        final Map<String, String> nodeToStationMap = internalHvdcs.stream()
-            .map(InternalHvdc::poles)
-            .flatMap(List::stream)
-            .map(HvdcPole::converters)
-            .flatMap(List::stream)
-            .collect(Collectors.toMap(HvdcConverter::node, HvdcConverter::station));
-
         final Map<String, ComplexVariantReader> complexVariantReadersByElementId = complexVariantReaders.stream()
             .collect(Collectors.toMap(
                 cvr -> cvr.getActionReaders().getFirst().getNetworkElementId(),

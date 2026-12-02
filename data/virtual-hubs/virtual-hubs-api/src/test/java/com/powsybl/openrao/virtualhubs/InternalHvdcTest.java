@@ -25,8 +25,8 @@ class InternalHvdcTest {
     private static final List<ThrowableAssert.ThrowingCallable> FAILING_CONSTRUCTORS = List.of(
         () -> new InternalHvdc(null, HVDC_CODE, createPoles(), MARKET_AREA, false, false),
         () -> new InternalHvdc(HVDC_EIC, null, createPoles(), MARKET_AREA, false, false),
-        () -> new InternalHvdc(HVDC_EIC, HVDC_CODE, null, MARKET_AREA, false, false)
-    // () -> new InternalHvdc(HVDC_EIC, HVDC_CODE, createPoles(), null, false, false) // TODO Add this when marketArea becomes mandatory
+        () -> new InternalHvdc(HVDC_EIC, HVDC_CODE, null, MARKET_AREA, false, false),
+        () -> new InternalHvdc(HVDC_EIC, HVDC_CODE, createPoles(), null, false, false)
     );
 
     @ParameterizedTest

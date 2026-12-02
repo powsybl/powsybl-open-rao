@@ -48,6 +48,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static com.powsybl.openrao.tests.utils.Helpers.getFile;
 import static com.powsybl.openrao.tests.utils.Helpers.getOffsetDateTimeFromBrusselsTimestamp;
@@ -65,6 +66,7 @@ public final class CommonTestData {
 
     private static final String DEFAULT_CRAC_CREATION_PARAMETERS_PATH = "cracCreationParameters/common/crac_creation_parameters_default.json";
     private static final String DEFAULT_RAO_PARAMETERS_PATH = "configurations/common/rao_parameters_default.json";
+    private static final List<String> HVDC_CODES_TO_IMPORT_IN_FB_CONSTRAINT_CRAC = List.of("IT_PISA1", "FR_PISA1", "IT_PISA2", "FR_PISA2");
 
     private static String dataPrefix = "src/test/resources/files/";
 
@@ -350,7 +352,8 @@ public final class CommonTestData {
             if (!virtualHubsConfiguration.getInternalHvdcs().isEmpty() && offsetDateTime != null && cracCreationParameters != null) {
                 final FbConstraintCracCreationParameters fbConstraintCracCreationParameters = new FbConstraintCracCreationParameters();
                 fbConstraintCracCreationParameters.setTimestamp(offsetDateTime);
-                fbConstraintCracCreationParameters.setInternalHvdcs(virtualHubsConfiguration.getInternalHvdcs());
+                fbConstraintCracCreationParameters.addHvdcElementsFromInternalHvdcs(virtualHubsConfiguration.getInternalHvdcs());
+                fbConstraintCracCreationParameters.addHvdcElementsFromVirtualHubs(virtualHubsConfiguration.getVirtualHubs(), HVDC_CODES_TO_IMPORT_IN_FB_CONSTRAINT_CRAC, network);
                 cracCreationParameters.addExtension(FbConstraintCracCreationParameters.class, fbConstraintCracCreationParameters);
                 virtualHubsUsed = true;
             }

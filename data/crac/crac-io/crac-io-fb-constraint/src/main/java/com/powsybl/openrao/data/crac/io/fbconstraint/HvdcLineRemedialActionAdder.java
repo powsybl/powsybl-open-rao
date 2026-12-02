@@ -15,8 +15,8 @@ import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.ucte.UcteGeneratorHelper;
 import com.powsybl.openrao.data.crac.io.commons.ucte.UcteNetworkAnalyzer;
+import com.powsybl.openrao.data.crac.io.fbconstraint.parameters.HvdcLine;
 import com.powsybl.openrao.data.crac.io.fbconstraint.xsd.ActionsSetType;
-import com.powsybl.openrao.virtualhubs.HvdcLine;
 
 import java.util.ArrayList;
 import java.util.List;

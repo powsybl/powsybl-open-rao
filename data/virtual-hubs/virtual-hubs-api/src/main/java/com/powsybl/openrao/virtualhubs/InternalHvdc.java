@@ -28,9 +28,7 @@ public record InternalHvdc(String eic,
         this.code = Objects.requireNonNull(code, "InternalHvdc creation does not allow null attribute 'code'");
         this.eic = Objects.requireNonNull(eic, "InternalHvdc creation does not allow null attribute 'eic'");
         this.poles = Objects.requireNonNull(poles, "InternalHvdc creation does not allow null attribute 'poles'");
-        this.relatedMa = relatedMa;
-        // TODO Make it mandatory after fixing JsonFbConstraintCracCreationParameters
-        // this.relatedMa = Objects.requireNonNull(relatedMa, "InternalHvdc creation does not allow null attribute 'relatedMa'");
+        this.relatedMa = Objects.requireNonNull(relatedMa, "InternalHvdc creation does not allow null attribute 'relatedMa'");
         this.isMthvdc = isMthvdc;
         this.isBipolar = isBipolar;
     }

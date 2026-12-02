@@ -4,60 +4,20 @@
   "extensions": {
     "FbConstraintCracCreatorParameters": {
       "timestamp": "2026-01-27T17:00:00Z",
-      "internal-hvdcs": [
+      "hvdc-converters": {
+        "D7AAA11A": "Esgaroth",
+        "D4AAA11B": "Numenor",
+        "D7AAA21A": "Esgaroth",
+        "D4AAA21B": "Numenor"
+      },
+      "hvdc-lines": [
         {
-          "code": "code1",
-          "eic": "eic",
-          "poles": [
-            {
-              "id": "1",
-              "eic": "eicP1",
-              "converters": [
-                {
-                  "node": "D7AAA11A",
-                  "station": "Esgaroth"
-                },
-                {
-                  "node": "D4AAA11B",
-                  "station": "Numenor"
-                }
-              ],
-              "lines": [
-                {
-                  "id" : "1",
-                  "from": "D7AAA11A",
-                  "to": "D4AAA11B"
-                }
-              ]
-            }
-          ]
+          "from": "D7AAA11A",
+          "to": "D4AAA11B"
         },
         {
-          "code": "code2",
-          "eic": "eic2",
-          "poles": [
-            {
-              "id": "2",
-              "eic": "eicP2",
-              "converters": [
-                {
-                  "node": "D7AAA21A",
-                  "station": "Esgaroth"
-                },
-                {
-                  "node": "D4AAA21B",
-                  "station": "Numenor"
-                }
-              ],
-              "lines": [
-                {
-                  "id" : "2",
-                  "from": "D7AAA21A",
-                  "to": "D4AAA21B"
-                }
-              ]
-            }
-          ]
+          "from": "D7AAA21A",
+          "to": "D4AAA21B"
         }
       ]
     }
