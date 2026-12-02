@@ -139,7 +139,7 @@ class RedispatchingRangeActionImplTest {
                 .withInitialPower(GENERATOR_ID, 100d)
         );
 
-        // Same instant but different variation direction -> OK
+        // Same state but different variation direction -> OK
         crac.newRedispatchingRangeAction()
             .withId("redispatching-action-duplicate-1")
             .newRange().withMin(-500d).withMax(0d).add()
@@ -149,18 +149,22 @@ class RedispatchingRangeActionImplTest {
             .withVariationDirection(VariationDirection.DOWN)
             .add();
 
-        // Different instant and same variation direction -> OK
-        crac.newRedispatchingRangeAction()
+        // Different state and same variation direction -> KO
+        OpenRaoException e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
             .withId("redispatching-action-duplicate-2")
             .newRange().withMin(-500d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(CURATIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
             .withInitialPower(GENERATOR_ID, 100d)
             .withVariationDirection(VariationDirection.UP)
-            .add();
+            .add());
+        assertEquals("Two different redispatching range actions in the CRAC can not be defined on the same network " +
+            "element available on two different states or on the same state with same variation direction", e.getMessage());
 
-        // Same instant and same variation direction -> KO
-        OpenRaoException e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
+        // Different instant and different variation direction -> KO
+
+        // Same state and same variation direction -> KO
+        e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
             .withId("redispatching-action-duplicate-3")
             .newRange().withMin(0d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
@@ -170,8 +174,8 @@ class RedispatchingRangeActionImplTest {
             .add()
         );
 
-        assertEquals("Two different redispatching range actions in the CRAC can not be defined on the same " +
-            "network element available on the same state with the same variation direction", e.getMessage());
+        assertEquals("Two different redispatching range actions in the CRAC can not be defined on the same network element" +
+            " available on two different states or on the same state with same variation direction", e.getMessage());
     }
 
     @Test

@@ -135,18 +135,25 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
 
         getCrac().getRedispatchingRangeActions().forEach(rd -> {
             if (!Collections.disjoint(rd.getNetworkElementsIds(), distributionKeysPerNetworkElement.keySet())) {
-                // if range actions are not available in the same direction or same instant we can add both of them since it won't interfere
-                if (checkIfAvailableOnSameState(rd)) {
-                    if (rd.getVariationDirection().equals(variationDirection)) {
-                        throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network " +
-                            "element available on the same state with the same variation direction");
-                    }
+
+                if (!checkIfAvailableOnSameStateButOppositeVariationDirection(rd)) {
+                    throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network " +
+                        "element available on two different states or on the same state with same variation direction");
                 }
             }
         });
     }
 
-    private boolean checkIfAvailableOnSameState(RedispatchingRangeAction redispatchingRangeAction) {
-        return getCrac().getStates().stream().anyMatch(state -> redispatchingRangeAction.isAvailableForState(state) && usageRules.stream().anyMatch(usageRule -> usageRule.isDefinedForState(state)));
+    private boolean checkIfAvailableOnSameStateButOppositeVariationDirection(RedispatchingRangeAction redispatchingRangeAction) {
+        return getCrac().getStates().stream().allMatch(state -> {
+            if (redispatchingRangeAction.isAvailableForState(state) &&
+                usageRules.stream().anyMatch(usageRule -> usageRule.isDefinedForState(state)) &&
+                !redispatchingRangeAction.getVariationDirection().equals(variationDirection)) {
+                // if range actions are available on the same state but in a different variation direction it's okay
+                return true;
+            }
+            // In all other cases it's not okay
+            return false;
+        });
     }
 }
