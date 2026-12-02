@@ -705,6 +705,7 @@ class Marmot {
 
         RaoResult intermediateRaoResult = RaoResultImpl.builder(cracs).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
+        ComputationStatus earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
 
         try {
             // 1. Compute the initial results for each timestamp as a baseline
@@ -728,9 +729,6 @@ class Marmot {
                 ? runTopologicalOptimization(initialInputs, consideredCnecs, raoParametersDuplicates, parallelism, topologicalOptimizationReportNode, raoStopCondition)
                 : applyPreventiveToposFromRaoResults(initialInputs, timeCoupledRaoInput.getPreComputedRaoResults(), consideredCnecs, parallelism, topologicalOptimizationReportNode);
             MarmotReports.reportMarmotTopologicalOptimizationEnd();
-
-            intermediateRaoResult = generatePostTopologicalOptimizationRaoResult(cracs, topologicalOptimizationResults);
-            earlyStoppingStep = "RAO was interrupted after topological optimization but before global linear optimization. Some time-coupled constraints may be violated.";
 
             // TODO : Add time-coupled constraint check if none violated then return
             // boolean noTimeCoupledConstraints = timeCoupledRaoInput.getTimeCoupledConstraints().getGeneratorConstraints().isEmpty();
@@ -859,6 +857,7 @@ class Marmot {
 
                 intermediateRaoResult = generatePostMipIterationRaoResult(cracs, topologicalOptimizationResults, preventiveTopologicalActions, curativeTopologicalActions, fullResults);
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
+                earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITH_RESULTS;
                 counter++;
 
                 // results have been produced => RAO can be hard stopped from now on
@@ -910,26 +909,12 @@ class Marmot {
             return CompletableFuture.completedFuture(timeCoupledRaoResult);
         } catch (RaoInterruptedException interruptedException) {
             Metadata metadata = Metadata.builder()
+                .withGlobalComputationStatus(earlyStoppingStatus)
                 .withExecutionDetails(earlyStoppingStep)
                 .build();
             intermediateRaoResult.addExtension(Metadata.class, metadata);
             throw new RaoInterruptedException(intermediateRaoResult);
         }
-    }
-
-    private static @NonNull RaoResult generatePostTopologicalOptimizationRaoResult(TemporalData<Crac> cracs, TemporalData<RaoResult> topologicalOptimizationResults) {
-        RaoResultImpl.RaoResultImplBuilder postTopologicalRaoResultBuilder = RaoResultImpl.builder(cracs);
-        for (OffsetDateTime timestamp : topologicalOptimizationResults.getTimestamps()) {
-            Crac crac = cracs.getData(timestamp).orElseThrow();
-            RaoResult raoResult = topologicalOptimizationResults.getData(timestamp).orElseThrow();
-            for (State state : crac.getStates()) {
-                raoResult.getActivatedNetworkActionsDuringState(state)
-                    .forEach(networkAction -> postTopologicalRaoResultBuilder.addNetworkActionActivation(networkAction, state));
-                raoResult.getActivatedRangeActionsDuringState(state)
-                    .forEach(rangeAction -> postTopologicalRaoResultBuilder.addRangeActionActivation(rangeAction, state, raoResult.getOptimizedSetPointOnState(state, rangeAction)));
-            }
-        }
-        return postTopologicalRaoResultBuilder.build();
     }
 
     private static @NonNull RaoResult generatePostMipIterationRaoResult(TemporalData<Crac> cracs,

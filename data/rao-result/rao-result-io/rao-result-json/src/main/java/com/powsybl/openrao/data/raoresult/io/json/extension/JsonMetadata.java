@@ -96,7 +96,8 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
         Metadata.MetadataBuilder metadataBuilder = Metadata.builder();
         while (jsonParser.nextToken() != JsonToken.END_OBJECT) {
             switch (jsonParser.currentName()) {
-                case "computationStatus" -> jsonParser.nextToken();
+                case "computationStatus" ->
+                    metadataBuilder.withGlobalComputationStatus(getComputationStatus(jsonParser.nextTextValue()));
                 case "executionDetails" -> metadataBuilder.withExecutionDetails(jsonParser.nextTextValue());
                 case "computationStatusMap" -> {
                     jsonParser.nextToken();

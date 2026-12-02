@@ -22,15 +22,18 @@ import java.util.Optional;
 public final class Metadata extends AbstractExtension<RaoResult> {
     private static final String EXTENSION_NAME = "metadata";
 
+    private final ComputationStatus globalComputationStatus;
     private final Map<State, ComputationStatus> computationStatusPerState;
-    private String executionDetails;
+    private final String executionDetails;
 
-    private Metadata(Map<State, ComputationStatus> computationStatusPerState, String executionDetails) {
+    private Metadata(ComputationStatus globalComputationStatus, Map<State, ComputationStatus> computationStatusPerState, String executionDetails) {
+        this.globalComputationStatus = globalComputationStatus;
         this.computationStatusPerState = new HashMap<>(computationStatusPerState);
         this.executionDetails = executionDetails;
     }
 
     public Metadata(Metadata metadata, String executionDetails) {
+        this.globalComputationStatus = metadata.globalComputationStatus;
         this.computationStatusPerState = new HashMap<>(metadata.computationStatusPerState);
         this.executionDetails = executionDetails;
     }
@@ -39,6 +42,9 @@ public final class Metadata extends AbstractExtension<RaoResult> {
      * Returns the overall sensitivity computation status of the RAO.
      */
     public ComputationStatus getComputationStatus() {
+        if (globalComputationStatus != null) {
+            return globalComputationStatus;
+        }
         if (computationStatusPerState.isEmpty()) {
             return ComputationStatus.DEFAULT;
         }
@@ -82,11 +88,17 @@ public final class Metadata extends AbstractExtension<RaoResult> {
     }
 
     public static final class MetadataBuilder {
+        private ComputationStatus globalComputationStatus = null;
         private final Map<State, ComputationStatus> computationStatusPerState;
         private String executionDetails = null;
 
         private MetadataBuilder() {
             this.computationStatusPerState = new HashMap<>();
+        }
+
+        public MetadataBuilder withGlobalComputationStatus(ComputationStatus globalComputationStatus) {
+            this.globalComputationStatus = globalComputationStatus;
+            return this;
         }
 
         public MetadataBuilder addComputationStatus(State state, ComputationStatus computationStatus) {
@@ -100,7 +112,7 @@ public final class Metadata extends AbstractExtension<RaoResult> {
         }
 
         public Metadata build() {
-            return new Metadata(computationStatusPerState, executionDetails);
+            return new Metadata(globalComputationStatus, computationStatusPerState, executionDetails);
         }
     }
 }

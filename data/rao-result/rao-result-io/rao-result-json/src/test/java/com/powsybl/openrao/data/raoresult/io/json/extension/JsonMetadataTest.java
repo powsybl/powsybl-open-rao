@@ -100,6 +100,7 @@ public class JsonMetadataTest {
         when(crac.getStates()).thenReturn(Set.of(state1, state2, state3, state4));
 
         Metadata metadata = Metadata.builder()
+            .withGlobalComputationStatus(ComputationStatus.INTERRUPTED_WITH_RESULTS)
             .addComputationStatus(state1, ComputationStatus.DEFAULT)
             .addComputationStatus(state2, ComputationStatus.FAILURE)
             .addComputationStatus(state3, ComputationStatus.PARTIAL_FAILURE)
@@ -114,7 +115,7 @@ public class JsonMetadataTest {
         }
 
         String expectedJson = "{"
-            + "\"computationStatus\":\"partial-failure\","
+            + "\"computationStatus\":\"interrupted-with-results\","
             + "\"executionDetails\":\"Some details\","
             + "\"computationStatusMap\":["
             + "{\"computationStatus\":\"failure\",\"instant\":\"i2\",\"contingency\":\"c2\"},"

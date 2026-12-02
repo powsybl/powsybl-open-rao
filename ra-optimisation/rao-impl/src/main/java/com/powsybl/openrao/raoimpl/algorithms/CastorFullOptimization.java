@@ -111,6 +111,7 @@ class CastorFullOptimization {
 
         RaoResult intermediateRaoResult = RaoResultImpl.builder(crac).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
+        ComputationStatus earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
 
         try {
             RaoUtil.initData(raoInput, raoParameters, reportNode);
@@ -215,8 +216,10 @@ class CastorFullOptimization {
             CastorReports.reportPostContingencyPerimeterOptimizationEnd();
 
             earlyStoppingStep = "RAO was interrupted after contingency scenarios optimization.";
+            earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITH_RESULTS;
             intermediateRaoResult = RaoResultGenerator.preventiveAndCurative(
                 crac,
+                earlyStoppingStatus,
                 earlyStoppingStep,
                 context.getMainSolve().getInitialOutput(),
                 context.getPostPreventiveResult(),
@@ -260,7 +263,7 @@ class CastorFullOptimization {
             return postCheckResults(context.getMergedRaoResults(), context.getMainSolve().getInitialOutput(), raoParameters.getObjectiveFunctionParameters(), true,
                     optimizationReportNode, flowUnit, secondPreventiveRan);
         } catch (RaoInterruptedException interruptedException) {
-            throw RaoUtil.handleRaoInterruptedException(intermediateRaoResult, earlyStoppingStep);
+            throw RaoUtil.handleRaoInterruptedException(intermediateRaoResult, earlyStoppingStatus, earlyStoppingStep);
         } catch (Exception e) {
             CastorReports.reportExceptionMessageAndStacktrace(optimizationReportNode, e);
             RaoResult raoResult = RaoResultGenerator.failed(crac, String.format("RAO failed during %s : %s", currentStep, e.getMessage()));

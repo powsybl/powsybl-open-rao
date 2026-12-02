@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
+import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.timecoupledconstraints.GeneratorConstraints;
@@ -286,6 +287,7 @@ class OpenRaoEarlyStoppingTest {
         Optional<String> executionDetails = metadata.getExecutionDetails();
         assertTrue(executionDetails.isPresent());
         assertEquals("RAO was interrupted after contingency scenarios optimization.", executionDetails.get());
+        assertEquals(ComputationStatus.INTERRUPTED_WITH_RESULTS, metadata.getComputationStatus());
     }
 
     private static void checkCastorResultsWith2P(RaoInput raoInput, RaoResult raoResult) {
@@ -304,6 +306,7 @@ class OpenRaoEarlyStoppingTest {
         Optional<String> executionDetails = metadata.getExecutionDetails();
         assertTrue(executionDetails.isPresent());
         assertEquals("Second preventive improved first preventive results", executionDetails.get());
+        assertEquals(ComputationStatus.DEFAULT, metadata.getComputationStatus());
     }
 
     private static void checkFastRaoResults(RaoInput raoInput, RaoResult raoResult) {
@@ -322,6 +325,7 @@ class OpenRaoEarlyStoppingTest {
         Optional<String> executionDetails = metadata.getExecutionDetails();
         assertTrue(executionDetails.isPresent());
         assertEquals("RAO was interrupted after contingency scenarios optimization.", executionDetails.get());
+        assertEquals(ComputationStatus.DEFAULT, metadata.getComputationStatus());
     }
 
     private static void checkMarmotResults(TimeCoupledRaoInput raoInput, RaoResult raoResult) {
@@ -354,6 +358,7 @@ class OpenRaoEarlyStoppingTest {
         Optional<String> executionDetails = metadata.getExecutionDetails();
         assertTrue(executionDetails.isPresent());
         assertEquals("RAO went through independent topological optimizations and global time-coupled linear optimization.", executionDetails.get());
+        assertEquals(ComputationStatus.DEFAULT, metadata.getComputationStatus());
     }
 
     private static void checkEmptyResults(RaoResult raoResult) {
@@ -365,6 +370,7 @@ class OpenRaoEarlyStoppingTest {
         Optional<String> executionDetails = metadata.getExecutionDetails();
         assertTrue(executionDetails.isPresent());
         assertEquals("RAO was interrupted before any result could be produced.", executionDetails.get());
+        assertEquals(ComputationStatus.INTERRUPTED_WITHOUT_RESULTS, metadata.getComputationStatus());
     }
 
 }

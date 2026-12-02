@@ -120,6 +120,7 @@ public final class RaoResultGenerator {
     }
 
     public static RaoResult preventiveAndCurative(final Crac crac,
+                                                  final ComputationStatus globalComputationStatus,
                                                   final String executionDetails,
                                                   final PrePerimeterResult initialResult,
                                                   final PostPerimeterResult postPreventiveResult,
@@ -157,7 +158,7 @@ public final class RaoResultGenerator {
             crac,
             raoParameters
         ));
-        Metadata.MetadataBuilder metadataBuilder = Metadata.builder();
+        Metadata.MetadataBuilder metadataBuilder = Metadata.builder().withGlobalComputationStatus(globalComputationStatus);
         MetadataHelper.fillFromPrePerimeter(metadataBuilder, crac, postPreventiveResult.prePerimeterResultForAllFollowingStates(), executionDetails);
         crac.getStates()
             .stream()
@@ -166,6 +167,17 @@ public final class RaoResultGenerator {
             .forEach(state -> metadataBuilder.addComputationStatus(state, postContingencyResults.get(state).prePerimeterResultForAllFollowingStates().getComputationStatus(state)));
         raoResult.addExtension(Metadata.class, metadataBuilder.build());
         return raoResult;
+    }
+
+    public static RaoResult preventiveAndCurative(final Crac crac,
+                                                  final String executionDetails,
+                                                  final PrePerimeterResult initialResult,
+                                                  final PostPerimeterResult postPreventiveResult,
+                                                  final Map<State, PostPerimeterResult> postContingencyResults,
+                                                  final RaoParameters raoParameters,
+                                                  final StateTree stateTree,
+                                                  final ReportNode reportNode) {
+        return preventiveAndCurative(crac, null, executionDetails, initialResult, postPreventiveResult, postContingencyResults, raoParameters, stateTree, reportNode);
     }
 
     /* Utility methods */

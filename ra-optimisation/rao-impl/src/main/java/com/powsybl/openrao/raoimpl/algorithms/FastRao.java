@@ -113,6 +113,7 @@ class FastRao {
 
         RaoResultImpl raoResult = RaoResultImpl.builder(raoInput.getCrac()).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
+        ComputationStatus earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
 
         try {
             // Retrieve input data
@@ -195,6 +196,7 @@ class FastRao {
 
                 worstCnec = stepResult.getMostLimitingElements(1).getFirst();
                 earlyStoppingStep = "RAO was interrupted after FastRAO iteration n°" + counter + ".";
+                earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
                 counter++;
 
                 // results have been produced => RAO can be hard stopped from now on
@@ -213,14 +215,14 @@ class FastRao {
             return raoResult;
         } catch (ExecutionException e) {
             if (e.getCause() instanceof RaoInterruptedException) {
-                throw RaoUtil.handleRaoInterruptedException(raoResult, earlyStoppingStep);
+                throw RaoUtil.handleRaoInterruptedException(raoResult, earlyStoppingStatus, earlyStoppingStep);
             }
             throw new OpenRaoException("Error while running full FAST RAO loop", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new OpenRaoException("Error while running full FAST RAO loop", e);
         } catch (RaoInterruptedException interruptedException) {
-            throw RaoUtil.handleRaoInterruptedException(raoResult, earlyStoppingStep);
+            throw RaoUtil.handleRaoInterruptedException(raoResult, earlyStoppingStatus, earlyStoppingStep);
         }
     }
 

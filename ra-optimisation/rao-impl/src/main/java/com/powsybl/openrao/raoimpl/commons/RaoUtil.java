@@ -468,11 +468,15 @@ public final class RaoUtil {
             : Collections.emptySet();
     }
 
-    public static RaoInterruptedException handleRaoInterruptedException(final RaoResult intermediateRaoResult, final String earlyStoppingStep) {
+    public static RaoInterruptedException handleRaoInterruptedException(final RaoResult intermediateRaoResult,
+                                                                        final ComputationStatus earlyStoppingStatus,
+                                                                        final String earlyStoppingStep) {
         if (intermediateRaoResult.getExtension(Metadata.class) != null) {
             intermediateRaoResult.removeExtension(Metadata.class);
         }
-        Metadata metadata = Metadata.builder().withExecutionDetails(earlyStoppingStep).build();
+        Metadata metadata = Metadata.builder().withGlobalComputationStatus(earlyStoppingStatus)
+            .withExecutionDetails(earlyStoppingStep)
+            .build();
         intermediateRaoResult.addExtension(Metadata.class, metadata);
         return new RaoInterruptedException(intermediateRaoResult);
     }
