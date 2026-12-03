@@ -264,7 +264,6 @@ public final class ExhaustiveCracCreation {
             .withOperator("RTE")
             .withGroupId("redispatchingGroup")
             .withSpeed(60)
-            .withVariationDirection(VariationDirection.UP)
             .withActivationCost(10d)
             .withVariationCost(20d, VariationDirection.UP)
             .withNetworkElementAndKey(0.25, "generator1Id")

@@ -18,12 +18,10 @@ import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
-import com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Shared redispatching range action implementation. Its setpoint is a delta from the
@@ -33,15 +31,13 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
 
     private final Map<String, Double> injectionDistributionKeys;
     private final List<StandardRange> ranges;
-    private final VariationDirection variationDirection;
 
     RedispatchingRangeActionImpl(String id, String name, String operator, String groupId, Set<UsageRule> usageRules,
                                  List<StandardRange> ranges, Map<String, Double> injectionDistributionKeys,
-                                 Integer speed, Double activationCost, Map<VariationDirection, Double> variationCosts, VariationDirection variationDirection) {
+                                 Integer speed, Double activationCost, Map<VariationDirection, Double> variationCosts) {
         super(id, name, operator, usageRules, groupId, speed, activationCost, variationCosts);
         this.ranges = List.copyOf(ranges);
         this.injectionDistributionKeys = Map.copyOf(injectionDistributionKeys);
-        this.variationDirection = variationDirection;
     }
 
     @Override
@@ -74,11 +70,6 @@ public class RedispatchingRangeActionImpl extends AbstractRangeAction<Redispatch
     public double getMaxAdmissibleSetpoint(double previousInstantSetPoint) {
         double max = StandardRangeActionUtils.getMaxAdmissibleSetpoint(previousInstantSetPoint, ranges, 0d);
         return max;
-    }
-
-    @Override
-    public VariationDirection getVariationDirection() {
-        return variationDirection;
     }
 
     @Override

@@ -16,7 +16,6 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
-import com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper;
 import com.powsybl.openrao.data.crac.io.json.JsonSerializationConstants;
 
 import java.io.IOException;
@@ -24,8 +23,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import static com.powsybl.openrao.data.crac.io.json.JsonSerializationConstants.deserializeVariationDirection;
 
 /**
  * Deserializes redispatching range actions and captures their per-injection baseline powers from the network.
@@ -50,8 +47,6 @@ public final class RedispatchingRangeActionArrayDeserializer {
                 } else if (JsonSerializationConstants.NETWORK_ELEMENT_IDS_AND_KEYS.equals(fieldName)) {
                     jsonParser.nextToken();
                     deserializeInjectionDistributionKeys(jsonParser, adder, distributionKeys);
-                } else if (JsonSerializationConstants.VARIATION_DIRECTION.equals(fieldName)) {
-                    adder.withVariationDirection(deserializeVariationDirection(jsonParser.nextTextValue()));
                 } else {
                     throw new OpenRaoException("Unexpected field in RedispatchingRangeAction: " + fieldName);
                 }

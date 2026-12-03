@@ -358,7 +358,6 @@ class CracImportExportTest {
         assertEquals(60, action.getSpeed().orElseThrow());
         assertEquals(10d, action.getActivationCost().orElseThrow());
         assertEquals(20d, action.getVariationCost(VariationDirection.UP).orElseThrow());
-        assertEquals(VariationDirection.UP, action.getVariationDirection());
         assertTrue(action.getVariationCost(VariationDirection.DOWN).isEmpty());
         assertEquals(Map.of("generator1Id", 0.25, "generator2Id", 0.75), action.getInjectionDistributionKeysIds());
         assertEquals(0d, action.getInitialSetpoint());

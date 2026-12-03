@@ -13,12 +13,9 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
-import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -103,7 +100,6 @@ class RedispatchingRangeActionImplTest {
             .newRange().withMin(-500d).withMax(0d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .withVariationDirection(VariationDirection.DOWN)
             .add();
 
         // Different state and same variation direction -> OK
@@ -112,7 +108,6 @@ class RedispatchingRangeActionImplTest {
             .newRange().withMin(-500d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(CURATIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .withVariationDirection(VariationDirection.UP)
             .add();
 
         // Different instant and different variation direction -> OK
@@ -123,7 +118,6 @@ class RedispatchingRangeActionImplTest {
             .newRange().withMin(0d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .withVariationDirection(VariationDirection.UP)
             .add();
     }
 
@@ -176,7 +170,6 @@ class RedispatchingRangeActionImplTest {
         return adder.withId("redispatching-action")
             .newRange().withMin(0.).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
-            .withVariationDirection(VariationDirection.UP)
             .add();
     }
 }

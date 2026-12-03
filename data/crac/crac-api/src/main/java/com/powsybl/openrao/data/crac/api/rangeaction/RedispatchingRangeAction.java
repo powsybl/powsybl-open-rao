@@ -17,5 +17,4 @@ public interface RedispatchingRangeAction extends StandardRangeAction<Redispatch
 
     Map<String, Double> getInjectionDistributionKeysIds();
 
-    VariationDirection getVariationDirection();
 }

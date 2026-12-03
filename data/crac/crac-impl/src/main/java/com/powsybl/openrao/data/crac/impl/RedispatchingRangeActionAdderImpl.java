@@ -10,9 +10,7 @@ package com.powsybl.openrao.data.crac.impl;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
-import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -27,7 +25,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
 
     private static final String REDISPATCHING_RANGE_ACTION = "RedispatchingRangeAction";
     private final Map<String, Double> distributionKeysPerNetworkElement = new HashMap<>();
-    private VariationDirection variationDirection = null;
 
     RedispatchingRangeActionAdderImpl(CracImpl owner) {
         super(owner);
@@ -76,18 +73,12 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
     }
 
     @Override
-    public RedispatchingRangeActionAdder withVariationDirection(VariationDirection variationDirection) {
-        this.variationDirection = variationDirection;
-        return this;
-    }
-
-    @Override
     public RedispatchingRangeAction add() {
         runCheckBeforeAdding();
 
         RedispatchingRangeAction redispatchingRangeAction = new RedispatchingRangeActionImpl(
             id, name, operator, groupId, usageRules, ranges, distributionKeysPerNetworkElement,
-            speed, activationCost, variationCosts, variationDirection
+            speed, activationCost, variationCosts
         );
 
         getCrac().addRedispatchingRangeAction(redispatchingRangeAction);
@@ -113,6 +104,5 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
             BUSINESS_WARNS.warn("RedispatchingRangeAction {} does not contain any usage rule, by default it will never be available", id);
         }
 
-        assertAttributeNotNull(variationDirection, REDISPATCHING_RANGE_ACTION, "variation direction", "withVariationDirection()");
     }
 }
