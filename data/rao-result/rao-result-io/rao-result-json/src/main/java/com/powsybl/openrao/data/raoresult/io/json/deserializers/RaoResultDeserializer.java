@@ -17,6 +17,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonConstants;
@@ -187,7 +188,8 @@ public class RaoResultDeserializer extends JsonDeserializer<RaoResult> {
 
         RaoResult raoResult = raoResultBuilder.build();
         if (version.major() == 1) {
-            raoResult.addExtension(Metadata.class, metadataBuilder.build());
+            // RAO interruption was introduced after JSON RAO Result v2.0, default termination reason is FINISHED
+            raoResult.addExtension(Metadata.class, metadataBuilder.withTerminationReason(TerminationReason.FINISHED).build());
         }
 
         extensions.addAll(extensionHolder.getExtensions());

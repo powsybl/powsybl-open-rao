@@ -68,4 +68,40 @@ class OpenRaoReportsTest {
         assertEquals("FastRAO parameters extension found; using FastRAO algorithm as the computation engine", traceReports.getFirst().getMessage());
         assertEquals("FastRAO parameters extension found; using FastRAO algorithm as the computation engine", technicalLogs.getFirst().getFormattedMessage());
     }
+
+    @Test
+    void reportErrorCheckingStopCondition() {
+        final ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        final List<ILoggingEvent> businessLogs = ReportsTestUtils.getBusinessLogs().list;
+
+        OpenRaoReports.reportErrorCheckingStopCondition(reportNode, "Calculation error");
+
+        final List<ReportNode> errorReports = ReportsTestUtils.getReportsWithSeverity(reportNode, TypedValue.ERROR_SEVERITY);
+        assertEquals("An error occurred while checking the RAO stop condition. Error was: Calculation error", errorReports.getFirst().getMessage());
+        assertEquals("An error occurred while checking the RAO stop condition. Error was: Calculation error", businessLogs.getFirst().getFormattedMessage());
+    }
+
+    @Test
+    void reportErrorCheckingStopConditionWithException() {
+        final ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        final List<ILoggingEvent> businessLogs = ReportsTestUtils.getBusinessLogs().list;
+
+        OpenRaoReports.reportErrorCheckingStopCondition(reportNode, new RuntimeException("Calculation error"));
+
+        final List<ReportNode> errorReports = ReportsTestUtils.getReportsWithSeverity(reportNode, TypedValue.ERROR_SEVERITY);
+        assertEquals("An error occurred while checking the RAO stop condition. Error was: Calculation error", errorReports.getFirst().getMessage());
+        assertEquals("An error occurred while checking the RAO stop condition. Error was: Calculation error", businessLogs.getFirst().getFormattedMessage());
+    }
+
+    @Test
+    void reportRaoInterruption() {
+        final ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        final List<ILoggingEvent> businessWarns = ReportsTestUtils.getBusinessWarns().list;
+
+        OpenRaoReports.reportRaoInterruption(reportNode);
+
+        final List<ReportNode> warnReports = ReportsTestUtils.getReportsWithSeverity(reportNode, TypedValue.WARN_SEVERITY);
+        assertEquals("RAO interruption.", warnReports.getFirst().getMessage());
+        assertEquals("RAO interruption.", businessWarns.getFirst().getFormattedMessage());
+    }
 }

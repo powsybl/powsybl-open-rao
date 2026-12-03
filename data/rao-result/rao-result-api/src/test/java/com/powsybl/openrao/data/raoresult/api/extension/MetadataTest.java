@@ -9,6 +9,7 @@ package com.powsybl.openrao.data.raoresult.api.extension;
 
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -98,5 +99,14 @@ class MetadataTest {
         // Unknown state still returns DEFAULT
         State state3 = Mockito.mock(State.class);
         assertEquals(ComputationStatus.DEFAULT, metadata.getComputationStatus(state3));
+    }
+
+    @Test
+    void testTerminationReason() {
+        metadata = Metadata.builder().build();
+        assertEquals(TerminationReason.FINISHED, metadata.getTerminationReason());
+
+        metadata = Metadata.builder().withTerminationReason(TerminationReason.INTERRUPTED_WITH_RESULTS).build();
+        assertEquals(TerminationReason.INTERRUPTED_WITH_RESULTS, metadata.getTerminationReason());
     }
 }

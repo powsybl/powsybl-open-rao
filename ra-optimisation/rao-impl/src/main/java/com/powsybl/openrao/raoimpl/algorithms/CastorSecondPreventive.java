@@ -82,6 +82,7 @@ public class CastorSecondPreventive {
     private final ToolProvider toolProvider;
     private final java.time.Instant targetEndInstant;
     private final ReportNode secondPreventiveReportNode;
+    private final RaoInterrupter raoInterrupter;
 
     private final SearchTreeRunContext presolve;
 
@@ -90,7 +91,8 @@ public class CastorSecondPreventive {
                                   final Network network,
                                   final RaoRunContext context,
                                   final java.time.Instant targetEndInstant,
-                                  final ReportNode secondPreventiveReportNode) {
+                                  final ReportNode secondPreventiveReportNode,
+                                  final RaoInterrupter raoInterrupter) {
         this.crac = crac;
         this.raoParameters = raoParameters;
         this.network = network;
@@ -99,6 +101,7 @@ public class CastorSecondPreventive {
         this.targetEndInstant = targetEndInstant;
         this.secondPreventiveReportNode = secondPreventiveReportNode;
         this.presolve = context.isPreSolveEnabled() ? context.getPresolve() : null;
+        this.raoInterrupter = raoInterrupter;
     }
 
     /**
@@ -286,6 +289,7 @@ public class CastorSecondPreventive {
         // TODO: can we / do we want to improve this behavior by excluding the failed contingencies?
         PrePerimeterResult sensiWithPostContingencyRemedialActions = prePerimeterSensitivityAnalysis
             .runBasedOnInitialResults(network, initialOutput, stateTree.getOperatorsNotSharingCras(), appliedArasAndCras, secondPreventiveReportNode);
+
         if (sensiWithPostContingencyRemedialActions.getSensitivityStatus() == FAILURE) {
             throw new OpenRaoException("Systematic sensitivity analysis after curative remedial actions before second preventive optimization failed");
         }
@@ -304,7 +308,13 @@ public class CastorSecondPreventive {
         String newVariant = RandomizedString.getRandomizedString("SecondPreventive", network.getVariantManager().getVariantIds(), 10);
         network.getVariantManager().cloneVariant(SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT, newVariant, true);
         network.getVariantManager().setWorkingVariant(newVariant);
-        OptimizationResult secondPreventiveResult = optimizeSecondPreventivePerimeter(initialOutput, sensiWithPostContingencyRemedialActions, firstPreventiveResult, appliedArasAndCras).join();
+        OptimizationResult secondPreventiveResult = optimizeSecondPreventivePerimeter(
+            initialOutput,
+            sensiWithPostContingencyRemedialActions,
+            firstPreventiveResult,
+            appliedArasAndCras
+        ).join();
+
         // Re-run sensitivity computation based on PRAs without CRAs, to access after PRA results
         PrePerimeterResult postPraSensitivityAnalysisOutput = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(
             network,
@@ -313,6 +323,7 @@ public class CastorSecondPreventive {
             null,
             secondPreventiveReportNode
         );
+
         if (postPraSensitivityAnalysisOutput.getSensitivityStatus() == ComputationStatus.FAILURE) {
             CastorReports.reportSystematicSensitivityAnalysisAfterPraAfterSecondPreventiveFailed(secondPreventiveReportNode);
         }
@@ -392,7 +403,7 @@ public class CastorSecondPreventive {
 
         OptimizationResult result = runSearchTree(network, optPerimeter, objectiveFunction,
             initialOutput, prePerimeterResult, appliedCras, toolProvider, crac.getOutageInstant(), searchTreeParameters,
-            true, secondPreventiveReportNode);
+            true, secondPreventiveReportNode, raoInterrupter);
         if (!preSolveCombination.isEmpty()) {
             CastorReports.reportDcPreSolveCombinationRetained(secondPreventiveReportNode, result.getActivatedNetworkActions().containsAll(preSolveCombination));
         }
@@ -412,7 +423,7 @@ public class CastorSecondPreventive {
         RaoParameters preSolveRaoParameters = presolve.getRaoParameters();
 
         PrePerimeterResult preSolvePrePerimeterResult = new PrePerimeterSensitivityAnalysis(
-            crac, crac.getFlowCnecs(), crac.getRangeActions(), preSolveRaoParameters, presolve.getToolProvider(), true)
+            crac, crac.getFlowCnecs(), crac.getRangeActions(), preSolveRaoParameters, presolve.getToolProvider(), true, raoInterrupter)
             .runBasedOnInitialResults(network, presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), appliedCras, reportNode);
         if (preSolvePrePerimeterResult.getSensitivityStatus() == ComputationStatus.FAILURE) {
             CastorReports.reportSecondPreventivePreSolveSensitivityAnalysisFailed(reportNode);
@@ -439,7 +450,8 @@ public class CastorSecondPreventive {
         );
 
         OptimizationResult preSolveResult = runSearchTree(network, preSolveOptPerimeter, preSolveObjectiveFunction,
-            presolve.getInitialOutput(), preSolvePrePerimeterResult, appliedCras, presolve.getToolProvider(), crac.getOutageInstant(), preSolveSearchTreeParameters, false, reportNode);
+            presolve.getInitialOutput(), preSolvePrePerimeterResult, appliedCras, presolve.getToolProvider(),
+            crac.getOutageInstant(), preSolveSearchTreeParameters, false, reportNode, raoInterrupter);
         CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());
         return preSolveResult.getActivatedNetworkActions();
     }
