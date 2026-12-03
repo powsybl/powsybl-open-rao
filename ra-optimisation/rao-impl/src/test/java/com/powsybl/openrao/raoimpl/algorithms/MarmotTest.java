@@ -12,10 +12,13 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.commons.logs.TechnicalLogs;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.State;
+import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
@@ -26,13 +29,16 @@ import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
+import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.extension.PreTimeCouplingOverloadedCnecs;
 import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -44,12 +50,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Godelaine de Montmorillon {@literal <godelaine.demontmorillon at rte-france.com>}
  */
 class MarmotTest {
-    /*
-    TODO
-    For each test check the global MARMOT cost and the individual costs for each timestamp.
-    This cannot currently be done since all individual RAO results use the global cost as their cost.
-    The costs will be separated in a future PR and will have to be checked here.
-     */
 
     public static String getResourcesPath() {
         return "src/test/resources/";
@@ -644,6 +644,12 @@ class MarmotTest {
         TimeCoupledRaoInput timeCoupledRaoInput = new TimeCoupledRaoInput(inputPerTimestamp, timeCoupledConstraints);
         RaoResult timeCoupledRaoResult = new Marmot().run(timeCoupledRaoInput, raoParameters, ReportNode.NO_OP).join();
 
+        assertEquals(0.0, timeCoupledRaoResult.getExtension(CostResult.class).getFunctionalCost(crac00.getPreventiveInstant()));
+        TimeCoupledCostResult costResult = timeCoupledRaoResult.getExtension(TimeCoupledCostResult.class);
+        assertNotNull(costResult);
+        assertEquals(0.0, costResult.getFunctionalCost(crac00.getPreventiveInstant(), crac00.getTimestamp().orElseThrow()));
+        assertEquals(0.0, costResult.getFunctionalCost(crac01.getPreventiveInstant(), crac01.getTimestamp().orElseThrow()));
+
         listAppender.stop();
 
         // in independent RAOs, the PST is activated
@@ -657,6 +663,23 @@ class MarmotTest {
             "possibly due to time-coupled constraints that are incoherent/inconsistent " +
             "or that cannot be met. Rolling back to initial situation.")
         );
+    }
+
+    @Test
+    void mustThrowWhenLoopFlowParametersAreSet() throws IOException {
+        String networkFilePath = "/network/2Nodes2ParallelLinesPST_1000MW.uct";
+        Network network = Network.read(networkFilePath, MarmotTest.class.getResourceAsStream(networkFilePath));
+        Crac crac = Crac.read("/crac/crac-20250213.json", MarmotTest.class.getResourceAsStream("/crac/crac-20250213.json"), network);
+
+        TemporalData<RaoInput> raoInputs = new TemporalDataImpl<>(
+            Map.of(OffsetDateTime.of(2025, 2, 13, 11, 35, 0, 0, ZoneOffset.UTC), RaoInput.build(network, crac).build()));
+        TimeCoupledRaoInput input = new TimeCoupledRaoInput(raoInputs, new TimeCoupledConstraints());
+        RaoParameters raoParameters = JsonRaoParameters.read(MarmotTest.class.getResourceAsStream("/parameters/RaoParameters_dc_minObjective_discretePst.json"), ReportNode.NO_OP);
+        raoParameters.setLoopFlowParameters(new LoopFlowParameters());
+
+        Marmot marmot = new Marmot();
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> marmot.run(input, raoParameters, ReportNode.NO_OP));
+        assertEquals("MARMOT does not support loop-flow constraints, which rely on commercial flows and PTDF zonal sums. Use CASTOR or FastRAO instead.", exception.getMessage());
     }
 
     private static void assertFunctionalCostAndRedispatchingSetPoint(Crac crac, RaoResult timeCoupledRaoResult, double expectedFunctionalCost, double expectedRdSetPoint) {
@@ -689,6 +712,7 @@ class MarmotTest {
         TimeCoupledRaoInput input = new TimeCoupledRaoInput(inputPerTimestamp, timeCoupledConstraints);
 
         RaoResult timeCoupledRaoResult = new Marmot().run(input, raoParameters, ReportNode.NO_OP).join();
+        assertEquals(80.0, timeCoupledRaoResult.getExtension(CostResult.class).getFunctionalCost(crac00.getPreventiveInstant()));
         TimeCoupledCostResult costResult = timeCoupledRaoResult.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
 
@@ -713,5 +737,29 @@ class MarmotTest {
         assertEquals(Set.of(crac01.getPstRangeAction("pstFr2Fr3")), timeCoupledRaoResult.getActivatedRangeActionsDuringState(crac01.getState("Contingency FR2 FR3 2", crac01.getLastInstant())));
         assertEquals(Set.of(crac00.getNetworkAction("closeFr2Fr3")), timeCoupledRaoResult.getActivatedNetworkActionsDuringState(crac00.getState("Contingency FR2 FR3 2", crac00.getLastInstant())));
         assertEquals(Set.of(crac01.getNetworkAction("closeFr2Fr3")), timeCoupledRaoResult.getActivatedNetworkActionsDuringState(crac01.getState("Contingency FR2 FR3 2", crac01.getLastInstant())));
+    }
+
+    @Test
+    void testComputeOptimizationPerimetersPerTimestamp() throws Exception {
+        OffsetDateTime timestamp = OffsetDateTime.parse("2025-02-13T00:30Z");
+        Network network = Network.read("/network/3Nodes6Lines.uct", MarmotTest.class.getResourceAsStream("/network/3Nodes6Lines.uct"));
+        Crac crac = Crac.read("crac-2-contingency.json", MarmotTest.class.getResourceAsStream("/crac/crac-2-contingency.json"), network);
+
+        TemporalData<Crac> cracs = new TemporalDataImpl<>(Map.of(timestamp, crac));
+        TemporalData<Set<FlowCnec>> consideredCnecs = new TemporalDataImpl<>(Map.of(timestamp, Set.of(crac.getFlowCnec("preventive-cnec"), crac.getFlowCnec("curative-cnec-1"))));
+
+        Method method = Marmot.class.getDeclaredMethod("computeOptimizationPerimetersPerTimestamp", TemporalData.class, TemporalData.class, int.class);
+        method.setAccessible(true);
+        TemporalData<?> perimeters = (TemporalData<?>) method.invoke(null, cracs, consideredCnecs, 1);
+        OptimizationPerimeter perimeter = (OptimizationPerimeter) perimeters.getData(timestamp).orElseThrow();
+
+        // Curative-2 state and its related range action "PST - curative-2" is ignored because the state has no considered CNEC.
+        State preventive1 = crac.getPreventiveState();
+        State curative1 = crac.getState("contingency-1", crac.getInstant("curative"));
+        assertEquals(preventive1, perimeter.getMainOptimizationState());
+        assertEquals(consideredCnecs.getData(timestamp).orElseThrow(), perimeter.getFlowCnecs());
+        assertEquals(Map.of(preventive1, Set.of(crac.getRangeAction("PST - preventive")),
+            curative1, Set.of(crac.getRangeAction("PST - curative-1"))), perimeter.getRangeActionsPerState());
+        assertEquals(Set.of(preventive1, curative1), perimeter.getRangeActionOptimizationStates());
     }
 }
