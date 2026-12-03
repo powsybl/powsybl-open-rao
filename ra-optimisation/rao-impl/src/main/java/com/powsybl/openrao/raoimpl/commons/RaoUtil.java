@@ -32,6 +32,7 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.data.refprog.referenceprogram.ReferenceProgramBuilder;
@@ -469,12 +470,13 @@ public final class RaoUtil {
     }
 
     public static RaoInterruptedException handleRaoInterruptedException(final RaoResult intermediateRaoResult,
-                                                                        final ComputationStatus earlyStoppingStatus,
+                                                                        final TerminationReason terminationReason,
                                                                         final String earlyStoppingStep) {
         if (intermediateRaoResult.getExtension(Metadata.class) != null) {
             intermediateRaoResult.removeExtension(Metadata.class);
         }
-        Metadata metadata = Metadata.builder().withGlobalComputationStatus(earlyStoppingStatus)
+        Metadata metadata = Metadata.builder()
+            .withTerminationReason(terminationReason)
             .withExecutionDetails(earlyStoppingStep)
             .build();
         intermediateRaoResult.addExtension(Metadata.class, metadata);

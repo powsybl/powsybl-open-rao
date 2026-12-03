@@ -26,6 +26,7 @@ import com.powsybl.openrao.data.crac.io.json.JsonImport;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.OptimizationStepsExecuted;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CriticalCnecsResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
@@ -113,7 +114,7 @@ class FastRao {
 
         RaoResultImpl raoResult = RaoResultImpl.builder(raoInput.getCrac()).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
-        ComputationStatus earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
+        TerminationReason terminationReason = TerminationReason.INTERRUPTED_WITHOUT_RESULTS;
 
         try {
             // Retrieve input data
@@ -196,7 +197,7 @@ class FastRao {
 
                 worstCnec = stepResult.getMostLimitingElements(1).getFirst();
                 earlyStoppingStep = "RAO was interrupted after FastRAO iteration n°" + counter + ".";
-                earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
+                terminationReason = TerminationReason.INTERRUPTED_WITH_RESULTS;
                 counter++;
 
                 // results have been produced => RAO can be hard stopped from now on
@@ -215,14 +216,14 @@ class FastRao {
             return raoResult;
         } catch (ExecutionException e) {
             if (e.getCause() instanceof RaoInterruptedException) {
-                throw RaoUtil.handleRaoInterruptedException(raoResult, earlyStoppingStatus, earlyStoppingStep);
+                throw RaoUtil.handleRaoInterruptedException(raoResult, terminationReason, earlyStoppingStep);
             }
             throw new OpenRaoException("Error while running full FAST RAO loop", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new OpenRaoException("Error while running full FAST RAO loop", e);
         } catch (RaoInterruptedException interruptedException) {
-            throw RaoUtil.handleRaoInterruptedException(raoResult, earlyStoppingStatus, earlyStoppingStep);
+            throw RaoUtil.handleRaoInterruptedException(raoResult, terminationReason, earlyStoppingStep);
         }
     }
 
@@ -435,12 +436,15 @@ class FastRao {
         );
 
         String executionDetails = null;
+        TerminationReason terminationReason = TerminationReason.FINISHED;
         Metadata metadata = raoResult.getExtension(Metadata.class);
         if (metadata != null) {
             executionDetails = metadata.getExecutionDetails().orElse(null);
+            terminationReason = metadata.getTerminationReason();
         }
         fastRaoResult.addExtension(Metadata.class, regenerateMetadata(
             executionDetails,
+            terminationReason,
             crac,
             postPraSensi.get().prePerimeterResultForAllFollowingStates(),
             postAraSensi.get().prePerimeterResultForAllFollowingStates(),
@@ -479,11 +483,14 @@ class FastRao {
     }
 
     private static Metadata regenerateMetadata(String executionDetails,
+                                               TerminationReason terminationReason,
                                                Crac crac,
                                                PrePerimeterResult postPraSensi,
                                                PrePerimeterResult postAraSensi,
                                                PrePerimeterResult postCraSensi) {
-        Metadata.MetadataBuilder metadataBuilder = Metadata.builder().withExecutionDetails(executionDetails);
+        Metadata.MetadataBuilder metadataBuilder = Metadata.builder()
+            .withExecutionDetails(executionDetails)
+            .withTerminationReason(terminationReason);
         for (State state : crac.getStates()) {
             ComputationStatus computationStatus = getAppropriateResult(state, postPraSensi, postAraSensi, postCraSensi).getComputationStatus(state);
             if (computationStatus != ComputationStatus.DEFAULT) {

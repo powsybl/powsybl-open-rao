@@ -22,6 +22,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CriticalCnecsResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
@@ -705,7 +706,7 @@ class Marmot {
 
         RaoResult intermediateRaoResult = RaoResultImpl.builder(cracs).build();
         String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
-        ComputationStatus earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
+        TerminationReason terminationReason = TerminationReason.INTERRUPTED_WITHOUT_RESULTS;
 
         try {
             // 1. Compute the initial results for each timestamp as a baseline
@@ -857,7 +858,7 @@ class Marmot {
 
                 intermediateRaoResult = generatePostMipIterationRaoResult(cracs, topologicalOptimizationResults, preventiveTopologicalActions, curativeTopologicalActions, fullResults);
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
-                earlyStoppingStatus = ComputationStatus.INTERRUPTED_WITH_RESULTS;
+                terminationReason = TerminationReason.INTERRUPTED_WITH_RESULTS;
                 counter++;
 
                 // results have been produced => RAO can be hard stopped from now on
@@ -909,7 +910,7 @@ class Marmot {
             return CompletableFuture.completedFuture(timeCoupledRaoResult);
         } catch (RaoInterruptedException interruptedException) {
             Metadata metadata = Metadata.builder()
-                .withGlobalComputationStatus(earlyStoppingStatus)
+                .withTerminationReason(terminationReason)
                 .withExecutionDetails(earlyStoppingStep)
                 .build();
             intermediateRaoResult.addExtension(Metadata.class, metadata);

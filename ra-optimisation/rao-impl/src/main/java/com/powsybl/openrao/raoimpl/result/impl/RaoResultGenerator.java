@@ -19,6 +19,7 @@ import com.powsybl.openrao.data.crac.impl.PostContingencyState;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.OptimizationStepsExecuted;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.FlowResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
@@ -120,7 +121,7 @@ public final class RaoResultGenerator {
     }
 
     public static RaoResult preventiveAndCurative(final Crac crac,
-                                                  final ComputationStatus globalComputationStatus,
+                                                  final TerminationReason terminationReason,
                                                   final String executionDetails,
                                                   final PrePerimeterResult initialResult,
                                                   final PostPerimeterResult postPreventiveResult,
@@ -158,7 +159,7 @@ public final class RaoResultGenerator {
             crac,
             raoParameters
         ));
-        Metadata.MetadataBuilder metadataBuilder = Metadata.builder().withGlobalComputationStatus(globalComputationStatus);
+        Metadata.MetadataBuilder metadataBuilder = Metadata.builder().withTerminationReason(terminationReason);
         MetadataHelper.fillFromPrePerimeter(metadataBuilder, crac, postPreventiveResult.prePerimeterResultForAllFollowingStates(), executionDetails);
         crac.getStates()
             .stream()
@@ -177,7 +178,7 @@ public final class RaoResultGenerator {
                                                   final RaoParameters raoParameters,
                                                   final StateTree stateTree,
                                                   final ReportNode reportNode) {
-        return preventiveAndCurative(crac, null, executionDetails, initialResult, postPreventiveResult, postContingencyResults, raoParameters, stateTree, reportNode);
+        return preventiveAndCurative(crac, TerminationReason.FINISHED, executionDetails, initialResult, postPreventiveResult, postContingencyResults, raoParameters, stateTree, reportNode);
     }
 
     /* Utility methods */

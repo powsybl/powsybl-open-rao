@@ -11,6 +11,7 @@ import com.powsybl.commons.extensions.AbstractExtension;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,15 +25,18 @@ public final class Metadata extends AbstractExtension<RaoResult> {
 
     private final Map<State, ComputationStatus> computationStatusPerState;
     private final String executionDetails;
+    private final TerminationReason terminationReason;
 
-    private Metadata(Map<State, ComputationStatus> computationStatusPerState, String executionDetails) {
+    private Metadata(Map<State, ComputationStatus> computationStatusPerState, String executionDetails, TerminationReason terminationReason) {
         this.computationStatusPerState = new HashMap<>(computationStatusPerState);
         this.executionDetails = executionDetails;
+        this.terminationReason = terminationReason;
     }
 
     public Metadata(Metadata metadata, String executionDetails) {
         this.computationStatusPerState = new HashMap<>(metadata.computationStatusPerState);
         this.executionDetails = executionDetails;
+        this.terminationReason = metadata.terminationReason != null ? metadata.terminationReason : TerminationReason.FINISHED;
     }
 
     /**
@@ -70,6 +74,13 @@ public final class Metadata extends AbstractExtension<RaoResult> {
         return Optional.ofNullable(executionDetails);
     }
 
+    /**
+     * Returns the termination status of the RAO execution.
+     */
+    public TerminationReason getTerminationReason() {
+        return terminationReason;
+    }
+
     @Override
     public String getName() {
         return EXTENSION_NAME;
@@ -84,6 +95,7 @@ public final class Metadata extends AbstractExtension<RaoResult> {
     public static final class MetadataBuilder {
         private final Map<State, ComputationStatus> computationStatusPerState;
         private String executionDetails = null;
+        private TerminationReason terminationReason = TerminationReason.FINISHED;
 
         private MetadataBuilder() {
             this.computationStatusPerState = new HashMap<>();
@@ -99,8 +111,13 @@ public final class Metadata extends AbstractExtension<RaoResult> {
             return this;
         }
 
+        public MetadataBuilder withTerminationReason(TerminationReason terminationReason) {
+            this.terminationReason = terminationReason != null ? terminationReason : TerminationReason.FINISHED;
+            return this;
+        }
+
         public Metadata build() {
-            return new Metadata(computationStatusPerState, executionDetails);
+            return new Metadata(computationStatusPerState, executionDetails, terminationReason);
         }
     }
 }

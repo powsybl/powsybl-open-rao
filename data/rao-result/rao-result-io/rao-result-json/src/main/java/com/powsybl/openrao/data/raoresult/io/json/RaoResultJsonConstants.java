@@ -134,8 +134,6 @@ public final class RaoResultJsonConstants {
     public static final String DEFAULT_STATUS = "default";
     public static final String PARTIAL_FAILURE_STATUS = "partial-failure";
     public static final String FAILURE_STATUS = "failure";
-    public static final String INTERRUPTED_WITHOUT_RESULTS_STATUS = "interrupted-without-results";
-    public static final String INTERRUPTED_WITH_RESULTS_STATUS = "interrupted-with-results";
     public static final String COMPUTATION_STATUS_MAP = "computationStatusMap";
 
     // optimized steps executed by the RAO
@@ -253,8 +251,6 @@ public final class RaoResultJsonConstants {
             case DEFAULT -> DEFAULT_STATUS;
             case PARTIAL_FAILURE -> PARTIAL_FAILURE_STATUS;
             case FAILURE -> FAILURE_STATUS;
-            case INTERRUPTED_WITHOUT_RESULTS -> INTERRUPTED_WITHOUT_RESULTS_STATUS;
-            case INTERRUPTED_WITH_RESULTS -> INTERRUPTED_WITH_RESULTS_STATUS;
         };
     }
 
@@ -263,8 +259,6 @@ public final class RaoResultJsonConstants {
             case DEFAULT_STATUS -> ComputationStatus.DEFAULT;
             case PARTIAL_FAILURE_STATUS -> ComputationStatus.PARTIAL_FAILURE;
             case FAILURE_STATUS -> ComputationStatus.FAILURE;
-            case INTERRUPTED_WITHOUT_RESULTS_STATUS -> ComputationStatus.INTERRUPTED_WITHOUT_RESULTS;
-            case INTERRUPTED_WITH_RESULTS_STATUS -> ComputationStatus.INTERRUPTED_WITH_RESULTS;
             default -> throw new OpenRaoException(String.format("Unrecognized computation status %s", stringValue));
         };
     }

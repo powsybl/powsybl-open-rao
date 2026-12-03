@@ -362,8 +362,6 @@ or for the overall RAO (the status of the overall RAO is computed as the worst s
 It can have one of the following values:
 - **DEFAULT**: the sensitivity / load-flow computations converged normally
 - **FAILURE**: the sensitivity / load-flow computations failed
-- **INTERRUPTED_WITHOUT_RESULTS**: the RAO was interrupted early before producing usable optimization results
-- **INTERRUPTED_WITH_RESULTS**: the RAO was interrupted early after producing usable intermediate results
 
 When the results are returned to the user of your application, they should be sufficiently warned if any state's
 sensitivity / load-flow computation has failed.
@@ -402,8 +400,39 @@ The global computation status is automatically computed from the individual stat
 - **DEFAULT**: the sensitivity / load-flow computations converged normally for all states
 - **PARTIAL_FAILURE**: the sensitivity / load-flow computations failed for at least one state, but not the preventive one
 - **FAILURE**: the sensitivity / load-flow computations failed for all states or at least the preventive one
-- **INTERRUPTED_WITHOUT_RESULTS**: the RAO execution was interrupted before any usable results were available
-- **INTERRUPTED_WITH_RESULTS**: the RAO execution was interrupted after usable intermediate results were obtained
+
+##### Termination status
+
+The `terminationReason` field indicates why and how the RAO execution completed. It is represented by the `TerminationReason` enum:
+- **FINISHED**: the RAO finished the computation process normally without any early interruption.
+- **INTERRUPTED_WITHOUT_RESULTS**: the RAO execution was interrupted early before any usable optimization results could be computed.
+- **INTERRUPTED_WITH_RESULTS**: the RAO execution was interrupted early after producing usable intermediate results (e.g., after the preventive or post-contingency optimization step).
+
+::::{tabs}
+:::{group-tab} JAVA API
+
+```java
+// src/main/java/com/powsybl/openrao/data/raoresult/api/extension/Metadata.java
+
+TerminationReason getTerminationReason();
+```
+
+:::
+:::{group-tab} JSON File
+
+Example:
+
+```json
+{
+  "metadata": {
+    "terminationReason": "finished",
+    ...
+  }
+}
+```
+
+:::
+::::
 
 ##### Execution details
 

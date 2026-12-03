@@ -13,7 +13,5 @@ package com.powsybl.openrao.data.raoresult.api;
 public enum ComputationStatus {
     DEFAULT,
     PARTIAL_FAILURE,
-    FAILURE,
-    INTERRUPTED_WITHOUT_RESULTS,
-    INTERRUPTED_WITH_RESULTS
+    FAILURE
 }
