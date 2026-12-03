@@ -127,6 +127,7 @@ public class CostCoreProblemFiller extends AbstractCoreProblemFiller {
             linearProblem.getObjective().setCoefficient(downwardVariationVariable, ra.getVariationCost(VariationDirection.DOWN).orElse(defaultVariationCost));
         }
         // pst costs are considered in the discreteTapFiller if the PST model is APPROXIMATED_INTEGER
+        // and in the hybridPstProblemFiller if the PST model is HYBRID
         // If the PST model is CONTINUOUS, we approximate the cost of a setpoint variable from the cost per tap with coefficient = max_tap - min_tap / max_setpoint - min_setpoint
         if (ra instanceof PstRangeAction && pstModel == SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS) {
             PstRangeAction pstRangeAction = (PstRangeAction) ra;

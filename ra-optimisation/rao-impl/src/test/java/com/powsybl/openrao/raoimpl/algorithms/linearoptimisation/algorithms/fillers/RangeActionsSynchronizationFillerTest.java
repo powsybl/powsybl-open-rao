@@ -99,7 +99,7 @@ class RangeActionsSynchronizationFillerTest {
             crac.getRangeActions(curativeState).forEach(rangeAction -> map.put(rangeAction, 0.0));
             RangeActionSetpointResult rangeActionSetpointResult = new RangeActionSetpointResultImpl(map);
             CostCoreProblemFiller coreProblemFiller = new CostCoreProblemFiller(optimizationPerimeter, rangeActionSetpointResult,
-                    rangeActionsParameters, parameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters(),
+                    rangeActionsParameters, null,
                 Unit.MEGAWATT, false, SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS, timestamp);
             linearProblemBuilder.withProblemFiller(coreProblemFiller);
         });
