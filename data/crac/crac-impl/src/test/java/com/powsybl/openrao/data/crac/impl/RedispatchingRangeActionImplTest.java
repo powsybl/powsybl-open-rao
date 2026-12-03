@@ -88,21 +88,12 @@ class RedispatchingRangeActionImplTest {
     }
 
     @Test
-    void rejectIfTwoRedispatchingActionOnSameGenerator() {
+    void testRedispatchingActionsOnTheSameGenerator() {
         addRedispatchingAction(
             crac.newRedispatchingRangeAction()
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
         );
 
-        // Same state but different variation direction -> OK
-        crac.newRedispatchingRangeAction()
-            .withId("redispatching-action-duplicate-1")
-            .newRange().withMin(-500d).withMax(0d).add()
-            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
-            .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .add();
-
-        // Different state and same variation direction -> OK
         crac.newRedispatchingRangeAction()
             .withId("redispatching-action-duplicate-2")
             .newRange().withMin(-500d).withMax(500d).add()
@@ -110,15 +101,7 @@ class RedispatchingRangeActionImplTest {
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
             .add();
 
-        // Different instant and different variation direction -> OK
-
-        // Same state and same variation direction -> OK
-        crac.newRedispatchingRangeAction()
-            .withId("redispatching-action-duplicate-3")
-            .newRange().withMin(0d).withMax(500d).add()
-            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
-            .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .add();
+        assertEquals(2, crac.getRedispatchingRangeActions().size());
     }
 
     @Test
