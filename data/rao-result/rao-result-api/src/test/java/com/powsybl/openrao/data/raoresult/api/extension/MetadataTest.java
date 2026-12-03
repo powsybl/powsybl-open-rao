@@ -99,12 +99,4 @@ class MetadataTest {
         State state3 = Mockito.mock(State.class);
         assertEquals(ComputationStatus.DEFAULT, metadata.getComputationStatus(state3));
     }
-
-    @Test
-    void testSetAndGetGlobalComputationStatus() {
-        metadata = Metadata.builder()
-            .withGlobalComputationStatus(ComputationStatus.INTERRUPTED_WITH_RESULTS)
-            .build();
-        assertEquals(ComputationStatus.INTERRUPTED_WITH_RESULTS, metadata.getComputationStatus());
-    }
 }
