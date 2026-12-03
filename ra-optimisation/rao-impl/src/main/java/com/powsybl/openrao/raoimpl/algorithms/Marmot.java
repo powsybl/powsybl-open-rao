@@ -8,6 +8,7 @@
 package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.TemporalData;
@@ -291,6 +292,7 @@ class Marmot {
         OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
         final ReportNode raoRunReportNode = MarmotReports.reportMarmotRunningRaoForTimestamp(reportNode, timestamp);
         RaoResult raoResult = new FastRao().run(raoInput, raoParameters, null, raoRunReportNode, raoStopCondition).join();
+        handleNetworkVariantAfterTopologicalOptimization(raoInput.getNetwork());
         CriticalCnecsResult criticalCnecsResult = raoResult.getExtension(CriticalCnecsResult.class);
         Set<FlowCnec> critcalCnecs = (criticalCnecsResult != null) ?
             criticalCnecsResult.getCriticalCnecIds().stream().map(id -> raoInput.getCrac().getFlowCnec(id)).collect(Collectors.toSet()) :
@@ -302,6 +304,14 @@ class Marmot {
         MarmotReports.reportMarmotApplyingPraAfterOptimForTimestamp(reportNode, timestamp);
         MarmotUtils.applyPreventiveRemedialActions(raoInput, networkActionsResult, reportNode);
         return raoResult;
+    }
+
+    private static void handleNetworkVariantAfterTopologicalOptimization(Network network) {
+        // switch back to MARMOT variant since individual RAO provider may have not terminated on input variant
+        if (!(network instanceof LazyNetwork)) {
+            // lazy networks only have one working variant
+            network.getVariantManager().setWorkingVariant(MarmotVariantManager.MARMOT_VARIANT);
+        }
     }
 
     private static TemporalData<RaoResult> applyPreventiveToposFromRaoResults(final TemporalData<RaoInput> raoInputs,
@@ -684,12 +694,11 @@ class Marmot {
 
         RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
 
-        // Initiate lazy networks
         TemporalData<Crac> cracs = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getCrac);
-        TemporalData<LazyNetwork> initialNetworks = MarmotUtils.cloneNetworks(timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork));
-        MarmotUtils.closeAll(timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork));
+        TemporalData<Network> networks = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork);
+        TemporalData<RaoInput> initialInputs = timeCoupledRaoInput.getRaoInputs();
 
-        TemporalData<RaoInput> initialInputs = MarmotUtils.merge(initialNetworks, cracs);
+        MarmotVariantManager variantsManager = new MarmotVariantManager(networks);
 
         // Reject inputs enabling features that are not supported yet, before running any computation
         validateUnsupportedFeatures(raoParameters);
@@ -884,7 +893,8 @@ class Marmot {
                     raoParameters,
                     reportNode
                 );
-                MarmotUtils.closeAll(initialNetworks);
+                variantsManager.reset();
+                MarmotUtils.closeAll(networks);
                 return CompletableFuture.completedFuture(timeCoupledRaoResult);
             }
 
@@ -906,7 +916,8 @@ class Marmot {
             MarmotReports.reportMarmotInitialResults(reportNode, initialObjectiveFunctionResult, raoParameters, 10);
             MarmotReports.reportMarmotResultAfterGlobalLinearOptimization(reportNode, fullResults, raoParameters, 10);
 
-            MarmotUtils.closeAll(initialNetworks);
+            variantsManager.reset();
+            MarmotUtils.closeAll(networks);
             return CompletableFuture.completedFuture(timeCoupledRaoResult);
         } catch (RaoInterruptedException interruptedException) {
             Metadata metadata = Metadata.builder()
@@ -914,6 +925,8 @@ class Marmot {
                 .withExecutionDetails(earlyStoppingStep)
                 .build();
             intermediateRaoResult.addExtension(Metadata.class, metadata);
+            variantsManager.reset();
+            MarmotUtils.closeAll(networks);
             throw new RaoInterruptedException(intermediateRaoResult);
         }
     }
