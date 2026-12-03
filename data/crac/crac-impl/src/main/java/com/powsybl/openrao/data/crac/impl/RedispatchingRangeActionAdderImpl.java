@@ -114,28 +114,5 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         }
 
         assertAttributeNotNull(variationDirection, REDISPATCHING_RANGE_ACTION, "variation direction", "withVariationDirection()");
-
-        getCrac().getRedispatchingRangeActions().forEach(rd -> {
-            if (!Collections.disjoint(rd.getNetworkElementsIds(), distributionKeysPerNetworkElement.keySet())) {
-
-                if (!checkIfAvailableOnSameStateButOppositeVariationDirection(rd)) {
-                    throw new OpenRaoException("Two different redispatching range actions in the CRAC can not be defined on the same network " +
-                        "element available on two different states or on the same state with same variation direction");
-                }
-            }
-        });
-    }
-
-    private boolean checkIfAvailableOnSameStateButOppositeVariationDirection(RedispatchingRangeAction redispatchingRangeAction) {
-        return getCrac().getStates().stream().allMatch(state -> {
-            if (redispatchingRangeAction.isAvailableForState(state) &&
-                usageRules.stream().anyMatch(usageRule -> usageRule.isDefinedForState(state)) &&
-                !redispatchingRangeAction.getVariationDirection().equals(variationDirection)) {
-                // if range actions are available on the same state but in a different variation direction it's okay
-                return true;
-            }
-            // In all other cases it's not okay
-            return false;
-        });
     }
 }
