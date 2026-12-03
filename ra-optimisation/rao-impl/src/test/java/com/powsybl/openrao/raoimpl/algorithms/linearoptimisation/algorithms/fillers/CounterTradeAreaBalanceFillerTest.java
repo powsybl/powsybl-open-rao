@@ -65,7 +65,7 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         ctC = mockCounterTrade("ctC", "C", List.of("A"), new CounterTradeGeneratorOrdering(
                 List.of(new GlskGeneratorAllocation("gC1", 1.0, 0., 0., 100.)),
                 List.of(new GlskGeneratorAllocation("gC1", 1.0, 0., 0., 100.)),
-                0, 100., 0, 100., Map.of(), Set.of()));
+                0, 100., 0, 100., Map.of(), Set.of(), Set.of()));
     }
 
     private static CounterTradeRangeAction mockCounterTrade(String id, String areaId, List<String> connectedAreaIds,
