@@ -33,9 +33,10 @@ public class MarmotVariantManager {
         this.timestamps = networks.getTimestamps();
         this.initialVariants = new TemporalDataImpl<>();
         this.preDefinedVariants = new TemporalDataImpl<>();
+        initialize();
     }
 
-    public void initialize() {
+    private void initialize() {
         for (OffsetDateTime timestamp : timestamps) {
             Network network = networks.getData(timestamp).orElseThrow();
             VariantManager variantManager = network.getVariantManager();

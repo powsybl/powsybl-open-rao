@@ -679,7 +679,6 @@ class Marmot {
         TemporalData<RaoInput> initialInputs = timeCoupledRaoInput.getRaoInputs();
 
         MarmotVariantManager variantsManager = new MarmotVariantManager(networks);
-        variantsManager.initialize();
 
         // Reject inputs enabling features that are not supported yet, before running any computation
         validateUnsupportedFeatures(raoParameters);
