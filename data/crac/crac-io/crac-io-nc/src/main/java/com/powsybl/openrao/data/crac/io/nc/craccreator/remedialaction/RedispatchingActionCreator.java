@@ -52,7 +52,7 @@ public class RedispatchingActionCreator {
 
         RedispatchingRangeActionAdder redispatchingRangeActionAdder = crac.newRedispatchingRangeAction().withId(remedialActionId).withName(redispatchRemedialAction.name());
 
-        Map<String, Double> distributionKeyPerGeneratorUnit = addNetworkElementAndDistributionKey(remedialActionId,
+        addNetworkElementAndDistributionKey(remedialActionId,
             linkedPowerShiftKeyStrategies,
             linkedPskDistributionWithPskStrategies,
             linkedPowerShiftKeySchedulesWithMrid,
@@ -69,10 +69,6 @@ public class RedispatchingActionCreator {
             ncCracCreationParameters.getTimestamp());
 
         redispatchingRangeActionAdder.withInitialSetpoint(0.);
-
-        distributionKeyPerGeneratorUnit.keySet().forEach(networkElementId ->
-            redispatchingRangeActionAdder.withInitialPower(networkElementId, IidmInjectionHelper.getInjectionSetpoint(network, networkElementId, 1.))
-        );
 
         return redispatchingRangeActionAdder;
     }
@@ -105,8 +101,6 @@ public class RedispatchingActionCreator {
                 String.format("Redispatching action %s will not be imported because its market regulation direction %s is not supported", remedialActionId, powerBidSchedule.direction().toString())
             );
         }
-
-        redispatchingRangeActionAdder.withVariationDirection(variationDirection);
 
         // TODO: check that currency is euros ? convert if not the case ? check that all the actions' cost are given in same currency ?
 
@@ -153,7 +147,7 @@ public class RedispatchingActionCreator {
 
     }
 
-    private static Map<String, Double> addNetworkElementAndDistributionKey(String remedialActionId,
+    private static void addNetworkElementAndDistributionKey(String remedialActionId,
                                                             Set<PowerShiftKeyStrategy> linkedPowerShiftKeyStrategies,
                                                             Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies,
                                                             Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid,
@@ -169,8 +163,6 @@ public class RedispatchingActionCreator {
                     remedialActionId)
             );
         }
-
-        Map<String, Double> distributionKeyPerGeneratorUnit = new HashMap<>();
 
         // For all the power shift key strategy that are linked to the redispatch action
         for (PowerShiftKeyStrategy powerShiftKeyStrategy : linkedPowerShiftKeyStrategies) {
@@ -284,11 +276,9 @@ public class RedispatchingActionCreator {
             double total = participationFactorPerGeneratorUnit.values().stream().mapToDouble(Double::doubleValue).sum();
             participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
                 redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
-                distributionKeyPerGeneratorUnit.put(generatorId, participationFactor / total);
             });
 
         }
-        return distributionKeyPerGeneratorUnit;
     }
 
 }

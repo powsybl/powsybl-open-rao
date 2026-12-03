@@ -81,11 +81,9 @@ public class ReliCapGridDatasetTest {
         assertEquals(32, redispatchingRangeActions.size());
         // Check for one redispatching actions: 54ef35bc-a07a-518d-8ca4-4417c90917a8
         RedispatchingRangeAction redispatchingRangeAction = crac.getRedispatchingRangeAction("54ef35bc-a07a-518d-8ca4-4417c90917a8");
-        assertEquals(Map.of("2844585c-0d35-488d-a449-685bcd57afbf",  180.), redispatchingRangeAction.getInitialPowers());
         assertEquals(Map.of("2844585c-0d35-488d-a449-685bcd57afbf", 1.), redispatchingRangeAction.getInjectionDistributionKeysIds());
         assertEquals(0., redispatchingRangeAction.getInitialSetpoint());
         assertEquals(0., redispatchingRangeAction.getActivationCost().get());
-        assertEquals(VariationDirection.UP, redispatchingRangeAction.getVariationDirection());
         assertEquals(92, redispatchingRangeAction.getVariationCost(VariationDirection.UP).get());
         assertTrue(redispatchingRangeAction.getVariationCost(VariationDirection.DOWN).isEmpty());
         assertEquals(40., redispatchingRangeAction.getMaxAdmissibleSetpoint(0.));
@@ -93,13 +91,11 @@ public class ReliCapGridDatasetTest {
         assetHasOnInstantUsageRule(redispatchingRangeAction, "preventive");
         assertEquals("4d4166a4-c0dc-4c77-9b67-a04a7e68ddf2", redispatchingRangeAction.getOperator());
         assertEquals("PRA_RD_GA_G2_UP", redispatchingRangeAction.getName());
-        // Same redispatching action but downward
+        // Same redispatching action on the same generator but downward
         redispatchingRangeAction = crac.getRedispatchingRangeAction("045f8477-02c0-5d65-b21d-061942cec319");
-        assertEquals(Map.of("2844585c-0d35-488d-a449-685bcd57afbf",  180.), redispatchingRangeAction.getInitialPowers());
         assertEquals(Map.of("2844585c-0d35-488d-a449-685bcd57afbf", 1.), redispatchingRangeAction.getInjectionDistributionKeysIds());
         assertEquals(0., redispatchingRangeAction.getInitialSetpoint());
         assertEquals(0., redispatchingRangeAction.getActivationCost().get());
-        assertEquals(VariationDirection.DOWN, redispatchingRangeAction.getVariationDirection());
         assertEquals(92, redispatchingRangeAction.getVariationCost(VariationDirection.DOWN).get());
         assertTrue(redispatchingRangeAction.getVariationCost(VariationDirection.UP).isEmpty());
         assertEquals(0., redispatchingRangeAction.getMaxAdmissibleSetpoint(0.));
