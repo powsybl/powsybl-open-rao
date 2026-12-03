@@ -13,9 +13,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
-import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
@@ -402,35 +400,27 @@ class CostCoreProblemFillerTest extends AbstractFillerTest {
         assertEquals(expectedVariationCost, linearProblem.getObjective().getCoefficient(curUpwardVariationVariable), DOUBLE_TOLERANCE);
         assertEquals(expectedVariationCost, linearProblem.getObjective().getCoefficient(curDownwardVariationVariable), DOUBLE_TOLERANCE);
         assertEquals(15.0, linearProblem.getObjective().getCoefficient(curActivationVariable), DOUBLE_TOLERANCE);
+    }
 
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> initializeForGlobal(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS));
-        assertEquals("Costly remedial action optimization is not available for CONTINUOUS pst model if a PST range action has a variation cost.", exception.getMessage());
+    @Test
+    void testHybridPstModel() {
+        initializeForGlobal(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID);
+        State prevState = cnec1.getState();
+        State curState = cnec2.getState();
+        OpenRaoMPVariable prevUpwardVariationVariable = linearProblem.getRangeActionVariationVariable(pstRangeAction, prevState, LinearProblem.VariationDirectionExtension.UPWARD);
+        OpenRaoMPVariable prevDownwardVariationVariable = linearProblem.getRangeActionVariationVariable(pstRangeAction, prevState, LinearProblem.VariationDirectionExtension.DOWNWARD);
+        OpenRaoMPVariable prevActivationVariable = linearProblem.getRangeActionVariationBinary(pstRangeAction, prevState);
+        OpenRaoMPVariable curUpwardVariationVariable = linearProblem.getRangeActionVariationVariable(pstRangeAction, curState, LinearProblem.VariationDirectionExtension.UPWARD);
+        OpenRaoMPVariable curDownwardVariationVariable = linearProblem.getRangeActionVariationVariable(pstRangeAction, curState, LinearProblem.VariationDirectionExtension.DOWNWARD);
+        OpenRaoMPVariable curActivationVariable = linearProblem.getRangeActionVariationBinary(pstRangeAction, curState);
 
-        exception = assertThrows(OpenRaoException.class, () -> initializeForGlobal(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID));
-        assertEquals("Costly remedial action optimization is not available for HYBRID pst model if a PST range action has a variation cost.", exception.getMessage());
-
-        PstRangeAction nonCosltyPstRangeAction = Mockito.mock(PstRangeAction.class);
-        when(nonCosltyPstRangeAction.getVariationCost(VariationDirection.UP)).thenReturn(Optional.empty());
-        when(nonCosltyPstRangeAction.getVariationCost(VariationDirection.DOWN)).thenReturn(Optional.empty());
-        when(optimizationPerimeter.getRangeActions()).thenReturn(Set.of(nonCosltyPstRangeAction));
-        RaoParameters raoParameters = new RaoParameters(ReportNode.NO_OP);
-        OpenRaoSearchTreeParameters searchTreeParameters = new OpenRaoSearchTreeParameters(ReportNode.NO_OP);
-        raoParameters.addExtension(OpenRaoSearchTreeParameters.class, searchTreeParameters);
-        searchTreeParameters.getRangeActionsOptimizationParameters().setPstSensitivityThreshold(1e-6);
-        searchTreeParameters.getRangeActionsOptimizationParameters().setHvdcSensitivityThreshold(1e-6);
-        searchTreeParameters.getRangeActionsOptimizationParameters().setInjectionRaSensitivityThreshold(1e-6);
-        RangeActionsOptimizationParameters rangeActionParameters = raoParameters.getRangeActionsOptimizationParameters();
-
-        coreProblemFiller = new CostCoreProblemFiller(
-            optimizationPerimeter,
-            initialRangeActionSetpointResult,
-            rangeActionParameters,
-            searchTreeParameters.getRangeActionsOptimizationParameters(),
-            Unit.MEGAWATT,
-            false,
-            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID,
-            null);
-        buildLinearProblem();
+        // the objective function is filled in the HybridPstProblemFiller
+        assertEquals(0, linearProblem.getObjective().getCoefficient(prevUpwardVariationVariable), DOUBLE_TOLERANCE);
+        assertEquals(0, linearProblem.getObjective().getCoefficient(prevDownwardVariationVariable), DOUBLE_TOLERANCE);
+        assertEquals(15.0, linearProblem.getObjective().getCoefficient(prevActivationVariable), DOUBLE_TOLERANCE);
+        assertEquals(0, linearProblem.getObjective().getCoefficient(curUpwardVariationVariable), DOUBLE_TOLERANCE);
+        assertEquals(0, linearProblem.getObjective().getCoefficient(curDownwardVariationVariable), DOUBLE_TOLERANCE);
+        assertEquals(15.0, linearProblem.getObjective().getCoefficient(curActivationVariable), DOUBLE_TOLERANCE);
     }
 
     @Test
