@@ -30,6 +30,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
@@ -71,6 +72,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -115,16 +117,18 @@ class SearchTreeTest {
     private NetworkActionCombination predefinedNaCombination;
 
     private ReportNode reportNode;
+    private RaoInterrupter raoInterrupter;
 
     MockedStatic<HvdcUtils> hvdcUtilsMock;
 
     @BeforeEach
     void setUp() {
         reportNode = ReportsTestUtils.getTestRootNode();
+        raoInterrupter = new RaoInterrupter(() -> false);
         setSearchTreeInput();
         searchTreeParameters = Mockito.mock(SearchTreeParameters.class);
         setSearchTreeParameters();
-        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, true, reportNode));
+        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, true, reportNode, raoInterrupter));
         when(searchTreeParameters.getObjectiveFunction()).thenReturn(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_MARGIN);
         when(searchTreeParameters.getFlowUnit()).thenReturn(Unit.MEGAWATT);
         mockNetworkPool(network);
@@ -302,10 +306,10 @@ class SearchTreeTest {
         when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.DEFAULT);
         when(sensitivityComputer.getBranchResult(network)).thenReturn(null);
-        Mockito.doNothing().when(sensitivityComputer).compute(network);
+        Mockito.doNothing().when(sensitivityComputer).compute(network, raoInterrupter, ReportNode.NO_OP);
         ObjectiveFunction objectiveFunction = Mockito.mock(ObjectiveFunction.class);
         when(objectiveFunction.evaluate(any(), any(), any())).thenReturn(null);
-        leaf.evaluate(objectiveFunction, sensitivityComputer, reportNode);
+        leaf.evaluate(objectiveFunction, sensitivityComputer, reportNode, raoInterrupter);
     }
 
     @Test
@@ -368,6 +372,37 @@ class SearchTreeTest {
 
         OptimizationResult result = searchTree.run().get();
         assertEquals(rootLeaf, result);
+    }
+
+    @Test
+    void runAndIterateOnTreeWithABetterForcedCombination() throws Exception {
+        raoWithoutLoopFlowLimitation();
+        setStopCriterionAtMinObjective();
+        NetworkActionCombination forcedCombination = setForcedCombinationOfTwoNetworkActions();
+        Leaf childLeaf = Mockito.mock(Leaf.class);
+        mockLeafsCosts(4., 3., childLeaf);
+
+        OptimizationResult result = searchTree.run().get();
+
+        assertEquals(childLeaf, result);
+        // Only the forced combination is evaluated at depth 1: neither single actions nor predefined combinations
+        Mockito.verify(searchTree, times(1)).createChildLeaf(any(), any(), anyBoolean());
+        Mockito.verify(searchTree).createChildLeaf(network, forcedCombination, false);
+    }
+
+    @Test
+    void runAndIterateOnTreeWithAWorseForcedCombination() throws Exception {
+        raoWithoutLoopFlowLimitation();
+        setStopCriterionAtMinObjective();
+        NetworkActionCombination forcedCombination = setForcedCombinationOfTwoNetworkActions();
+        Leaf childLeaf = Mockito.mock(Leaf.class);
+        mockLeafsCosts(4., 5., childLeaf);
+
+        OptimizationResult result = searchTree.run().get();
+
+        assertEquals(rootLeaf, result);
+        Mockito.verify(searchTree, times(1)).createChildLeaf(any(), any(), anyBoolean());
+        Mockito.verify(searchTree).createChildLeaf(network, forcedCombination, false);
     }
 
     @Test
@@ -519,6 +554,22 @@ class SearchTreeTest {
         when(searchTreeParameters.getLoopFlowParameters()).thenReturn(null);
     }
 
+    private NetworkActionCombination setForcedCombinationOfTwoNetworkActions() {
+        NetworkAction networkAction1 = Mockito.mock(NetworkAction.class);
+        NetworkAction networkAction2 = Mockito.mock(NetworkAction.class);
+        when(networkAction1.getOperator()).thenReturn("operator1");
+        when(networkAction2.getOperator()).thenReturn("operator2");
+        when(networkAction1.getId()).thenReturn("na1");
+        when(networkAction2.getId()).thenReturn("na2");
+        when(networkAction1.getElementaryActions()).thenReturn(Set.of(switchAction));
+        when(networkAction2.getElementaryActions()).thenReturn(Set.of(generatorAction));
+        availableNetworkActions.add(networkAction1);
+        availableNetworkActions.add(networkAction2);
+        NetworkActionCombination forcedCombination = new NetworkActionCombination(Set.of(networkAction1, networkAction2));
+        when(searchTreeParameters.getNetworkActionParameters().getForcedCombinations()).thenReturn(List.of(forcedCombination));
+        return forcedCombination;
+    }
+
     @Test
     void testPurelyVirtualStopCriterion() {
         raoWithoutLoopFlowLimitation();
@@ -537,7 +588,7 @@ class SearchTreeTest {
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED);
         Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         // rootLeaf should not be optimized : its virtual cost is zero so stop criterion is already reached
-        doThrow(OpenRaoException.class).when(rootLeaf).optimize(any(), any(), any());
+        doThrow(OpenRaoException.class).when(rootLeaf).optimize(any(), any(), any(), any());
 
         try {
             searchTree.run();
@@ -580,7 +631,7 @@ class SearchTreeTest {
 
     @Test
     void testLogsDontVerbose() {
-        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, false, reportNode));
+        searchTree = Mockito.spy(new SearchTree(searchTreeInput, searchTreeParameters, false, reportNode, raoInterrupter));
         raoWithoutLoopFlowLimitation();
 
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.ERROR);

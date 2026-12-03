@@ -17,11 +17,16 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
-import com.powsybl.openrao.raoimpl.result.api.*;
+import com.powsybl.openrao.raoimpl.result.api.FlowResult;
+import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
+import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.PrePerimeterSensitivityResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
@@ -44,15 +49,18 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
                                            Set<RangeAction<?>> rangeActions,
                                            RaoParameters raoParameters,
                                            ToolProvider toolProvider,
-                                           boolean multiThreadedSensitivities) {
-        super(crac, flowCnecs, rangeActions, raoParameters, toolProvider, multiThreadedSensitivities);
+                                           boolean multiThreadedSensitivities,
+                                           final RaoInterrupter raoInterrupter) {
+        super(crac, flowCnecs, rangeActions, raoParameters, toolProvider, multiThreadedSensitivities, raoInterrupter);
     }
 
     public PrePerimeterResult runInitialSensitivityAnalysis(final Network network, final ReportNode reportNode) {
         return runInitialSensitivityAnalysis(network, Set.of(), reportNode);
     }
 
-    public PrePerimeterResult runInitialSensitivityAnalysis(final Network network, final Set<State> optimizedStates, final ReportNode reportNode) {
+    public PrePerimeterResult runInitialSensitivityAnalysis(final Network network,
+                                                            final Set<State> optimizedStates,
+                                                            final ReportNode reportNode) {
         SensitivityComputer.SensitivityComputerBuilder sensitivityComputerBuilder = buildSensiBuilder(reportNode)
             .withOutageInstant(crac.getOutageInstant())
             .withComputationManager(computationManager);
@@ -100,9 +108,11 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
             .withRangeActions(rangeActions);
     }
 
-    private PrePerimeterResult runAndGetResult(final Network network, final ObjectiveFunction objectiveFunction, final ReportNode reportNode) {
+    private PrePerimeterResult runAndGetResult(final Network network,
+                                               final ObjectiveFunction objectiveFunction,
+                                               final ReportNode reportNode) {
         int oldThreadCount = setNewThreadCountAndGetOldValue();
-        sensitivityComputer.compute(network);
+        sensitivityComputer.compute(network, raoInterrupter, reportNode);
         resetThreadCount(oldThreadCount);
         FlowResult flowResult = sensitivityComputer.getBranchResult(network);
         SensitivityResult sensitivityResult = sensitivityComputer.getSensitivityResult();

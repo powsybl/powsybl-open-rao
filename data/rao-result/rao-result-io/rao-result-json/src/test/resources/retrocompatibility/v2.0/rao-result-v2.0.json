@@ -64,6 +64,7 @@
   "extensions": {
     "metadata": {
       "computationStatus": "default",
+      "terminationReason": "finished",
       "executionDetails": "Custom execution details",
       "computationStatusMap": [
         {

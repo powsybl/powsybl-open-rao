@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms;
 
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.State;
+import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.MnecParameters;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
@@ -18,9 +19,11 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoLoopFlowPar
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoMnecParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.ContinuousRangeActionGroupFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.DiscretePstGroupFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.DiscretePstTapFiller;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.HybridPstProblemFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.MarginCoreProblemFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.MaxLoopFlowFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.MaxMinMarginFiller;
@@ -42,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -59,6 +63,7 @@ class LinearProblemBuilderTest {
     private IteratingLinearOptimizerParameters parameters;
     private SearchTreeRaoRangeActionsOptimizationParameters rangeActionParametersExtension;
     private OptimizationPerimeter optimizationPerimeter;
+    private RaoInterrupter raoInterrupter;
 
     @BeforeEach
     public void setup() {
@@ -91,6 +96,8 @@ class LinearProblemBuilderTest {
         optimizationPerimeter = Mockito.mock(CurativeOptimizationPerimeter.class);
         when(inputs.optimizationPerimeter()).thenReturn(optimizationPerimeter);
         when(optimizationPerimeter.getMainOptimizationState()).thenReturn(optimizationState);
+
+        raoInterrupter = new RaoInterrupter(() -> false);
     }
 
     @Test
@@ -99,7 +106,7 @@ class LinearProblemBuilderTest {
         when(parameters.getObjectiveFunction()).thenReturn(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_MARGIN);
         when(parameters.getFlowUnit()).thenReturn(Unit.MEGAWATT);
 
-        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters);
+        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters, raoInterrupter);
         assertNotNull(linearProblem);
         List<ProblemFiller> fillers = linearProblem.getFillers();
         assertEquals(3, fillers.size());
@@ -109,12 +116,34 @@ class LinearProblemBuilderTest {
     }
 
     @Test
+    void hybridModelUsesContinuousAndDiscreteFillersWhenPstActionsArePresent() {
+        when(rangeActionParametersExtension.getPstModel()).thenReturn(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID);
+        when(parameters.getObjectiveFunction()).thenReturn(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_MARGIN);
+        when(parameters.getFlowUnit()).thenReturn(Unit.MEGAWATT);
+        PstRangeAction pstRangeAction = Mockito.mock(PstRangeAction.class);
+        when(pstRangeAction.getId()).thenReturn("pst");
+        State state = Mockito.mock(State.class);
+        when(state.getId()).thenReturn("state");
+        when(optimizationPerimeter.getRangeActionsPerState()).thenReturn(Map.of(state, Set.of(pstRangeAction)));
+
+        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters, raoInterrupter);
+
+        assertEquals(4, linearProblem.getFillers().size());
+
+        List<ProblemFiller> fillers = linearProblem.getFillers();
+        assertInstanceOf(MarginCoreProblemFiller.class, fillers.getFirst());
+        assertInstanceOf(MaxMinMarginFiller.class, fillers.get(1));
+        assertInstanceOf(HybridPstProblemFiller.class, fillers.get(2));
+        assertInstanceOf(ContinuousRangeActionGroupFiller.class, fillers.get(3));
+    }
+
+    @Test
     void testBuildMaxMarginDiscrete() {
         when(rangeActionParametersExtension.getPstModel()).thenReturn(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS);
         when(parameters.getObjectiveFunction()).thenReturn(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_MARGIN);
         when(parameters.getFlowUnit()).thenReturn(Unit.MEGAWATT);
 
-        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters);
+        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters, raoInterrupter);
         assertNotNull(linearProblem);
         List<ProblemFiller> fillers = linearProblem.getFillers();
         assertEquals(5, fillers.size());
@@ -131,7 +160,7 @@ class LinearProblemBuilderTest {
         when(parameters.getObjectiveFunction()).thenReturn(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_RELATIVE_MARGIN);
         when(parameters.getFlowUnit()).thenReturn(Unit.MEGAWATT);
 
-        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters);
+        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters, raoInterrupter);
         assertNotNull(linearProblem);
         List<ProblemFiller> fillers = linearProblem.getFillers();
         assertEquals(3, fillers.size());
@@ -151,7 +180,7 @@ class LinearProblemBuilderTest {
         when(parameters.isRaoWithLoopFlowLimitation()).thenReturn(true);
         when(parameters.getUnoptimizedCnecParameters()).thenReturn(Mockito.mock(UnoptimizedCnecParameters.class));
 
-        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters);
+        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters, raoInterrupter);
         assertNotNull(linearProblem);
         List<ProblemFiller> fillers = linearProblem.getFillers();
         assertEquals(6, fillers.size());
@@ -173,7 +202,7 @@ class LinearProblemBuilderTest {
         when(optimizationPerimeter.getRangeActionOptimizationStates()).thenReturn(Set.of(Mockito.mock(State.class)));
         when(raLimitationParameters.areRangeActionLimitedForState(Mockito.any())).thenReturn(true);
 
-        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters);
+        LinearProblem linearProblem = linearProblemBuilder.buildFromInputsAndParameters(inputs, parameters, raoInterrupter);
         assertNotNull(linearProblem);
         List<ProblemFiller> fillers = linearProblem.getFillers();
         assertEquals(4, fillers.size());

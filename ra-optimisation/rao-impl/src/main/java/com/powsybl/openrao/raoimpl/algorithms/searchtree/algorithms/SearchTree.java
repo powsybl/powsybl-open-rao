@@ -12,6 +12,8 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.raoapi.RaoInterruptedException;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
@@ -82,6 +84,7 @@ public class SearchTree {
     private final boolean purelyVirtual;
     private final SearchTreeBloomer bloomer;
     private final ReportNode reportNode;
+    private final RaoInterrupter raoInterrupter;
 
     private Leaf rootLeaf;
     private Leaf optimalLeaf;
@@ -93,12 +96,14 @@ public class SearchTree {
     public SearchTree(final SearchTreeInput input,
                       final SearchTreeParameters parameters,
                       final boolean verbose,
-                      final ReportNode reportNode) {
+                      final ReportNode reportNode,
+                      final RaoInterrupter raoInterrupter) {
         // inputs
         this.input = input;
         this.parameters = parameters;
         this.verbose = verbose;
         this.reportNode = reportNode;
+        this.raoInterrupter = raoInterrupter;
 
         // build from inputs
         this.purelyVirtual = input.getOptimizationPerimeter().getOptimizedFlowCnecs().isEmpty();
@@ -118,7 +123,7 @@ public class SearchTree {
 
             TECHNICAL_LOGS.debug("Evaluating root leaf");
 
-            rootLeaf.evaluate(input.getObjectiveFunction(), getSensitivityComputerForEvaluation(true, reportNode), reportNode);
+            rootLeaf.evaluate(input.getObjectiveFunction(), getSensitivityComputerForEvaluation(true, reportNode), reportNode, raoInterrupter);
             if (rootLeaf.getStatus().equals(Leaf.Status.ERROR)) {
                 SearchTreeReports.reportCouldNotEvaluateLeaf(reportNode, verbose, rootLeaf);
                 reportOptimizationSummary(rootLeaf);
@@ -137,7 +142,7 @@ public class SearchTree {
             reportTechnicalMostLimitingElements(rootLeaf, NUMBER_LOGGED_ELEMENTS_DURING_TREE);
 
             SearchTreeReports.reportLinearOptimizationOnRootLeaf(reportNode);
-            optimizeLeaf(rootLeaf, reportNode);
+            optimizeLeaf(rootLeaf, reportNode, raoInterrupter);
 
             SearchTreeReports.reportRootLeaf(reportNode, verbose, rootLeaf);
             SearchTreeReports.reportRangeActions(reportNode, optimalLeaf, input.getOptimizationPerimeter());
@@ -192,7 +197,7 @@ public class SearchTree {
                 final int depthForLogs = depth + 1;
                 final ReportNode searchDepthReportNode = SearchTreeReports.reportSearchDepth(reportNode, depthForLogs);
                 previousDepthOptimalLeaf = optimalLeaf;
-                updateOptimalLeafWithNextDepthBestLeaf(networkPool, searchDepthReportNode);
+                updateOptimalLeafWithNextDepthBestLeaf(networkPool, depth == 0, searchDepthReportNode);
                 hasImproved = previousDepthOptimalLeaf != optimalLeaf; // It means this depth evaluation has improved the global cost
                 if (hasImproved) {
                     SearchTreeReports.reportSearchDepthEnd(depthForLogs);
@@ -218,11 +223,16 @@ public class SearchTree {
     /**
      * Evaluate all the leaves. We use OpenRaoNetworkPool to parallelize the computation
      */
-    private void updateOptimalLeafWithNextDepthBestLeaf(final AbstractNetworkPool networkPool, final ReportNode reportNode) throws InterruptedException {
+    private void updateOptimalLeafWithNextDepthBestLeaf(final AbstractNetworkPool networkPool, final boolean firstDepth, final ReportNode reportNode) throws InterruptedException {
 
         TreeSet<NetworkActionCombination> naCombinationsSorted = new TreeSet<>(this::deterministicNetworkActionCombinationComparison);
         input.getNetwork().getVariantManager().setWorkingVariant(SEARCH_TREE_WORKING_VARIANT_ID);
-        naCombinationsSorted.addAll(bloomer.bloom(optimalLeaf, input.getOptimizationPerimeter().getNetworkActions(), reportNode));
+        List<NetworkActionCombination> forcedCombinations = parameters.getNetworkActionParameters().getForcedCombinations();
+        if (firstDepth && !forcedCombinations.isEmpty()) {
+            naCombinationsSorted.addAll(forcedCombinations);
+        } else {
+            naCombinationsSorted.addAll(bloomer.bloom(optimalLeaf, input.getOptimizationPerimeter().getNetworkActions(), reportNode));
+        }
         int numberOfCombinations = naCombinationsSorted.size();
 
         networkPool.initClones(numberOfCombinations);
@@ -242,6 +252,9 @@ public class SearchTree {
             try {
                 task.get();
             } catch (ExecutionException e) {
+                if (e.getCause() instanceof RaoInterruptedException raoInterruptedException) {
+                    throw raoInterruptedException;
+                }
                 throw new OpenRaoException(e);
             }
         }
@@ -273,7 +286,7 @@ public class SearchTree {
                             ra.apply(networkClone, previousDepthOptimalLeaf.getOptimizedSetpoint(ra, input.getOptimizationPerimeter().getMainOptimizationState()))
                         );
                 }
-                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, networkClone, reportNode);
+                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, networkClone, reportNode, raoInterrupter);
 
             } else {
                 SearchTreeReports.reportSkippingOptimization(reportNode, verbose, naCombination.getConcatenatedId());
@@ -328,7 +341,8 @@ public class SearchTree {
     void optimizeNextLeafAndUpdate(final NetworkActionCombination naCombination,
                                    final boolean shouldRangeActionBeRemoved,
                                    final Network network,
-                                   final ReportNode reportNode) {
+                                   final ReportNode reportNode,
+                                   final RaoInterrupter raoInterrupter) {
         Leaf leaf;
         try {
             // We get initial range action results from the previous optimal leaf
@@ -340,7 +354,7 @@ public class SearchTree {
             return;
         }
         // We evaluate the leaf with taking the results of the previous optimal leaf if we do not want to update some results
-        leaf.evaluate(input.getObjectiveFunction(), getSensitivityComputerForEvaluation(shouldRangeActionBeRemoved, reportNode), reportNode);
+        leaf.evaluate(input.getObjectiveFunction(), getSensitivityComputerForEvaluation(shouldRangeActionBeRemoved, reportNode), reportNode, raoInterrupter);
 
         SearchTreeReports.reportEvaluatedLeaf(reportNode, verbose, leaf);
         if (!leaf.getStatus().equals(Leaf.Status.ERROR)) {
@@ -348,7 +362,7 @@ public class SearchTree {
                 if (combinationFulfillingStopCriterion.isPresent() && deterministicNetworkActionCombinationComparison(naCombination, combinationFulfillingStopCriterion.get()) > 0) {
                     SearchTreeReports.reportSkippingOptimization(reportNode, verbose, naCombination.getConcatenatedId());
                 } else {
-                    optimizeLeaf(leaf, reportNode);
+                    optimizeLeaf(leaf, reportNode, raoInterrupter);
 
                     SearchTreeReports.reportOptimizedLeaf(reportNode, verbose, leaf);
                     reportVirtualCostInformation(reportNode, leaf, true);
@@ -375,9 +389,9 @@ public class SearchTree {
             initialNumberOfConnectedComponent);
     }
 
-    private void optimizeLeaf(final Leaf leaf, final ReportNode reportNode) {
+    private void optimizeLeaf(final Leaf leaf, final ReportNode reportNode, final RaoInterrupter raoInterrupter) {
         if (!input.getOptimizationPerimeter().getRangeActions().isEmpty()) {
-            leaf.optimize(input, parameters, reportNode);
+            leaf.optimize(input, parameters, reportNode, raoInterrupter);
             if (!leaf.getStatus().equals(Leaf.Status.OPTIMIZED)) {
                 SearchTreeReports.reportFailedToOptimizeLeaf(reportNode, verbose, leaf);
             }

@@ -28,24 +28,32 @@ import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
-import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.reports.MarmotReports;
-import com.powsybl.openrao.raoimpl.result.api.*;
+import com.powsybl.openrao.raoimpl.result.api.FlowResult;
+import com.powsybl.openrao.raoimpl.result.api.NetworkActionsResult;
+import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RemedialActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -72,12 +80,15 @@ public final class MarmotUtils {
         }
     }
 
-    public static PrePerimeterResult runInitialSensitivityAnalysis(final RaoInput raoInput, final RaoParameters raoParameters, final ReportNode reportNode) {
+    public static PrePerimeterResult runInitialSensitivityAnalysis(final RaoInput raoInput,
+                                                                   final RaoParameters raoParameters,
+                                                                   final ReportNode reportNode,
+                                                                   final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         // do not use range actions for speed purposes
-        return new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), new HashSet<>(), raoParameters, toolProvider, false)
+        return new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), new HashSet<>(), raoParameters, toolProvider, false, raoInterrupter)
             .runInitialSensitivityAnalysis(network, reportNode);
     }
 
@@ -85,7 +96,8 @@ public final class MarmotUtils {
                                                                                                   final AppliedRemedialActions curativeRemedialActions,
                                                                                                   final PrePerimeterResult initialResult,
                                                                                                   final RaoParameters raoParameters,
-                                                                                                  final ReportNode reportNode) {
+                                                                                                  final ReportNode reportNode,
+                                                                                                  final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         return new PrePerimeterSensitivityAnalysis(
@@ -94,7 +106,8 @@ public final class MarmotUtils {
             new HashSet<>(), // with no range actions for faster computations, only flow values are required
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
-            false
+            false,
+            raoInterrupter
         ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, reportNode);
     }
 
@@ -125,12 +138,13 @@ public final class MarmotUtils {
                                                                                 final FlowResult initialFlowResult,
                                                                                 final RaoParameters raoParameters,
                                                                                 final Set<FlowCnec> consideredCnecs,
-                                                                                final ReportNode reportNode) {
+                                                                                final ReportNode reportNode,
+                                                                                final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
-        return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
+        return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false, raoInterrupter)
             .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, reportNode);
     }
 
@@ -343,17 +357,6 @@ public final class MarmotUtils {
 
     public static OffsetDateTime getTimestamp(RaoInput raoInput) {
         return raoInput.getCrac().getTimestamp().orElseThrow();
-    }
-
-    public static RaoParameters cloneParameters(final RaoParameters raoParameters, final ReportNode reportNode) {
-        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-            JsonRaoParameters.write(raoParameters, outputStream, reportNode);
-            try (InputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray())) {
-                return JsonRaoParameters.read(inputStream, reportNode);
-            }
-        } catch (Exception e) {
-            throw new OpenRaoException(e);
-        }
     }
 
     /**
