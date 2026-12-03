@@ -18,8 +18,8 @@ import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
 import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.NcAggregator;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationContext;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.objects.Contingency;
 import com.powsybl.openrao.data.crac.io.nc.objects.ContingencyEquipment;
 
@@ -49,7 +49,7 @@ public class NcContingencyCreator {
         this.crac = crac;
         this.network = network;
         this.nativeContingencies = nativeCrac.getContingencies();
-        this.nativeContingencyEquipmentsPerNativeContingency = new NcAggregator<>(ContingencyEquipment::contingency).aggregate(nativeCrac.getContingencyEquipments());
+        this.nativeContingencyEquipmentsPerNativeContingency = NcCracUtils.aggregateOn(nativeCrac.getContingencyEquipments(), ContingencyEquipment::contingency);
         this.cracCreationContext = cracCreationContext;
         this.createAndAddContingencies();
     }

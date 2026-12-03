@@ -12,6 +12,7 @@ package com.powsybl.openrao.data.crac.io.nc.craccreator.constants;
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public enum PropertyReference {
+    EQUIVALENT_INJECTION("EquivalentInjection.p"),
     SWITCH("Switch.open"),
     ROTATING_MACHINE("RotatingMachine.p"),
     TAP_CHANGER("TapChanger.step"),
@@ -22,10 +23,15 @@ public enum PropertyReference {
     }
 
     private final String name;
-    private static final String URL = "http://energy.referencedata.eu/PropertyReference/";
+    private static final String HTTP_URL = "http://energy.referencedata.eu/PropertyReference/";
+    private static final String HTTPS_URL = "https://energy.referencedata.eu/PropertyReference/";
 
     @Override
     public String toString() {
-        return URL + this.name;
+        return HTTP_URL + this.name;
+    }
+
+    public boolean matches(String string) {
+        return (HTTP_URL + this.name).equals(string) || (HTTPS_URL + this.name).equals(string);
     }
 }
