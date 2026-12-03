@@ -33,6 +33,8 @@ import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -410,6 +412,11 @@ public interface Crac extends Identifiable<Crac> {
     InjectionRangeActionAdder newInjectionRangeAction();
 
     /**
+     * Get a {@link RedispatchingRangeActionAdder}, to add a {@link RedispatchingRangeAction} to the crac
+     */
+    RedispatchingRangeActionAdder newRedispatchingRangeAction();
+
+    /**
      * Get a {@link CounterTradeRangeActionAdder}, to add an {@link CounterTradeRangeAction} to the crac
      */
     CounterTradeRangeActionAdder newCounterTradeRangeAction();
@@ -463,6 +470,11 @@ public interface Crac extends Identifiable<Crac> {
     Set<InjectionRangeAction> getInjectionRangeActions();
 
     /**
+     * Gather all the RedispatchingRangeAction present in the Crac.
+     */
+    Set<RedispatchingRangeAction> getRedispatchingRangeActions();
+
+    /**
      * Gather all the CounterTradeRangeAction present in the Crac. It returns a set because remedial
      * actions must not be duplicated and there is no defined order for remedial actions.
      */
@@ -484,6 +496,11 @@ public interface Crac extends Identifiable<Crac> {
     InjectionRangeAction getInjectionRangeAction(String injectionRangeActionId);
 
     /**
+     * Find a RedispatchingRangeAction by its id, returns null if the remedial action does not exists
+     */
+    RedispatchingRangeAction getRedispatchingRangeAction(String redispatchingRangeActionId);
+
+    /**
      * Find a CounterTradeRangeAction by its id, returns null if the remedial action does not exists
      */
     CounterTradeRangeAction getCounterTradeRangeAction(String counterTradeRangeActionId);
@@ -502,6 +519,11 @@ public interface Crac extends Identifiable<Crac> {
      * Remove an InjectionRangeAction - identified by its id - from the Crac
      */
     void removeInjectionRangeAction(String id);
+
+    /**
+     * Remove a RedispatchingRangeAction - identified by its id - from the Crac
+     */
+    void removeRedispatchingRangeAction(String id);
 
     // Network actions management
 

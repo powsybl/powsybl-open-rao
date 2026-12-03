@@ -131,7 +131,7 @@ public final class NcCracUtils {
     }
 
     public static String getEicFromUrl(String url) {
-        Pattern eicPattern = Pattern.compile("http://energy.referencedata.eu/EIC/([A-Z0-9_+\\-]{16})");
+        Pattern eicPattern = Pattern.compile("http://entsoe.eu/#_(.*)");
         Matcher matcher = eicPattern.matcher(url);
         return matcher.find() ? matcher.group(1) : null;
     }

@@ -23,6 +23,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.io.json.ExtensionsHandler;
 import com.powsybl.openrao.data.crac.io.json.JsonSerializationConstants;
 
@@ -59,6 +60,7 @@ public class CracSerializer extends AbstractJsonSerializer<Crac> {
         serializePstRangeActions(crac, gen);
         serializeHvdcRangeActions(crac, gen);
         serializeInjectionRangeActions(crac, gen);
+        serializeRedispatchingRangeActions(crac, gen);
         serializeCounterTradeRangeActions(crac, gen);
         serializeNetworkActions(crac, gen);
 
@@ -164,6 +166,17 @@ public class CracSerializer extends AbstractJsonSerializer<Crac> {
                 .toList();
         for (InjectionRangeAction injectionRangeAction : sortedInjectionRangeActionList) {
             gen.writeObject(injectionRangeAction);
+        }
+        gen.writeEndArray();
+    }
+
+    private void serializeRedispatchingRangeActions(Crac crac, JsonGenerator gen) throws IOException {
+        gen.writeArrayFieldStart(JsonSerializationConstants.REDISPATCHING_RANGE_ACTIONS);
+        List<RedispatchingRangeAction> sortedRedispatchingRangeActions = crac.getRedispatchingRangeActions().stream()
+            .sorted(Comparator.comparing(RedispatchingRangeAction::getId))
+            .toList();
+        for (RedispatchingRangeAction redispatchingRangeAction : sortedRedispatchingRangeActions) {
+            gen.writeObject(redispatchingRangeAction);
         }
         gen.writeEndArray();
     }
