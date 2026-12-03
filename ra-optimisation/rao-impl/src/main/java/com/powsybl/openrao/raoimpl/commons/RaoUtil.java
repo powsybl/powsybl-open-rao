@@ -11,9 +11,11 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Bus;
+import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
+import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
 import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
@@ -51,19 +53,11 @@ import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
 import org.apache.commons.lang3.tuple.Pair;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getLoadFlowProvider;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.getPstModel;
@@ -114,13 +108,26 @@ public final class RaoUtil {
         }
         // set ordering
         Map<String, Double> weights = ra.getGlsk().get(ra.getAreaId());
-        ra.setGeneratorOrdering(GeneratorOrderingComputer.compute(
+        CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,
                 network,
                 WEIGHT_TOLERANCE,
                 ra.getMinAdmissibleSetpoint(0),
                 ra.getMaxAdmissibleSetpoint(0)
-        ));
+        );
+        ra.setGeneratorOrdering(counterTradeGeneratorOrdering);
+        warnAboutNetworkLimits(network, ra);
+    }
+
+    /**
+     * raise a warning if there are generators in the glsk that are ignored because they are out of their limits
+     */
+    private static void warnAboutNetworkLimits(Network network, CounterTradeRangeAction ra) {
+        for (String generatorId : new TreeSet<>(ra.getGeneratorOrdering().outOfRangeGeneratorIds())) {
+            Generator generator = network.getGenerator(generatorId);
+            BUSINESS_WARNS.warn("Counter trade range action {}: generator {} is ignored because its targetP {} MW is outside its [minP, maxP] range [{}, {}] MW in the network",
+                    ra.getId(), generatorId, generator.getTargetP(), generator.getMinP(), generator.getMaxP());
+        }
     }
 
     /**
