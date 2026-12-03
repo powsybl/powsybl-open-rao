@@ -57,11 +57,6 @@ public final class RedispatchingRangeActionArrayDeserializer {
                 }
             }
 
-            distributionKeys.forEach((injectionId, key) -> adder.withInitialPower(
-                injectionId,
-                IidmInjectionHelper.getInjectionSetpoint(network, injectionId, 1d)
-            ));
-
             Set<String> disconnectedInjections = distributionKeys.keySet().stream()
                 .filter(injectionId -> {
                     Generator generator = network.getGenerator(injectionId);

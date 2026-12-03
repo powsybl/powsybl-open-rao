@@ -1411,8 +1411,6 @@ For example, a generator initially producing 100 MW, with a key of 0.5, reaches 
    		.withOperator("operator")
         .withNetworkElementAndKey(1, "network-element-1")
         .withNetworkElementAndKey(-0.5, "network-element-2")
-        .withInitialPower("network-element-1", 100)
-        .withInitialPower("network-element-2", 200)
         .withVariationDirection(VariationDirection.UP)
         .newRange()
             .withRangeType(RangeType.ABSOLUTE)
@@ -1457,7 +1455,6 @@ The initial setpoint of the range action is always 0.
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ⚪ **up**: cost to spend for each MW moved in the upward direction  
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ⚪ **down**: cost to spend for each MW moved in the downward direction  
 🔴 **networkElementIdsAndKeys** (list of 1 to N): id and key are mandatory
-🔴 **initialPowers** (list of 1 to N): id and key are mandatory
 ⚪ **groupId**: if you want to align this range action with others, set the same groupId for all  
 🔵 **speed**: mandatory if it is an automaton  
 🔴 **ranges**: list of 1 to N Range  

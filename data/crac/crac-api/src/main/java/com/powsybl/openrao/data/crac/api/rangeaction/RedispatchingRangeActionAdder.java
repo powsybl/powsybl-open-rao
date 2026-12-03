@@ -18,8 +18,6 @@ public interface RedispatchingRangeActionAdder extends StandardRangeActionAdder<
 
     RedispatchingRangeActionAdder withNetworkElement(String networkElementId);
 
-    RedispatchingRangeActionAdder withInitialPower(String networkElementId, double initialPower);
-
     RedispatchingRangeActionAdder withVariationDirection(VariationDirection variationDirection);
 
     StandardRangeAdder<RedispatchingRangeActionAdder> newRange();

@@ -1141,7 +1141,6 @@ class JsonRetrocompatibilityTest {
         assertEquals(VariationDirection.UP, action.getVariationDirection());
         assertTrue(action.getVariationCost(VariationDirection.DOWN).isEmpty());
         assertEquals(Map.of("generator1Id", 1.0, "generator2Id", -1.0), action.getInjectionDistributionKeysIds());
-        assertEquals(Map.of("generator1Id", 50d, "generator2Id", -50d), action.getInitialPowers());
         assertEquals(0d, action.getInitialSetpoint());
         assertEquals(-500d, action.getMinAdmissibleSetpoint(0d));
         assertEquals(500d, action.getMaxAdmissibleSetpoint(0d));

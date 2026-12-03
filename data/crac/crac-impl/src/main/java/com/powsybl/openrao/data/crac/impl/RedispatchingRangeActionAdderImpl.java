@@ -27,7 +27,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
 
     private static final String REDISPATCHING_RANGE_ACTION = "RedispatchingRangeAction";
     private final Map<String, Double> distributionKeysPerNetworkElement = new HashMap<>();
-    private final Map<String, Double> initialPowers = new HashMap<>();
     private VariationDirection variationDirection = null;
 
     RedispatchingRangeActionAdderImpl(CracImpl owner) {
@@ -68,22 +67,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
     }
 
     @Override
-    public RedispatchingRangeActionAdder withInitialPower(String networkElementId, double initialPower) {
-        assertAttributeNotNull(networkElementId, REDISPATCHING_RANGE_ACTION, "network element", "withInitialPower()");
-        if (networkElementId.isBlank()) {
-            throw new OpenRaoException("RedispatchingRangeAction injection ids must not be empty");
-        }
-        if (!Double.isFinite(initialPower)) {
-            throw new OpenRaoException("RedispatchingRangeAction initial powers must be finite");
-        }
-        Double previousPower = initialPowers.putIfAbsent(networkElementId, initialPower);
-        if (previousPower != null && Double.compare(previousPower, initialPower) != 0) {
-            throw new OpenRaoException(String.format("RedispatchingRangeAction has conflicting initial powers for injection %s", networkElementId));
-        }
-        return this;
-    }
-
-    @Override
     public RedispatchingRangeActionAdder withInitialSetpoint(Double initialSetpoint) {
         if (initialSetpoint != null && Double.compare(initialSetpoint, 0d) != 0) {
             throw new OpenRaoException("RedispatchingRangeAction initial setpoint must be zero");
@@ -103,7 +86,7 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         runCheckBeforeAdding();
 
         RedispatchingRangeAction redispatchingRangeAction = new RedispatchingRangeActionImpl(
-            id, name, operator, groupId, usageRules, ranges, distributionKeysPerNetworkElement, initialPowers,
+            id, name, operator, groupId, usageRules, ranges, distributionKeysPerNetworkElement,
             speed, activationCost, variationCosts, variationDirection
         );
 
@@ -116,10 +99,6 @@ public class RedispatchingRangeActionAdderImpl extends AbstractStandardRangeActi
         checkAutoUsageRules();
         if (getCrac().getRemedialAction(id) != null) {
             throw new OpenRaoException(String.format("A remedial action with id %s already exists", id));
-        }
-
-        if (!distributionKeysPerNetworkElement.keySet().equals(initialPowers.keySet())) {
-            throw new OpenRaoException("RedispatchingRangeAction must define one initial power for each injection distribution key");
         }
 
         assertAttributeNotEmpty(distributionKeysPerNetworkElement.keySet(), REDISPATCHING_RANGE_ACTION, "injection distribution key", "withNetworkElementAndKey()");
