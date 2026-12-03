@@ -86,11 +86,19 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
     }
 
     private static String getComputationStatusAsString(ComputationStatus computationStatus) {
-        return computationStatus.name().toLowerCase().replace("_", "-");
+        return switch (computationStatus) {
+            case DEFAULT -> "default";
+            case FAILURE -> "failure";
+            case PARTIAL_FAILURE -> "partial-failure";
+        };
     }
 
     private static String getTerminationReasonAsString(TerminationReason terminationReason) {
-        return terminationReason.name().toLowerCase().replace("_", "-");
+        return switch (terminationReason) {
+            case FINISHED -> "finished";
+            case INTERRUPTED_WITH_RESULTS -> "interrupted-with-results";
+            case INTERRUPTED_WITHOUT_RESULTS -> "interrupted-without-results";
+        };
     }
 
     @Override

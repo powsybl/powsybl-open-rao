@@ -46,7 +46,7 @@ public interface RaoProvider {
      * @param targetEndInstant Instant until which the RAO is allowed to run.
      * @param reportNode       Parent reportNode.
      * @return A completable future of a RaoResult it gathers all the optimization results.
-     * @deprecated since 7.6.0, {@code targetEndInstant} can be replaced by {@link TargetEndInstantRaoStopCondition}
+     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
      */
     @Deprecated(since = "7.6.0")
     CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant, ReportNode reportNode);

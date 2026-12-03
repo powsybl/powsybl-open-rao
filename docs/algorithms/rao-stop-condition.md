@@ -1,6 +1,6 @@
 # RAO Stop Condition & Early Interruption
 
-When running Remedial Action Optimizations (RAO) on complex power grids, computations can take significant time depending on the network size, number of contingencies, and search-tree depth. The **RAO Stop Condition** mechanism allows callers to dynamically monitor, control, and interrupt the optimization process.
+When running Remedial Action Optimizations (RAO) on complex power grids, computations can take significant time depending on the network size, number of contingencies, and search-tree depth. The **RAO Stop Condition** mechanism allows callers to dynamically interrupt the optimization process.
 
 This feature enables use cases such as:
 - Enforcing hard computation deadlines or timeouts.
@@ -49,7 +49,7 @@ public enum RaoInterruptionKind {
 
 2. **`AS_SOON_AS_RESULTS_AVAILABLE`**  
    The optimization process stops as soon as usable intermediate results are ready.  
-   - If the RAO has already produced valid intermediate results (for example, after completing the first preventive optimization or post-contingency optimizations), the algorithm stops immediately and returns those results.
+   - If the RAO has already produced valid intermediate results (for example, after completing the first preventive optimization and the post-contingency optimizations), the algorithm stops immediately and returns those results.
    - If no intermediate results are available yet (e.g., during the initial sensitivity analysis or early preventive search tree), the RAO continues running until the first viable result state is reached, and only then interrupts.
 
 3. **`AS_SOON_AS_POSSIBLE`**  
@@ -129,89 +129,7 @@ RaoResult result = futureResult.join();
 
 ---
 
-## Under the Hood: `RaoInterrupter` and `RaoInterruptedException`
-
-### Role of `RaoInterrupter`
-
-Under the hood, OpenRAO optimization algorithms (such as [CASTOR](castor.md), FastRAO, and [MARMOT](marmot.md)) do not call `RaoStopCondition` directly at every line. Instead, they use the internal utility class `RaoInterrupter`:
-
-```java
-public class RaoInterrupter {
-
-    private final Supplier<Boolean> mustStopSupplier;
-
-    public RaoInterrupter(Supplier<Boolean> mustStopSupplier) {
-        this.mustStopSupplier = mustStopSupplier;
-    }
-
-    public void throwIfMustInterrupt(ReportNode reportNode) {
-        boolean mustStop;
-        try {
-            mustStop = mustStopSupplier.get();
-        } catch (Exception e) {
-            OpenRaoReports.reportErrorCheckingStopCondition(reportNode, e);
-            throw new OpenRaoException("An error occurred while checking the RAO stop condition. Error was: " + e.getMessage(), e);
-        }
-        if (mustStop) {
-            OpenRaoReports.reportRaoInterruption(reportNode);
-            throw new RaoInterruptedException();
-        }
-    }
-}
-```
-
-The algorithm passes `RaoInterrupter` down to computationally intensive subroutines, such as:
-- Initial and post-perimeter sensitivity calculations
-- Search-tree node evaluations and candidate comparisons
-- Linear problem generation and solver iterations
-- Contingency scenario optimizations
-
-At each of these checkpoints, `raoInterrupter.throwIfMustInterrupt(reportNode)` is invoked.
-
-### Two-Phase Interruption Strategy
-
-Algorithms dynamically adapt the `mustStopSupplier` based on whether usable intermediate results are ready:
-
-1. **Before results are available (Initial Phase):**  
-   The interrupter only stops if immediate interruption was requested:
-   ```java
-   raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
-   ```
-   If `AS_SOON_AS_RESULTS_AVAILABLE` is requested, `mustStopSupplier` evaluates to `false`, allowing the engine to complete the ongoing phase until intermediate results are generated.
-
-2. **After intermediate results are produced (Post-Results Phase):**  
-   Once intermediate results (such as preventive or post-contingency results) are computed, the algorithm updates the interrupter:
-   ```java
-   raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
-   ```
-   Now, both `AS_SOON_AS_RESULTS_AVAILABLE` and `AS_SOON_AS_POSSIBLE` trigger an interruption.
-
-### How `RaoInterruptedException` is Handled
-
-When `throwIfMustInterrupt()` detects that the computation should stop, it throws a runtime exception: {src}`RaoInterruptedException<ra-optimisation/rao-api/src/main/java/com/powsybl/openrao/raoapi/RaoInterruptedException.java>`.
-
-```{mermaid}
-sequenceDiagram
-    participant Caller
-    participant OpenRao
-    participant Algorithm as Optimization Algorithm (CASTOR/FastRAO/MARMOT)
-    participant RaoInterrupter
-    participant RaoStopCondition
-
-    Caller->>OpenRao: run(raoInput, params, node, stopCondition)
-    OpenRao->>Algorithm: run()
-    loop Optimization Checkpoints
-        Algorithm->>RaoInterrupter: throwIfMustInterrupt(reportNode)
-        RaoInterrupter->>RaoStopCondition: getInterruptionKind()
-        alt Must interrupt
-            RaoInterrupter-->>Algorithm: throws RaoInterruptedException
-        end
-    end
-    alt Interrupted during execution
-        Algorithm-->>OpenRao: throws RaoInterruptedException(intermediateRaoResult)
-        OpenRao-->>Caller: CompletableFuture<RaoResult> (completed with intermediate/default result)
-    end
-```
+## Advantages
 
 The exception flow ensures graceful termination:
 

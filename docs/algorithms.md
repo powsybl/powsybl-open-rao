@@ -5,6 +5,6 @@
 algorithms/castor.md
 algorithms/marmot.md
 algorithms/monitoring.md
-algorithms/rao_stop_condition.md
+algorithms/rao-stop-condition.md
 ```
 

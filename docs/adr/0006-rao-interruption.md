@@ -14,7 +14,7 @@ Previously, `targetEndInstant` parameters were passed to `run` methods to handle
 
 ## Decision
 
-The RAO interruption mechanism is structured around a decoupled caller-provider architecture:
+The [RAO interruption mechanism](../algorithms/rao-stop-condition.md) is structured around a decoupled caller-provider architecture:
 
 - **`RaoStopCondition` & `RaoInterruptionKind`**: A public functional interface `RaoStopCondition` allows callers to provide the requested `RaoInterruptionKind` (`DO_NOT_STOP`, `AS_SOON_AS_RESULTS_AVAILABLE`, `AS_SOON_AS_POSSIBLE`). The user is free to update the stop condition status (for example, asynchronously via `AtomicRaoStopCondition`) and implement their own custom stopping conditions, while it is the provider's responsibility to determine whether a usable intermediate result has been reached or not.
 - **`RaoInterrupter`**: An internal engine utility responsible for evaluating the condition at key optimization checkpoints (sensitivity analyses, search-tree iterations, linear problem solves) and reporting/logging events before throwing exceptions.

@@ -54,7 +54,7 @@ public class FastRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0.
+     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
      */
     @Deprecated(since = "7.6.0")
     @Override
@@ -63,7 +63,7 @@ public class FastRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0.
+     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
      */
     @Deprecated(since = "7.6.0")
     public CompletableFuture<RaoResult> run(final RaoInput raoInput,

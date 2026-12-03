@@ -59,7 +59,7 @@ public class OpenRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0.
+     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
      */
     @Deprecated(since = "7.6.0")
     @Override
@@ -68,7 +68,7 @@ public class OpenRao implements RaoProvider {
     }
 
     /**
-     * @deprecated since 7.6.0.
+     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
      */
     @Deprecated(since = "7.6.0")
     public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant, ReportNode reportNode, RaoStopCondition raoStopCondition) {
