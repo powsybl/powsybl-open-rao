@@ -395,7 +395,6 @@
     "variationCosts": {
       "up": 2000.0
     },
-    "variationDirection": "up",
     "networkElementIdsAndKeys" : {
       "generator1Id" : 1.0,
       "generator2Id" : -1.0

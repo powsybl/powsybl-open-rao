@@ -264,13 +264,10 @@ public final class ExhaustiveCracCreation {
             .withOperator("RTE")
             .withGroupId("redispatchingGroup")
             .withSpeed(60)
-            .withVariationDirection(VariationDirection.UP)
             .withActivationCost(10d)
             .withVariationCost(20d, VariationDirection.UP)
             .withNetworkElementAndKey(0.25, "generator1Id")
-            .withInitialPower("generator1Id", 50.)
             .withNetworkElementAndKey(0.75, "generator2Id")
-            .withInitialPower("generator2Id", -50.)
             .newRange().withMin(-500d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant("preventive").add()
             .add();

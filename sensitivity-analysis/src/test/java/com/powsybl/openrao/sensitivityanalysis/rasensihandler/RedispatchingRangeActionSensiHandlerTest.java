@@ -12,8 +12,6 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracFactory;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
-import com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,15 +27,10 @@ class RedispatchingRangeActionSensiHandlerTest {
             .newInstant(PREVENTIVE_INSTANT_ID, InstantKind.PREVENTIVE);
         RedispatchingRangeAction redispatchingRangeAction = crac.newRedispatchingRangeAction().withId("redispatching-action")
                 .withNetworkElementAndKey(0.4, "BBE2AA12_generator")
-                .withInitialPower("BBE2AA12_generator", IidmInjectionHelper.getInjectionSetpoint(network, "BBE2AA12_generator", 1.))
                 .withNetworkElementAndKey(0.4, "BBE2AA12_load")
-                .withInitialPower("BBE2AA12_load", IidmInjectionHelper.getInjectionSetpoint(network, "BBE2AA12_load", 1.))
                 .withNetworkElementAndKey(-0.2, "FFR3AA12_generator")
-                .withInitialPower("FFR3AA12_generator", IidmInjectionHelper.getInjectionSetpoint(network, "FFR3AA12_generator", 1.))
                 .withNetworkElementAndKey(-0.3, "FFR3AA12_load")
-                .withInitialPower("FFR3AA12_load", IidmInjectionHelper.getInjectionSetpoint(network, "FFR3AA12_load", 1.))
                 .newRange().withMin(0).withMax(1000).add()
-                .withVariationDirection(VariationDirection.UP)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
 

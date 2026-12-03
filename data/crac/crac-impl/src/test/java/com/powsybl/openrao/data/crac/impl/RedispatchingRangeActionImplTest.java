@@ -13,12 +13,9 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
-import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -46,88 +43,37 @@ class RedispatchingRangeActionImplTest {
     }
 
     @Test
-    void appliesDeltaToIndependentInitialPowersAndIsRepeatable() {
+    void appliesDeltaToIndependentInitialPowersAndIsNotRepeatable() {
         RedispatchingRangeAction action = addRedispatchingAction(
             crac.newRedispatchingRangeAction()
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
                 .withNetworkElementAndKey(0.75, LOAD_ID)
-                .withInitialPower(LOAD_ID, -200d)
         );
 
-        assertEquals(Map.of(GENERATOR_ID, 100d, LOAD_ID, -200d), action.getInitialPowers());
         assertEquals(0d, action.getInitialSetpoint());
+
+        assertEquals(100d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
+        assertEquals(200d, network.getLoad(LOAD_ID).getP0(), 1e-6);
 
         action.apply(network, 40d);
         assertEquals(100d + 0.25 * 40d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
         assertEquals(-1 * (-200d + 0.75 * 40d), network.getLoad(LOAD_ID).getP0(), 1e-6);
-        assertEquals(40d, action.getCurrentSetpoint(network), 1e-6);
 
-        // Applying it twice give the same result
+        // Applying it twice does NOT give the same result
         action.apply(network, 40d);
-        assertEquals(110d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
-        assertEquals(170d, network.getLoad(LOAD_ID).getP0(), 1e-6);
-
-        network.getGenerator(GENERATOR_ID).setTargetP(107.5d);
-        network.getLoad(LOAD_ID).setP0(177.5d);
-        assertEquals(30d, action.getCurrentSetpoint(network), 1e-6);
+        assertEquals(110d + 0.25 * 40d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
+        assertEquals(-1 * (-170d + 0.75 * 40d), network.getLoad(LOAD_ID).getP0(), 1e-6);
     }
 
     @Test
-    void currentDeltaMustBeSharedAcrossInjections() {
+    void getCurrentSetpointReturnError() {
         RedispatchingRangeAction action = addRedispatchingAction(
             crac.newRedispatchingRangeAction()
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
                 .withNetworkElementAndKey(0.75, LOAD_ID)
-                .withInitialPower(LOAD_ID, -200d)
         );
-        action.apply(network, 20d);
-        network.getLoad(LOAD_ID).setP0(170d);
-
         OpenRaoException e = assertThrows(OpenRaoException.class, () -> action.getCurrentSetpoint(network));
-        assertEquals("Cannot evaluate reference setpoint of RedispatchingRangeAction, as the injections are not distributed according to their key", e.getMessage());
-    }
-
-    @Test
-    void currentDeltaRespectVariationDirection() {
-        RedispatchingRangeAction actionUp = crac.newRedispatchingRangeAction().withId("redispatching-action-up")
-                .newRange().withMin(0d).withMax(500d).add()
-                .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
-                .withVariationDirection(VariationDirection.UP)
-                .withNetworkElementAndKey(1., GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
-                .add();
-
-        assertEquals(Map.of(GENERATOR_ID, 100d), actionUp.getInitialPowers());
-        assertEquals(0d, actionUp.getInitialSetpoint());
-
-        actionUp.apply(network, 40d);
-        assertEquals(100d + 40d, network.getGenerator(GENERATOR_ID).getTargetP(), 1e-6);
-        assertEquals(40d, actionUp.getCurrentSetpoint(network), 1e-6);
-
-        RedispatchingRangeAction actionDown = crac.newRedispatchingRangeAction().withId("redispatching-action-down")
-            .newRange().withMin(-500d).withMax(0d).add()
-            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
-            .withVariationDirection(VariationDirection.DOWN)
-            .withNetworkElementAndKey(1., GENERATOR_ID)
-            .withInitialPower(GENERATOR_ID, 100d)
-            .add();
-
-        network.getGenerator(GENERATOR_ID).setTargetP(20d);
-        assertEquals(0., actionUp.getCurrentSetpoint(network), 1e-6);
-        assertEquals(-80d, actionDown.getCurrentSetpoint(network), 1e-6);
-    }
-
-    @Test
-    void rejectsInvalidKeysAndMissingInitialPowers() {
-        assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction().withNetworkElementAndKey(0d, GENERATOR_ID));
-        assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction().withNetworkElementAndKey(Double.NaN, GENERATOR_ID));
-
-        OpenRaoException e = assertThrows(OpenRaoException.class, () -> addRedispatchingAction(
-            crac.newRedispatchingRangeAction().withNetworkElementAndKey(1d, GENERATOR_ID)
-        ));
-        assertEquals("RedispatchingRangeAction must define one initial power for each injection distribution key", e.getMessage());
+        assertEquals("Cannot evaluate the current setpoint of RedispatchingRangeAction from network", e.getMessage());
     }
 
     @Test
@@ -137,9 +83,8 @@ class RedispatchingRangeActionImplTest {
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
                 .withNetworkElementAndKey(0.3, GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
         ));
-        assertEquals("Cannot define distribution key on the same network element FFR2AA1 _generator twice with two different keys: 0,300000 and 0,250000", e.getMessage());
+        assertEquals("Cannot define distribution key on the same network element FFR2AA1 _generator twice with two different keys", e.getMessage());
     }
 
     @Test
@@ -147,7 +92,6 @@ class RedispatchingRangeActionImplTest {
         addRedispatchingAction(
             crac.newRedispatchingRangeAction()
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
         );
 
         // Same state but different variation direction -> OK
@@ -156,37 +100,25 @@ class RedispatchingRangeActionImplTest {
             .newRange().withMin(-500d).withMax(0d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .withInitialPower(GENERATOR_ID, 100d)
-            .withVariationDirection(VariationDirection.DOWN)
             .add();
 
-        // Different state and same variation direction -> KO
-        OpenRaoException e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
+        // Different state and same variation direction -> OK
+        crac.newRedispatchingRangeAction()
             .withId("redispatching-action-duplicate-2")
             .newRange().withMin(-500d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(CURATIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .withInitialPower(GENERATOR_ID, 100d)
-            .withVariationDirection(VariationDirection.UP)
-            .add());
-        assertEquals("Two different redispatching range actions in the CRAC can not be defined on the same network " +
-            "element available on two different states or on the same state with same variation direction", e.getMessage());
+            .add();
 
-        // Different instant and different variation direction -> KO
+        // Different instant and different variation direction -> OK
 
-        // Same state and same variation direction -> KO
-        e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
+        // Same state and same variation direction -> OK
+        crac.newRedispatchingRangeAction()
             .withId("redispatching-action-duplicate-3")
             .newRange().withMin(0d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, GENERATOR_ID)
-            .withInitialPower(GENERATOR_ID, 100d)
-            .withVariationDirection(VariationDirection.UP)
-            .add()
-        );
-
-        assertEquals("Two different redispatching range actions in the CRAC can not be defined on the same network element" +
-            " available on two different states or on the same state with same variation direction", e.getMessage());
+            .add();
     }
 
     @Test
@@ -194,7 +126,6 @@ class RedispatchingRangeActionImplTest {
         addRedispatchingAction(
             crac.newRedispatchingRangeAction()
                 .withNetworkElementAndKey(0.25, GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
         );
 
         OpenRaoException e = assertThrows(OpenRaoException.class, () -> crac.newRedispatchingRangeAction()
@@ -202,7 +133,6 @@ class RedispatchingRangeActionImplTest {
             .newRange().withMin(0d).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
             .withNetworkElementAndKey(0.25, LOAD_ID)
-            .withInitialPower(LOAD_ID, 100d)
             .add()
         );
 
@@ -226,7 +156,6 @@ class RedispatchingRangeActionImplTest {
         RedispatchingRangeAction action = addRedispatchingAction(
             crac.newRedispatchingRangeAction()
                 .withNetworkElementAndKey(1d, GENERATOR_ID)
-                .withInitialPower(GENERATOR_ID, 100d)
         );
         assertTrue(crac.getRangeActions().contains(action));
         assertEquals(action, crac.getRedispatchingRangeAction(action.getId()));
@@ -241,7 +170,6 @@ class RedispatchingRangeActionImplTest {
         return adder.withId("redispatching-action")
             .newRange().withMin(0.).withMax(500d).add()
             .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
-            .withVariationDirection(VariationDirection.UP)
             .add();
     }
 }
