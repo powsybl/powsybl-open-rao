@@ -1402,9 +1402,9 @@ It is a costly remedial action which is currently handled by the RAO, **only for
 
 The set-point of the counter-trade range action is the value of the counter-trade exchanges.  
 The initial value of the counter-trade action is supposed to be 0 at the beginning of the optimization.
-Nevertheless, a different value can be chosen when the crac is created.
+Nevertheless, a different value can be chosen when the CRAC is created.
 Instead, the net position of the area is the sum of its exchanges through
-all its borders (positive when the area exports), and its initial set-point.
+all its borders (positive when the area exports).
 When the initial set-point of a counter-trade action is 0, the variation of set-point will always be considered
 as relative to the initial net position of the area.
 For instance, if France exports 100 MW to Spain in the base

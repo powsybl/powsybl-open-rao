@@ -20,8 +20,11 @@ CASTOR considers the following remedial actions:
 ### Linear Remedial actions
 
 The impact of some types of remedial actions on flows could be considered to be linear: optimization of HVDC setpoints and optimization of generation unit setpoints. In addition to these, CASTOR also considers phase shifter transformers as linear remedial actions.[^1]
+CASTOR also considers counter-trade remedial actions as linear remedial actions.[^2][^3]
 
 [^1]: CASTOR offers different approximation levels for modeling PSTs. See [the relevant RAO parameter](../parameters/implementation-specific-parameters.md#pst-model) for more information.
+[^2]: Counter-trade remedial actions must be dispatched according to specific generators and loads shift keys (GLSK) which are by default "proportional to Generators"
+[^3]: Counter-trade remedial actions are incompatible with injection range actions, meaning that the generators shifted by counter-trade actions and by injection-range actions must be different.
 
 A phase shifter transformer (PST) is defined by its range of acceptable tap settings.
 This acceptable tap setting can be defined by three different ways:
@@ -92,7 +95,7 @@ And:
 - $\Delta\alpha_j$ variation of setpoint of LRA $j$ (between initial situation and final situation)
 - $\Delta F_i$ impact of a set of applied non-linear RAs on CNEC $i$
 
-It is worth noticing that counter-trade remedial actions require a special tratment for the calculation of the
+It is worth noticing that counter-trade remedial actions require a special treatment for the calculation of the
 sensitivities, as presented [here](castor/linear-problem/core-problem-filler.md#defined-constraints).
 
 Optimization will try to maximize the objective function value, formulated as such:
