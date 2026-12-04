@@ -38,6 +38,7 @@ import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
+import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Map;
@@ -157,7 +158,8 @@ public final class IteratingLinearOptimizer {
         HvdcLinesState hvdcLinesState = input.networkState()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()))
             .getHvdcLinesState();
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), hvdcLinesState, iteration, reportNode);
+        // the range actions do not change the connection of the network elements
+        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), hvdcLinesState, input.networkState().getNetworkConnectivity(input.network()), iteration, reportNode);
         return tmpSensitivityComputer;
     }
 
@@ -320,9 +322,10 @@ public final class IteratingLinearOptimizer {
     private static void runSensitivityAnalysis(final SensitivityComputer sensitivityComputer,
                                                final Network network,
                                                final HvdcLinesState hvdcLinesState,
+                                               final NetworkConnectivity networkConnectivity,
                                                final int iteration,
                                                final ReportNode reportNode) {
-        sensitivityComputer.compute(network, hvdcLinesState);
+        sensitivityComputer.compute(network, hvdcLinesState, networkConnectivity);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

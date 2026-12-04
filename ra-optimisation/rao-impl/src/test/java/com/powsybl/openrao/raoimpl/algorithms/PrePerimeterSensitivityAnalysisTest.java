@@ -80,7 +80,7 @@ class PrePerimeterSensitivityAnalysisTest {
         LoopFlowComputation loopFlowComputation = Mockito.mock(LoopFlowComputation.class);
         when(toolProvider.getLoopFlowComputation()).thenReturn(loopFlowComputation);
         LoopFlowResult loopFlowResult = Mockito.mock(LoopFlowResult.class);
-        when(loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(any(), any(), any())).thenReturn(loopFlowResult);
+        when(loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(any(), any(), any(), any())).thenReturn(loopFlowResult);
         AbsolutePtdfSumsComputation absolutePtdfSumsComputation = Mockito.mock(AbsolutePtdfSumsComputation.class);
         ptdfPerCnec = new HashMap<>();
         crac.getFlowCnecs().forEach(flowCnec -> ptdfPerCnec.put(flowCnec, Map.of(TwoSides.ONE, 0.0, TwoSides.TWO, 0.0)));
@@ -95,7 +95,7 @@ class PrePerimeterSensitivityAnalysisTest {
     private void mockSystematicSensitivityInterface(boolean withPtdf, boolean withLf) {
         SystematicSensitivityResult sensitivityResult = Mockito.mock(SystematicSensitivityResult.class);
         SystematicSensitivityInterface sensitivityInterface = Mockito.mock(SystematicSensitivityInterface.class);
-        when(sensitivityInterface.run(Mockito.eq(network), Mockito.any())).thenReturn(sensitivityResult);
+        when(sensitivityInterface.run(Mockito.eq(network), Mockito.any(), Mockito.any())).thenReturn(sensitivityResult);
         when(sensitivityResult.getStatus()).thenReturn(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS);
         when(sensitivityResult.getStatus(any())).thenReturn(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS);
         when(toolProvider.getSystematicSensitivityInterface(any(), any(), eq(withPtdf), eq(withLf), any(), any(), any(), any())).thenReturn(sensitivityInterface);

@@ -54,6 +54,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
@@ -137,7 +138,7 @@ class IteratingLinearOptimizerTest {
         SystematicSensitivityResult sensi = Mockito.mock(SystematicSensitivityResult.class, "only sensi computation");
         when(systematicSensitivityInterface.run(Mockito.eq(network), Mockito.any())).thenReturn(sensi);
         FlowResult flowResult = Mockito.mock(FlowResult.class);
-        when(branchResultAdapter.getResult(sensi, network)).thenReturn(flowResult);
+        when(branchResultAdapter.getResult(eq(sensi), eq(network), any())).thenReturn(flowResult);
         when(sensitivityComputer.getBranchResult(network)).thenReturn(flowResult);
         when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult1);
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);

@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.commons.adapter;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
+import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
 /**
@@ -16,5 +17,9 @@ import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
  */
 public interface BranchResultAdapter {
 
-    FlowResult getResult(SystematicSensitivityResult systematicSensitivityResult, Network network);
+    /**
+     * @param networkConnectivity connection of the network elements in the situation on which the sensitivity
+     *                            analysis has been run (it is not read in the network)
+     */
+    FlowResult getResult(SystematicSensitivityResult systematicSensitivityResult, Network network, NetworkConnectivity networkConnectivity);
 }

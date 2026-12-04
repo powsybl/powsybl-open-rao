@@ -33,6 +33,7 @@ public abstract class AbstractSimpleSensitivityProvider implements CnecSensitivi
     protected boolean factorsInMegawatt = false;
     protected boolean factorsInAmpere = false;
     protected boolean afterContingencyOnly = false;
+    private NetworkConnectivity networkConnectivity;
 
     AbstractSimpleSensitivityProvider(Set<FlowCnec> cnecs, Set<Unit> requestedUnits) {
         this.cnecs = cnecs;
@@ -47,6 +48,19 @@ public abstract class AbstractSimpleSensitivityProvider implements CnecSensitivi
             }
         }
         this.setRequestedUnits(requestedUnits);
+    }
+
+    @Override
+    public void setNetworkConnectivity(NetworkConnectivity networkConnectivity) {
+        this.networkConnectivity = networkConnectivity;
+    }
+
+    /**
+     * The connection of the network elements in the situation for which the factors are requested. The network is
+     * only read when it has not been given by the caller.
+     */
+    protected NetworkConnectivity getNetworkConnectivity(Network network) {
+        return networkConnectivity != null ? networkConnectivity : NetworkConnectivity.ofNetwork(network);
     }
 
     @Override

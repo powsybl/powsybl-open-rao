@@ -7,7 +7,6 @@
 package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.action.Action;
-import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
@@ -20,6 +19,7 @@ import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
+import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -71,22 +71,10 @@ public final class LogicalNetworkState {
      * @param setpoints set-points of the range actions in this network
      */
     public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints) {
-        return fromNetwork(network, crac, setpoints, false);
-    }
-
-    /**
-     * @param connectivityNeeded whether the connected components of the network will be asked for (see
-     *                           {@link #getConnectedComponentCount})
-     */
-    public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints, boolean connectivityNeeded) {
-        // a copy of the network is only kept as a reference when it is needed: when the connectivity is asked for, or
-        // when the CRAC has remedial actions whose effect depends on the topology (connection or disconnection of
-        // network elements)
-        boolean topologyNeeded = connectivityNeeded || crac.getNetworkActions().stream()
-            .flatMap(networkAction -> networkAction.getElementaryActions().stream())
-            .anyMatch(TerminalsConnectionAction.class::isInstance);
+        // a copy of the network is kept as a reference for everything which depends on the topology (TEMPORARY, see
+        // TopologyState)
         return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac),
-            topologyNeeded ? TopologyState.fromNetwork(network) : TopologyState.none());
+            TopologyState.fromNetwork(network));
     }
 
     /**
@@ -250,6 +238,39 @@ public final class LogicalNetworkState {
 
     private Set<String> getHvdcLinesInAcEmulation() {
         return initialHvdcLinesState.withNetworkActions(appliedNetworkActions).linesInAcEmulation();
+    }
+
+    /**
+     * Connection of the network elements, to be given to the sensitivity analyses. It is evaluated on the reference
+     * network.
+     *
+     * @param network only read when this state does not know the topology (i.e. outside of Castor): it must then be
+     *                in the situation described by this state
+     */
+    public NetworkConnectivity getNetworkConnectivity(Network network) {
+        return knowsTopology() ? new LogicalNetworkConnectivity(this) : NetworkConnectivity.ofNetwork(network);
+    }
+
+    private record LogicalNetworkConnectivity(LogicalNetworkState state) implements NetworkConnectivity {
+        @Override
+        public boolean isConnected(String networkElementId) {
+            return state.topologyState.isConnected(networkElementId);
+        }
+
+        @Override
+        public boolean isConnectedToMainSynchronousComponent(String networkElementId) {
+            return state.topologyState.isConnectedToMainSynchronousComponent(networkElementId);
+        }
+
+        @Override
+        public boolean isInMainConnectedComponent(String networkElementId) {
+            return state.topologyState.isInMainConnectedComponent(networkElementId);
+        }
+
+        @Override
+        public NetworkConnectivity withNetworkActions(Collection<NetworkAction> networkActions) {
+            return networkActions.isEmpty() ? this : new LogicalNetworkConnectivity(state.withNetworkActions(networkActions));
+        }
     }
 
     /**

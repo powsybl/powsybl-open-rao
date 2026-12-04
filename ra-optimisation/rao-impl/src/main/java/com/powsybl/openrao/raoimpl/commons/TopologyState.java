@@ -11,6 +11,8 @@ import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.modification.NetworkModificationImpact;
+import com.powsybl.iidm.network.Connectable;
+import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
 import com.powsybl.iidm.network.ThreeSides;
@@ -186,6 +188,36 @@ final class TopologyState {
         boolean connecting = !terminalsAction.isOpen();
         boolean noImpact = terminals.stream().allMatch(terminal -> currentTopology.isConnected(terminal) == connecting);
         return noImpact ? NetworkModificationImpact.NO_IMPACT_ON_NETWORK : NetworkModificationImpact.HAS_IMPACT_ON_NETWORK;
+    }
+
+    /**
+     * Whether all the terminals of the network element are connected (true for an element without terminal)
+     */
+    boolean isConnected(String networkElementId) {
+        HypotheticalTopology currentTopology = getTopology();
+        return getTerminals(networkElementId).stream().allMatch(currentTopology::isConnected);
+    }
+
+    /**
+     * Whether all the terminals of the network element are connected, to the main synchronous component
+     */
+    boolean isConnectedToMainSynchronousComponent(String networkElementId) {
+        HypotheticalTopology currentTopology = getTopology();
+        return getTerminals(networkElementId).stream()
+            .allMatch(terminal -> currentTopology.isConnected(terminal) && currentTopology.isInMainSynchronousComponent(terminal));
+    }
+
+    /**
+     * Whether all the terminals of the network element are in the main connected component
+     */
+    boolean isInMainConnectedComponent(String networkElementId) {
+        HypotheticalTopology currentTopology = getTopology();
+        return getTerminals(networkElementId).stream().allMatch(currentTopology::isInMainConnectedComponent);
+    }
+
+    private List<? extends Terminal> getTerminals(String networkElementId) {
+        Identifiable<?> identifiable = referenceNetwork.getIdentifiable(networkElementId);
+        return identifiable instanceof Connectable<?> connectable ? connectable.getTerminals() : List.of();
     }
 
     private void checkAvailable() {

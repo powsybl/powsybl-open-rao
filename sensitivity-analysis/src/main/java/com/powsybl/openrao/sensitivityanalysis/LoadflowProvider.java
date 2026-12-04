@@ -96,19 +96,9 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
         return new ArrayList<>();
     }
 
-    private boolean willBeKeptInSensi(TwoWindingsTransformer twoWindingsTransformer) {
-        return twoWindingsTransformer.getTerminal1().isConnected() && twoWindingsTransformer.getTerminal1().getBusBreakerView().getBus().isInMainSynchronousComponent() &&
-            twoWindingsTransformer.getTerminal2().isConnected() && twoWindingsTransformer.getTerminal2().getBusBreakerView().getBus().isInMainSynchronousComponent() &&
-            twoWindingsTransformer.getPhaseTapChanger() != null;
-    }
-
     @Override
     public Map<String, HvdcRangeAction> getHvdcs() {
         return new HashMap<>();
-    }
-
-    private boolean willBeKeptInSensi(Generator gen) {
-        return gen.getTerminal().isConnected() && gen.getTerminal().getBusBreakerView().getBus().isInMainSynchronousComponent();
     }
 
     void addDefaultSensitivityVariable(Network network, Map<String, SensitivityVariableType> sensitivityVariables) {
@@ -117,9 +107,12 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
             return;
         }
 
+        NetworkConnectivity connectivity = getNetworkConnectivity(network);
+
         // First try to get a PST angle
         Optional<TwoWindingsTransformer> optionalPst = network.getTwoWindingsTransformerStream()
-            .filter(this::willBeKeptInSensi)
+            .filter(twoWindingsTransformer -> twoWindingsTransformer.getPhaseTapChanger() != null
+                && connectivity.isConnectedToMainSynchronousComponent(twoWindingsTransformer.getId()))
             .findAny();
 
         if (optionalPst.isPresent()) {
@@ -130,7 +123,7 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
 
         // If no one found, pick a Generator injection
         Optional<Generator> optionalGen = network.getGeneratorStream()
-            .filter(this::willBeKeptInSensi)
+            .filter(generator -> connectivity.isConnectedToMainSynchronousComponent(generator.getId()))
             .findAny();
 
         if (optionalGen.isPresent()) {
@@ -144,13 +137,14 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
     List<Pair<String, SensitivityFunctionType>> getSensitivityFunctions(Network network, String contingencyId) {
         Set<FlowCnec> flowCnecs;
         //function reference is NaN in OLF for disconnected lines, so we remove them
+        NetworkConnectivity connectivity = getNetworkConnectivity(network);
         if (Objects.isNull(contingencyId)) {
             flowCnecs = cnecsPerContingencyId.getOrDefault(null, new ArrayList<>()).stream()
-                .filter(cnec -> cnec.isConnected(network))
+                .filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
                 .collect(Collectors.toSet());
         } else {
             flowCnecs = cnecsPerContingencyId.getOrDefault(contingencyId, new ArrayList<>()).stream()
-                .filter(cnec -> cnec.isConnected(network))
+                .filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
                 .collect(Collectors.toSet());
         }
 

@@ -48,25 +48,27 @@ public class PtdfSensitivityProvider extends AbstractSimpleSensitivityProvider {
             return factors;
         }
 
+        NetworkConnectivity connectivity = getNetworkConnectivity(network);
         //According to ContingencyContext doc, contingencyId should be null for preContingency context
         ContingencyContext preContingencyContext = new ContingencyContext(null, ContingencyContextType.NONE);
 
         return getFactors(
             preContingencyContext,
-            cnecsPerContingencyId.getOrDefault(null, new ArrayList<>()).stream().filter(cnec -> cnec.isConnected(network))
+            cnecsPerContingencyId.getOrDefault(null, new ArrayList<>()).stream().filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
         );
     }
 
     @Override
     public List<SensitivityFactor> getContingencyFactors(Network network, List<Contingency> contingencies) {
         List<SensitivityFactor> factors = new ArrayList<>();
+        NetworkConnectivity connectivity = getNetworkConnectivity(network);
         for (Contingency contingency : contingencies) {
             String contingencyId = contingency.getId();
             ContingencyContext postContingencyContext = new ContingencyContext(contingencyId, ContingencyContextType.SPECIFIC);
             factors.addAll(
                 getFactors(
                     postContingencyContext,
-                    cnecsPerContingencyId.getOrDefault(contingencyId, new ArrayList<>()).stream().filter(cnec -> cnec.isConnected(network))
+                    cnecsPerContingencyId.getOrDefault(contingencyId, new ArrayList<>()).stream().filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
                 ));
         }
         return factors;

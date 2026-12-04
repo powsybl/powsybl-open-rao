@@ -230,7 +230,7 @@ public class Leaf implements OptimizationResult {
         // parent leaf on the main optimization state
         sensitivityComputer.compute(network, networkState
             .withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState()))
-            .getHvdcLinesState());
+            .getHvdcLinesState(), networkState.getNetworkConnectivity(network));
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;

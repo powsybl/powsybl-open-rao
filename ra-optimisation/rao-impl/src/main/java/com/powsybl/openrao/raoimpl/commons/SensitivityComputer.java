@@ -22,6 +22,7 @@ import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.SensitivityResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
+import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
@@ -36,6 +37,8 @@ public final class SensitivityComputer {
     private BranchResultAdapter branchResultAdapter;
     private SystematicSensitivityResult result;
 
+    private NetworkConnectivity networkConnectivity;
+
     private SensitivityComputer() {
         // Should not be used
     }
@@ -45,11 +48,23 @@ public final class SensitivityComputer {
      *                       not read in the network)
      */
     public void compute(Network network, HvdcLinesState hvdcLinesState) {
-        result = systematicSensitivityInterface.run(network, hvdcLinesState);
+        compute(network, hvdcLinesState, NetworkConnectivity.ofNetwork(network));
+    }
+
+    /**
+     * @param hvdcLinesState      state of the HVDC lines in the situation on which the sensitivity analysis is run
+     *                            (it is not read in the network)
+     * @param networkConnectivity connection of the network elements in the situation on which the sensitivity
+     *                            analysis is run (it is not read in the network)
+     */
+    public void compute(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity) {
+        this.networkConnectivity = networkConnectivity;
+        result = systematicSensitivityInterface.run(network, hvdcLinesState, networkConnectivity);
     }
 
     public FlowResult getBranchResult(Network network) {
-        return branchResultAdapter.getResult(result, network);
+        // the connectivity is the one of the situation on which the sensitivity analysis has been run
+        return branchResultAdapter.getResult(result, network, networkConnectivity != null ? networkConnectivity : NetworkConnectivity.ofNetwork(network));
     }
 
     public SensitivityResult getSensitivityResult() {

@@ -8,6 +8,7 @@
 package com.powsybl.openrao.loopflowcomputation;
 
 import com.powsybl.glsk.commons.ZonalData;
+import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Injection;
 import com.powsybl.iidm.network.Load;
@@ -20,6 +21,7 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.refprog.referenceprogram.ReferenceProgram;
 import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
+import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
@@ -71,8 +73,15 @@ public class LoopFlowComputationImpl implements LoopFlowComputation {
 
     @Override
     public LoopFlowResult buildLoopFlowsFromReferenceFlowAndPtdf(SystematicSensitivityResult alreadyCalculatedPtdfAndFlows, Set<FlowCnec> flowCnecs, Network network) {
+        // the connection of the injections of the GLSK is read in the network
+        return buildLoopFlowsFromReferenceFlowAndPtdf(alreadyCalculatedPtdfAndFlows, flowCnecs, network, null);
+    }
+
+    @Override
+    public LoopFlowResult buildLoopFlowsFromReferenceFlowAndPtdf(SystematicSensitivityResult alreadyCalculatedPtdfAndFlows, Set<FlowCnec> flowCnecs, Network network,
+                                                                 NetworkConnectivity networkConnectivity) {
         LoopFlowResult results = new LoopFlowResult();
-        Map<SensitivityVariableSet, Boolean> isInMainComponentMap = computeIsInMainComponentMap(network);
+        Map<SensitivityVariableSet, Boolean> isInMainComponentMap = computeIsInMainComponentMap(network, networkConnectivity);
         for (FlowCnec flowCnec : flowCnecs) {
             flowCnec.getMonitoredSides().forEach(side -> {
                 double refFlow = 0;
@@ -95,21 +104,37 @@ public class LoopFlowComputationImpl implements LoopFlowComputation {
         return results;
     }
 
-    private Map<SensitivityVariableSet, Boolean> computeIsInMainComponentMap(Network network) {
+    private Map<SensitivityVariableSet, Boolean> computeIsInMainComponentMap(Network network, NetworkConnectivity networkConnectivity) {
         Map<SensitivityVariableSet, Boolean> map = new HashMap<>();
-        glskMap.values().forEach(linearGlsk -> map.putIfAbsent(linearGlsk, isInMainComponent(linearGlsk, network)));
+        glskMap.values().forEach(linearGlsk -> map.putIfAbsent(linearGlsk, isInMainComponent(linearGlsk, network, networkConnectivity)));
         return map;
     }
 
     static boolean isInMainComponent(SensitivityVariableSet linearGlsk, Network network) {
+        return isInMainComponent(linearGlsk, network, null);
+    }
+
+    /**
+     * @param network             only read for its structure (the injections of the GLSK must exist) when the
+     *                            connectivity is given
+     * @param networkConnectivity connection of the network elements; if null, it is read in the network
+     */
+    static boolean isInMainComponent(SensitivityVariableSet linearGlsk, Network network, NetworkConnectivity networkConnectivity) {
         boolean atLeastOneGlskConnected = false;
         for (String glsk : linearGlsk.getVariablesById().keySet()) {
             Injection<?> injection = getInjection(glsk, network);
             if (injection == null) {
                 throw new OpenRaoException(String.format("%s is neither a generator nor a load nor a boundary line in the network. It is not a valid GLSK.", glsk));
             }
-            // If bus is disconnected, then powsybl returns a null bus
-            if (injection.getTerminal().getBusView().getBus() != null && injection.getTerminal().getBusView().getBus().isInMainConnectedComponent()) {
+            boolean inMainComponent;
+            if (networkConnectivity != null) {
+                inMainComponent = networkConnectivity.isInMainConnectedComponent(injection.getId());
+            } else {
+                // If bus is disconnected, then powsybl returns a null bus
+                Bus bus = injection.getTerminal().getBusView().getBus();
+                inMainComponent = bus != null && bus.isInMainConnectedComponent();
+            }
+            if (inMainComponent) {
                 atLeastOneGlskConnected = true;
             }
         }

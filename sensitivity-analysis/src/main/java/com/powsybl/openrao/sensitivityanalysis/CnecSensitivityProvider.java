@@ -50,4 +50,12 @@ public interface CnecSensitivityProvider extends ContingenciesProvider {
     default void setHvdcLinesState(HvdcLinesState hvdcLinesState) {
         // nothing to do by default: most providers do not depend on the state of the HVDC lines
     }
+
+    /**
+     * Sets the connection of the network elements in the situation for which the next factors will be requested, so
+     * that it is not read in the network.
+     */
+    default void setNetworkConnectivity(NetworkConnectivity networkConnectivity) {
+        // nothing to do by default
+    }
 }

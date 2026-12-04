@@ -157,6 +157,16 @@ public class AppliedRemedialActions {
         return baseCaseHvdcLinesState.withNetworkActions(networkActions);
     }
 
+    /**
+     * Connection of the network elements once the network actions of the given state (and of the states before it)
+     * are applied on a situation whose connectivity is {@code baseCaseConnectivity}.
+     */
+    public NetworkConnectivity getNetworkConnectivity(State state, NetworkConnectivity baseCaseConnectivity) {
+        List<NetworkAction> networkActions = new ArrayList<>();
+        getStatesBeforeOrEqualTo(state).forEach(stateBefore -> networkActions.addAll(appliedRa.get(stateBefore).networkActions));
+        return baseCaseConnectivity.withNetworkActions(networkActions);
+    }
+
     private List<State> getStatesBeforeOrEqualTo(State state) {
         return appliedRa.keySet().stream().filter(stateBefore ->
                 (stateBefore.getInstant().comesBefore(state.getInstant()) || stateBefore.getInstant().equals(state.getInstant()))
