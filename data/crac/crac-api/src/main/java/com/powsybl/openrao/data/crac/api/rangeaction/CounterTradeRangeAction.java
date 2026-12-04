@@ -45,7 +45,7 @@ public interface CounterTradeRangeAction extends StandardRangeAction<CounterTrad
      */
     void setGlsk(ZonalData<SensitivityVariableSet> glsk);
 
-    void setGlsk(Network network);
+    void setGlsk(Map<String, Double> weights);
 
     /**
      * Get the Glsk
@@ -54,6 +54,7 @@ public interface CounterTradeRangeAction extends StandardRangeAction<CounterTrad
 
     CounterTradeGeneratorOrdering getGeneratorOrdering();
 
-    void computeGeneratorOrdering(Network network, double tolerance);
+    void setGeneratorOrdering(CounterTradeGeneratorOrdering counterTradeGeneratorOrdering);
+
 }
 

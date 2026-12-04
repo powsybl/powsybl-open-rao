@@ -34,12 +34,11 @@ Examples of complete CRACs are given below
 ::::{tabs}
 :::{group-tab} JAVA creation API
 The creation of a small CRAC is for instance made in this test class of the OpenRAO repository:  
-[example on GitHub](https://github.com/powsybl/powsybl-open-rao/blob/main/data/crac/crac-impl/src/test/java/com/powsybl/openrao/data/crac/impl/utils/CommonCracCreation.java)
+{src}`example on GitHub<data/crac/crac-impl/src/test/java/com/powsybl/openrao/data/crac/impl/utils/CommonCracCreation.java>`
 :::
 :::{group-tab} JSON file
 An example of a small CRAC in the JSON internal format of OpenRAO is given below:  
-[example on GitHub](https://github.com/powsybl/powsybl-open-rao/blob/main/data/crac/crac-io/crac-io-json/src/test/resources/retrocompatibility/v2/crac-v2.8.json)
-<!-- TODO: point to the latest JSON CRAC version above -->
+{src}`example on GitHub<data/crac/crac-io/crac-io-json/src/test/resources/retrocompatibility/v2/crac-v2.13.json>`
 :::
 ::::
   
@@ -1142,7 +1141,7 @@ TapRanges can be of different types:
 The final validity range of the PstRangeAction is the intersection of its TapRanges, with the intersection of the min/max feasible taps of the PST.  
 The PstRangeAction also requires additional data, notably to be able to interpret the TapRanges. Those additional data are: the initial tap of the PST, and a conversion map which gives for each feasible tap of the PST its corresponding angle. Utility methods have been developed in OpenRAO to ease the management of these additional data during the creation of a PstRangeAction.
 
-Two or more [aligned PST range actions](#range-actions) must have the same (random) group ID defined. The RAO will
+Two or more [aligned PST range actions](#range-actions) must have the same (arbitrary) group ID defined. The RAO will
 make sure their optimized set-points are always equal.
 
 If the PstRangeAction is an automaton, it has to have a speed assigned. This is an integer that defines the relative
@@ -1175,7 +1174,7 @@ crac.newPstRangeAction()
     .add();
 ~~~
 In that case, the validity domain of the PST (intersection of its ranges and feasible taps) is [1; 3]
-Note that the [PstHelper utility class](https://github.com/powsybl/powsybl-open-rao/blob/main/data/crac/crac-io/crac-io-commons/src/main/java/com/powsybl/openrao/data/crac/io/commons/PstHelper.java) can ease the creation of the TapToAngleConversionMap.
+Note that the {src}`PstHelper utility class<data/crac/crac-io/crac-io-commons/src/main/java/com/powsybl/openrao/data/crac/io/commons/PstHelper.java>` can ease the creation of the TapToAngleConversionMap.
 :::
 :::{group-tab} JSON file
 ~~~json
@@ -1304,19 +1303,28 @@ An InjectionRangeAction modifies given generators' & loads' injection set-points
 Each impacted generator or load has an associated "key", which is a coefficient of impact that is applied on its set-point.
 
 This range action has two main applications:
-* to represent redispatching remedial actions for [time-coupled computations](../../algorithms/castor/linear-problem/time-coupled-constraints.md)
+* to represent redispatching remedial actions
 * to represent an HVDC line in an AC equivalent model (where the line is disconnected and
 replaced by two injections, one on each side of the line, with opposite keys of 1 and -1) see [here](../../algorithms/castor/special-features/hvdc.md#italy-north-process-cse-crac)
 
+The definition of redispatching actions in the CRAC must follow certain guidelines:
 
-Two or more [aligned injection range actions](#range-actions) must have the same (random) group ID defined. The RAO will
+- A InjectionRangeAction does not take into account the Pmax or Pmin of the generator defined in the network it only respects the range defined in the CRAC.
+
+- When an injection range action has several generators/loads, each generator/load's value defined in the initial network divided by its key must be equal because an injection range action has a unique setpoint.
+
+- Two different redispatching actions cannot be defined on the same network element.
+  For example, if redispatchingAction1 uses "FFR2AA1 _generator", redispatchingAction2 can't use "FFR2AA1 _generator".
+> A warning will be thrown but not an error, so be careful!
+
+- Two or more [aligned injection range actions](#range-actions) must have the same (random) group ID defined. The RAO will
 make sure their optimized set-points are always equal.
 
-If the InjectionRangeAction is an automaton, it has to have a speed assigned. This is an integer that defines the relative
+- If the InjectionRangeAction is an automaton, it has to have a speed assigned. This is an integer that defines the relative
 speed of this range action compared to other range-action automatons (smaller "speed" value = faster range action).
 No two range-action automatons can have the same speed value, unless they are aligned.
 
-If the InjectionRangeAction uses a disconnected generator, the action will be filtered out and won't be used by the RAO.
+- If the InjectionRangeAction uses a disconnected generator, the action will be filtered out and won't be used by the RAO.
 
 ::::{tabs}
 :::{group-tab} JAVA creation API
@@ -1336,7 +1344,7 @@ If the InjectionRangeAction uses a disconnected generator, the action will be fi
         .add();     
 ~~~
 In that case, the validity domain of the injection range action's reference set-point is [-1200; 500].  
-This means the set-point of "network-element-1" (key = 1) can be changed between -1200 and +500, while that of "network-element-2" (key = -0.5) will be changed between -250 and +600
+This means the set-point of "network-element-1" (key = 1) can be changed between -1200 and +500, while that of "network-element-2" (key = -0.5) will be changed between -250 and +600. And the initial set-point of the action = initial_setpoint_network_element_1/1 = initial_setpoint_network_element_2/-0.5
 :::
 :::{group-tab} JSON file
 ~~~json
@@ -1390,20 +1398,25 @@ border with optional ranges of admissible power flows.
 If border ranges are provided, the optimizer would consider them, otherwise it won't. The optimizer would try to find a solution which won't violate the
 exchange limits we have defined on a particular border.
 
-It is a costly remedial action which is currently not handled by the RAO.
+It is a costly remedial action which is currently handled by the RAO, **only for the preventive perimeter**.
 
-The set-point of the counter-trade range action is the net position of its area, i.e. the sum of its exchanges through
-all its borders (positive when the area exports), and its initial set-point is the net position of the area in the
-initial network. As for other range actions, the variation of the net position with respect to the initial network can
-be bounded with ranges of type RELATIVE_TO_INITIAL_NETWORK. For instance, if France exports 100 MW to Spain in the base
-case and the counter-trade increases this exchange by 100 MW, the initial set-point is +100 MW and the set-point is
-+200 MW.
+The set-point of the counter-trade range action is the value of the counter-trade exchanges.  
+The initial value of the counter-trade action is supposed to be 0 at the beginning of the optimization.
+Nevertheless, a different value can be chosen when the crac is created.
+Instead, the net position of the area is the sum of its exchanges through
+all its borders (positive when the area exports), and its initial set-point.
+When the initial set-point of a counter-trade action is 0, the variation of set-point will always be considered
+as relative to the initial net position of the area.
+For instance, if France exports 100 MW to Spain in the base
+case and the counter-trade increases this exchange by 100 MW, the initial net position of France is +100 MW
+but the initial set point of the counter-trade action is 0 and the value of the set-point is + 100 MW;
+only the final net-position of the area is +200 MW.
 
-Whereas the set-point is the net position of the area, a border range bounds the power exchanged between the area and a
+A border range bounds the power exchanged between the area and a
 connected area. For instance, if France exports 200 MW more to Spain and 200 MW less to Belgium, the exchanges on both
 borders change but the net position of France, and thus the set-point, does not.
 
-When importing a JSON CRAC, the initial set-point is not yet computed from the network and is set to 0.
+When importing a JSON CRAC, the initial set-point is supposed to be 0.
 
 ::::{tabs}
 :::{group-tab} JAVA creation API
@@ -1440,8 +1453,9 @@ network: with the Java API, the connected areas are not checked against the netw
 none is defined (unlike the JSON import, see below). The areas sharing a border with the counter-trade area in the
 network can be computed with `IidmCounterTradeHelper`, which can also check that the connected areas of a counter-trade
 range action share a border with its area.  
+If one of the connected areas does not define a counter-trade action, then there cannot be any counter-trade exchange on that border.  
 An area cannot be defined more than once as a connected area, and the area of the counter-trade range action cannot be
-one of its connected areas.  
+one of its connected areas.
 A border range must define at least one of its min and max, whatever its range type. An undefined limit is not constrained.
 :::
 :::{group-tab} JSON file
