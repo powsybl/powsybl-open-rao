@@ -65,7 +65,7 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         ctC = mockCounterTrade("ctC", "C", List.of("A"), new CounterTradeGeneratorOrdering(
                 List.of(new GlskGeneratorAllocation("gC1", 1.0, 0., 0., 100.)),
                 List.of(new GlskGeneratorAllocation("gC1", 1.0, 0., 0., 100.)),
-                0, 100., 0, 100., Map.of(), Set.of()));
+                0, 100., 0, 100., Map.of(), Set.of(), Set.of()));
     }
 
     private static CounterTradeRangeAction mockCounterTrade(String id, String areaId, List<String> connectedAreaIds,
@@ -103,9 +103,9 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
 
         assertEquals(LinearProblemStatus.OPTIMAL, linearProblem.solve());
         assertEquals(30., linearProblem.getCounterTradeBorderExchangeVariable("A", "B", state).solutionValue(), DOUBLE_TOLERANCE);
-        assertEquals(20., linearProblem.getCounterTradeGeneratorDispatchVariable("gA1", "A", state, UPWARD).solutionValue(), DOUBLE_TOLERANCE);
-        assertEquals(10., linearProblem.getCounterTradeGeneratorDispatchVariable("gA2", "A", state, UPWARD).solutionValue(), DOUBLE_TOLERANCE);
-        assertEquals(30., linearProblem.getCounterTradeGeneratorDispatchVariable("gB1", "B", state, DOWNWARD).solutionValue(), DOUBLE_TOLERANCE);
+        assertEquals(20., linearProblem.getCounterTradeGeneratorDispatchVariable("gA1", 0, "A", state, UPWARD).solutionValue(), DOUBLE_TOLERANCE);
+        assertEquals(10., linearProblem.getCounterTradeGeneratorDispatchVariable("gA2", 1, "A", state, UPWARD).solutionValue(), DOUBLE_TOLERANCE);
+        assertEquals(30., linearProblem.getCounterTradeGeneratorDispatchVariable("gB1", 0, "B", state, DOWNWARD).solutionValue(), DOUBLE_TOLERANCE);
     }
 
     // Check the flow coefficients: sigma_0 = 0.5 * 2 + 0.5 * 4 = 3 and sigma_1 = 4 upward in A, 5 with opposite sign downward in B,
@@ -125,9 +125,9 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
 
         buildFiller(Set.of(cnec1), Set.of(ctA, ctB)).fill(linearProblem, flowResult, sensitivityResult, activation);
 
-        assertEquals(-3., flowConstraint.getCoefficient(linearProblem.getCounterTradeGeneratorDispatchVariable("gA1", "A", state, UPWARD)), DOUBLE_TOLERANCE);
-        assertEquals(-4., flowConstraint.getCoefficient(linearProblem.getCounterTradeGeneratorDispatchVariable("gA2", "A", state, UPWARD)), DOUBLE_TOLERANCE);
-        assertEquals(5., flowConstraint.getCoefficient(linearProblem.getCounterTradeGeneratorDispatchVariable("gB1", "B", state, DOWNWARD)), DOUBLE_TOLERANCE);
+        assertEquals(-3., flowConstraint.getCoefficient(linearProblem.getCounterTradeGeneratorDispatchVariable("gA1", 0, "A", state, UPWARD)), DOUBLE_TOLERANCE);
+        assertEquals(-4., flowConstraint.getCoefficient(linearProblem.getCounterTradeGeneratorDispatchVariable("gA2", 1, "A", state, UPWARD)), DOUBLE_TOLERANCE);
+        assertEquals(5., flowConstraint.getCoefficient(linearProblem.getCounterTradeGeneratorDispatchVariable("gB1", 0, "B", state, DOWNWARD)), DOUBLE_TOLERANCE);
         assertEquals(550., flowConstraint.lb(), DOUBLE_TOLERANCE);
     }
 

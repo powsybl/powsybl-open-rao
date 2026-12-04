@@ -100,6 +100,11 @@ public final class RaoUtil {
      * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables will be available
      */
     static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput) {
+        // TODO: temporary, until merit-order GLSKs can be read from the GLSK provider. A merit-order ordering
+        //  already set on the action (functional tests) must not be overwritten by the proportional one below.
+        //  Read it before setGlsk, which resets the ordering.
+        CounterTradeGeneratorOrdering existingOrdering = ra.getGeneratorOrdering();
+        boolean keepMeritOrder = existingOrdering != null && existingOrdering.meritOrder();
         // set glsks
         if (raoInput.getGlskProvider() == null) {
             ra.setGlsk(computeProportionalShares(ra.getAreaId(), network));
@@ -107,6 +112,11 @@ public final class RaoUtil {
             ra.setGlsk(raoInput.getGlskProvider());
         }
         // set ordering
+        if (keepMeritOrder) {
+            // network-limit warnings were already raised when the merit-order ordering was computed
+            ra.setGeneratorOrdering(existingOrdering);
+            return;
+        }
         Map<String, Double> weights = ra.getGlsk().get(ra.getAreaId());
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,

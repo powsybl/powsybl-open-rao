@@ -23,4 +23,24 @@ public record CounterTradeGeneratorOrdering(
         double maxDownwardMagnitude,
         Map<String, Double> initialTargetP,
         Set<String> zeroWeightGeneratorIds,
-        Set<String> outOfRangeGeneratorIds) { }
+        Set<String> outOfRangeGeneratorIds,
+        List<AdjustedTranche> adjustedTranches,
+        boolean meritOrder) {
+
+    /** Proportional-GLSK ordering: no adjusted tranche, not merit order. */
+    public CounterTradeGeneratorOrdering(List<GlskGeneratorAllocation> upwardOrder,
+                                         List<GlskGeneratorAllocation> downwardOrder,
+                                         int upwardLastStage,
+                                         double maxUpwardMagnitude,
+                                         int downwardLastStage,
+                                         double maxDownwardMagnitude,
+                                         Map<String, Double> initialTargetP,
+                                         Set<String> zeroWeightGeneratorIds,
+                                         Set<String> outOfRangeGeneratorIds) {
+        this(upwardOrder, downwardOrder, upwardLastStage, maxUpwardMagnitude, downwardLastStage, maxDownwardMagnitude,
+            initialTargetP, zeroWeightGeneratorIds, outOfRangeGeneratorIds, List.of(), false);
+    }
+
+    /** A merit-order tranche cut to the generator's network limits; keptCapacity is 0 when it is dropped. */
+    public record AdjustedTranche(MeritOrderTranche tranche, boolean upward, double keptCapacity) { }
+}

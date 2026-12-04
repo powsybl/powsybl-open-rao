@@ -227,5 +227,110 @@ public final class GeneratorOrderingComputer {
         return order.size() - 1;
     }
 
+    // ---------- merit order ----------
+
+    public static CounterTradeGeneratorOrdering computeFromMeritOrder(
+            MeritOrderGlsk meritOrderGlsk,
+            Network network,
+            double maxDownwardMagnitude,
+            double maxUpwardMagnitude) {
+        Map<String, Double> initialTargetP = new HashMap<>();
+        Set<String> ignoredIds = new HashSet<>();
+        Set<String> outOfRangeIds = new HashSet<>();
+        List<CounterTradeGeneratorOrdering.AdjustedTranche> adjustedTranches = new ArrayList<>();
+        List<GlskGeneratorAllocation> upward = meritOrderLayers(meritOrderGlsk.upward(), true, network, initialTargetP, ignoredIds, outOfRangeIds, adjustedTranches);
+        List<GlskGeneratorAllocation> downward = meritOrderLayers(meritOrderGlsk.downward(), false, network, initialTargetP, ignoredIds, outOfRangeIds, adjustedTranches);
+        int upwardLastStage = lastReachableLayer(upward, max(0, maxUpwardMagnitude));
+        int downwardLastStage = lastReachableLayer(downward, max(0, -maxDownwardMagnitude));
+
+        return new CounterTradeGeneratorOrdering(
+                upward,
+                downward,
+                upwardLastStage,
+                max(0, maxUpwardMagnitude),
+                downwardLastStage,
+                max(0, -maxDownwardMagnitude),
+                initialTargetP,
+                ignoredIds,
+                outOfRangeIds,
+                adjustedTranches,
+                true);
+    }
+
+    private static List<GlskGeneratorAllocation> meritOrderLayers(
+            List<MeritOrderTranche> tranches,
+            boolean upward,
+            Network network,
+            Map<String, Double> initialTargetP,
+            Set<String> ignoredIds,
+            Set<String> outOfRangeIds,
+            List<CounterTradeGeneratorOrdering.AdjustedTranche> adjustedTranches) {
+        Map<String, Double> positions = new HashMap<>();
+        List<GlskGeneratorAllocation> layers = new ArrayList<>();
+        for (MeritOrderTranche tranche : tranches) {
+            String generatorId = tranche.generatorId();
+            Generator generator = network.getGenerator(generatorId);
+            if (generator == null || !hasUsableActivePowerRange(generator)) {
+                ignoredIds.add(generatorId);
+                if (generator != null) {
+                    outOfRangeIds.add(generatorId);
+                }
+                continue;
+            }
+            double initialP = generator.getTargetP();
+            initialTargetP.put(generatorId, initialP);
+            double lower = max(tranche.minP(), generator.getMinP());
+            double upper = Math.min(tranche.maxP(), generator.getMaxP());
+            double position = positions.getOrDefault(generatorId, initialP);
+            double capacity = 0;
+            if (position >= lower && position <= upper) {
+                if (upward) {
+                    capacity = upper - position;
+                    positions.put(generatorId, upper);
+                } else {
+                    capacity = position - lower;
+                    positions.put(generatorId, lower);
+                }
+                if (capacity > 0) {
+                    layers.add(new GlskGeneratorAllocation(generatorId, 1.0, capacity, capacity, capacity));
+                }
+            }
+            if (lower > tranche.minP() || upper < tranche.maxP()) {
+                adjustedTranches.add(new CounterTradeGeneratorOrdering.AdjustedTranche(tranche, upward, capacity));
+            }
+        }
+        return layers;
+    }
+
+    public static Map<String, Double> meritOrderDispatchQuantity(List<GlskGeneratorAllocation> order, double[] ctXValue) {
+        Map<String, Double> result = new HashMap<>();
+        for (int h = 0; h < order.size(); h++) {
+            result.merge(order.get(h).generatorId(), ctXValue[h], Double::sum);
+        }
+        return result;
+    }
+
+    /**
+     * Same as {@link #layerAllocation} but indexed by layer: in merit order, a generator can own several layers.
+     */
+    public static double[] layerAllocationByStage(List<GlskGeneratorAllocation> order, double magnitude) {
+        double[] x = new double[order.size()];
+        double remaining = magnitude;
+        for (int stage = 0; stage < order.size(); stage++) {
+            x[stage] = Math.min(remaining, order.get(stage).layerCapacity());
+            remaining -= x[stage];
+        }
+        return x; // any leftover means the setpoint exceeds total capacity
+    }
+
+    public static double[] meritOrderSensitivities(List<GlskGeneratorAllocation> order, int lastStage,
+                                                   ToDoubleFunction<String> sensitivityOfGenerator) {
+        double[] sigma = new double[lastStage + 1];
+        for (int h = 0; h <= lastStage; h++) {
+            sigma[h] = sensitivityOfGenerator.applyAsDouble(order.get(h).generatorId());
+        }
+        return sigma;
+    }
+
     private record RawAllocation(String generatorId, double weight, double availableCapacity, double saturationRatio) { }
 }

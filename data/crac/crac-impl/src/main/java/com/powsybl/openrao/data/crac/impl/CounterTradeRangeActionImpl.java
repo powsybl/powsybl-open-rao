@@ -14,6 +14,8 @@ import com.powsybl.iidm.network.*;
 import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
 import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.GlskGeneratorAllocation;
+import com.powsybl.openrao.commons.MeritOrderGlsk;
+import com.powsybl.openrao.commons.MeritOrderTranche;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.range.StandardRange;
@@ -23,6 +25,8 @@ import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
 import java.util.*;
+
+import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
 
 /**
  * @author Gabriel Plante {@literal <gabriel.plante_externe at rte-france.com>}
@@ -100,8 +104,14 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
         }
         List<GlskGeneratorAllocation> order = upward ? generatorOrdering.upwardOrder() : generatorOrdering.downwardOrder();
 
-        Map<String, Double> dispatch = GeneratorOrderingComputer.computeDispatchQuantity(
-            order, GeneratorOrderingComputer.layerAllocation(order, Math.abs(setpoint)));
+        Map<String, Double> dispatch;
+        if (generatorOrdering.meritOrder()) {
+            dispatch = GeneratorOrderingComputer.meritOrderDispatchQuantity(
+                order, GeneratorOrderingComputer.layerAllocationByStage(order, Math.abs(setpoint)));
+        } else {
+            dispatch = GeneratorOrderingComputer.computeDispatchQuantity(
+                order, GeneratorOrderingComputer.layerAllocation(order, Math.abs(setpoint)));
+        }
 
         double sign = upward ? 1.0 : -1.0;
         generatorOrdering.initialTargetP().forEach((generatorId, p0) -> {
@@ -211,5 +221,35 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
 
     public CounterTradeGeneratorOrdering getGeneratorOrdering() {
         return generatorOrdering;
+    }
+
+    @Override
+    public void computeGeneratorOrdering(MeritOrderGlsk meritOrderGlsk, Network network) {
+        if (getMaxAdmissibleSetpoint(0) > 0 && meritOrderGlsk.upward().isEmpty()) {
+            BUSINESS_WARNS.warn("Counter trade range action {} allows an increase but its merit order has no upward tranche", getId());
+        }
+        if (getMinAdmissibleSetpoint(0) < 0 && meritOrderGlsk.downward().isEmpty()) {
+            BUSINESS_WARNS.warn("Counter trade range action {} allows a decrease but its merit order has no downward tranche", getId());
+        }
+        this.generatorOrdering = GeneratorOrderingComputer.computeFromMeritOrder(
+                meritOrderGlsk,
+                network,
+                getMinAdmissibleSetpoint(0),
+                getMaxAdmissibleSetpoint(0)
+        );
+        warnAboutNetworkLimits(network);
+    }
+
+    private void warnAboutNetworkLimits(Network network) {
+        for (String generatorId : new TreeSet<>(generatorOrdering.outOfRangeGeneratorIds())) {
+            Generator generator = network.getGenerator(generatorId);
+            BUSINESS_WARNS.warn("Counter trade range action {}: generator {} is ignored because its targetP {} MW is outside its [minP, maxP] range [{}, {}] MW in the network",
+                getId(), generatorId, generator.getTargetP(), generator.getMinP(), generator.getMaxP());
+        }
+        for (CounterTradeGeneratorOrdering.AdjustedTranche adjusted : generatorOrdering.adjustedTranches()) {
+            MeritOrderTranche tranche = adjusted.tranche();
+            BUSINESS_WARNS.warn("Counter trade range action {}: {} tranche [{}, {}] of generator {} exceeds its [minP, maxP] range in the network, {} MW kept",
+                getId(), adjusted.upward() ? "upward" : "downward", tranche.minP(), tranche.maxP(), tranche.generatorId(), adjusted.keptCapacity());
+        }
     }
 }
