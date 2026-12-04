@@ -126,9 +126,8 @@ class HvdcRangeActionImplTest {
         assertEquals(5, action.getActivePowerSetpoint().orElseThrow(), 1e-6);
         assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, action.getConverterMode().orElseThrow());
 
-        // Not allowed to change HVDC line's active setpoint if the line is in AC emulation mode.
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> hvdcRa.toActions(6, networkWithAngleDroop));
-        assertEquals("Unable to set an active power setpoint for HVDC line BBE2AA11 FFR3AA11 1 because it is operating in AC Emulation mode.", exception.getMessage());
+        // The state of the network is not read: the same action is given for a line in AC emulation mode
+        assertEquals(6, ((HvdcAction) hvdcRa.toActions(6, networkWithAngleDroop).get(0)).getActivePowerSetpoint().orElseThrow(), 1e-6);
     }
 
     @Test

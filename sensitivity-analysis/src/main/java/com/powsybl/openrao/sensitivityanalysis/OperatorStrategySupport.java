@@ -40,10 +40,18 @@ public final class OperatorStrategySupport {
     private OperatorStrategySupport() {
     }
 
-    public record Mode(boolean dc, boolean distributedSlack) {
+    /**
+     * @param hvdcAcEmulation whether the load flow models the AC emulation of the HVDC lines
+     */
+    public record Mode(boolean dc, boolean distributedSlack, boolean hvdcAcEmulation) {
+
+        public Mode(boolean dc, boolean distributedSlack) {
+            this(dc, distributedSlack, true);
+        }
 
         public static Mode of(SensitivityAnalysisParameters parameters) {
-            return new Mode(parameters.getLoadFlowParameters().isDc(), parameters.getLoadFlowParameters().isDistributedSlack());
+            return new Mode(parameters.getLoadFlowParameters().isDc(), parameters.getLoadFlowParameters().isDistributedSlack(),
+                parameters.getLoadFlowParameters().isHvdcAcEmulation());
         }
 
         @Override
@@ -53,11 +61,30 @@ public final class OperatorStrategySupport {
     }
 
     /**
-     * OpenLoadFlow (2.4.0) only accepts the Woodbury (fast DC) actions, even in AC.
+     * In AC, OpenLoadFlow applies the actions before running a load flow: the actions of the load flow are supported.
+     * In DC, it only accepts the Woodbury (fast DC) actions and the ones which change injections.
      */
     public static boolean isSupported(Action action, Mode mode) {
-        return action instanceof PhaseTapChangerTapPositionAction || action instanceof TerminalsConnectionAction || action instanceof SwitchAction
-            || action instanceof GeneratorAction || action instanceof LoadAction;
+        if (action instanceof PhaseTapChangerTapPositionAction || action instanceof TerminalsConnectionAction || action instanceof SwitchAction
+            || action instanceof GeneratorAction || action instanceof LoadAction) {
+            return true;
+        }
+        if (action instanceof HvdcAction hvdcAction) {
+            if (hvdcAction.isAcEmulationEnabled().orElse(false) || hvdcAction.getDroop().isPresent() || hvdcAction.getP0().isPresent()) {
+                // activating or tuning the AC emulation is not supported
+                return false;
+            }
+            boolean deactivatesAcEmulation = hvdcAction.isAcEmulationEnabled().isPresent();
+            if (!deactivatesAcEmulation && hvdcAction.getActivePowerSetpoint().isEmpty()) {
+                return false;
+            }
+            // in DC, the AC emulation cannot be deactivated by an action if the load flow models it
+            return !(deactivatesAcEmulation && mode.dc() && mode.hvdcAcEmulation());
+        }
+        if (action instanceof ShuntCompensatorPositionAction) {
+            return !mode.dc();
+        }
+        return false;
     }
 
     /**
@@ -131,7 +158,7 @@ public final class OperatorStrategySupport {
             return false;
         }
         Mode mode = Mode.of(parameters);
-        return AppliedRemedialActions.toPowsyblActions(networkActions).stream().allMatch(action -> isSupported(action, network, mode));
+        return AppliedRemedialActions.toPowsyblActions(networkActions, network).stream().allMatch(action -> isSupported(action, network, mode));
     }
 
     /**

@@ -8,7 +8,10 @@
 package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.action.Action;
+import com.powsybl.action.HvdcAction;
+import com.powsybl.action.HvdcActionBuilder;
 import com.powsybl.action.SwitchActionBuilder;
+import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.State;
@@ -43,7 +46,7 @@ public class AppliedRemedialActions {
 
         private List<Action> toActions(Network network) {
             List<Action> actions = new ArrayList<>(networkActions.size() + rangeActions.size());
-            actions.addAll(networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(AppliedRemedialActionsPerState::toPowsyblActions).toList());
+            actions.addAll(networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(a -> toPowsyblActions(a, network)).toList());
             actions.addAll(rangeActions.entrySet().stream().flatMap(e -> e.getKey().toActions(e.getValue(), network).stream()).toList());
             return actions;
         }
@@ -51,7 +54,23 @@ public class AppliedRemedialActions {
         /**
          * {@link SwitchPair} is an OpenRAO action, unknown to sensitivity providers: it is replaced by its two switch actions.
          */
-        private static Stream<Action> toPowsyblActions(Action elementaryAction) {
+        private static Stream<Action> toPowsyblActions(Action elementaryAction, Network network) {
+            if (elementaryAction instanceof HvdcAction hvdcAction && !hvdcAction.isAcEmulationEnabled().orElse(true) && hvdcAction.getActivePowerSetpoint().isEmpty()) {
+                // On a network, a line whose AC emulation is deactivated is operated at its active power set-point.
+                // A sensitivity provider simulating the deactivation would instead keep the active power the line
+                // had in AC emulation: the set-point of the line is given explicitly.
+                HvdcLine hvdcLine = network.getHvdcLine(hvdcAction.getHvdcId());
+                if (hvdcLine != null) {
+                    return Stream.of(new HvdcActionBuilder()
+                        .withId(hvdcAction.getId())
+                        .withHvdcId(hvdcAction.getHvdcId())
+                        .withAcEmulationEnabled(false)
+                        .withActivePowerSetpoint(hvdcLine.getActivePowerSetpoint())
+                        .withConverterMode(hvdcLine.getConvertersMode())
+                        .withRelativeValue(false)
+                        .build());
+                }
+            }
             if (elementaryAction instanceof SwitchPair switchPair) {
                 return Stream.of(
                     new SwitchActionBuilder()
@@ -70,10 +89,11 @@ public class AppliedRemedialActions {
     }
 
     /**
-     * The network actions as powsybl actions, as sensitivity providers know them
+     * The network actions as powsybl actions, as sensitivity providers know them. The set-point of the HVDC lines whose
+     * AC emulation is deactivated is read in the network.
      */
-    static List<Action> toPowsyblActions(Collection<NetworkAction> networkActions) {
-        return networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(AppliedRemedialActionsPerState::toPowsyblActions).toList();
+    static List<Action> toPowsyblActions(Collection<NetworkAction> networkActions, Network network) {
+        return networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(a -> AppliedRemedialActionsPerState.toPowsyblActions(a, network)).toList();
     }
 
     /**

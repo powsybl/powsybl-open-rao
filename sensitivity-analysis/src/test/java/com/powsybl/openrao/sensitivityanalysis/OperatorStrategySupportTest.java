@@ -71,8 +71,19 @@ class OperatorStrategySupportTest {
                 assertTrue(OperatorStrategySupport.isSupported(action, mode), action.getId());
             }
         }
-        // never supported: OpenLoadFlow sensitivity analysis rejects them even in AC
-        for (Action action : List.of(ratioTap, shunt, area, hvdcSetpoint, hvdcDisableAcEmulation, hvdcEnableAcEmulation, hvdcNoEffect, svc)) {
+        // HVDC set-point: an injection change, supported in all modes
+        for (OperatorStrategySupport.Mode mode : List.of(DC, DC_DISTRIBUTED_SLACK, AC)) {
+            assertTrue(OperatorStrategySupport.isSupported(hvdcSetpoint, mode));
+        }
+        // deactivation of the AC emulation: not in DC when the load flow models the AC emulation
+        assertTrue(OperatorStrategySupport.isSupported(hvdcDisableAcEmulation, AC));
+        assertFalse(OperatorStrategySupport.isSupported(hvdcDisableAcEmulation, DC));
+        assertTrue(OperatorStrategySupport.isSupported(hvdcDisableAcEmulation, new OperatorStrategySupport.Mode(true, false, false)));
+        // shunt: only in AC
+        assertTrue(OperatorStrategySupport.isSupported(shunt, AC));
+        assertFalse(OperatorStrategySupport.isSupported(shunt, DC));
+        // never supported
+        for (Action action : List.of(ratioTap, area, hvdcEnableAcEmulation, hvdcNoEffect, svc)) {
             assertFalse(OperatorStrategySupport.isSupported(action, DC), action.getId());
             assertFalse(OperatorStrategySupport.isSupported(action, AC), action.getId());
         }

@@ -85,8 +85,9 @@ public class HvdcRangeActionImpl extends AbstractRangeAction<HvdcRangeAction> im
 
     @Override
     public List<Action> toActions(double targetSetpoint, Network network) {
-        // Possible only if the network element associated is NOT in ac emulation mode (ie. fixed active power setpoint operation only)
-        checkNotInAcEmulationMode(network);
+        // The state of the network is not read: the action may be simulated in a situation where the AC emulation of
+        // the line has been deactivated by another action which is not applied on this network. On a line operated
+        // in AC emulation, the action has no effect.
         return List.of(toAction(targetSetpoint));
     }
 

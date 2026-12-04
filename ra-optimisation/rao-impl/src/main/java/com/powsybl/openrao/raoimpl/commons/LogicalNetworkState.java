@@ -367,12 +367,17 @@ public final class LogicalNetworkState {
      * The converters mode of a line targeted by a HVDC range action is deduced from the sign of its set-point: a
      * negative set-point (including -0.0, which is the set-point read on a line with inverted converters and a null
      * active power) means that the converters are inverted. The mode of the other lines is the initial one.
+     * <p>
+     * The converters mode is the one held by the network: when the set-points are not applied on the network, it is
+     * deduced from the set-points of the network. The sensitivity provider reads it in the network to orientate the
+     * sensitivities to the HVDC set-points, even when it simulates another set-point.
      */
     public HvdcLinesState getHvdcLinesState() {
         Set<String> linesWithInvertedConverters = new HashSet<>(initialHvdcLinesState.linesWithInvertedConverters());
-        for (RangeAction<?> rangeAction : setpoints.getRangeActions()) {
+        RangeActionSetpointResult networkSetpoints = setpointsOnNetwork != null ? setpointsOnNetwork : setpoints;
+        for (RangeAction<?> rangeAction : networkSetpoints.getRangeActions()) {
             if (rangeAction instanceof HvdcRangeAction hvdcRangeAction) {
-                if (Double.compare(setpoints.getSetpoint(rangeAction), 0.0) < 0) {
+                if (Double.compare(networkSetpoints.getSetpoint(rangeAction), 0.0) < 0) {
                     linesWithInvertedConverters.add(hvdcRangeAction.getNetworkElementId());
                 } else {
                     linesWithInvertedConverters.remove(hvdcRangeAction.getNetworkElementId());
