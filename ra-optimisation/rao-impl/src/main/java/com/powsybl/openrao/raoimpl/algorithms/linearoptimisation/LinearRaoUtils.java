@@ -27,6 +27,7 @@ import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils;
 import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
@@ -56,6 +57,8 @@ import static com.powsybl.openrao.raoimpl.commons.optimizationperimeters.Abstrac
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public final class LinearRaoUtils {
+    public static final String EXECUTION_DETAILS = "RAO went through global linear optimization.";
+
     private LinearRaoUtils() {
     }
 
@@ -63,9 +66,10 @@ public final class LinearRaoUtils {
                                                                    Crac crac,
                                                                    ToolProvider toolProvider,
                                                                    RaoParameters raoParameters,
-                                                                   ReportNode reportNode) {
+                                                                   ReportNode reportNode,
+                                                                   RaoInterrupter raoInterrupter) {
         return new PrePerimeterSensitivityAnalysis(
-            crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true
+            crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter
         ).runInitialSensitivityAnalysis(network, reportNode);
     }
 
@@ -196,7 +200,7 @@ public final class LinearRaoUtils {
 
     private static Metadata getMetadataExtension(TemporalData<Crac> cracs, FlowResult globalFlowResult) {
         Metadata.MetadataBuilder metadataBuilder = Metadata.builder();
-        metadataBuilder.withExecutionDetails("RAO went through global linear optimization.");
+        metadataBuilder.withExecutionDetails(EXECUTION_DETAILS);
         for (OffsetDateTime timestamp : cracs.getTimestamps()) {
             for (State state : cracs.getData(timestamp).orElseThrow().getStates()) {
                 ComputationStatus computationStatus = globalFlowResult.getComputationStatus(state);
@@ -214,11 +218,11 @@ public final class LinearRaoUtils {
                                                                                                          Unit flowUnit) {
         // operators not sharing CRAs currently not supported in MARMOT
         com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder = com.powsybl.openrao.data.raoresult.api.extension.FlowResult.builder();
-        cracs.getDataPerTimestamp().values().forEach(
-            crac -> crac.getFlowCnecs().forEach(
+        cracs.getDataPerTimestamp().forEach(
+            (timestamp, crac) -> crac.getFlowCnecs().forEach(
                 flowCnec -> {
                     // commercial flows and PTDF zonal sums are rejected by validateUnsupportedFeatures (loop-flow CNECs not supported yet)
-                    PrePerimeterResult prePerimeterResult = initialResults.getData(crac.getTimestamp().orElseThrow()).orElseThrow();
+                    PrePerimeterResult prePerimeterResult = initialResults.getData(timestamp).orElseThrow();
                     flowResultBuilder.addFlowMeasurement(prePerimeterResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), null, flowCnec, TwoSides.ONE, flowUnit)
                         .addFlowMeasurement(prePerimeterResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), null, flowCnec, TwoSides.TWO, flowUnit)
                         .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), crac.getPreventiveInstant(), flowCnec, TwoSides.ONE, flowUnit)

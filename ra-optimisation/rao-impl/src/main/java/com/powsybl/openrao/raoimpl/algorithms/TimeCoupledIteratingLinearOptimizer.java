@@ -499,14 +499,10 @@ public final class TimeCoupledIteratingLinearOptimizer {
                     input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::optimizationPerimeter)
                 );
 
-                return MarmotUtils.smartMap(
-                    input.iteratingLinearOptimizerInputs(),
-                    i -> {
-                        OffsetDateTime timestamp = i.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElseThrow();
-                        return roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, i, parameters, iteration);
-                    },
-                    parallelism
-                );
+                TemporalData<RangeActionActivationResult> roundedResults = new TemporalDataImpl<>();
+                input.iteratingLinearOptimizerInputs().getDataPerTimestamp().forEach(
+                    (timestamp, iteratingLinearOptimizerInput) -> roundedResults.put(
+                        timestamp, roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, iteratingLinearOptimizerInput, parameters, iteration)));
             }
             TECHNICAL_LOGS.debug("Re-solve of the linear problem failed with status {}", solveStatus);
         }

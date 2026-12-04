@@ -15,7 +15,7 @@ Feature: 6.2.1: Angle Monitoring
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given monitoring glsk file is "6_post_computation_features/6_2_monitoring/glsk_b45_micro_grid_test.xml"
     When I launch rao at "2021-04-02 07:00"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     When I launch angle monitoring at "2021-04-02 07:00" on 1 threads
     Then the angle monitoring result is "HIGH_CONSTRAINT"

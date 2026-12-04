@@ -97,7 +97,7 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_onePreventiveAndCurativePst_relativeLimit.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 2192 A
     Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2192 A
@@ -111,7 +111,7 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_onePreventiveAndCurativePst_absoluteLimit.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 2192 A
     Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2191 A
@@ -124,7 +124,7 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_onePreventiveAndCurativePst_absoluteLimitError.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 2177 A
     Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2177 A
@@ -148,7 +148,7 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_oneCorrectPreventivePst.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 2487 A
     Then the margin on cnec "CnecPreventiveDir - preventive" after PRA should be 2487 A

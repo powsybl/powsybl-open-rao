@@ -22,7 +22,9 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoProvider;
+import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters;
@@ -31,6 +33,7 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMa
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.LinearRaoUtils;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -76,7 +79,14 @@ public class LinearRao implements RaoProvider {
     }
 
     @Override
-    public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode) {
+    public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
+        return run(raoInput, parameters, null, reportNode, raoStopCondition);
+    }
+
+    @Override
+    public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
+        RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
+
         List<OffsetDateTime> timestamps = raoInput.getRaoInputs().getTimestamps();
         TemporalData<Network> networks = raoInput.getRaoInputs().map(RaoInput::getNetwork);
         TemporalData<Crac> cracs = raoInput.getRaoInputs().map(RaoInput::getCrac);
@@ -86,7 +96,7 @@ public class LinearRao implements RaoProvider {
         TemporalData<ToolProvider> toolProviders = raoInput.getRaoInputs().map(r -> ToolProvider.buildFromRaoInputAndParameters(r, raoParameters));
         TemporalData<PrePerimeterResult> initialFlowResults = TemporalData.map(
             networks, cracs, toolProviders,
-            (network, crac, toolProvider) -> LinearRaoUtils.runInitialSensitivityAnalysis(network, crac, toolProvider, raoParameters, reportNode)
+            (network, crac, toolProvider) -> LinearRaoUtils.runInitialSensitivityAnalysis(network, crac, toolProvider, raoParameters, reportNode, raoInterrupter)
         );
 
         // create optimization perimeters
@@ -126,7 +136,7 @@ public class LinearRao implements RaoProvider {
         IteratingLinearOptimizerParameters linearOptimizerParameters = buildOptimizerParameters(raoParameters, optimizationPerimeters, cracs, reportNode);
 
         // run optimizer
-        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, parallelism, reportNode);
+        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, parallelism, reportNode, raoInterrupter);
 
         // convert optimization result to RAO Result
         // TODO: remove dependency to MARMOT code
@@ -157,19 +167,30 @@ public class LinearRao implements RaoProvider {
     }
 
     @Override
+    public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode) {
+        return RaoProvider.super.run(raoInput, parameters, reportNode);
+    }
+
+    @Override
     public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, ReportNode reportNode) {
         return run(raoInput, parameters, null, reportNode);
     }
 
     @Override
     public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, java.time.Instant targetEndInstant, ReportNode reportNode) {
+        return run(raoInput, parameters, targetEndInstant, reportNode, RaoStopCondition.NO_OP);
+    }
+
+    private CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, java.time.Instant targetEndInstant, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         // FIXME: this will most likely need fixing because of the timestamp management
+        RaoUtil.initData(raoInput, parameters, reportNode);
+        RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
         if (raoInput.getCrac().getFlowCnecs().isEmpty()) {
             Crac crac = raoInput.getCrac();
             PrePerimeterResult initialResult = new PrePerimeterSensitivityAnalysis(
-                crac, crac.getFlowCnecs(), crac.getRangeActions(), parameters, ToolProvider.buildFromRaoInputAndParameters(raoInput, parameters), true
+                crac, crac.getFlowCnecs(), crac.getRangeActions(), parameters, ToolProvider.buildFromRaoInputAndParameters(raoInput, parameters), true, raoInterrupter
             ).runInitialSensitivityAnalysis(raoInput.getNetwork(), reportNode);
-            return CompletableFuture.completedFuture(RaoResultGenerator.empty(crac, null, initialResult, parameters));
+            return CompletableFuture.completedFuture(RaoResultGenerator.empty(crac, LinearRaoUtils.EXECUTION_DETAILS, initialResult, parameters));
         }
         TemporalData<RaoInput> raoInputs = raoInput.getCrac().getTimestamp().isPresent()
             ? new SinglePointTemporalData<>(raoInput, raoInput.getCrac().getTimestamp().get())
@@ -177,7 +198,7 @@ public class LinearRao implements RaoProvider {
         TimeCoupledRaoInput timeCoupledRaoInput = new TimeCoupledRaoInput(raoInputs, new TimeCoupledConstraints());
         try {
             return CompletableFuture.completedFuture(
-                run(timeCoupledRaoInput, parameters, reportNode).get()
+                run(timeCoupledRaoInput, parameters, reportNode, raoStopCondition).get()
             );
         } catch (ExecutionException | InterruptedException e) {
             throw new OpenRaoException("LinearRAO failed: " + e);

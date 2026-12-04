@@ -13,7 +13,7 @@ Feature: 2.2.1.1: Optimize PST tap within given ranges
     Given crac file is "common/crac_2_2_1_1_1.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 778.0 A
     Then the margin on cnec "BBE2AA1  BBE3AA1  1 - preventive" after PRA should be 778.0 A
@@ -28,7 +28,7 @@ Feature: 2.2.1.1: Optimize PST tap within given ranges
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_2_2_1_1_2.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 39.0 A
     Then the margin on cnec "FFR2AA1  DDE3AA1  1 - N-1 NL1-NL3 - outage" after PRA should be 39.0 A
@@ -43,7 +43,7 @@ Feature: 2.2.1.1: Optimize PST tap within given ranges
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_2_2_1_1_3.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "UNSECURED"
     Then the worst margin is -37.0 A
     Then the margin on cnec "BBE2AA1  BBE3AA1  1 - preventive" after PRA should be -37.0 A
@@ -59,7 +59,7 @@ Feature: 2.2.1.1: Optimize PST tap within given ranges
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_2_2_1_1_4.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 26.0 A
     Then the margin on cnec "BBE2AA1  BBE3AA1  1 - preventive" after PRA should be 26.0 A
@@ -74,7 +74,7 @@ Feature: 2.2.1.1: Optimize PST tap within given ranges
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_2_2_1_1_5.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 459.0 A
     Then 2 remedial actions are used in preventive

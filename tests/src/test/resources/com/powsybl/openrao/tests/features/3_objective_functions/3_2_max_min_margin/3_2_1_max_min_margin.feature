@@ -26,7 +26,7 @@ Feature: 3.2.1: MAX_MIN_MARGIN objective function
     Given crac file is "3_objective_functions/3_2_max_min_margin/crac_3_2_1_0_b.json"
     Given configuration file is "common/rao_parameters_pos_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "UNSECURED"
     Then the worst margin is -0.0001 MW with a tolerance of 0.00000001 MW
     Then the margin on cnec "FFR2AA1  DDE3AA1  1 - preventive" after PRA should be -0.0001 MW

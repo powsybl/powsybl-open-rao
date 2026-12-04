@@ -12,7 +12,7 @@ Feature: 5.3.2.1: Computation in MAX_MIN_MARGIN: optimization in A/MW, threshold
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_1_1_1_4MR_MW.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 22 MW
     Then the margin on cnec "FFR2AA1  DDE3AA1  1 - N-1 NL1-NL3 - curative" after PRA should be 22 MW
@@ -29,7 +29,7 @@ Feature: 5.3.2.1: Computation in MAX_MIN_MARGIN: optimization in A/MW, threshold
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_1_1_1_4MR_MW.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 18.0 MW
     Then the value of the objective function after CRA should be -18.0
@@ -47,7 +47,7 @@ Feature: 5.3.2.1: Computation in MAX_MIN_MARGIN: optimization in A/MW, threshold
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_1_2_1_4MR_A.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 15.07 MW
     Then the value of the objective function after CRA should be -15.07
@@ -64,7 +64,7 @@ Feature: 5.3.2.1: Computation in MAX_MIN_MARGIN: optimization in A/MW, threshold
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_1_2_1_4MR_A.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 19.0 A
     Then the value of the objective function after CRA should be -19.0
@@ -82,7 +82,7 @@ Feature: 5.3.2.1: Computation in MAX_MIN_MARGIN: optimization in A/MW, threshold
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_1_3_1_4MR_mixed.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 18.52 MW
     Then the value of the objective function after CRA should be -18.52
@@ -97,7 +97,7 @@ Feature: 5.3.2.1: Computation in MAX_MIN_MARGIN: optimization in A/MW, threshold
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_1_3_1_4MR_mixed.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 24 A
     Then the value of the objective function after CRA should be -24

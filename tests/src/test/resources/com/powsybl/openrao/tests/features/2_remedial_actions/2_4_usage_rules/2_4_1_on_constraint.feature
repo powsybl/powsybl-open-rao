@@ -62,7 +62,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_4.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "UNSECURED"
     Then 0 remedial actions are used in preventive
     Then 1 remedial actions are used after "co1_fr2_fr3_1" at "curative"
@@ -78,7 +78,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_5.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "UNSECURED"
     Then 0 remedial actions are used in preventive
     Then 1 remedial actions are used after "co1_fr2_fr3_1" at "curative"
@@ -94,7 +94,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_6.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 0 remedial actions are used in preventive
     Then 0 remedial actions are used after "co1_fr2_fr3_1" at "curative"
@@ -108,7 +108,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_7.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used in preventive
     Then the remedial action "pst_be" is used in preventive
@@ -125,7 +125,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_8.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used in preventive
     Then the remedial action "pst_be" is used in preventive
@@ -159,7 +159,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_10.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used in preventive
     Then the remedial action "PST_pst_be_pra_BBE2AA1  BBE3AA1  1" is used in preventive
@@ -176,7 +176,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_11.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used in preventive
     Then the remedial action "PST_pst_be_pra_BBE2AA1  BBE3AA1  1" is used in preventive
@@ -210,7 +210,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_13.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "UNSECURED"
     Then 0 remedial actions are used in preventive
     Then 1 remedial actions are used after "co1_fr2_fr3_1" at "curative"
@@ -243,7 +243,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_15.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then 0 remedial actions are used in preventive
     Then 1 remedial actions are used after "co_fr1_fr2_1" at "curative"
     Then the remedial action "pst_fr" is used after "co_fr1_fr2_1" at "curative"

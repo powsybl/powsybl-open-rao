@@ -43,12 +43,12 @@ public class OpenRao implements RaoProvider {
 
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
+        Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build();
         if (raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().stream().allMatch(OpenRao::isLinearOnly)) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
-            return new LinearRao().run(raoInput, parameters, reportNode);
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
         OpenRaoReports.reportTimeCoupledSituationDetected(reportNode);
-        Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build();
         try {
             return new Marmot().run(raoInput, parameters, reportNode, raoStopCondition);
         } catch (RaoInterruptedException interruptedException) {
@@ -82,7 +82,7 @@ public class OpenRao implements RaoProvider {
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(crac).build();
         if (isLinearOnly(raoInput.getCrac())) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
-            return new LinearRao().run(raoInput, parameters, targetEndInstant, reportNode);
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
         if (raoInput.getCrac().getInstants(InstantKind.CURATIVE).size() > 1) {
             OpenRaoReports.reportMultiCurativeSituationDetected(reportNode);
