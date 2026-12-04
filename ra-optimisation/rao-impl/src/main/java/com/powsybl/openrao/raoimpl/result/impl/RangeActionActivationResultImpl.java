@@ -117,6 +117,7 @@ public class RangeActionActivationResultImpl implements RangeActionActivationRes
     }
 
     private String concatenateNetworkElementsIds(RangeAction<?> rangeAction) {
+        // FIXME: if a PST action has the same id as an Area, the result could be conflictual.
         if (rangeAction instanceof CounterTradeRangeAction counterTradeRangeAction) {
             return counterTradeRangeAction.getAreaId();
         } else {
