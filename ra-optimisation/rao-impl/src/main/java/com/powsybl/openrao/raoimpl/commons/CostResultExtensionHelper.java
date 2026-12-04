@@ -31,6 +31,33 @@ public final class CostResultExtensionHelper {
     private CostResultExtensionHelper() {
     }
 
+    /**
+     * Floors the final CASTOR failure costs at the initial cost stored in the same result.
+     *
+     * @param costResult final cost result selected by CASTOR
+     * @param crac CRAC containing the instants to update
+     * @return the original result if no update is needed, otherwise a copy with the retained cost
+     */
+    public static CostResult retainInitialSensitivityFailureCost(CostResult costResult, Crac crac) {
+        String costName = SensitivityFailureOvercostEvaluator.getEvaluatorName();
+        double initialCost = costResult.getVirtualCost(null, costName);
+        if (Double.isNaN(initialCost) || initialCost <= 0) {
+            return costResult;
+        }
+        CostResult.CostResultBuilder builder = null;
+        for (Instant instant : crac.getSortedInstants()) {
+            double cost = costResult.getVirtualCost(instant, costName);
+            if (Double.isNaN(cost) || cost < initialCost) {
+                if (builder == null) {
+                    builder = CostResult.builder(costResult);
+                }
+                builder.copyCostsForInstant(costResult, instant);
+                builder.addVirtualCostResult(instant, costName, initialCost);
+            }
+        }
+        return builder == null ? costResult : builder.build();
+    }
+
     public static CostResult convertToExtension(ObjectiveFunctionResult initialResult) {
         CostResult.CostResultBuilder costResultBuilder = CostResult.builder();
         addInitialCosts(initialResult, costResultBuilder);
