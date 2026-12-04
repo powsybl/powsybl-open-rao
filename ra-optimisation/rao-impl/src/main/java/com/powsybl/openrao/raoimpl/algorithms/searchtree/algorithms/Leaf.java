@@ -159,7 +159,10 @@ public class Leaf implements OptimizationResult {
         // The state of the network of the leaf is built at the same time: the network actions of the leaf are applied
         // one after the other on the pre-perimeter state. It tells whether each network action can be applied,
         // without reading the network.
-        boolean simulate = simulateNetworkActions && !createsIsland(prePerimeterNetworkState, appliedNetworkActionsInPrimaryState);
+        boolean simulate = simulateNetworkActions;
+        if (simulate) {
+            checkMainConnectedComponentIsKept(prePerimeterNetworkState, appliedNetworkActionsInPrimaryState);
+        }
         LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
             Boolean canBeApplied = leafNetworkState.tracksNetworkElements() ? leafNetworkState.canBeApplied(na) : null;
@@ -227,16 +230,21 @@ public class Leaf implements OptimizationResult {
     }
 
     /**
-     * Whether the network actions split the network in more connected components than before. Such network actions
-     * are applied on the network instead of being simulated: on the network the sensitivity provider fails when the
-     * main component loses too much, whereas a simulation only gives undefined flows on the lost part.
+     * A leaf whose network actions split the network so that its main connected component loses at least half of its
+     * buses is not evaluated. A sensitivity analysis simulating such actions keeps the part of the network holding
+     * its slack bus, whereas the main connected component of the network would be recomputed if the actions were
+     * applied on it: when the split is that large, both may not be the same part of the network.
      */
-    private static boolean createsIsland(LogicalNetworkState prePerimeterNetworkState, Set<NetworkAction> networkActions) {
+    private static void checkMainConnectedComponentIsKept(LogicalNetworkState prePerimeterNetworkState, Set<NetworkAction> networkActions) {
         if (networkActions.isEmpty() || !prePerimeterNetworkState.knowsTopology()) {
-            return false;
+            return;
         }
-        return prePerimeterNetworkState.withNetworkActions(networkActions).getConnectedComponentCount(Optional.empty())
-            > prePerimeterNetworkState.getConnectedComponentCount(Optional.empty());
+        int sizeBefore = prePerimeterNetworkState.getMainConnectedComponentSize();
+        int sizeAfter = prePerimeterNetworkState.withNetworkActions(networkActions).getMainConnectedComponentSize();
+        if (2 * sizeAfter <= sizeBefore) {
+            throw new OpenRaoException(String.format("%s will not be evaluated because it splits the network: its main connected component would only keep %d of its %d buses",
+                networkActions.stream().map(NetworkAction::getId).sorted().collect(Collectors.joining(", ")), sizeAfter, sizeBefore));
+        }
     }
 
     public FlowResult getPreOptimBranchResult() {

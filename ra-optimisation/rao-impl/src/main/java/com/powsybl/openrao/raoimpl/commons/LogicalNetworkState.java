@@ -8,6 +8,7 @@ package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.action.Action;
 import com.powsybl.contingency.Contingency;
+import com.powsybl.iidm.network.ComponentConstants;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -252,6 +253,14 @@ public final class LogicalNetworkState {
         return contingency.isPresent()
             ? topologyState.getTopologyAfterContingency(contingency.get()).getConnectedComponentCount()
             : topologyState.getTopology().getConnectedComponentCount();
+    }
+
+    /**
+     * Number of buses of the main connected component of the network in this state. It can only be used if
+     * {@link #knowsTopology()}.
+     */
+    public int getMainConnectedComponentSize() {
+        return topologyState.getTopology().getConnectedComponentSize(ComponentConstants.MAIN_NUM);
     }
 
     /**
