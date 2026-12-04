@@ -86,6 +86,8 @@ class JsonRaoParametersTest extends AbstractSerDeTest {
         searchTreeParameters.getRangeActionsOptimizationParameters().setHvdcSensitivityThreshold(0.3);
         parameters.getRangeActionsOptimizationParameters().setInjectionRAMinImpactThreshold(1.2);
         searchTreeParameters.getRangeActionsOptimizationParameters().setInjectionRaSensitivityThreshold(0.7);
+        parameters.getRangeActionsOptimizationParameters().setCounterTradeRAMinImpactThreshold(1.3);
+        searchTreeParameters.getRangeActionsOptimizationParameters().setCounterTradeRaSensitivityThreshold(0.8);
         searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().setSolverSpecificParameters("TREEMEMORYLIMIT 20");
         searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().setSolver(SearchTreeRaoRangeActionsOptimizationParameters.Solver.SCIP);
         searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().setRelativeMipGap(1e-5);

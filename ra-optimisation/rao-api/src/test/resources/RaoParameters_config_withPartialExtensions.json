@@ -7,7 +7,8 @@
   "range-actions-optimization" : {
     "pst-ra-min-impact-threshold" : 0.02,
     "hvdc-ra-min-impact-threshold" : 0.002,
-    "injection-ra-min-impact-threshold" : 0.003
+    "injection-ra-min-impact-threshold" : 0.003,
+    "counter-trade-ra-min-impact-threshold" : 0.004
   },
   "topological-actions-optimization" : {
     "relative-minimum-impact-threshold" : 0.02,
@@ -34,6 +35,7 @@
         "pst-model" : "APPROXIMATED_INTEGERS",
         "hvdc-sensitivity-threshold" : 0.2,
         "injection-ra-sensitivity-threshold" : 0.3,
+        "counter-trade-ra-sensitivity-threshold" : 0.4,
         "ra-range-shrinking" : "ENABLED",
         "linear-optimization-solver" : {
           "solver" : "SCIP",

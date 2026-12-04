@@ -14,6 +14,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 
 import java.io.IOException;
 
+import static com.powsybl.openrao.raoapi.RaoParametersCommons.COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.HVDC_RA_MIN_IMPACT_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.INJECTION_RA_MIN_IMPACT_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.PST_RA_MIN_IMPACT_THRESHOLD;
@@ -32,6 +33,7 @@ final class JsonRangeActionsOptimizationParameters {
         jsonGenerator.writeNumberField(PST_RA_MIN_IMPACT_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getPstRAMinImpactThreshold());
         jsonGenerator.writeNumberField(HVDC_RA_MIN_IMPACT_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getHvdcRAMinImpactThreshold());
         jsonGenerator.writeNumberField(INJECTION_RA_MIN_IMPACT_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getInjectionRAMinImpactThreshold());
+        jsonGenerator.writeNumberField(COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getCounterTradeRAMinImpactThreshold());
         jsonGenerator.writeEndObject();
     }
 
@@ -49,6 +51,10 @@ final class JsonRangeActionsOptimizationParameters {
                 case INJECTION_RA_MIN_IMPACT_THRESHOLD -> {
                     jsonParser.nextToken();
                     raoParameters.getRangeActionsOptimizationParameters().setInjectionRAMinImpactThreshold(jsonParser.getDoubleValue());
+                }
+                case COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD -> {
+                    jsonParser.nextToken();
+                    raoParameters.getRangeActionsOptimizationParameters().setCounterTradeRAMinImpactThreshold(jsonParser.getDoubleValue());
                 }
                 default -> throw new OpenRaoException(String.format(
                     "Cannot deserialize range action optimization parameters: unexpected field in %s (%s)",

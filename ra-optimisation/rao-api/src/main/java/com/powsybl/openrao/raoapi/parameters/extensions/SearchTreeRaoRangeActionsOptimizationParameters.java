@@ -13,6 +13,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 
 import java.util.Objects;
 
+import static com.powsybl.openrao.raoapi.RaoParametersCommons.COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.HVDC_SENSITIVITY_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.INJECTION_RA_SENSITIVITY_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.LINEAR_OPTIMIZATION_SOLVER_SECTION;
@@ -39,6 +40,7 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
     private static final PstModel DEFAULT_PST_MODEL = PstModel.CONTINUOUS;
     private static final double DEFAULT_HVDC_SENSITIVITY_THRESHOLD = 1e-6;
     private static final double DEFAULT_INJECTION_RA_SENSITIVITY_THRESHOLD = 1e-6;
+    private static final double DEFAULT_COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD = 1e-6;
     private static final RaRangeShrinking DEFAULT_RA_RANGE_SHRINKING = RaRangeShrinking.DISABLED;
     // Attributes
     private int maxMipIterations = DEFAULT_MAX_MIP_ITERATIONS;
@@ -46,6 +48,7 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
     private PstModel pstModel = DEFAULT_PST_MODEL;
     private double hvdcSensitivityThreshold = DEFAULT_HVDC_SENSITIVITY_THRESHOLD;
     private double injectionRaSensitivityThreshold = DEFAULT_INJECTION_RA_SENSITIVITY_THRESHOLD;
+    private double counterTradeRaSensitivityThreshold = DEFAULT_COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD;
     private LinearOptimizationSolver linearOptimizationSolver = new LinearOptimizationSolver();
     private RaRangeShrinking raRangeShrinking = DEFAULT_RA_RANGE_SHRINKING;
 
@@ -155,6 +158,17 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
         this.injectionRaSensitivityThreshold = injectionRaSensitivityThreshold;
     }
 
+    public double getCounterTradeRaSensitivityThreshold() {
+        return counterTradeRaSensitivityThreshold;
+    }
+
+    public void setCounterTradeRaSensitivityThreshold(double counterTradeRaSensitivityThreshold) {
+        if (counterTradeRaSensitivityThreshold < 1e-6) {
+            throw new OpenRaoException("counterTradeRaSensitivityThreshold should be greater than 1e-6, to avoid numerical issues.");
+        }
+        this.counterTradeRaSensitivityThreshold = counterTradeRaSensitivityThreshold;
+    }
+
     public LinearOptimizationSolver getLinearOptimizationSolver() {
         return linearOptimizationSolver;
     }
@@ -189,6 +203,7 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
                 parameters.setPstModel(config.getEnumProperty(PST_MODEL, PstModel.class, DEFAULT_PST_MODEL));
                 parameters.setHvdcSensitivityThreshold(config.getDoubleProperty(HVDC_SENSITIVITY_THRESHOLD, DEFAULT_HVDC_SENSITIVITY_THRESHOLD));
                 parameters.setInjectionRaSensitivityThreshold(config.getDoubleProperty(INJECTION_RA_SENSITIVITY_THRESHOLD, DEFAULT_INJECTION_RA_SENSITIVITY_THRESHOLD));
+                parameters.setCounterTradeRaSensitivityThreshold(config.getDoubleProperty(COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD, DEFAULT_COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD));
                 parameters.setRaRangeShrinking(config.getEnumProperty(RA_RANGE_SHRINKING, RaRangeShrinking.class, DEFAULT_RA_RANGE_SHRINKING));
             });
         parameters.setLinearOptimizationSolver(LinearOptimizationSolver.load(platformConfig));
@@ -251,5 +266,12 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
             return rangeActionsOptimizationParameters.getInjectionRaSensitivityThreshold();
         }
         return DEFAULT_INJECTION_RA_SENSITIVITY_THRESHOLD;
+    }
+
+    public static double getCounterTradeRaSensitivityThreshold(SearchTreeRaoRangeActionsOptimizationParameters rangeActionsOptimizationParameters) {
+        if (!Objects.isNull(rangeActionsOptimizationParameters)) {
+            return rangeActionsOptimizationParameters.getCounterTradeRaSensitivityThreshold();
+        }
+        return DEFAULT_COUNTER_TRADE_RA_SENSITIVITY_THRESHOLD;
     }
 }
