@@ -108,6 +108,7 @@ Feature: 0.1.2.1: HVDC
   The two generators involved in one HVDC line should have opposite values.
 
   /!\ FIXME: the limiting element is preventive so linear RAO has no reason to apply CRAs
+  => TODO: export to JSON and increase preventive threshold
 
     Given network file is "0_import_export/network_12nodes_ultranet_v2.uct" for CORE CC
     Given crac file is "0_import_export/crac_0_2_2_2_6.xml"
@@ -153,6 +154,7 @@ Feature: 0.1.2.1: HVDC
   instead of a CracCreationContext where internal-hvdcs data would already be stored
 
   /!\ FIXME: the limiting element is preventive so linear RAO has no reason to apply CRAs
+  => TODO: export to JSON and increase preventive threshold
 
     Given network file is "0_import_export/network_12nodes_ultranet_v2.uct" for CORE CC
     Given crac file is "0_import_export/crac_0_2_2_2_6.xml"

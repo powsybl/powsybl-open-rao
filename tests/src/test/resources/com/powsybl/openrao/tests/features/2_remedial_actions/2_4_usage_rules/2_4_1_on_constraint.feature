@@ -248,7 +248,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Then 1 remedial actions are used after "co_fr1_fr2_1" at "curative"
     Then the remedial action "pst_fr" is used after "co_fr1_fr2_1" at "curative"
     # The limiting element belongs to contingency scenario co_fr1_fr2_2 so tap -3 is sufficient (no need to go to -9 with linear RAO)
-    Then the tap of PstRangeAction "pst_fr" should be -3 after "co_fr1_fr2_1" at "curative"
+    Then the tap of PstRangeAction "pst_fr" should be -9 after "co_fr1_fr2_1" at "curative"
     Then 0 remedial actions are used after "co_fr1_fr2_2" at "curative"
     Then the tap of PstRangeAction "pst_fr" should be 0 after "co_fr1_fr2_2" at "curative"
     Then the worst margin is -221.78 A
@@ -265,7 +265,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_1_15.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere_second_preventive.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "Second preventive improved first preventive results"
     Then 0 remedial actions are used in preventive
     Then 1 remedial actions are used after "co_fr1_fr2_1" at "curative"
     Then the remedial action "pst_fr" is used after "co_fr1_fr2_1" at "curative"

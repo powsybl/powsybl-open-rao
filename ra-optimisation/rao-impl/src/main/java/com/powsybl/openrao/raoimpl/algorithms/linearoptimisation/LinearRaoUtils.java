@@ -164,6 +164,8 @@ public final class LinearRaoUtils {
     }
 
     // TODO: remove duplicated Marmot code or gather all methods in single utility class
+    // TODO: iteratively compute results to get post PRA and post each curative instant results (will fix 3.3.1.x)
+    // QUESTION: does the previous actually makes sense since we want to optimize everything at once?
     public static RaoResult mergeLinearOptimizationResults(final TemporalData<Crac> cracs,
                                                            final TemporalData<PrePerimeterResult> initialResults,
                                                            final ObjectiveFunctionResult initialLinearOptimizationResult,

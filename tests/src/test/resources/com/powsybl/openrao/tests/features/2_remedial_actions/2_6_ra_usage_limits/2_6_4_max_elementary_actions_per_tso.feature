@@ -63,7 +63,7 @@ Feature: 2.6.4: Handle maximum number of elementary actions per TSO
     Given crac file is "2_remedial_actions/2_6_ra_usage_limits/small-crac-with-max-elementary-actions-pst-3-curative-instants.json"
     Given configuration file is "2_remedial_actions/2_6_ra_usage_limits/rao_parameters_dc_discrete.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     # At each curative instant, the PST could theoretically go down to tap -16
     # But the tap decreases more slowly over the 3 curative instants

@@ -38,6 +38,7 @@ import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
+import com.powsybl.openrao.raoimpl.commons.parameters.UnoptimizedCnecParameters;
 import com.powsybl.openrao.raoimpl.reports.MarmotReports;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
@@ -233,13 +234,13 @@ public class LinearRao implements RaoProvider {
                 || ENABLED_IN_FIRST_PRAO_AND_CRAO.equals(openRaoSearchTreeParameters.getRangeActionsOptimizationParameters().getRaRangeShrinking()))
             .withSolverParameters(openRaoSearchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver())
             .withRaLimitationParameters(getRaLimitationParameters(optimizationPerimeters, cracs))
+            .withUnoptimizedCnecParameters(UnoptimizedCnecParameters.build(raoParameters.getNotOptimizedCnecsParameters(), cracs.flatMap(Crac::findOperatorsNotSharingCras)))
             .withMinMarginParameters(openRaoSearchTreeParameters.getMinMarginsParameters().orElse(new SearchTreeRaoCostlyMinMarginParameters()));
         raoParameters.getMnecParameters().ifPresent(parameters::withMnecParameters);
         openRaoSearchTreeParameters.getMnecParameters().ifPresent(parameters::withMnecParametersExtension);
         raoParameters.getLoopFlowParameters().ifPresent(parameters::withLoopFlowParameters);
         openRaoSearchTreeParameters.getLoopFlowParameters().ifPresent(parameters::withLoopFlowParametersExtension);
         openRaoSearchTreeParameters.getRelativeMarginsParameters().ifPresent(parameters::withMaxMinRelativeMarginParameters);
-        // TODO: take into account unoptimized Cnec parameters
         return parameters.build();
     }
 

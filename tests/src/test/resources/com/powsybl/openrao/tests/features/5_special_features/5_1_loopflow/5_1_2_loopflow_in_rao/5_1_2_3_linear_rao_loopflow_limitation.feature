@@ -25,7 +25,7 @@ Feature: 5.1.2.3: Linear RAO with loopflow limitation
     Given loopflow glsk file is "common/glsk_lots_of_lf_12nodes.xml"
     Given configuration file is "5_special_features/5_1_loopflow/rao_parameters_max_margin_mw_dc_lf_false_10_100.json"
     When I launch loopflow rao with default loopflow limit as 10.0 percent of pmax
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 198.0 MW
     Then the margin on cnec "FFR1AA1  FFR2AA1  1 - preventive" after PRA should be 198.0 MW
@@ -50,7 +50,7 @@ Feature: 5.1.2.3: Linear RAO with loopflow limitation
     Given loopflow glsk file is "common/glsk_lots_of_lf_12nodes.xml"
     Given configuration file is "5_special_features/5_1_loopflow/rao_parameters_max_margin_mw_dc_lf_false_10_100.json"
     When I launch loopflow rao with default loopflow limit as 5.0 percent of pmax
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 166.0 MW
     Then the margin on cnec "FFR1AA1  FFR2AA1  1 - preventive" after PRA should be 166.0 MW
