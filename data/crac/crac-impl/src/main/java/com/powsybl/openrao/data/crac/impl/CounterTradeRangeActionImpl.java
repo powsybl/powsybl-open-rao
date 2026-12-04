@@ -7,18 +7,24 @@
 
 package com.powsybl.openrao.data.crac.impl;
 
-import com.powsybl.iidm.network.Network;
+import com.powsybl.action.GeneratorActionBuilder;
+import com.powsybl.commons.report.ReportNode;
+import com.powsybl.glsk.commons.ZonalData;
+import com.powsybl.iidm.network.*;
+import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
+import com.powsybl.openrao.commons.GeneratorOrderingComputer;
+import com.powsybl.openrao.commons.GlskGeneratorAllocation;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
+import com.powsybl.sensitivity.SensitivityVariableSet;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
+
+import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
 
 /**
  * @author Gabriel Plante {@literal <gabriel.plante_externe at rte-france.com>}
@@ -29,6 +35,8 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
     private final String area;
     private final List<ConnectedArea> connectedAreas;
     private final Double initialSetpoint;
+    private Map<String, Map<String, Double>> glsk;
+    private CounterTradeGeneratorOrdering generatorOrdering;
 
     CounterTradeRangeActionImpl(String id,
                                 String name,
@@ -47,6 +55,7 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
         this.initialSetpoint = initialSetpoint;
         this.area = area;
         this.connectedAreas = connectedAreas;
+        this.glsk = null;
     }
 
     @Override
@@ -72,6 +81,7 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
     @Override
     public Set<String> getNetworkElementsIds() {
         return Collections.emptySet();
+        // modified instead the method: concatenateNetworkElementsIds.
     }
 
     @Override
@@ -86,12 +96,60 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
 
     @Override
     public void apply(Network network, double setpoint) {
-        throw new OpenRaoException("Can't apply a counter trade range action on a network");
+        boolean upward = setpoint >= 0;
+        if (generatorOrdering == null) {
+            throw new OpenRaoException(String.format("Can't apply a counter trade range action on area %s because no ordering has been provided", getAreaId()));
+        }
+        List<GlskGeneratorAllocation> order = upward ? generatorOrdering.upwardOrder() : generatorOrdering.downwardOrder();
+
+        Map<String, Double> dispatch = GeneratorOrderingComputer.computeDispatchQuantity(
+            order, GeneratorOrderingComputer.layerAllocation(order, Math.abs(setpoint)));
+
+        double sign = upward ? 1.0 : -1.0;
+        generatorOrdering.initialTargetP().forEach((generatorId, p0) -> {
+            double targetP = p0 + sign * dispatch.getOrDefault(generatorId, 0.0);
+            applyCT(network, generatorId, targetP);
+        });
     }
 
+    private void applyCT(Network network, String generatorId, double targetSetpoint) {
+        Generator generator = network.getGenerator(generatorId);
+        if (generator != null) {
+            new GeneratorActionBuilder().withId("counterTrade-" + generatorId)
+                                        .withGeneratorId(generatorId)
+                                        .withActivePowerRelativeValue(false)
+                                        .withActivePowerValue(targetSetpoint)
+                                        .build()
+                                        .toModification()
+                                        .apply(network, true, ReportNode.NO_OP);
+            return;
+        }
+        Load load = network.getLoad(generatorId);
+        if (load != null) {
+            // loads are not yet included in the model.
+            BUSINESS_WARNS.warn("Loads are not yet included in the model. Counter trade action will not be applied to load {}.", generatorId);
+        }
+
+        if (network.getIdentifiable(generatorId) == null) {
+            throw new OpenRaoException(String.format("Injection %s not found in network", generatorId));
+        } else {
+            throw new OpenRaoException(
+                    String.format("%s refers to an object of the network which is not an handled Injection (not a Load, not a Generator)",
+                                  generatorId));
+        }
+    }
+
+    /**
+     * The current set point of a counter-trade action is considered in delta mode: variation w.r.t. initial value
+     */
     @Override
     public double getCurrentSetpoint(Network network) {
-        return 0;
+        if (generatorOrdering == null) {
+            throw new OpenRaoException("Generator ordering of " + getId() + " has not been computed");
+        }
+        return generatorOrdering.initialTargetP().entrySet().stream()
+                .mapToDouble(e -> network.getGenerator(e.getKey()).getTargetP() - e.getValue())
+                .sum();
     }
 
     @Override
@@ -122,5 +180,45 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
         }
         hashCode += 31 * area.hashCode();
         return hashCode;
+    }
+
+    @Override
+    public void setGlsk(ZonalData<SensitivityVariableSet> zonalGlsk) {
+        SensitivityVariableSet set = zonalGlsk.getData(area);
+        if (set == null) {
+            throw new OpenRaoException(String.format("No GLSK found for area %s of counter-trading action %s", area, getId()));
+        }
+        Map<String, Double> weights = new LinkedHashMap<>();
+        set.getVariablesById().forEach((id, variable) -> weights.put(id, variable.getWeight()));
+        setGlsk(weights);
+    }
+
+    @Override
+    public void setGlsk(Map<String, Double> weights) {
+        Objects.requireNonNull(weights);
+        if (weights.isEmpty()) {
+            throw new OpenRaoException("Empty GLSK for counter-trade action " + getId());
+        }
+        weights.forEach((generatorId, weight) -> {
+            if (weight == null || weight.isNaN() || weight < 0) {
+                throw new OpenRaoException(String.format(
+                        "Invalid GLSK weight for generator %s of counter-trade action %s (negative weights are not supported)",
+                        generatorId, getId()));
+            }
+        });
+        this.glsk = Map.of(area, Map.copyOf(weights));
+        this.generatorOrdering = null;
+    }
+
+    public Map<String, Map<String, Double>> getGlsk() {
+        return glsk;
+    }
+
+    public void setGeneratorOrdering(CounterTradeGeneratorOrdering counterTradeGeneratorOrdering) {
+        generatorOrdering = counterTradeGeneratorOrdering;
+    }
+
+    public CounterTradeGeneratorOrdering getGeneratorOrdering() {
+        return generatorOrdering;
     }
 }
