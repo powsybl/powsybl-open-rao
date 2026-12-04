@@ -566,8 +566,8 @@ class Marmot {
     }
 
     private static CostResult createCastorCostResultExtension(ObjectiveFunctionResult initialOptimizationResult,
-                                                              ObjectiveFunctionResult finalLinearOptimizationResult,
-                                                              List<Instant> instants) {
+                                                             ObjectiveFunctionResult finalLinearOptimizationResult,
+                                                             List<Instant> instants) {
         CostResult.CostResultBuilder costResultBuilder = CostResult.builder();
         addCostsForInstant(costResultBuilder, initialOptimizationResult, null);
         instants.stream()
@@ -589,9 +589,9 @@ class Marmot {
     }
 
     private static com.powsybl.openrao.data.raoresult.api.extension.FlowResult createFlowResultExtension(TemporalData<PrePerimeterResult> initialResults,
-                                                                                                         FlowResult finalFlowResult,
-                                                                                                         TemporalData<Crac> cracs,
-                                                                                                         Unit flowUnit) {
+                                                                                                        FlowResult finalFlowResult,
+                                                                                                        TemporalData<Crac> cracs,
+                                                                                                        Unit flowUnit) {
         // operators not sharing CRAs currently not supported in MARMOT
         com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder = com.powsybl.openrao.data.raoresult.api.extension.FlowResult.builder();
         cracs.getDataPerTimestamp().values().forEach(

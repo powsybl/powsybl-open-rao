@@ -247,6 +247,7 @@ Feature: 2.4.1: Activate remedial actions only after a specific constraint
     Then 0 remedial actions are used in preventive
     Then 1 remedial actions are used after "co_fr1_fr2_1" at "curative"
     Then the remedial action "pst_fr" is used after "co_fr1_fr2_1" at "curative"
+    # The limiting element belongs to contingency scenario co_fr1_fr2_2 so tap -3 is sufficient (no need to go to -9 with linear RAO)
     Then the tap of PstRangeAction "pst_fr" should be -9 after "co_fr1_fr2_1" at "curative"
     Then 0 remedial actions are used after "co_fr1_fr2_2" at "curative"
     Then the tap of PstRangeAction "pst_fr" should be 0 after "co_fr1_fr2_2" at "curative"

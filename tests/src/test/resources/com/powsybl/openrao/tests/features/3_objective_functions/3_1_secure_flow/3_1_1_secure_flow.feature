@@ -36,7 +36,7 @@ Feature: 3.1.1: Optimize computations for SECURE_FLOW objective function
     Given crac file is "3_objective_functions/3_1_secure_flow/cbcora_3_1_1_3.xml"
     Given configuration file is "common/rao_parameters_pos_margin_megawatt_dc.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "UNSECURED"
     Then 0 remedial actions are used in preventive
     Then 0 remedial actions are used after "Contingency" at "curative"

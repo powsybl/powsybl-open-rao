@@ -42,7 +42,7 @@ Feature: 2.2.1.8: MIP range action optimisation and loopflows
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_8_3_CBCORA_alignedPsts.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere_mip.json"
     When I launch rao at "2019-01-08 12:00"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 506.07 A
     Then the margin on cnec "fr4_de1_N_opp - preventive" after PRA should be 2844.95 A

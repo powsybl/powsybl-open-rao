@@ -328,6 +328,7 @@ public class RaoSteps {
 
     @Then("line {string} in network file with PRA has connection status to {string}")
     public void lineConnectionStatusInNetworkWithPra(String line, String isConnectedStr) {
+        preProcessNetworkWithPra();
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
         boolean isConnected = Boolean.parseBoolean(isConnectedStr);
         assertEquals(network.getBranch(line).getTerminal1().isConnected(), isConnected);
@@ -337,9 +338,25 @@ public class RaoSteps {
 
     @Then("PST {string} in network file with PRA is on tap {int}")
     public void pstTapInNetworkWithPra(String pst, int tap) {
+        preProcessNetworkWithPra();
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
         assertEquals(tap, network.getTwoWindingsTransformer(pst).getPhaseTapChanger().getTapPosition());
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("InitialState");
+    }
+
+    private void preProcessNetworkWithPra() {
+        String preventiveVariantId = "PreventiveScenario";
+        Network network = CommonTestData.getNetwork();
+        RaoResult raoResult = CommonTestData.getRaoResult();
+        State preventiveState = CommonTestData.getCrac().getPreventiveState();
+        if (!network.getVariantManager().getVariantIds().contains(preventiveVariantId)) {
+            network.getVariantManager().cloneVariant("InitialState", preventiveVariantId);
+            network.getVariantManager().setWorkingVariant(preventiveVariantId);
+            raoResult.getActivatedNetworkActionsDuringState(preventiveState).forEach(
+                na -> na.apply(network));
+            raoResult.getActivatedRangeActionsDuringState(preventiveState).forEach(
+                ra -> ra.apply(network, raoResult.getOptimizedSetPointOnState(preventiveState, ra)));
+        }
     }
 
     @Then("the remedial action {string} is not used in preventive")
@@ -418,6 +435,7 @@ public class RaoSteps {
 
     @Then("the generator {string} should have a targetP of {double} MW after PRA")
     public void theGeneratorShouldHaveATargetPOfAfterPra(String generatorId, Double expectedTargetP) {
+        preProcessNetworkWithPra();
         final double targetPAfterPRA = getTargetPFromVariant(generatorId, "PreventiveScenario");
         assertEquals(expectedTargetP, targetPAfterPRA);
     }

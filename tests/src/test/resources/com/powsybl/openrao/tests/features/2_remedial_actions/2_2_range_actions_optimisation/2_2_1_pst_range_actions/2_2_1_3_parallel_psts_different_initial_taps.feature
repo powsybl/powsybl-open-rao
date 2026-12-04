@@ -12,7 +12,7 @@ Feature: 2.2.1.3: Handle aligned PSTs with different initial taps
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_2_1.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 12:00"
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 0 remedial actions are used in preventive
     Then the tap of PstRangeAction "pst_be" should be 0 in preventive

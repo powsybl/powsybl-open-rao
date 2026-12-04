@@ -12,7 +12,7 @@ Feature: 5.1.2.3: Linear RAO with loopflow limitation
     Given crac file is "common/crac_2_2_1_8_1.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 218.0 MW
     Then the margin on cnec "FFR1AA1  FFR2AA1  1 - preventive" after PRA should be 218.0 MW

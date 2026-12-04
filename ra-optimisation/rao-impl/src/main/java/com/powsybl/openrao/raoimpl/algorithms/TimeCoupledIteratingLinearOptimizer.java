@@ -241,15 +241,17 @@ public final class TimeCoupledIteratingLinearOptimizer {
         if (!isPreventiveMip && !isCurativeMip) {
             throw new OpenRaoException("Main optimization state must be either preventive or curative.");
         }
-        if (isPreventiveMip && !input.synchronizeCurativeRangeActions() && !input.timeCoupledConstraints().getGeneratorConstraints().isEmpty()) {
-            TemporalData<Set<InjectionRangeAction>> preventiveInjectionRangeActions = input.iteratingLinearOptimizerInputs()
-                .map(linearOptimizerInput -> filterPreventiveRangeAction(linearOptimizerInput.optimizationPerimeter().getRangeActions(), InjectionRangeAction.class));
-            problemFillers.add(new GeneratorConstraintsFiller(
-                input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::network),
-                mainOptimizationStates,
-                preventiveInjectionRangeActions,
-                input.timeCoupledConstraints().getGeneratorConstraints()
-            ));
+        if (input.iteratingLinearOptimizerInputs().getTimestamps().size() > 1) {
+            if (isPreventiveMip && !input.synchronizeCurativeRangeActions() && !input.timeCoupledConstraints().getGeneratorConstraints().isEmpty()) {
+                TemporalData<Set<InjectionRangeAction>> preventiveInjectionRangeActions = input.iteratingLinearOptimizerInputs()
+                    .map(linearOptimizerInput -> filterPreventiveRangeAction(linearOptimizerInput.optimizationPerimeter().getRangeActions(), InjectionRangeAction.class));
+                problemFillers.add(new GeneratorConstraintsFiller(
+                    input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::network),
+                    mainOptimizationStates,
+                    preventiveInjectionRangeActions,
+                    input.timeCoupledConstraints().getGeneratorConstraints()
+                ));
+            }
         }
 
         Set<PstConstraints> pstConstraints = input.timeCoupledConstraints().getPstConstraints();
@@ -497,14 +499,10 @@ public final class TimeCoupledIteratingLinearOptimizer {
                     input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::optimizationPerimeter)
                 );
 
-                return MarmotUtils.smartMap(
-                    input.iteratingLinearOptimizerInputs(),
-                    i -> {
-                        OffsetDateTime timestamp = i.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElseThrow();
-                        return roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, i, parameters, iteration);
-                    },
-                    parallelism
-                );
+                TemporalData<RangeActionActivationResult> roundedResults = new TemporalDataImpl<>();
+                input.iteratingLinearOptimizerInputs().getDataPerTimestamp().forEach(
+                    (timestamp, iteratingLinearOptimizerInput) -> roundedResults.put(
+                        timestamp, roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, iteratingLinearOptimizerInput, parameters, iteration)));
             }
             TECHNICAL_LOGS.debug("Re-solve of the linear problem failed with status {}", solveStatus);
         }

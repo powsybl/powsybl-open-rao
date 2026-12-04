@@ -10,9 +10,12 @@ package com.powsybl.openrao.raoimpl.algorithms;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.openrao.commons.SinglePointTemporalData;
+import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
+import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
@@ -27,6 +30,7 @@ import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 import java.util.List;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.concurrent.CompletableFuture;
 
@@ -57,13 +61,22 @@ class OpenRaoTest {
     }
 
     private RaoInput mockRaoInput(int numberOfCurativeInstants) {
+        NetworkAction networkAction = mock(NetworkAction.class);
         Crac crac = mock(Crac.class);
+        when(crac.getNetworkActions()).thenReturn(Set.of(networkAction));
         SortedSet<Instant> curativeInstants = mock(SortedSet.class);
         when(curativeInstants.size()).thenReturn(numberOfCurativeInstants);
         when(crac.getInstants(InstantKind.CURATIVE)).thenReturn(curativeInstants);
         RaoInput raoInput = mock(RaoInput.class);
         when(raoInput.getCrac()).thenReturn(crac);
         return raoInput;
+    }
+
+    private TimeCoupledRaoInput mockTimeCoupledRaoInput() {
+        TemporalData<RaoInput> raoInputs = new SinglePointTemporalData<>(mockRaoInput(1));
+        TimeCoupledRaoInput timeCoupledRaoInput = mock(TimeCoupledRaoInput.class);
+        when(timeCoupledRaoInput.getRaoInputs()).thenReturn(raoInputs);
+        return timeCoupledRaoInput;
     }
 
     private void assertLastLog(String expectedMessage) {
@@ -76,7 +89,7 @@ class OpenRaoTest {
         RaoResult timeCoupledRaoResult = mock(RaoResult.class);
         try (MockedConstruction<Marmot> marmot = mockConstruction(Marmot.class,
             (m, context) -> when(m.run(any(TimeCoupledRaoInput.class), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(timeCoupledRaoResult)))) {
-            RaoResult result = new OpenRao().run(mock(TimeCoupledRaoInput.class), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join();
+            RaoResult result = new OpenRao().run(mockTimeCoupledRaoInput(), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join();
             assertSame(timeCoupledRaoResult, result);
             assertEquals(1, marmot.constructed().size());
         }

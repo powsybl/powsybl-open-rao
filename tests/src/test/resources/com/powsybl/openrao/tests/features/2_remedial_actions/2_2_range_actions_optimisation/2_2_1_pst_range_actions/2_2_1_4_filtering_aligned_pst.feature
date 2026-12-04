@@ -8,6 +8,9 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
   the PSTs selected (or excluded) by max-curative-ra and max-curative-pst-to-tso for aligned PSTs
   from different TSOs.
 
+  /!\ FIXME: in this US, a preventive CNEC is always limiting so the linear RAO does not activate any CRA
+  => TODO: export CBCORA CRACs to JSON, increase preventive threshold and re-run tests
+
   @fast @rao @ac @contingency-scenarios @max-min-margin
   Scenario: 2.2.1.4.1: Do not select French PST, because of max-curative-ra
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/network_16nodes_3psts_null_initial_taps.uct"
@@ -15,7 +18,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_1.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 2 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_be" should be 16 after "CO1_fr2_fr3_1" at "curative"
@@ -29,7 +32,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_1.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_de" should be 16 after "CO1_fr2_fr3_1" at "curative"
@@ -42,7 +45,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_3.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_be" should be 16 after "CO1_fr2_fr3_1" at "curative"
@@ -55,7 +58,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_3.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_fr" should be 16 after "CO1_fr2_fr3_1" at "curative"
@@ -68,7 +71,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_5.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 2 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_be1" should be 16 after "CO1_fr2_fr3_1" at "curative"
@@ -82,7 +85,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_5.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_be3" should be 16 after "CO1_fr2_fr3_1" at "curative"
@@ -95,7 +98,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_7.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_be1" should be 16 after "CO1_fr2_fr3_1" at "curative"
@@ -108,7 +111,7 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_4_7.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used after "CO1_fr2_fr3_1" at "curative"
     Then the tap of PstRangeAction "pst_be2" should be 16 after "CO1_fr2_fr3_1" at "curative"

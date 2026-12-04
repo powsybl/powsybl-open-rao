@@ -16,7 +16,7 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst.json"
     When I launch rao
     Then the worst margin is 45.46 MW
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 200000.0
     Then 1 remedial actions are used in preventive
@@ -34,7 +34,7 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst.json"
     When I launch rao
     Then the worst margin is 31.15 MW
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 263333.33
     Then 1 remedial actions are used in preventive
@@ -43,15 +43,16 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Then the tap of PstRangeAction "pstBeFr3" should be -9 in preventive
     Then the value of the objective function after PRA should be 140.0
 
-  @fast @costly @rao
+  @fast @costly @rao @outdated
   Scenario: 3.4.2.3: Costly PST in preventive and curative
     A PRA and a CRA are activated on the same PST.
+    OUTDATED: with LinearRAO, 3.4.2.5 becomes the canonical behavior
     Given network file is "3_objective_functions/3_4_min_cost/network_2nodes_3_parallel_lines_pst_v2.uct"
     Given crac file is "3_objective_functions/3_4_min_cost/crac_3_4_2_3.json"
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst.json"
     When I launch rao
     Then the worst margin is 11.73 MW
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 430000.0
     Then 1 remedial actions are used in preventive
@@ -72,15 +73,14 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst.json"
     When I launch rao
     Then the worst margin is 11.73 MW
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 430000.0
     Then 1 remedial actions are used in preventive
     Then the remedial action "pstBeFr3" is used in preventive
-    Then the tap of PstRangeAction "pstBeFr3" should be -3 in preventive
-    # Overload penalty (282.71 * 10000)
-    Then the value of the objective function after PRA should be 282717.11
-    Then 1 remedial actions are used after "coBeFr2" at "curative"
+    Then the tap of PstRangeAction "pstBeFr3" should be -9 in preventive
+    Then the value of the objective function after PRA should be 0
+    Then 0 remedial actions are used after "coBeFr2" at "curative"
     Then the tap of PstRangeAction "pstBeFr3" should be -9 after "coBeFr2" at "curative"
     Then the value of the objective function after CRA should be 0
 
@@ -93,7 +93,7 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst_2p.json"
     When I launch rao
     Then the worst margin is 11.73 MW
-    Then the execution details should be "Second preventive improved first preventive results"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 430000.0
     Then 1 remedial actions are used in preventive
@@ -104,15 +104,16 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Then 0 remedial actions are used after "coBeFr2" at "curative"
     Then the value of the objective function after CRA should be 87.5
 
-  @fast @costly @rao @multi-curative
+  @fast @costly @rao @multi-curative @outdated
   Scenario: 3.4.2.6: Multi-curative costly optimization
   The same PST is moved in preventive optimization and at all curative states.
+  OUTDATED: with LinearRAO, 3.4.2.7 becomes the canonical behavior
     Given network file is "3_objective_functions/3_4_min_cost/network_2nodes_3_parallel_lines_pst_v2.uct"
     Given crac file is "3_objective_functions/3_4_min_cost/crac_3_4_2_6.json"
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst.json"
     When I launch rao
     Then the worst margin is 32.13 MW
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 450000.0
     Then 1 remedial actions are used in preventive
@@ -141,7 +142,7 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst_2p.json"
     When I launch rao
     Then the worst margin is 40.77 MW
-    Then the execution details should be "Second preventive improved first preventive results"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 450000.0
     Then 1 remedial actions are used in preventive
