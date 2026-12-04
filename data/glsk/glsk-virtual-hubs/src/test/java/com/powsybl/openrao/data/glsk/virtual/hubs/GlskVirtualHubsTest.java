@@ -34,7 +34,7 @@ class GlskVirtualHubsTest {
     private VirtualHubsConfiguration virtualHubsConfiguration;
 
     @BeforeEach
-    private void setUp() {
+    void setUp() {
         String networkFileName = "network_with_virtual_hubs.xiidm";
         network = Network.read(networkFileName, getClass().getResourceAsStream("/" + networkFileName));
 

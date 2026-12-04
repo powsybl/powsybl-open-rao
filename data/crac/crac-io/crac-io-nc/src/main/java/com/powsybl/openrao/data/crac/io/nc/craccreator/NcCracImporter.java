@@ -93,7 +93,7 @@ public class NcCracImporter implements Importer {
                         keywordMap, ncp25Files, ncp25ConformsToFiles, ncp24ConformsToFiles, tripleStoreNcProfile));
                 }
             }
-            if (zipInputStream.getNextEntry() != null) {
+            if (zipInputStream.getNextEntry() != null) { //NOSONAR
                 OpenRaoLoggerProvider.BUSINESS_WARNS.warn("NC crac import: the zip contains more than {} entries, "
                     + "the remaining entries are not imported", maxNbEntries);
             }

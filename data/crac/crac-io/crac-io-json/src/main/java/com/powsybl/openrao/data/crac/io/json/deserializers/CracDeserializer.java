@@ -130,6 +130,11 @@ public class CracDeserializer extends JsonDeserializer<Crac> {
                     InjectionRangeActionArrayDeserializer.deserialize(jsonParser, version, crac, network);
                     break;
 
+                case JsonSerializationConstants.REDISPATCHING_RANGE_ACTIONS:
+                    jsonParser.nextToken();
+                    RedispatchingRangeActionArrayDeserializer.deserialize(jsonParser, version, crac, network);
+                    break;
+
                 case JsonSerializationConstants.COUNTER_TRADE_RANGE_ACTIONS:
                     jsonParser.nextToken();
                     CounterTradeRangeActionArrayDeserializer.deserialize(jsonParser, version, crac, network);
