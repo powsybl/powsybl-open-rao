@@ -143,12 +143,19 @@ public class Leaf implements OptimizationResult {
 
             // If island creation is not allowed, verify whether the network action (+ contingency in curative) creates an island
             // before evaluating or optimizing the leaf. This saves computation time by rejecting invalid network actions upfront.
-            // The number of connected components the network would have is computed here, before the network action is
-            // applied and without modifying the network (nor cloning a variant to apply the contingency).
+            // The number of connected components the network would have is given by the state of the network of the
+            // leaf, which evaluates it on its reference network: the network of the leaf is not read, and no variant
+            // is cloned to apply the contingency. When the state does not know the topology (outside of Castor), the
+            // effect of the network action and of the contingency is evaluated on the network of the leaf, before the
+            // network action is applied on it and without modifying it.
             int hypotheticalNumberOfConnectedComponent = 0;
             if (!allowElectricalIslandCreation) {
-                TopologyHypothesis hypothesis = TopologyHypotheses.afterNetworkActionAndContingency(network, na, optimizationPerimeter.getMainOptimizationState());
-                hypotheticalNumberOfConnectedComponent = HypotheticalTopology.compute(network, hypothesis).getConnectedComponentCount();
+                if (leafNetworkState.knowsTopology()) {
+                    hypotheticalNumberOfConnectedComponent = leafNetworkState.getConnectedComponentCount(optimizationPerimeter.getMainOptimizationState().getContingency());
+                } else {
+                    TopologyHypothesis hypothesis = TopologyHypotheses.afterNetworkActionAndContingency(network, na, optimizationPerimeter.getMainOptimizationState());
+                    hypotheticalNumberOfConnectedComponent = HypotheticalTopology.compute(network, hypothesis).getConnectedComponentCount();
+                }
             }
 
             boolean applicationSuccess = na.apply(network);

@@ -24,6 +24,7 @@ import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoTopoOptimizationParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
@@ -256,7 +257,9 @@ class CastorFullOptimization {
 
         context.getMainSolve().setInitialOutput(prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, optimizationReportNode));
         // the state of the network is read here once and for all: afterwards it is deduced from the applied remedial actions
-        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, crac, context.getMainSolve().getInitialOutput()));
+        // the connectivity is needed to detect the islands created by the network actions
+        boolean connectivityNeeded = !SearchTreeRaoTopoOptimizationParameters.isAllowElectricalIslandCreation(raoParameters);
+        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, crac, context.getMainSolve().getInitialOutput(), connectivityNeeded));
 
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();

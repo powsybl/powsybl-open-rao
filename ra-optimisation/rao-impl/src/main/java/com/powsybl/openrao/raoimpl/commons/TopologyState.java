@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.commons;
 import com.powsybl.action.Action;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
+import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.modification.NetworkModificationImpact;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
@@ -131,22 +132,41 @@ final class TopologyState {
         checkAvailable();
         HypotheticalTopology result = topology;
         if (result == null) {
-            TopologyHypothesis.Builder builder = TopologyHypothesis.builder();
-            switchOpen.forEach((switchId, open) -> {
-                if (referenceNetwork.getSwitch(switchId) != null) {
-                    builder.withSwitchOpen(switchId, open);
-                }
-            });
-            connectionChanges.values().forEach(change -> {
-                List<Terminal> terminals = TopologyHypotheses.getTerminals(referenceNetwork, change.elementId, change.side);
-                if (!terminals.isEmpty()) {
-                    builder.withTerminalsConnected(terminals, change.connect, TopologyHypotheses.getOperableSwitches(change.connect));
-                }
-            });
-            result = HypotheticalTopology.compute(referenceNetwork, builder.build());
+            result = HypotheticalTopology.compute(referenceNetwork, newHypothesisBuilder().build());
             topology = result;
         }
         return result;
+    }
+
+    /**
+     * The topology of the reference network once all the changes are applied, followed by a contingency
+     *
+     * @throws OpenRaoException if the contingency cannot be applied on the network
+     */
+    HypotheticalTopology getTopologyAfterContingency(Contingency contingency) {
+        checkAvailable();
+        TopologyHypothesis.Builder builder = newHypothesisBuilder();
+        TopologyHypotheses.addContingency(referenceNetwork, contingency, builder);
+        return HypotheticalTopology.compute(referenceNetwork, builder.build());
+    }
+
+    /**
+     * The changes since the reference network, as a hypothesis on the reference network
+     */
+    private TopologyHypothesis.Builder newHypothesisBuilder() {
+        TopologyHypothesis.Builder builder = TopologyHypothesis.builder();
+        switchOpen.forEach((switchId, open) -> {
+            if (referenceNetwork.getSwitch(switchId) != null) {
+                builder.withSwitchOpen(switchId, open);
+            }
+        });
+        connectionChanges.values().forEach(change -> {
+            List<Terminal> terminals = TopologyHypotheses.getTerminals(referenceNetwork, change.elementId, change.side);
+            if (!terminals.isEmpty()) {
+                builder.withTerminalsConnected(terminals, change.connect, TopologyHypotheses.getOperableSwitches(change.connect));
+            }
+        });
+        return builder;
     }
 
     /**

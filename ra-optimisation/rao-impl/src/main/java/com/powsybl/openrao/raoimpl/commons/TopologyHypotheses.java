@@ -127,7 +127,7 @@ public final class TopologyHypotheses {
      * Adds the switches which would be opened and the terminals which would be disconnected by the tripping of the
      * elements of the contingency. They are given by powsybl-core, which does not modify the network to find them.
      */
-    private static void addContingency(Network network, Contingency contingency, TopologyHypothesis.Builder builder) {
+    static void addContingency(Network network, Contingency contingency, TopologyHypothesis.Builder builder) {
         if (!contingency.isValid(network)) {
             throw new OpenRaoException("Unable to apply contingency " + contingency.getId());
         }

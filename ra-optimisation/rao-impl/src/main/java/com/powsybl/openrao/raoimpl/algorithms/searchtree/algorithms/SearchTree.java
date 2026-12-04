@@ -106,7 +106,10 @@ public class SearchTree {
         this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingNetworkState);
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
-            this.initialNumberOfConnectedComponent = getNumberOfConnectedComponent(input.getNetwork());
+            // the network is only read when the state does not know the topology, i.e. outside of Castor
+            this.initialNumberOfConnectedComponent = input.getNetworkState() != null && input.getNetworkState().knowsTopology()
+                ? input.getNetworkState().getConnectedComponentCount(Optional.empty())
+                : getNumberOfConnectedComponent(input.getNetwork());
         }
     }
 

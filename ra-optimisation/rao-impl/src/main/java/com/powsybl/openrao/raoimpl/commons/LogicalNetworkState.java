@@ -8,7 +8,9 @@ package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.action.Action;
 import com.powsybl.action.TerminalsConnectionAction;
+import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
@@ -25,6 +27,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -68,9 +71,18 @@ public final class LogicalNetworkState {
      * @param setpoints set-points of the range actions in this network
      */
     public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints) {
-        // a copy of the network is only kept as a reference when the CRAC has remedial actions whose effect depends on
-        // the topology (connection or disconnection of network elements)
-        boolean topologyNeeded = crac.getNetworkActions().stream()
+        return fromNetwork(network, crac, setpoints, false);
+    }
+
+    /**
+     * @param connectivityNeeded whether the connected components of the network will be asked for (see
+     *                           {@link #getConnectedComponentCount})
+     */
+    public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints, boolean connectivityNeeded) {
+        // a copy of the network is only kept as a reference when it is needed: when the connectivity is asked for, or
+        // when the CRAC has remedial actions whose effect depends on the topology (connection or disconnection of
+        // network elements)
+        boolean topologyNeeded = connectivityNeeded || crac.getNetworkActions().stream()
             .flatMap(networkAction -> networkAction.getElementaryActions().stream())
             .anyMatch(TerminalsConnectionAction.class::isInstance);
         return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac),
@@ -154,6 +166,25 @@ public final class LogicalNetworkState {
         Map<RangeAction<?>, Double> activatedSetpoints = new HashMap<>();
         optimizationResult.getActivatedRangeActions(state).forEach(rangeAction -> activatedSetpoints.put(rangeAction, optimizationResult.getOptimizedSetpoint(rangeAction, state)));
         return withNetworkActions(optimizationResult.getActivatedNetworkActions()).withSetpoints(activatedSetpoints);
+    }
+
+    /**
+     * Whether the topology of the network is known, i.e. whether {@link #getConnectedComponentCount} can be used
+     */
+    public boolean knowsTopology() {
+        return topologyState.isAvailable();
+    }
+
+    /**
+     * Number of connected components of the network in this state, followed by a contingency if any. It is computed
+     * on the reference network, without reading the network on which the remedial actions are applied.
+     *
+     * @throws OpenRaoException if the contingency cannot be applied on the network
+     */
+    public int getConnectedComponentCount(Optional<Contingency> contingency) {
+        return contingency.isPresent()
+            ? topologyState.getTopologyAfterContingency(contingency.get()).getConnectedComponentCount()
+            : topologyState.getTopology().getConnectedComponentCount();
     }
 
     /**
