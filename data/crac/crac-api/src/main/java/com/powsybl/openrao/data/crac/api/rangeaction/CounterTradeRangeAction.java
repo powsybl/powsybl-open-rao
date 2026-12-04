@@ -35,6 +35,12 @@ public interface CounterTradeRangeAction extends StandardRangeAction<CounterTrad
     List<ConnectedArea> getConnectedAreas();
 
     /**
+     * Computes and sets a merit-order generator ordering.
+     * Temporary entry point, used by the functional tests until merit-order GLSKs can be read from the GLSK provider.
+     */
+    void computeGeneratorOrdering(MeritOrderGlsk meritOrderGlsk, Network network);
+
+    /**
      * Set the Glsk
      */
     void setGlsk(ZonalData<SensitivityVariableSet> glsk);
@@ -49,7 +55,5 @@ public interface CounterTradeRangeAction extends StandardRangeAction<CounterTrad
     CounterTradeGeneratorOrdering getGeneratorOrdering();
 
     void computeGeneratorOrdering(Network network, double tolerance);
-
-    void computeGeneratorOrdering(MeritOrderGlsk meritOrderGlsk, Network network);
 }
 
