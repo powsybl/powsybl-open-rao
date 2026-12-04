@@ -8,7 +8,6 @@
 package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.util.HypotheticalTopology;
@@ -160,9 +159,7 @@ public class Leaf implements OptimizationResult {
         // The state of the network of the leaf is built at the same time: the network actions of the leaf are applied
         // one after the other on the pre-perimeter state. It tells whether each network action can be applied,
         // without reading the network.
-        boolean simulate = simulateNetworkActions
-            && !createsIsland(prePerimeterNetworkState, appliedNetworkActionsInPrimaryState)
-            && !actsOnContingencyElement(appliedNetworkActionsInPrimaryState, optimizationPerimeter);
+        boolean simulate = simulateNetworkActions && !createsIsland(prePerimeterNetworkState, appliedNetworkActionsInPrimaryState);
         LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
             Boolean canBeApplied = leafNetworkState.tracksNetworkElements() ? leafNetworkState.canBeApplied(na) : null;
@@ -240,26 +237,6 @@ public class Leaf implements OptimizationResult {
         }
         return prePerimeterNetworkState.withNetworkActions(networkActions).getConnectedComponentCount(Optional.empty())
             > prePerimeterNetworkState.getConnectedComponentCount(Optional.empty());
-    }
-
-    /**
-     * Whether a network action acts on a network element which is also an element of a contingency of the perimeter.
-     * Such network actions are applied on the network instead of being simulated: simulating both the contingency
-     * and an action on the same element gives wrong flows.
-     */
-    private static boolean actsOnContingencyElement(Set<NetworkAction> networkActions, OptimizationPerimeter optimizationPerimeter) {
-        if (networkActions.isEmpty()) {
-            return false;
-        }
-        Set<String> contingencyElementIds = optimizationPerimeter.getFlowCnecs().stream()
-            .flatMap(flowCnec -> flowCnec.getState().getContingency().stream())
-            .distinct()
-            .flatMap(contingency -> contingency.getElements().stream())
-            .map(ContingencyElement::getId)
-            .collect(Collectors.toSet());
-        return networkActions.stream()
-            .flatMap(networkAction -> networkAction.getNetworkElementsIds().stream())
-            .anyMatch(contingencyElementIds::contains);
     }
 
     public FlowResult getPreOptimBranchResult() {

@@ -65,16 +65,11 @@ class OperatorStrategySupportTest {
         Action svc = new StaticVarCompensatorActionBuilder().withId("svc").withStaticVarCompensatorId("svc").withVoltageSetpoint(400.).build();
 
         // always supported
-        for (Action action : List.of(pstTap, terminals, switchAction)) {
+        // (injections included: in DC with distributed slack, OpenLoadFlow distributes the slack they induce)
+        for (Action action : List.of(pstTap, terminals, switchAction, generator, load)) {
             for (OperatorStrategySupport.Mode mode : List.of(DC, DC_DISTRIBUTED_SLACK, AC)) {
                 assertTrue(OperatorStrategySupport.isSupported(action, mode), action.getId());
             }
-        }
-        // injections: not in DC with distributed slack
-        for (Action action : List.of(generator, load)) {
-            assertTrue(OperatorStrategySupport.isSupported(action, DC), action.getId());
-            assertFalse(OperatorStrategySupport.isSupported(action, DC_DISTRIBUTED_SLACK), action.getId());
-            assertTrue(OperatorStrategySupport.isSupported(action, AC), action.getId());
         }
         // never supported: OpenLoadFlow sensitivity analysis rejects them even in AC
         for (Action action : List.of(ratioTap, shunt, area, hvdcSetpoint, hvdcDisableAcEmulation, hvdcEnableAcEmulation, hvdcNoEffect, svc)) {

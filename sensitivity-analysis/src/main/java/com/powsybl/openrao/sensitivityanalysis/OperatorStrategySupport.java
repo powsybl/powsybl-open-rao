@@ -53,17 +53,11 @@ public final class OperatorStrategySupport {
     }
 
     /**
-     * OpenLoadFlow (2.4.0) only accepts the Woodbury (fast DC) actions, even in AC. Generator and load actions are
-     * excluded in DC with distributed slack, as Woodbury does not redistribute the slack.
+     * OpenLoadFlow (2.4.0) only accepts the Woodbury (fast DC) actions, even in AC.
      */
     public static boolean isSupported(Action action, Mode mode) {
-        if (action instanceof PhaseTapChangerTapPositionAction || action instanceof TerminalsConnectionAction || action instanceof SwitchAction) {
-            return true;
-        }
-        if (action instanceof GeneratorAction || action instanceof LoadAction) {
-            return !(mode.dc() && mode.distributedSlack());
-        }
-        return false;
+        return action instanceof PhaseTapChangerTapPositionAction || action instanceof TerminalsConnectionAction || action instanceof SwitchAction
+            || action instanceof GeneratorAction || action instanceof LoadAction;
     }
 
     /**

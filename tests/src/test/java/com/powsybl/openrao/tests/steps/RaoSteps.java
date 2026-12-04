@@ -428,7 +428,27 @@ public class RaoSteps {
 
     @Then("the generator {string} should have a targetP of {double} MW after CRA")
     public void theGeneratorShouldHaveATargetPOfAfterCra(String generatorId, Double expectedTargetP) {
-        final double targetPAfterCRA = getTargetPFromVariant(generatorId, "SearchTreeWorkingVariantId");
+        // the RAO does not leave the curative remedial actions on the network: they are applied here, from the RAO
+        // result, on a temporary variant created from the one holding the preventive remedial actions
+        final String previousWorkingVariantId = network.getVariantManager().getWorkingVariantId();
+        final String afterCraVariantId = "AfterCraForTest";
+        network.getVariantManager().cloneVariant("PreventiveScenario", afterCraVariantId, true);
+        network.getVariantManager().setWorkingVariant(afterCraVariantId);
+        final double targetPAfterCRA;
+        try {
+            RaoResult result = CommonTestData.getRaoResult();
+            crac.getStates().stream()
+                .filter(state -> !state.isPreventive() && !state.getInstant().isOutage())
+                .sorted(Comparator.comparingInt(state -> state.getInstant().getOrder()))
+                .forEach(state -> {
+                    result.getActivatedNetworkActionsDuringState(state).forEach(networkAction -> networkAction.apply(network));
+                    result.getActivatedRangeActionsDuringState(state).forEach(rangeAction -> rangeAction.apply(network, result.getOptimizedSetPointOnState(state, rangeAction)));
+                });
+            targetPAfterCRA = network.getGenerator(generatorId).getTargetP();
+        } finally {
+            network.getVariantManager().setWorkingVariant(previousWorkingVariantId);
+            network.getVariantManager().removeVariant(afterCraVariantId);
+        }
         assertEquals(expectedTargetP, targetPAfterCRA);
     }
 
