@@ -8,6 +8,8 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
   the PSTs selected (or excluded) by max-curative-ra and max-curative-pst-to-tso for aligned PSTs
   from different TSOs.
 
+  /!\ FIXME: in this US, a preventive CNEC is always limiting so the linear RAO does not activate any CRA
+
   @fast @rao @ac @contingency-scenarios @max-min-margin
   Scenario: 2.2.1.4.1: Do not select French PST, because of max-curative-ra
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/network_16nodes_3psts_null_initial_taps.uct"

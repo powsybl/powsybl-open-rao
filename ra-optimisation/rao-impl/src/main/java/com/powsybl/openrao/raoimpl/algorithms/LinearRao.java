@@ -162,6 +162,7 @@ public class LinearRao implements RaoProvider {
             LinearProblemStatus.OPTIMAL,
             reportNode
         );
+        // TODO: log range actions variations
 
         MarmotReports.reportMarmotInitialResults(reportNode, initialOptimizationResult, raoParameters, 10);
         MarmotReports.reportMarmotResultAfterGlobalLinearOptimization(reportNode, optimizationResult, raoParameters, 10);
