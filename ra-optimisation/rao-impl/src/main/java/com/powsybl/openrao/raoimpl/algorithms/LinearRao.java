@@ -72,6 +72,7 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
  */
 public class LinearRao implements RaoProvider {
     private static final String PROVIDER_NAME = "LinearRAO";
+    private static final String LINEAR_OPTIMIZATION_VARIANT = "LinearOptimization";
 
     @Override
     public String getName() {
@@ -89,6 +90,12 @@ public class LinearRao implements RaoProvider {
 
         List<OffsetDateTime> timestamps = raoInput.getRaoInputs().getTimestamps();
         TemporalData<Network> networks = raoInput.getRaoInputs().map(RaoInput::getNetwork);
+        TemporalData<String> initialVariants = networks.map(network -> network.getVariantManager().getWorkingVariantId());
+        networks.getDataPerTimestamp().forEach((timestamp, network) -> {
+            String initialVariant = initialVariants.getData(timestamp).orElseThrow();
+            network.getVariantManager().cloneVariant(initialVariant, LINEAR_OPTIMIZATION_VARIANT);
+            network.getVariantManager().setWorkingVariant(LINEAR_OPTIMIZATION_VARIANT);
+        });
         TemporalData<Crac> cracs = raoInput.getRaoInputs().map(RaoInput::getCrac);
         int parallelism = Math.min(MultithreadingParameters.getAvailableCPUs(raoParameters), timestamps.size());
 

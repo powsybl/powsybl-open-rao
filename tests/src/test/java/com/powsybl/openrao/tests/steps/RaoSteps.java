@@ -435,6 +435,7 @@ public class RaoSteps {
 
     @Then("the generator {string} should have a targetP of {double} MW after PRA")
     public void theGeneratorShouldHaveATargetPOfAfterPra(String generatorId, Double expectedTargetP) {
+        preProcessNetworkWithPra();
         final double targetPAfterPRA = getTargetPFromVariant(generatorId, "PreventiveScenario");
         assertEquals(expectedTargetP, targetPAfterPRA);
     }
