@@ -20,6 +20,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonUtils;
 
@@ -47,6 +48,7 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
 
         jsonGenerator.writeStartObject();
         jsonGenerator.writeStringField("computationStatus", getComputationStatusAsString(metadata.getComputationStatus()));
+        jsonGenerator.writeStringField("terminationReason", getTerminationReasonAsString(metadata.getTerminationReason()));
 
         Optional<String> executionDetails = metadata.getExecutionDetails();
         if (executionDetails.isPresent()) {
@@ -84,7 +86,19 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
     }
 
     private static String getComputationStatusAsString(ComputationStatus computationStatus) {
-        return computationStatus.name().toLowerCase().replace("_", "-");
+        return switch (computationStatus) {
+            case DEFAULT -> "default";
+            case FAILURE -> "failure";
+            case PARTIAL_FAILURE -> "partial-failure";
+        };
+    }
+
+    private static String getTerminationReasonAsString(TerminationReason terminationReason) {
+        return switch (terminationReason) {
+            case FINISHED -> "finished";
+            case INTERRUPTED_WITH_RESULTS -> "interrupted-with-results";
+            case INTERRUPTED_WITHOUT_RESULTS -> "interrupted-without-results";
+        };
     }
 
     @Override
@@ -102,6 +116,7 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
                     jsonParser.nextToken();
                     getComputationStatusMap(jsonParser, crac).forEach(metadataBuilder::addComputationStatus);
                 }
+                case "terminationReason" -> metadataBuilder.withTerminationReason(getTerminationReason(jsonParser.nextTextValue()));
                 default ->
                     throw new OpenRaoException("Unknown metadata field: %s.".formatted(jsonParser.currentName()));
             }
@@ -130,6 +145,15 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
             case "partial-failure" -> ComputationStatus.PARTIAL_FAILURE;
             case "failure" -> ComputationStatus.FAILURE;
             default -> throw new OpenRaoException("Unknown computation status: " + computationStatus);
+        };
+    }
+
+    private static TerminationReason getTerminationReason(String terminationReason) {
+        return switch (terminationReason) {
+            case "finished" -> TerminationReason.FINISHED;
+            case "interrupted-with-results" -> TerminationReason.INTERRUPTED_WITH_RESULTS;
+            case "interrupted-without-results" -> TerminationReason.INTERRUPTED_WITHOUT_RESULTS;
+            default -> throw new OpenRaoException("Unknown termination reason: " + terminationReason);
         };
     }
 

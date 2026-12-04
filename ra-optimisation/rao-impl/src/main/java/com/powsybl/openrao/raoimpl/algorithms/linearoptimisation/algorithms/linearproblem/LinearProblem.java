@@ -7,6 +7,7 @@
 
 package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem;
 
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -14,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.ProblemFiller;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
@@ -21,10 +23,75 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
-import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.*;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.dontOptimizeCnecConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.flowConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.flowVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorPowerOnOffConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorPowerTransitionConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorPowerVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorShuttingDownConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorStartingUpConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorStateFromTransitionConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorStateToTransitionConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorStateTransitionVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorStateVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorStayingOnConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.generatorToInjectionConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.injectionBalanceConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.isVariationConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.isVariationInDirectionConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.loopflowViolationVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.maxElementaryActionsPerTsoConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.maxLoopFlowConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.maxPstPerTsoConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.maxRaConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.maxRaPerTsoConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minMarginShiftedViolationConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minMarginShiftedViolationVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minimumMarginConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minimumMarginVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minimumRelMarginSignDefinitionConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minimumRelativeMarginConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minimumRelativeMarginSetToZeroConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minimumRelativeMarginSignBinaryVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.minimumRelativeMarginVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.mnecFlowConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.mnecViolationVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.optimizeCnecBinaryVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.prohibitGeneratorShuttingDownConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.prohibitGeneratorShuttingDownOnFirstConstraintConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.prohibitGeneratorStartingUpConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.prohibitGeneratorStartingUpOnFirstTimestampConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstAbsoluteVariationFromInitialTapConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstAbsoluteVariationFromInitialTapVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstGroupTapConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstGroupTapVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstRangeActionRelativeTapConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstTapBinaryVariationInDirectionId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstTapGradientConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.pstTapVariableVariationId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionBinaryVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionGroupSetpointConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionGroupSetpointVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionRelativeSetpointConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionSetPointVariationConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionSetpointVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionSynchronizationConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.rangeActionVariationVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.tapConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.tapToAngleConversionConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.tapVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.totalPstRangeActionTapVariationConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.totalPstRangeActionTapVariationVariableId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.uniqueGeneratorStateConstraintId;
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator.upOrDownPstVariationConstraintId;
 
 /**
  * @author Pengbo Wang {@literal <pengbo.wang at rte-international.com>}
@@ -41,6 +108,10 @@ public final class LinearProblem {
     private final RangeActionActivationResult raActivationFromParentLeaf;
     private final double relativeMipGap;
     private final String solverSpecificParameters;
+    private Set<String> variablesToRemove;
+    private Set<String> constraintsToRemove;
+    final ReportNode reportNode;
+    final RaoInterrupter raoInterrupter;
 
     public enum AbsExtension {
         POSITIVE,
@@ -95,16 +166,25 @@ public final class LinearProblem {
                   RangeActionActivationResult raActivationFromParentLeaf,
                   SearchTreeRaoRangeActionsOptimizationParameters.Solver solver,
                   double relativeMipGap,
-                  String solverSpecificParameters) {
+                  String solverSpecificParameters,
+                  final RaoInterrupter raoInterrupter,
+                  final ReportNode reportNode) {
+        Objects.requireNonNull(raoInterrupter);
         this.solver = new OpenRaoMPSolver(OPT_PROBLEM_NAME, solver);
         this.fillerList = fillerList;
         this.raActivationFromParentLeaf = raActivationFromParentLeaf;
         this.relativeMipGap = relativeMipGap;
         this.solverSpecificParameters = solverSpecificParameters;
+        this.reportNode = reportNode;
+        this.raoInterrupter = raoInterrupter;
         this.solver.setMinimization();
+        this.variablesToRemove = new HashSet<>();
+        this.constraintsToRemove = new HashSet<>();
     }
 
     public void reset() {
+        this.variablesToRemove = new HashSet<>();
+        this.constraintsToRemove = new HashSet<>();
         solver.resetModel();
     }
 
@@ -129,7 +209,13 @@ public final class LinearProblem {
     public LinearProblemStatus solve() {
         solver.setRelativeMipGap(relativeMipGap);
         solver.setSolverSpecificParametersAsString(solverSpecificParameters);
-        return solver.solve();
+        if (!variablesToRemove.isEmpty() || !constraintsToRemove.isEmpty()) {
+            solver.removeVariablesAndConstraints(variablesToRemove, constraintsToRemove);
+        }
+        raoInterrupter.throwIfMustInterrupt(reportNode); // checkpoint: before MIP
+        LinearProblemStatus status = solver.solve();
+        raoInterrupter.throwIfMustInterrupt(reportNode); // checkpoint: after MIP
+        return status;
     }
 
     public OpenRaoMPObjective getObjective() {
@@ -271,6 +357,19 @@ public final class LinearProblem {
 
     public OpenRaoMPConstraint getRangeActionGroupSetpointConstraint(RangeAction<?> rangeAction, State state) {
         return solver.getConstraint(rangeActionGroupSetpointConstraintId(rangeAction, state));
+    }
+
+    public void removeRangeActionGroups(Map<State, Set<RangeAction<?>>> rangeActionsPerState) {
+        Set<String> variableNames = new HashSet<>();
+        Set<String> constraintNames = new HashSet<>();
+        rangeActionsPerState.forEach((state, rangeActions) -> rangeActions.forEach(rangeAction ->
+            rangeAction.getGroupId().ifPresent(groupId -> {
+                variableNames.add(rangeActionGroupSetpointVariableId(groupId, state));
+                constraintNames.add(rangeActionGroupSetpointConstraintId(rangeAction, state));
+            })
+        ));
+        this.variablesToRemove.addAll(variableNames);
+        this.constraintsToRemove.addAll(constraintNames);
     }
 
     public OpenRaoMPConstraint addPstGroupTapConstraint(double lb, double ub, PstRangeAction rangeAction, State state) {

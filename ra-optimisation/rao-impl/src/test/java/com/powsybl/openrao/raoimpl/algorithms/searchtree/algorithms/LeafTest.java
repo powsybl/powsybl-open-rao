@@ -32,6 +32,7 @@ import com.powsybl.openrao.data.crac.impl.NetworkActionImpl;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.IteratingLinearOptimizer;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
@@ -105,6 +106,8 @@ class LeafTest {
     private MockedStatic<LinearProblem> linearProblemMockedStatic;
     private MockedStatic<IteratingLinearOptimizer> iteratingLinearOptimizerMockedStatic;
 
+    private RaoInterrupter raoInterrupter;
+
     @BeforeEach
     public void setUp() {
         // network
@@ -150,6 +153,8 @@ class LeafTest {
         virtualCostName = "VirtualCost";
         linearProblemMockedStatic = mockStatic(LinearProblem.class);
         iteratingLinearOptimizerMockedStatic = mockStatic(IteratingLinearOptimizer.class);
+
+        raoInterrupter = new RaoInterrupter(() -> false);
     }
 
     @AfterEach
@@ -175,9 +180,9 @@ class LeafTest {
     private void prepareLinearProblemBuilder(IteratingLinearOptimizationResultImpl linearOptimizationResult) {
         LinearProblemBuilder linearProblemBuilder = Mockito.mock(LinearProblemBuilder.class);
         LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
-        when(linearProblemBuilder.buildFromInputsAndParameters(Mockito.any(), Mockito.any())).thenReturn(linearProblem);
+        when(linearProblemBuilder.buildFromInputsAndParameters(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(linearProblem);
         linearProblemMockedStatic.when(LinearProblem::create).thenReturn(linearProblemBuilder);
-        iteratingLinearOptimizerMockedStatic.when(() -> IteratingLinearOptimizer.optimize(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(linearOptimizationResult);
+        iteratingLinearOptimizerMockedStatic.when(() -> IteratingLinearOptimizer.optimize(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(linearOptimizationResult);
 
     }
 
@@ -316,7 +321,7 @@ class LeafTest {
         ListAppender<ILoggingEvent> listAppender = ReportsTestUtils.getTechnicalLogs();
         List<ILoggingEvent> logsList = listAppender.list;
         assertEquals(Leaf.Status.EVALUATED, rootLeaf.getStatus());
-        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         assertEquals(2, logsList.size());
         assertEquals("Optimizing leaf...", logsList.get(0).getFormattedMessage());
         assertEquals("No range actions to optimize after filtering HVDC range actions", logsList.get(1).getFormattedMessage());
@@ -330,7 +335,7 @@ class LeafTest {
         Leaf rootLeaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         ObjectiveFunctionResult preOptimObjectiveFunctionResult = Mockito.mock(ObjectiveFunctionResult.class);
         when(costEvaluatorMock.evaluate(prePerimeterResult, null, ReportNode.NO_OP)).thenReturn(preOptimObjectiveFunctionResult);
-        rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
         assertEquals(Leaf.Status.EVALUATED, rootLeaf.getStatus());
     }
 
@@ -382,7 +387,7 @@ class LeafTest {
         double expectedCost = 5.;
         Leaf leaf1 = prepareLeafForEvaluation(na, expectedSensitivityStatus, expectedFlowResult, expectedCost);
 
-        leaf1.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf1.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
 
         assertEquals(Leaf.Status.EVALUATED, leaf1.getStatus());
         assertEquals(expectedFlowResult, leaf1.getPreOptimBranchResult());
@@ -398,11 +403,11 @@ class LeafTest {
         double expectedCost = 5.;
         Leaf leaf1 = prepareLeafForEvaluation(na, expectedSensitivityStatus, expectedFlowResult, expectedCost);
 
-        leaf1.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf1.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
 
         ListAppender<ILoggingEvent> listAppender = ReportsTestUtils.getTechnicalLogs();
 
-        leaf1.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf1.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
         List<ILoggingEvent> logsList = listAppender.list;
         assertEquals(1, logsList.size());
         assertEquals("[DEBUG] Leaf has already been evaluated", logsList.getFirst().toString());
@@ -415,9 +420,9 @@ class LeafTest {
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
         Mockito.when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         Mockito.when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.FAILURE);
-        Mockito.doNothing().when(sensitivityComputer).compute(network);
+        Mockito.doNothing().when(sensitivityComputer).compute(network, raoInterrupter, ReportNode.NO_OP);
 
-        rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
 
         assertEquals(Leaf.Status.ERROR, rootLeaf.getStatus());
     }
@@ -427,7 +432,7 @@ class LeafTest {
         Leaf rootLeaf = buildNotEvaluatedRootLeaf();
         assertEquals(Leaf.Status.CREATED, rootLeaf.getStatus());
         ListAppender<ILoggingEvent> listAppender = ReportsTestUtils.getBusinessWarns();
-        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         assertEquals(1, listAppender.list.size());
         String expectedLog = String.format("[WARN] Impossible to optimize leaf: %s because evaluation has not been performed", rootLeaf);
         assertEquals(expectedLog, listAppender.list.getFirst().toString());
@@ -439,10 +444,10 @@ class LeafTest {
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
         Mockito.when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         Mockito.when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.FAILURE);
-        Mockito.doNothing().when(sensitivityComputer).compute(network);
-        rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        Mockito.doNothing().when(sensitivityComputer).compute(network, raoInterrupter, ReportNode.NO_OP);
+        rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
         ListAppender<ILoggingEvent> listAppender = ReportsTestUtils.getBusinessWarns();
-        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         assertEquals(1, listAppender.list.size());
         String expectedLog = String.format("[WARN] Impossible to optimize leaf: %s because evaluation failed", rootLeaf);
         assertEquals(expectedLog, listAppender.list.getFirst().toString());
@@ -454,7 +459,7 @@ class LeafTest {
         when(prePerimeterResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
         Leaf rootLeaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         prepareLinearProblemBuilder(Mockito.mock(IteratingLinearOptimizationResultImpl.class));
-        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         assertEquals(Leaf.Status.OPTIMIZED, rootLeaf.getStatus());
     }
 
@@ -471,7 +476,7 @@ class LeafTest {
 
         FlowResult flowResult = Mockito.mock(FlowResult.class);
         when(sensitivityComputer.getBranchResult(network)).thenReturn(flowResult);
-        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
 
         double expectedFlow = 3.;
         Unit unit = MEGAWATT;
@@ -496,7 +501,7 @@ class LeafTest {
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
 
         FlowCnec flowCnec = Mockito.mock(FlowCnec.class);
 
@@ -555,7 +560,7 @@ class LeafTest {
         FlowResult expectedFlowResult = Mockito.mock(FlowResult.class);
         double expectedCost = 5.;
         Leaf leaf = prepareLeafForEvaluation(na, expectedSensitivityStatus, expectedFlowResult, expectedCost);
-        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
         assertEquals(expectedCost / 2, leaf.getFunctionalCost(), DOUBLE_TOLERANCE);
     }
 
@@ -564,7 +569,7 @@ class LeafTest {
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         double expectedFunctionalCost = 3.;
         when(linearOptimizationResult.getFunctionalCost()).thenReturn(expectedFunctionalCost);
         assertEquals(expectedFunctionalCost, leaf.getFunctionalCost(), DOUBLE_TOLERANCE);
@@ -585,7 +590,7 @@ class LeafTest {
         FlowResult expectedFlowResult = Mockito.mock(FlowResult.class);
         double expectedCost = 5.;
         Leaf leaf = prepareLeafForEvaluation(na, expectedSensitivityStatus, expectedFlowResult, expectedCost);
-        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
         assertEquals(expectedCost / 2, leaf.getVirtualCost(), DOUBLE_TOLERANCE);
         assertEquals(expectedCost / 2, leaf.getVirtualCost(virtualCostName), DOUBLE_TOLERANCE);
     }
@@ -595,7 +600,7 @@ class LeafTest {
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         double expectedVirtualCost = 3.;
         when(linearOptimizationResult.getVirtualCost()).thenReturn(expectedVirtualCost);
         assertEquals(expectedVirtualCost, leaf.getVirtualCost(), DOUBLE_TOLERANCE);
@@ -626,7 +631,7 @@ class LeafTest {
         FlowCnec flowCnec = Mockito.mock(FlowCnec.class);
         List<FlowCnec> flowCnecs = Collections.singletonList(flowCnec);
         Leaf leaf = prepareLeafForEvaluation(na, expectedSensitivityStatus, expectedFlowResult, expectedCost, flowCnecs);
-        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
         assertEquals(flowCnecs, leaf.getMostLimitingElements(flowCnecs.size()));
         assertEquals(flowCnecs, leaf.getCostlyElements(virtualCostName, flowCnecs.size()));
     }
@@ -636,7 +641,7 @@ class LeafTest {
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         FlowCnec flowCnec = Mockito.mock(FlowCnec.class);
         List<FlowCnec> flowCnecs = Collections.singletonList(flowCnec);
         when(linearOptimizationResult.getMostLimitingElements(flowCnecs.size())).thenReturn(flowCnecs);
@@ -667,7 +672,7 @@ class LeafTest {
         Set<String> virtualCostNames = new HashSet<>();
         virtualCostNames.add(virtualCostName);
         when(objectiveFunctionResult.getVirtualCostNames()).thenReturn(virtualCostNames);
-        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
         assertEquals(virtualCostNames, leaf.getVirtualCostNames());
     }
 
@@ -697,7 +702,7 @@ class LeafTest {
         when(prePerimeterResult.getSetpoint(pstRangeAction)).thenReturn(optimalSetpoint);
 
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
-        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
+        leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP, raoInterrupter);
 
         assertEquals(rangeActions, leaf.getRangeActions());
         assertEquals(optimalTap, leaf.getOptimizedTap(pstRangeAction, optimizedState));
@@ -711,7 +716,7 @@ class LeafTest {
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
 
         PstRangeAction pstRangeAction = Mockito.mock(PstRangeAction.class);
         RangeAction<?> rangeAction = Mockito.mock(RangeAction.class);
@@ -794,7 +799,7 @@ class LeafTest {
         when(linearOptimizationResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
         prepareLinearProblemBuilder(linearOptimizationResult);
 
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
 
         assertEquals(sensitivityStatus, leaf.getSensitivityStatus());
     }
@@ -827,7 +832,7 @@ class LeafTest {
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
 
         FlowCnec flowCnec = Mockito.mock(FlowCnec.class);
         RangeAction<?> rangeAction = Mockito.mock(RangeAction.class);
@@ -866,9 +871,9 @@ class LeafTest {
         when(prePerimeterResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
         Leaf rootLeaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         prepareLinearProblemBuilder(Mockito.mock(IteratingLinearOptimizationResultImpl.class));
-        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         rootLeaf.finalizeOptimization();
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter));
         assertEquals("Cannot optimize leaf, because optimization data has been deleted", exception.getMessage());
     }
 
@@ -901,9 +906,9 @@ class LeafTest {
     void testToStringOnRootLeaf() {
         Leaf leaf = new Leaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
-        when(IteratingLinearOptimizer.optimize(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(linearOptimizationResult);
+        when(IteratingLinearOptimizer.optimize(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(linearOptimizationResult);
         prepareLinearProblemBuilder(linearOptimizationResult);
-        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
+        leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP, raoInterrupter);
         when(linearOptimizationResult.getCost()).thenReturn(-100.5);
         when(linearOptimizationResult.getFunctionalCost()).thenReturn(-160.);
         // With virtual cost
@@ -1078,7 +1083,7 @@ class LeafTest {
                     false,
                     1
                 )
-            );
+        );
         assertEquals("naCombination will not be evaluated because it creates an island", exception.getMessage());
     }
 

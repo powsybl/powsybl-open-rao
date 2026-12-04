@@ -72,6 +72,28 @@ c^{act}(r) \delta(r,s) + c_{\Delta}^{+}(r) \Delta^{+}(r,s) + c_{\Delta}^{-}(r) \
 & \text{if $r$ is a range action}\\
 \end{cases}$$
 
+### PST variation costs
+
+PST variation costs are specified per tap in `variationCosts.up` and `variationCosts.down`. 
+
+The `APPROXIMATED_INTEGERS`
+model applies these costs directly to the number of taps moved in each direction.
+
+With the `CONTINUOUS` model, the optimizer uses angle set-points instead of tap positions. To approximate the cost in MILP the per-tap cost is converted to a cost per degree using the full tap-to-angle conversion map:
+
+$$c_{angle}^{+/-} = c_{tap}^{+/-} \times \frac{t_{max} - t_{min}}{\theta_{max} - \theta_{min}}$$
+
+Here, $t_{min}$ and $t_{max}$ are the minimum and maximum tap positions in the map, and $\theta_{min}$ and
+$\theta_{max}$ are the corresponding minimum and maximum angles.
+
+> Warning: This factor uses the average tap-to-angle ratio across the full range, so it approximates the cost when tap spacing is nonuniform.
+
+The `HYBRID` model uses this angle-based cost during its continuous phase. Before discrete refinement,
+the continuous PST variation costs is removed and the  per-tap costs to total upward or downward tap variation is applied.
+
+See [PST model](../../../../parameters/implementation-specific-parameters.md#pst-model) for the model selection details
+and [Using integer variables for PST taps](../discrete-pst-tap-filler.md) for discrete PST modeling.
+
 ## Objective function
 
 $$\text{Minimize } \underbrace{\sum_{r \in \mathcal{RA}} \sum_{s \in \mathcal{S}}
