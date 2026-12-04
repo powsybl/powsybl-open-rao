@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -100,6 +101,7 @@ public class JsonMetadataTest {
         when(crac.getStates()).thenReturn(Set.of(state1, state2, state3, state4));
 
         Metadata metadata = Metadata.builder()
+            .withTerminationReason(TerminationReason.INTERRUPTED_WITH_RESULTS)
             .addComputationStatus(state1, ComputationStatus.DEFAULT)
             .addComputationStatus(state2, ComputationStatus.FAILURE)
             .addComputationStatus(state3, ComputationStatus.PARTIAL_FAILURE)
@@ -115,6 +117,7 @@ public class JsonMetadataTest {
 
         String expectedJson = "{"
             + "\"computationStatus\":\"partial-failure\","
+            + "\"terminationReason\":\"interrupted-with-results\","
             + "\"executionDetails\":\"Some details\","
             + "\"computationStatusMap\":["
             + "{\"computationStatus\":\"failure\",\"instant\":\"i2\",\"contingency\":\"c2\"},"

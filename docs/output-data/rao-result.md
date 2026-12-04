@@ -15,19 +15,19 @@ In this page, we present:
 
 ## Accessing the RAO result
 
-The [RaoResult](https://github.com/powsybl/powsybl-open-rao/blob/main/data/rao-result/rao-result-api/src/main/java/com/powsybl/openrao/data/raoresult/api/RaoResult.java)
+The {src}`RaoResult<data/rao-result/rao-result-api/src/main/java/com/powsybl/openrao/data/raoresult/api/RaoResult.java>`
 is a Java interface, an instance of which is returned by OpenRAO's main optimization method:
 
 ```java
 CompletableFuture<RaoResult> RaoProvider::run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant)
 ```
 
-where `RaoProvider` is the chosen implementation of the RAO, such as [CASTOR](https://github.com/powsybl/powsybl-open-rao/blob/main/ra-optimisation/search-tree-rao/src/main/java/com/powsybl/openrao/searchtreerao/castor/algorithm/Castor.java).
+where `RaoProvider` is the chosen implementation of the RAO, such as the {src}`OpenRao<ra-optimisation/rao-impl/src/main/java/com/powsybl/openrao/raoimpl/algorithms/OpenRao.java>` default provider, dispatching to the CASTOR, FastRAO and MARMOT engines.
 
 ## Exporting and importing a JSON file
 
 A RaoResult object can be saved into a JSON file (no matter what implementation it is).
-A RaoResult JSON file can be imported into a [RaoResultImpl](https://github.com/powsybl/powsybl-open-rao/blob/main/data/rao-result/rao-result-impl/src/main/java/com/powsybl/openrao/data/raoresult/impl/RaoResultImpl.java), and used as a RaoResult java object.
+A RaoResult JSON file can be imported into a {src}`RaoResultImpl<data/rao-result/rao-result-impl/src/main/java/com/powsybl/openrao/data/raoresult/impl/RaoResultImpl.java>`, and used as a RaoResult java object.
 
 ### Export
 
@@ -80,8 +80,6 @@ This field contains the security status of the network **after RAO** for a given
 > **Important notes:**
 > - At least one physical parameter among `FLOW`, `ANGLE` and `VOLTAGE` must be provided;
 > - This method only deals with the final flows of the CNECs;
-> - Outage-duplicated CNECs, MNECs and curative FlowCNECs belonging to TSOs not sharing CRAs are excluded from the
->   security status computation.
 > - If the RAO failed, the security status defaults to `false` since it cannot be assessed
 > - In any other case, the security status defaults to `true` for unassessed physical parameters
 
@@ -403,6 +401,39 @@ The global computation status is automatically computed from the individual stat
 - **PARTIAL_FAILURE**: the sensitivity / load-flow computations failed for at least one state, but not the preventive one
 - **FAILURE**: the sensitivity / load-flow computations failed for all states or at least the preventive one
 
+##### Termination status
+
+The `terminationReason` field indicates why and how the RAO execution completed. It is represented by the `TerminationReason` enum:
+- **FINISHED**: the RAO finished the computation process normally without any early interruption.
+- **INTERRUPTED_WITHOUT_RESULTS**: the RAO execution was interrupted early before any usable optimization results could be computed.
+- **INTERRUPTED_WITH_RESULTS**: the RAO execution was interrupted early after producing usable intermediate results (e.g., after the preventive or post-contingency optimization step).
+
+::::{tabs}
+:::{group-tab} JAVA API
+
+```java
+// src/main/java/com/powsybl/openrao/data/raoresult/api/extension/Metadata.java
+
+TerminationReason getTerminationReason();
+```
+
+:::
+:::{group-tab} JSON File
+
+Example:
+
+```json
+{
+  "metadata": {
+    "terminationReason": "finished",
+    ...
+  }
+}
+```
+
+:::
+::::
+
 ##### Execution details
 
 This field can either contain information about the failure when the RAO fails, or macro information about which steps the [CASTOR RAO](../algorithms/castor.md#algorithm-details) executed when it did not fail.  
@@ -442,6 +473,7 @@ The different possible execution details are:
 - **Second preventive improved first preventive results**: the second preventive RAO gave better or similar results than the first one (cost-wise), so its results were kept;
 - **Second preventive fell back to first preventive results**: the second preventive RAO did not improve on the first one, so the first preventive results were kept;
 - **Second preventive fell back to initial situation**: the second preventive RAO did not improve the situation, so the initial situation was kept;
+- **RAO was interrupted ...**: when early interruption is triggered, this field describes the step after which the RAO was stopped (e.g. `"RAO was interrupted after first preventive optimization."` or `"RAO was interrupted after contingency scenarios optimization."`);
 - **`<specific failure reason>`**: when the RAO fails, the field contains a message describing the cause of the failure.
 
 If the RAO went through angle or voltage [monitoring](../algorithms/monitoring.md), said monitoring(s) are appended to the execution details from the first flow RAO.
@@ -673,7 +705,7 @@ Example:
 ::::
 
 Note that you have to use [FlowCnec](../input-data/crac/json.md#flow-cnecs) objects from the CRAC in order to query the RaoResult Java API.
-Most results are power flow results (like flows and margins), and can be queried in two [units](https://github.com/powsybl/powsybl-open-rao/blob/main/commons/src/main/java/com/powsybl/openrao/commons/Unit.java)
+Most results are power flow results (like flows and margins), and can be queried in two {src}`units<commons/src/main/java/com/powsybl/openrao/commons/Unit.java>`
 (AMPERE and MEGAWATT) and on one or two sides (ONE and TWO).
 
 > **Note:** since version 2.0 of the JSON format, only `flow`, `commercialFlow` and `zonalPtdfSum` are written in the
@@ -1355,7 +1387,7 @@ difference that costs are retrieved using timestamps.
 :::{group-tab} JAVA API
 
 ```java
-// src/main/java/com/powsybl/openrao/searchtreerao/result/extension/JsonTimeCoupledCostResult.java
+// src/main/java/com/powsybl/openrao/raoimpl/result/extension/JsonTimeCoupledCostResult.java
 
 // get the functional cost after optimization of a given instant for a given timestamp
 double getFunctionalCost(Instant optimizedInstant, OffsetDateTime timestamp);

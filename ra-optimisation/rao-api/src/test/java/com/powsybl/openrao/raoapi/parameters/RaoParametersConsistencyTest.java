@@ -13,6 +13,7 @@ import com.powsybl.openrao.commons.EICode;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.raoapi.ZoneToZonePtdfDefinition;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,20 @@ class RaoParametersConsistencyTest {
     }
 
     @Test
+    void testSetOptionalParametersToNull() {
+        parameters.setMnecParameters(new MnecParameters());
+        parameters.setRelativeMarginsParameters(new com.powsybl.openrao.raoapi.parameters.RelativeMarginsParameters());
+        parameters.setLoopFlowParameters(new LoopFlowParameters());
+
+        parameters.setMnecParameters(null);
+        parameters.setRelativeMarginsParameters(null);
+        parameters.setLoopFlowParameters(null);
+        assertFalse(parameters.getMnecParameters().isPresent());
+        assertFalse(parameters.getRelativeMarginsParameters().isPresent());
+        assertFalse(parameters.getLoopFlowParameters().isPresent());
+    }
+
+    @Test
     void testRelativePositiveMargins() {
         assertTrue(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_RELATIVE_MARGIN.relativePositiveMargins());
         assertFalse(ObjectiveFunctionParameters.ObjectiveFunctionType.MAX_MIN_MARGIN.relativePositiveMargins());
@@ -102,6 +117,19 @@ class RaoParametersConsistencyTest {
         assertEquals(300, stParameters.getTopoOptimizationParameters().getMaxNumberOfBoundariesForSkippingActions());
         stParameters.getTopoOptimizationParameters().setMaxNumberOfBoundariesForSkippingActions(-2);
         assertEquals(0, stParameters.getTopoOptimizationParameters().getMaxNumberOfBoundariesForSkippingActions());
+    }
+
+    @Test
+    void testNegativeMaxSearchTreeDepthPreSolve() {
+        SearchTreeRaoPreSolveParameters preSolveParameters = new SearchTreeRaoPreSolveParameters(ReportNode.NO_OP);
+        preSolveParameters.setMaxPreventiveSearchTreeDepth(3);
+        preSolveParameters.setMaxCurativeSearchTreeDepth(2);
+        assertEquals(3, preSolveParameters.getMaxPreventiveSearchTreeDepth());
+        assertEquals(2, preSolveParameters.getMaxCurativeSearchTreeDepth());
+        preSolveParameters.setMaxPreventiveSearchTreeDepth(-1);
+        preSolveParameters.setMaxCurativeSearchTreeDepth(-5);
+        assertEquals(0, preSolveParameters.getMaxPreventiveSearchTreeDepth());
+        assertEquals(0, preSolveParameters.getMaxCurativeSearchTreeDepth());
     }
 
     @Test

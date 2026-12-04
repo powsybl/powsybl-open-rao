@@ -24,18 +24,19 @@ import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.searchtreerao.castor.algorithm.PostPerimeterSensitivityAnalysis;
-import com.powsybl.openrao.searchtreerao.castor.algorithm.PrePerimeterSensitivityAnalysis;
-import com.powsybl.openrao.searchtreerao.commons.FlowResultExtensionHelper;
-import com.powsybl.openrao.searchtreerao.commons.RaoUtil;
-import com.powsybl.openrao.searchtreerao.commons.ToolProvider;
-import com.powsybl.openrao.searchtreerao.networkpool.AbstractNetworkPool;
-import com.powsybl.openrao.searchtreerao.result.api.OptimizationResult;
-import com.powsybl.openrao.searchtreerao.result.api.PrePerimeterResult;
-import com.powsybl.openrao.searchtreerao.result.impl.NetworkActionsResultImpl;
-import com.powsybl.openrao.searchtreerao.result.impl.OptimizationResultImpl;
-import com.powsybl.openrao.searchtreerao.result.impl.PostPerimeterResult;
-import com.powsybl.openrao.searchtreerao.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.algorithms.PostPerimeterSensitivityAnalysis;
+import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
+import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
+import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
+import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.OptimizationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 
 import java.util.Collections;
@@ -108,12 +109,14 @@ final class RaoResultHelper {
         String initialVariant = network.getVariantManager().getWorkingVariantId();
         Set<String> initialVariants = new HashSet<>(network.getVariantManager().getVariantIds());
 
+        final RaoInterrupter raoInterrupter = new RaoInterrupter(() -> false);
+
         try {
             final ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(
                 RaoInput.build(network, crac).build(), raoParameters
             );
             final PrePerimeterSensitivityAnalysis initialPrePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
-                crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true
+                crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter
             );
             final PrePerimeterResult initialFlowResult = initialPrePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, reportNode);
 
@@ -153,8 +156,9 @@ final class RaoResultHelper {
             );
 
             final PostPerimeterResult preventivePostPerimeterResult =
-                new PostPerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true)
-                    .runBasedOnInitialPreviousAndOptimizationResults(network, initialFlowResult, preventivePrePerimeterResult, Set.of(), preventiveResult, new AppliedRemedialActions(), reportNode);
+                new PostPerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter)
+                    .runBasedOnInitialPreviousAndOptimizationResults(network, initialFlowResult, preventivePrePerimeterResult, Set.of(),
+                        preventiveResult, new AppliedRemedialActions(), reportNode);
 
             final Map<State, PostPerimeterResult> postMergingContingencyResults = new ConcurrentHashMap<>();
 
@@ -172,7 +176,8 @@ final class RaoResultHelper {
                         contingency,
                         appliedRemedialAction,
                         postOutageInstants, initialFlowResult, preventivePostPerimeterResult, postMergingContingencyResults, toolProvider, raoParameters,
-                        reportNode
+                        reportNode,
+                        raoInterrupter
                     )))
                     .toList();
                 for (ForkJoinTask<Object> task : tasks) {
@@ -253,7 +258,8 @@ final class RaoResultHelper {
                                                    Map<State, PostPerimeterResult> postMergingContingencyResults,
                                                    ToolProvider toolProvider,
                                                    RaoParameters raoParameters,
-                                                   ReportNode reportNode) throws InterruptedException {
+                                                   ReportNode reportNode,
+                                                   final RaoInterrupter raoInterrupter) throws InterruptedException {
         Network network = networkPool.getAvailableNetwork();
         final AppliedRemedialActions allAppliedRemedialActions = new AppliedRemedialActions();
 
@@ -282,7 +288,7 @@ final class RaoResultHelper {
                 );
 
                 final PrePerimeterSensitivityAnalysis statePrePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
-                    crac, crac.getFlowCnecs(state), crac.getRangeActions(), raoParameters, toolProvider, true
+                    crac, crac.getFlowCnecs(state), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter
                 );
 
                 final PrePerimeterResult statePrePerimeterResult = statePrePerimeterSensitivityAnalysis.runBasedOnInitialResults(
@@ -302,7 +308,7 @@ final class RaoResultHelper {
                     .collect(Collectors.toSet());
 
                 final PostPerimeterResult statePostPerimeterResult =
-                    new PostPerimeterSensitivityAnalysis(crac, statePostPerimeterFlowCnecs, crac.getRangeActions(), raoParameters, toolProvider, true)
+                    new PostPerimeterSensitivityAnalysis(crac, statePostPerimeterFlowCnecs, crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter)
                         .runBasedOnInitialPreviousAndOptimizationResults(
                             network,
                             initialFlowResult,

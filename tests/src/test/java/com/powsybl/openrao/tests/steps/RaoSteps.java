@@ -49,10 +49,12 @@ import com.powsybl.openrao.loopflowcomputation.LoopFlowResult;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.Rao;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
+import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.searchtreerao.marmot.results.extensions.PreTimeCouplingOverloadedCnecs;
-import com.powsybl.openrao.searchtreerao.result.extension.TimeCoupledCostResult;
+import com.powsybl.openrao.raoimpl.result.extension.PreTimeCouplingOverloadedCnecs;
+import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import com.powsybl.openrao.tests.utils.CoreCcPreprocessor;
 import com.powsybl.openrao.tests.utils.RaoUtils;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
@@ -92,7 +94,7 @@ import java.util.stream.Collectors;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
-import static com.powsybl.openrao.searchtreerao.commons.RaoUtil.getFlowUnit;
+import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 import static com.powsybl.openrao.tests.steps.CommonTestData.buildConfig;
 import static com.powsybl.openrao.tests.steps.CommonTestData.cracPath;
 import static com.powsybl.openrao.tests.steps.CommonTestData.getRaoParameters;
@@ -116,6 +118,7 @@ public class RaoSteps {
     static final double TOLERANCE_FLOW_IN_MEGAWATT = 5.0;
     private static final double TOLERANCE_FLOW_RELATIVE = 1.5 / 100;
     private static final double TOLERANCE_PTDF = 1e-3;
+    private static final double TOLERANCE_TARGET_P = 1e-4;
     private static final double TOLERANCE_RANGEACTION_SETPOINT = 5.0;
     static final String DEFAULT_CRAC_CREATION_PARAMETERS_PATH = "cracCreationParameters/4_time_coupled/crac_creation_parameters_4_1.json";
     static final double TOLERANCE_REDISPATCHING_VALUE = 1.0;
@@ -184,12 +187,12 @@ public class RaoSteps {
 
     @When("I launch loopflow rao with default loopflow limit as {double} percent of pmax")
     public void iLaunchRaoWithDefaultLoopflowLimit(double percentage) {
-        launchRao(null, percentage, raoImplementation, null);
+        launchRao(null, percentage, raoImplementation, RaoStopCondition.NO_OP);
     }
 
     @When("I launch loopflow rao at {string} with default loopflow limit as {double} percent of pmax")
     public void iLaunchRaoWithDefaultLoopflowLimit(String timestamp, double percentage) {
-        launchRao(timestamp, percentage, raoImplementation, null);
+        launchRao(timestamp, percentage, raoImplementation, RaoStopCondition.NO_OP);
     }
 
     @When("I launch loopflow_computation with OpenLoadFlow")
@@ -417,7 +420,13 @@ public class RaoSteps {
     @Then("the generator {string} should have a targetP of {double} MW after PRA")
     public void theGeneratorShouldHaveATargetPOfAfterPra(String generatorId, Double expectedTargetP) {
         final double targetPAfterPRA = getTargetPFromVariant(generatorId, "PreventiveScenario");
-        assertEquals(expectedTargetP, targetPAfterPRA, 1e-4);
+        assertEquals(expectedTargetP, targetPAfterPRA);
+    }
+
+    @Then("the generator {string} should have a targetP of approximately {double} MW after PRA")
+    public void theGeneratorShouldHaveATargetPOfAfterPraWithTolerance(String generatorId, Double expectedTargetP) {
+        final double targetPAfterPRA = getTargetPFromVariant(generatorId, "PreventiveScenario");
+        assertEquals(expectedTargetP, targetPAfterPRA, TOLERANCE_TARGET_P);
     }
 
     @Then("the generator {string} should have a targetP of {double} MW after 2PRA")
@@ -899,14 +908,14 @@ public class RaoSteps {
     }
 
     private void launchRao(int timeLimit) {
-        launchRao(null, null, raoImplementation, timeLimit);
+        launchRao(null, null, raoImplementation, new TargetEndInstantRaoStopCondition(java.time.Instant.now().plusSeconds(timeLimit)));
     }
 
     private void launchRao(String timestamp, String raoType) {
-        launchRao(timestamp, 0.0, raoType, null);
+        launchRao(timestamp, 0.0, raoType, RaoStopCondition.NO_OP);
     }
 
-    private void launchRao(String timestamp, Double loopflowLimitAsPmaxPercentageInput, String raoType, Integer timeLimit) {
+    private void launchRao(String timestamp, Double loopflowLimitAsPmaxPercentageInput, String raoType, RaoStopCondition raoStopCondition) {
         if (CommonTestData.getTimeCoupledRaoInput() != null) {
             CommonTestData.setReportNode(
                 ReportNode.newRootReportNode()
@@ -915,7 +924,7 @@ public class RaoSteps {
                     .build()
             );
             timeCoupledRaoResult = Rao.find(raoImplementation)
-                .run(CommonTestData.getTimeCoupledRaoInput(), getRaoParameters(), CommonTestData.getReportNode());
+                .run(CommonTestData.getTimeCoupledRaoInput(), getRaoParameters(), CommonTestData.getReportNode(), raoStopCondition);
         } else {
             try {
                 CommonTestData.loadData(timestamp);
@@ -935,7 +944,7 @@ public class RaoSteps {
                         .withMessageTemplate("test.rootnode")
                         .build()
                 );
-                raoResult = RaoUtils.runRao(raoType, loopflowLimitAsPmaxPercentageInput, timeLimit, CommonTestData.getReportNode(), forceFastRao);
+                raoResult = RaoUtils.runRao(raoType, loopflowLimitAsPmaxPercentageInput, CommonTestData.getReportNode(), forceFastRao, raoStopCondition);
                 CommonTestData.setRaoResult(raoResult);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -1358,6 +1367,19 @@ public class RaoSteps {
             return crac.getPreventiveState();
         } else {
             return crac.getState(contingencyId, crac.getInstant(instantId));
+        }
+    }
+
+    static class TargetEndInstantRaoStopCondition implements RaoStopCondition {
+        private final java.time.Instant targetEndInstant;
+
+        TargetEndInstantRaoStopCondition(java.time.Instant targetEndInstant) {
+            this.targetEndInstant = targetEndInstant;
+        }
+
+        @Override
+        public RaoInterruptionKind getInterruptionKind() {
+            return targetEndInstant.isBefore(java.time.Instant.now()) ? RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : RaoInterruptionKind.DO_NOT_STOP;
         }
     }
 }

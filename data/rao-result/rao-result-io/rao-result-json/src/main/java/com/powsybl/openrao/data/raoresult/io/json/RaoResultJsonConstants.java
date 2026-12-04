@@ -251,8 +251,6 @@ public final class RaoResultJsonConstants {
             case DEFAULT -> DEFAULT_STATUS;
             case PARTIAL_FAILURE -> PARTIAL_FAILURE_STATUS;
             case FAILURE -> FAILURE_STATUS;
-            default ->
-                throw new OpenRaoException(String.format("Unsupported computation status %s", computationStatus));
         };
     }
 
