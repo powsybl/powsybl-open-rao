@@ -16,7 +16,7 @@ Feature: 2.4.3: Advanced usage rules tests
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_3_1.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then 1 remedial actions are used in preventive
     Then the remedial action "pst_be" is used in preventive
@@ -35,7 +35,7 @@ Feature: 2.4.3: Advanced usage rules tests
     Given crac file is "2_remedial_actions/2_4_usage_rules/crac_2_4_3_2.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
     Then 0 remedial actions are used in preventive
     Then 0 remedial actions are used after "co1_fr2_fr3_1" at "curative"

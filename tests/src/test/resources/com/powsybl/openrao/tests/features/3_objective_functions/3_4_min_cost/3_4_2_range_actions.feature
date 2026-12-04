@@ -93,7 +93,7 @@ Feature: 3.4.2: Costly range actions optimization - APPROXIMATED_INTEGERS PSTs
     Given configuration file is "3_objective_functions/3_4_min_cost/rao_parameters_dc_min_objective_discrete_pst_2p.json"
     When I launch rao
     Then the worst margin is 11.73 MW
-    Then the execution details should be "Second preventive improved first preventive results"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the value of the objective function initially should be 430000.0
     Then 1 remedial actions are used in preventive

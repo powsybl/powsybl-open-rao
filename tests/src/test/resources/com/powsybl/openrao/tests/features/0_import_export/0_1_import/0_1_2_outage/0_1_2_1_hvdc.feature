@@ -106,6 +106,9 @@ Feature: 0.1.2.1: HVDC
   German HVDC are set as curative remedial actions and should be used at curative state, but not at preventive state.
   Aligned generators (generators of the same station) should be moved together and have the same value.
   The two generators involved in one HVDC line should have opposite values.
+
+  /!\ FIXME: the limiting element is preventive so linear RAO has no reason to apply CRAs
+
     Given network file is "0_import_export/network_12nodes_ultranet_v2.uct" for CORE CC
     Given crac file is "0_import_export/crac_0_2_2_2_6.xml"
     Given crac creation parameters file is "0_import_export/cim_crac_creation_parameters_default.json"
@@ -148,6 +151,9 @@ Feature: 0.1.2.1: HVDC
   Scenario: 0.1.2.1.4b : German HVDC Curative (CORE's german HVDC) with VirtualHubs file as input
   Same test as scenario 0.1.2.1.4 but using a VirtualHubs file as input (from which the internal-hvdcs data will be extracted)
   instead of a CracCreationContext where internal-hvdcs data would already be stored
+
+  /!\ FIXME: the limiting element is preventive so linear RAO has no reason to apply CRAs
+
     Given network file is "0_import_export/network_12nodes_ultranet_v2.uct" for CORE CC
     Given crac file is "0_import_export/crac_0_2_2_2_6.xml"
     Given Virtual hubs configuration file is "conf_virtual_hub_internal_hvdc.xml"

@@ -12,6 +12,10 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
+import com.powsybl.openrao.data.crac.api.RemedialAction;
+import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
+import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
@@ -112,17 +116,20 @@ public class OpenRao implements RaoProvider {
      *     <li>no HVDC range actions (cannot activate AC emulation which is a network action)</li>
      *     <li>no automatons (require an isolated perimeter)</li>
      *     <li>no unoptimized curative CNECs for TSOS without CRAs (identified bugged feature)</li>
+     *     <li>no onFlowConstraint usage rules (may need RAs availability status refresh at each iteration)</li>
      * </ol>
      *
      * @param crac          the CRAC of the timestamp
      * @param raoParameters the global RAO parameters
      * @return {@code true} if the timestamp can be optimized using the linear RAO only, {@code false} otherwise
+     * @hidden TODO: iteratively remove banned behaviors as features get implemented
      */
     private static boolean isLinearOnly(Crac crac, RaoParameters raoParameters) {
         return crac.getNetworkActions().isEmpty()
             && crac.getHvdcRangeActions().isEmpty()
             && hasNoAutomatons(crac)
-            && !raoParameters.getNotOptimizedCnecsParameters().getDoNotOptimizeCurativeCnecsForTsosWithoutCras();
+            && !raoParameters.getNotOptimizedCnecsParameters().getDoNotOptimizeCurativeCnecsForTsosWithoutCras()
+            && hasNoOnFlowConstraintUsageRules(crac);
     }
 
     private static boolean hasNoAutomatons(Crac crac) {
@@ -131,5 +138,16 @@ public class OpenRao implements RaoProvider {
                 .allMatch(autoState -> crac.getRangeActions(autoState).isEmpty());
         }
         return true;
+    }
+
+    private static boolean hasNoOnFlowConstraintUsageRules(Crac crac) {
+        return crac.getRemedialActions().stream()
+            .map(RemedialAction::getUsageRules)
+            .allMatch(usageRules -> usageRules.stream().filter(
+                    usageRule -> usageRule instanceof OnFlowConstraintInCountry
+                        || usageRule instanceof OnConstraint<?> onConstraint
+                        && onConstraint.getCnec() instanceof FlowCnec
+                ).toList().isEmpty()
+            );
     }
 }
