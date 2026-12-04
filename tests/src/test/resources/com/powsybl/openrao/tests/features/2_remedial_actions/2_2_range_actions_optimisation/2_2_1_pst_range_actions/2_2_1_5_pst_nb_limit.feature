@@ -110,7 +110,7 @@ Feature: 2.2.1.5: Limit number of PSTs with a constraint directly in the optimis
     Given configuration file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/rao_parameters_2_2_1_5_10_and_11.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_5_8_and_11.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "CRA_HVDC" should be 1406 MW after "co1_be1_fr5" at "curative"
     Then the worst margin is 285 MW
@@ -123,7 +123,7 @@ Feature: 2.2.1.5: Limit number of PSTs with a constraint directly in the optimis
     Given configuration file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/rao_parameters_2_2_1_5_10_and_11.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_creation_parameters_2_2_1_5_8_and_11.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then 1 remedial actions are used after "co1_be1_fr5" at "curative"
     Then the tap of PstRangeAction "PST_CRA_PST_be_BBE2AA11 BBE3AA11 1" should be -16 after "co1_be1_fr5" at "curative"

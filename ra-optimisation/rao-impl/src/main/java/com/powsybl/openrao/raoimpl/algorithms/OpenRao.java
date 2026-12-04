@@ -9,7 +9,6 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.google.auto.service.AutoService;
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -107,6 +106,24 @@ public class OpenRao implements RaoProvider {
     }
 
     private static boolean isLinearOnly(Crac crac) {
+        return hasNoTopologicalActions(crac)
+            && hasNoAutomatons(crac)
+            && hasNoHvdcRangeActions(crac);
+    }
+
+    private static boolean hasNoTopologicalActions(Crac crac) {
         return crac.getNetworkActions().isEmpty();
+    }
+
+    private static boolean hasNoAutomatons(Crac crac) {
+        if (crac.hasAutoInstant()) {
+            return crac.getStates(crac.getInstant(InstantKind.AUTO)).stream()
+                .allMatch(autoState -> crac.getRangeActions(autoState).isEmpty());
+        }
+        return true;
+    }
+
+    private static boolean hasNoHvdcRangeActions(Crac crac) {
+        return crac.getHvdcRangeActions().isEmpty();
     }
 }

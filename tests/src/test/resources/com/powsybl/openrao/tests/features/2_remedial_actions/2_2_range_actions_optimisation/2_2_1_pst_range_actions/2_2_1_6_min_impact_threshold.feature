@@ -13,7 +13,7 @@ Feature: 2.2.1.6: Read PST min impact threshold from config
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_2_2_1_1_5.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 459.0 A
     Then the tap of PstRangeAction "PRA_PST_DE" should be -10 in preventive
@@ -30,7 +30,7 @@ Feature: 2.2.1.6: Read PST min impact threshold from config
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/crac_2_2_1_1_5.json"
     Given configuration file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/rao_parameters_max_margin_ampere_high_ps_tcost.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the worst margin is 468.0 A
     Then the tap of PstRangeAction "PRA_PST_DE" should be -10 in preventive

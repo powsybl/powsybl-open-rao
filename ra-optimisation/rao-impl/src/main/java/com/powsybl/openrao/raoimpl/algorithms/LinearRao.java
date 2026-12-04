@@ -19,6 +19,7 @@ import com.powsybl.openrao.data.crac.api.RaUsageLimits;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.raoapi.RaoInput;
@@ -33,7 +34,6 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMa
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.LinearRaoUtils;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
-import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -99,6 +99,12 @@ public class LinearRao implements RaoProvider {
             (network, crac, toolProvider) -> LinearRaoUtils.runInitialSensitivityAnalysis(network, crac, toolProvider, raoParameters, reportNode, raoInterrupter)
         );
 
+        // exit if any sensitivity analysis failed
+        GlobalFlowResult initialGlobalFlowResult = new GlobalFlowResult(initialFlowResults);
+        if (initialGlobalFlowResult.getComputationStatus() == ComputationStatus.FAILURE) {
+            return CompletableFuture.completedFuture(LinearRaoUtils.generateFailedRaoResult(cracs, initialGlobalFlowResult));
+        }
+
         // create optimization perimeters
         TemporalData<OptimizationPerimeter> optimizationPerimeters = TemporalData.map(
             raoInput.getRaoInputs(), initialFlowResults,
@@ -113,7 +119,6 @@ public class LinearRao implements RaoProvider {
         );
 
         // create global objective function
-        GlobalFlowResult initialGlobalFlowResult = new GlobalFlowResult(initialFlowResults);
         ObjectiveFunction globalObjectiveFunction = ObjectiveFunction.build(
             optimizationPerimeters.flatMap(OptimizationPerimeter::getFlowCnecs),
             optimizationPerimeters.flatMap(OptimizationPerimeter::getLoopFlowCnecs),
@@ -182,8 +187,6 @@ public class LinearRao implements RaoProvider {
     }
 
     private CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, java.time.Instant targetEndInstant, ReportNode reportNode, RaoStopCondition raoStopCondition) {
-        // FIXME: this will most likely need fixing because of the timestamp management
-        RaoUtil.initData(raoInput, parameters, reportNode);
         RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
         if (raoInput.getCrac().getFlowCnecs().isEmpty()) {
             Crac crac = raoInput.getCrac();

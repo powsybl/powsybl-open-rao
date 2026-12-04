@@ -58,7 +58,7 @@ Feature: 5.2.4: Handle MNECs in rao with a CSE CRAC
     Given crac file is "5_special_features/5_2_mnec/cse_5_2_4_4.xml"
     Given configuration file is "5_special_features/5_2_mnec/rao_parameters_pos_margin_ampere_mnec_dimin_minus_inf.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the initial margin on cnec "critical_branch - BBE2AA1 ->BBE3AA1  - preventive" should be -162.76 A
     Then the value of the objective function initially should be 162.76
@@ -73,7 +73,7 @@ Feature: 5.2.4: Handle MNECs in rao with a CSE CRAC
     Given crac file is "5_special_features/5_2_mnec/cse_5_2_4_5.xml"
     Given configuration file is "5_special_features/5_2_mnec/rao_parameters_pos_margin_ampere_mnec_dimin_minus_inf.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the initial margin on cnec "critical_branch - BBE2AA1 ->BBE3AA1  - preventive" should be -162.76 A
     Then the initial margin on cnec "monitored_element - BBE1AA1 ->BBE3AA1  - preventive" should be 840.55 A
@@ -90,7 +90,7 @@ Feature: 5.2.4: Handle MNECs in rao with a CSE CRAC
     Given crac file is "5_special_features/5_2_mnec/cse_5_2_4_6.xml"
     Given configuration file is "5_special_features/5_2_mnec/rao_parameters_pos_margin_ampere_mnec_dimin_minus_inf.json"
     When I launch rao
-    Then the execution details should be "The RAO only went through first preventive"
+    Then the execution details should be "RAO went through global linear optimization."
     Then its security status should be "SECURED"
     Then the initial margin on cnec "critical_branch - BBE2AA1 ->BBE3AA1  - preventive" should be -162.76 A
     Then the initial margin on cnec "monitored_element - BBE1AA1 ->BBE3AA1  - preventive" should be 640.55 A

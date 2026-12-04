@@ -12,7 +12,7 @@ Feature: 1.2.2: Simulate range action automatons right after topological automat
     Given crac file is "1_multi_step_optimisation/1_2_automatons/crac_1_2_2_1.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then 0 remedial actions are used in preventive
     Then the setpoint of RangeAction "ARA_HVDC" should be 823.0 MW in preventive
     Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - auto" after PRA should be -94.32 A
@@ -30,7 +30,7 @@ Feature: 1.2.2: Simulate range action automatons right after topological automat
     Given crac file is "1_multi_step_optimisation/1_2_automatons/crac_1_2_2_2.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere_absolute_threshold.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
     Then 0 remedial actions are used in preventive
     Then the tap of PstRangeAction "pst_be" should be 0 in preventive
@@ -49,7 +49,7 @@ Feature: 1.2.2: Simulate range action automatons right after topological automat
     Given crac file is "1_multi_step_optimisation/1_2_automatons/crac_1_2_2_3.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere_absolute_threshold.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
     Then 0 remedial actions are used in preventive
     Then the tap of PstRangeAction "pst_fr" should be 5 in preventive
@@ -99,7 +99,7 @@ Feature: 1.2.2: Simulate range action automatons right after topological automat
     Given crac file is "1_multi_step_optimisation/1_2_automatons/crac_1_2_2_5.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere_absolute_threshold.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
     Then 1 remedial actions are used in preventive
     Then the tap of PstRangeAction "pst_be_pra" should be -2 in preventive

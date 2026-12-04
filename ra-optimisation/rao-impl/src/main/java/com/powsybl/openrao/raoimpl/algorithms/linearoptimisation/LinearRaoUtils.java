@@ -11,6 +11,7 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -20,6 +21,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
@@ -39,6 +41,7 @@ import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
+import com.powsybl.openrao.raoimpl.result.impl.GlobalFlowResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
@@ -259,5 +262,24 @@ public final class LinearRaoUtils {
                 virtualCostName,
                 objectiveFunctionResult.getVirtualCost(virtualCostName))
             );
+    }
+
+    public static RaoResult generateFailedRaoResult(TemporalData<Crac> cracs, GlobalFlowResult initialGlobalFlowResult) {
+        RaoResult raoResult = RaoResultImpl.builder(cracs)
+            .withSecurityStatus(PhysicalParameter.FLOW, false)
+            .build();
+        Metadata.MetadataBuilder metadataBuilder = Metadata.builder()
+            .withTerminationReason(TerminationReason.FINISHED)
+            .withExecutionDetails("Initial sensitivity analysis failed");
+        for (OffsetDateTime timestamp : cracs.getTimestamps()) {
+            for (State state : cracs.getData(timestamp).orElseThrow().getStates()) {
+                ComputationStatus computationStatus = initialGlobalFlowResult.getComputationStatus(state);
+                if (computationStatus != ComputationStatus.DEFAULT) {
+                    metadataBuilder.addComputationStatus(state, computationStatus);
+                }
+            }
+        }
+        raoResult.addExtension(Metadata.class, metadataBuilder.build());
+        return raoResult;
     }
 }
