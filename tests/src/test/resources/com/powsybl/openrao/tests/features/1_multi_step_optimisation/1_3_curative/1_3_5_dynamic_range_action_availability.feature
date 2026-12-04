@@ -103,7 +103,7 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2207 A
     # With global linear RAO, PST is moved to tap 14 straight from preventive optimization
     Then the tap of PstRangeAction "SelectTapPSTPrev" should be 14 in preventive
-    Then the tap of PstRangeAction "SelectTapPSTCur" should be 14 after "Contingency" at "curative"
+    Then the tap of PstRangeAction "SelectTapPSTCur" should be 16 after "Contingency" at "curative"
     Then the value of the objective function after CRA should be -2207
 
   @fast @rao @ac @contingency-scenarios @max-min-margin

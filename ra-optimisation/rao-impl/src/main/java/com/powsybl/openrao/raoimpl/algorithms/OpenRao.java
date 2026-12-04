@@ -43,7 +43,7 @@ public class OpenRao implements RaoProvider {
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build();
-        if (raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().stream().allMatch(OpenRao::isLinearOnly)) {
+        if (raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().stream().allMatch(crac -> isLinearOnly(crac, parameters))) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
             return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
@@ -79,7 +79,7 @@ public class OpenRao implements RaoProvider {
         Crac crac = raoInput.getCrac();
         FastRaoParameters fastRaoParameters = parameters.getExtension(FastRaoParameters.class);
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(crac).build();
-        if (isLinearOnly(raoInput.getCrac())) {
+        if (isLinearOnly(raoInput.getCrac(), parameters)) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
             return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
@@ -105,14 +105,24 @@ public class OpenRao implements RaoProvider {
         }
     }
 
-    private static boolean isLinearOnly(Crac crac) {
-        return hasNoTopologicalActions(crac)
+    /**
+     * Determine whether a timestamp can be optimized using the linear RAO only. The criteria are:
+     * <ol>
+     *     <li>no topological actions (cannot be linearized)</li>
+     *     <li>no HVDC range actions (cannot activate AC emulation which is a network action)</li>
+     *     <li>no automatons (require an isolated perimeter)</li>
+     *     <li>no unoptimized curative CNECs for TSOS without CRAs (identified bugged feature)</li>
+     * </ol>
+     *
+     * @param crac          the CRAC of the timestamp
+     * @param raoParameters the global RAO parameters
+     * @return {@code true} if the timestamp can be optimized using the linear RAO only, {@code false} otherwise
+     */
+    private static boolean isLinearOnly(Crac crac, RaoParameters raoParameters) {
+        return crac.getNetworkActions().isEmpty()
+            && crac.getHvdcRangeActions().isEmpty()
             && hasNoAutomatons(crac)
-            && hasNoHvdcRangeActions(crac);
-    }
-
-    private static boolean hasNoTopologicalActions(Crac crac) {
-        return crac.getNetworkActions().isEmpty();
+            && !raoParameters.getNotOptimizedCnecsParameters().getDoNotOptimizeCurativeCnecsForTsosWithoutCras();
     }
 
     private static boolean hasNoAutomatons(Crac crac) {
@@ -121,9 +131,5 @@ public class OpenRao implements RaoProvider {
                 .allMatch(autoState -> crac.getRangeActions(autoState).isEmpty());
         }
         return true;
-    }
-
-    private static boolean hasNoHvdcRangeActions(Crac crac) {
-        return crac.getHvdcRangeActions().isEmpty();
     }
 }
