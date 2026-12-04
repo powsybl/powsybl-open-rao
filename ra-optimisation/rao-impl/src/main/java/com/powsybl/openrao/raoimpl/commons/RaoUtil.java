@@ -10,7 +10,6 @@ package com.powsybl.openrao.raoimpl.commons;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
-import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
@@ -55,7 +54,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.StreamSupport;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getLoadFlowProvider;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
@@ -380,11 +378,11 @@ public final class RaoUtil {
         }
     }
 
+    /**
+     * Number of connected components of the bus view of the network
+     */
     public static int getNumberOfConnectedComponent(Network network) {
-        return Math.toIntExact(StreamSupport.stream(network.getBusBreakerView().getBuses().spliterator(), false)
-            .map(Bus::getConnectedComponent)
-            .distinct()
-            .count());
+        return network.getBusView().getConnectedComponents().size();
     }
 
     // TODO: find a better place for this function
