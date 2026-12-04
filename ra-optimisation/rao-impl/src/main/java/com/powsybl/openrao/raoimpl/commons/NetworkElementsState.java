@@ -17,16 +17,12 @@ import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.modification.NetworkModificationImpact;
 import com.powsybl.iidm.network.BoundaryLine;
-import com.powsybl.iidm.network.Connectable;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ShuntCompensator;
 import com.powsybl.iidm.network.Switch;
-import com.powsybl.iidm.network.Terminal;
-import com.powsybl.iidm.network.TieLine;
-import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
 import com.powsybl.openrao.commons.OpenRaoException;
@@ -39,13 +35,13 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * State of the network elements targeted by the remedial actions of a CRAC: positions of the switches, taps of the
- * PSTs, active power of the injections, section counts of the shunt compensators.
+ * PSTs, active power of the injections, section counts of the shunt compensators. The connection of the terminals
+ * is not tracked here: it results from the topology, see {@link TopologyState}.
  * <p>
  * It is made of a snapshot of the initial network, taken once, on top of which the values modified by the remedial
  * actions applied since then are tracked. It makes it possible to know whether a network action can be applied or
@@ -73,9 +69,7 @@ final class NetworkElementsState {
                             Map<String, Double> boundaryLineP0,
                             Map<String, Integer> shuntSectionCount,
                             Map<String, Integer> shuntMaximumSectionCount,
-                            Map<String, Boolean> hvdcLineWithAcEmulationControl,
-                            Map<String, boolean[]> terminalsConnected,
-                            Set<String> elementsWithNodeBreakerTerminals) {
+                            Map<String, Boolean> hvdcLineWithAcEmulationControl) {
     }
 
     private final Snapshot initial;
@@ -86,12 +80,9 @@ final class NetworkElementsState {
     private final Map<String, Double> loadP0;
     private final Map<String, Double> boundaryLineP0;
     private final Map<String, Integer> shuntSectionCount;
-    // connection of the terminals of the elements targeted by a terminals connection action (bus/breaker topology only)
-    private final Map<String, boolean[]> terminalsConnected;
 
     private NetworkElementsState(Snapshot initial, Map<String, Boolean> switchOpen, Map<String, Integer> pstTap, Map<String, Double> generatorTargetP,
-                                 Map<String, Double> loadP0, Map<String, Double> boundaryLineP0, Map<String, Integer> shuntSectionCount,
-                                 Map<String, boolean[]> terminalsConnected) {
+                                 Map<String, Double> loadP0, Map<String, Double> boundaryLineP0, Map<String, Integer> shuntSectionCount) {
         this.initial = initial;
         this.switchOpen = switchOpen;
         this.pstTap = pstTap;
@@ -99,7 +90,6 @@ final class NetworkElementsState {
         this.loadP0 = loadP0;
         this.boundaryLineP0 = boundaryLineP0;
         this.shuntSectionCount = shuntSectionCount;
-        this.terminalsConnected = terminalsConnected;
     }
 
     /**
@@ -108,8 +98,8 @@ final class NetworkElementsState {
      */
     static NetworkElementsState empty() {
         return new NetworkElementsState(
-            new Snapshot(Set.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of()),
-            Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+            new Snapshot(Set.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()),
+            Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     }
 
     /**
@@ -118,7 +108,7 @@ final class NetworkElementsState {
      */
     static NetworkElementsState fromNetwork(Network network, Crac crac) {
         Snapshot snapshot = new Snapshot(new HashSet<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(),
-            new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>());
+            new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
         for (NetworkAction networkAction : crac.getNetworkActions()) {
             for (Action action : networkAction.getElementaryActions()) {
                 switch (action) {
@@ -133,7 +123,7 @@ final class NetworkElementsState {
                     case BoundaryLineAction boundaryLineAction -> readBoundaryLine(network, boundaryLineAction.getBoundaryLineId(), snapshot);
                     case ShuntCompensatorPositionAction shuntAction -> readShunt(network, shuntAction.getShuntCompensatorId(), snapshot);
                     case HvdcAction hvdcAction -> readHvdcLine(network, hvdcAction.getHvdcId(), snapshot);
-                    case TerminalsConnectionAction terminalsAction -> readTerminals(network, terminalsAction.getElementId(), snapshot);
+                    case TerminalsConnectionAction terminalsAction -> snapshot.knownElements.add(terminalsAction.getElementId());
                     default -> {
                         // nothing to read for the other actions
                     }
@@ -147,7 +137,7 @@ final class NetworkElementsState {
                 injectionRangeAction.getInjectionDistributionKeysIds().keySet().forEach(injectionId -> readInjection(network, injectionId, snapshot));
             }
         }
-        return new NetworkElementsState(snapshot, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+        return new NetworkElementsState(snapshot, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     }
 
     private static void readSwitch(Network network, String switchId, Snapshot snapshot) {
@@ -204,31 +194,6 @@ final class NetworkElementsState {
         }
     }
 
-    /**
-     * Reads the connection of the terminals of an element, in the order used by the connection modifications of
-     * powsybl-core. The connection of a terminal can only be tracked in a bus/breaker voltage level, where it is a
-     * mere attribute: in a node/breaker voltage level it results from a topological computation.
-     */
-    private static void readTerminals(Network network, String elementId, Snapshot snapshot) {
-        snapshot.knownElements.add(elementId);
-        List<? extends Terminal> terminals = switch (network.getIdentifiable(elementId)) {
-            case Connectable<?> connectable -> connectable.getTerminals();
-            case TieLine tieLine -> List.of(tieLine.getTerminal1(), tieLine.getTerminal2());
-            case HvdcLine hvdcLine -> List.of(hvdcLine.getConverterStation1().getTerminal(), hvdcLine.getConverterStation2().getTerminal());
-            case null, default -> null;
-        };
-        if (terminals != null) {
-            boolean[] connected = new boolean[terminals.size()];
-            for (int i = 0; i < connected.length; i++) {
-                connected[i] = terminals.get(i).isConnected();
-                if (terminals.get(i).getVoltageLevel().getTopologyKind() != TopologyKind.BUS_BREAKER) {
-                    snapshot.elementsWithNodeBreakerTerminals.add(elementId);
-                }
-            }
-            snapshot.terminalsConnected.put(elementId, connected);
-        }
-    }
-
     // ----- current values
 
     private <T> T getValue(String elementId, Map<String, T> modifiedValues, Map<String, T> initialValues) {
@@ -270,42 +235,29 @@ final class NetworkElementsState {
     // ----- impact of the network actions
 
     /**
-     * Whether the impact or the applicability of the network action depends on a topological computation, in which
-     * case it cannot be evaluated by this object: this is the case of the connection or disconnection of an element
-     * with a terminal in a node/breaker voltage level.
-     */
-    boolean requiresTopologicalComputation(NetworkAction networkAction) {
-        return networkAction.getElementaryActions().stream().anyMatch(this::requiresTopologicalComputation);
-    }
-
-    boolean requiresTopologicalComputation(Action action) {
-        return action instanceof TerminalsConnectionAction terminalsAction && initial.elementsWithNodeBreakerTerminals.contains(terminalsAction.getElementId());
-    }
-
-    /**
      * Same as {@code NetworkAction::hasImpactOnNetwork}, without reading the network
      */
-    boolean hasImpact(NetworkAction networkAction, Set<String> hvdcLinesInAcEmulation) {
-        return networkAction.getElementaryActions().stream().anyMatch(action -> hasImpact(action, hvdcLinesInAcEmulation));
+    boolean hasImpact(NetworkAction networkAction, Set<String> hvdcLinesInAcEmulation, TopologyState topologyState) {
+        return networkAction.getElementaryActions().stream().anyMatch(action -> hasImpact(action, hvdcLinesInAcEmulation, topologyState));
     }
 
     /**
      * Whether an elementary action would modify the network
      */
-    boolean hasImpact(Action action, Set<String> hvdcLinesInAcEmulation) {
+    boolean hasImpact(Action action, Set<String> hvdcLinesInAcEmulation, TopologyState topologyState) {
         if (action instanceof SwitchPair switchPair) {
             Boolean toOpenIsOpen = isSwitchOpen(switchPair.getSwitchToOpenId());
             Boolean toCloseIsOpen = isSwitchOpen(switchPair.getSwitchToCloseId());
             // a switch pair on a missing switch cannot be applied: it has no impact
             return toOpenIsOpen != null && toCloseIsOpen != null && (!toOpenIsOpen || toCloseIsOpen);
         }
-        return getImpact(action, hvdcLinesInAcEmulation) == NetworkModificationImpact.HAS_IMPACT_ON_NETWORK;
+        return getImpact(action, hvdcLinesInAcEmulation, topologyState) == NetworkModificationImpact.HAS_IMPACT_ON_NETWORK;
     }
 
     /**
      * Same as {@code NetworkAction::canBeApplied}, without reading the network
      */
-    boolean canBeApplied(NetworkAction networkAction, Set<String> hvdcLinesInAcEmulation) {
+    boolean canBeApplied(NetworkAction networkAction, Set<String> hvdcLinesInAcEmulation, TopologyState topologyState) {
         return networkAction.getElementaryActions().stream().allMatch(action -> {
             if (action instanceof SwitchPair switchPair) {
                 Boolean toOpenIsOpen = isSwitchOpen(switchPair.getSwitchToOpenId());
@@ -314,7 +266,7 @@ final class NetworkElementsState {
                 // It is only applicable if, initially, one switch was closed and the other was open.
                 return !toOpenIsOpen.equals(toCloseIsOpen);
             }
-            return getImpact(action, hvdcLinesInAcEmulation) != NetworkModificationImpact.CANNOT_BE_APPLIED;
+            return getImpact(action, hvdcLinesInAcEmulation, topologyState) != NetworkModificationImpact.CANNOT_BE_APPLIED;
         });
     }
 
@@ -328,13 +280,14 @@ final class NetworkElementsState {
      * Mirrors {@code NetworkModification::hasImpactOnNetwork} of the modification of the action, for the kinds of
      * actions which can be defined in a CRAC.
      */
-    private NetworkModificationImpact getImpact(Action action, Set<String> hvdcLinesInAcEmulation) {
+    private NetworkModificationImpact getImpact(Action action, Set<String> hvdcLinesInAcEmulation, TopologyState topologyState) {
         return switch (action) {
             case SwitchAction switchAction -> {
                 Boolean open = isSwitchOpen(switchAction.getSwitchId());
                 yield impact(open == null, open != null && open == switchAction.isOpen());
             }
-            case TerminalsConnectionAction terminalsAction -> getImpact(terminalsAction);
+            // the connection of the terminals results from the topology
+            case TerminalsConnectionAction terminalsAction -> topologyState.getImpact(terminalsAction);
             case PhaseTapChangerTapPositionAction tapAction -> getImpact(tapAction);
             case GeneratorAction generatorAction -> getImpact(generatorAction);
             case LoadAction loadAction -> {
@@ -380,29 +333,6 @@ final class NetworkElementsState {
         return impact(newTap < tapRange[0] || newTap > tapRange[1], newTap == tap);
     }
 
-    /**
-     * Mirrors {@code AbstractConnectDisconnectModification::hasImpactOnNetwork}
-     */
-    private NetworkModificationImpact getImpact(TerminalsConnectionAction terminalsAction) {
-        if (requiresTopologicalComputation(terminalsAction)) {
-            throw new OpenRaoException(String.format("Unable to evaluate the impact of action %s without a topological computation: element %s has a terminal in a node/breaker voltage level",
-                terminalsAction.getId(), terminalsAction.getElementId()));
-        }
-        boolean[] connected = getValue(terminalsAction.getElementId(), terminalsConnected, initial.terminalsConnected);
-        int sideIndex = terminalsAction.getSide().map(side -> side.getNum() - 1).orElse(-1);
-        if (connected == null || sideIndex >= connected.length) {
-            return NetworkModificationImpact.CANNOT_BE_APPLIED;
-        }
-        boolean connecting = !terminalsAction.isOpen();
-        boolean noImpact = true;
-        for (int i = 0; i < connected.length; i++) {
-            if ((sideIndex == -1 || sideIndex == i) && connected[i] != connecting) {
-                noImpact = false;
-            }
-        }
-        return impact(false, noImpact);
-    }
-
     private NetworkModificationImpact getImpact(GeneratorAction generatorAction) {
         checkSupported(generatorAction, generatorAction.isVoltageRegulatorOn().isEmpty() && generatorAction.getTargetV().isEmpty() && generatorAction.getTargetQ().isEmpty());
         return getActivePowerImpact(getGeneratorTargetP(generatorAction.getGeneratorId()),
@@ -437,10 +367,9 @@ final class NetworkElementsState {
         private final Map<String, Double> newLoadP0 = new HashMap<>(loadP0);
         private final Map<String, Double> newBoundaryLineP0 = new HashMap<>(boundaryLineP0);
         private final Map<String, Integer> newShuntSectionCount = new HashMap<>(shuntSectionCount);
-        private final Map<String, boolean[]> newTerminalsConnected = new HashMap<>(terminalsConnected);
 
         private NetworkElementsState build() {
-            return new NetworkElementsState(initial, newSwitchOpen, newPstTap, newGeneratorTargetP, newLoadP0, newBoundaryLineP0, newShuntSectionCount, newTerminalsConnected);
+            return new NetworkElementsState(initial, newSwitchOpen, newPstTap, newGeneratorTargetP, newLoadP0, newBoundaryLineP0, newShuntSectionCount);
         }
     }
 
@@ -450,11 +379,9 @@ final class NetworkElementsState {
      *
      * @return the new state, and the ids of the PSTs and injections whose value has been modified
      */
-    NetworkElementsState withNetworkAction(NetworkAction networkAction, Set<String> hvdcLinesInAcEmulation, Set<String> modifiedElements) {
-        // the applicability of a network action which requires a topological computation is unknown: it is supposed
-        // to be applicable, its connection actions being ignored
-        if (networkAction.getElementaryActions().stream().noneMatch(this::isTracked)
-            || !requiresTopologicalComputation(networkAction) && !canBeApplied(networkAction, hvdcLinesInAcEmulation)) {
+    NetworkElementsState withNetworkAction(NetworkAction networkAction, Set<String> hvdcLinesInAcEmulation, TopologyState topologyState, Set<String> modifiedElements) {
+        if (networkAction.getElementaryActions().stream().noneMatch(NetworkElementsState::isTracked)
+            || !canBeApplied(networkAction, hvdcLinesInAcEmulation, topologyState)) {
             return this;
         }
         Builder builder = new Builder();
@@ -485,26 +412,16 @@ final class NetworkElementsState {
                     builder.newBoundaryLineP0.put(boundaryLineAction.getBoundaryLineId(), value + (boundaryLineAction.isRelativeValue() ? currentValue : 0));
                 });
                 case ShuntCompensatorPositionAction shuntAction -> builder.newShuntSectionCount.put(shuntAction.getShuntCompensatorId(), shuntAction.getSectionCount());
-                case TerminalsConnectionAction terminalsAction when isTracked(terminalsAction) -> {
-                    boolean[] connected = builder.newTerminalsConnected.getOrDefault(terminalsAction.getElementId(), initial.terminalsConnected.get(terminalsAction.getElementId())).clone();
-                    int sideIndex = terminalsAction.getSide().map(side -> side.getNum() - 1).orElse(-1);
-                    for (int i = 0; i < connected.length; i++) {
-                        if (sideIndex == -1 || sideIndex == i) {
-                            connected[i] = !terminalsAction.isOpen();
-                        }
-                    }
-                    builder.newTerminalsConnected.put(terminalsAction.getElementId(), connected);
-                }
                 default -> {
-                    // HVDC actions and connection actions which require a topological computation: nothing is tracked here
+                    // HVDC actions and connection of terminals: nothing is tracked here
                 }
             }
         }
         return builder.build();
     }
 
-    private boolean isTracked(Action action) {
-        return !(action instanceof HvdcAction) && !requiresTopologicalComputation(action);
+    private static boolean isTracked(Action action) {
+        return !(action instanceof HvdcAction) && !(action instanceof TerminalsConnectionAction);
     }
 
     /**

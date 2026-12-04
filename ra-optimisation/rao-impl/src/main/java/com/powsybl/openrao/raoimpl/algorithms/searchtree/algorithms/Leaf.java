@@ -138,8 +138,7 @@ public class Leaf implements OptimizationResult {
         // without reading the network.
         LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
-            // (except when it depends on a topological computation, which the state cannot do)
-            Boolean canBeApplied = leafNetworkState.tracksNetworkElements() && !leafNetworkState.requiresTopologicalComputation(na) ? leafNetworkState.canBeApplied(na) : null;
+            Boolean canBeApplied = leafNetworkState.tracksNetworkElements() ? leafNetworkState.canBeApplied(na) : null;
             leafNetworkState = leafNetworkState.withNetworkActions(List.of(na));
 
             // If island creation is not allowed, verify whether the network action (+ contingency in curative) creates an island

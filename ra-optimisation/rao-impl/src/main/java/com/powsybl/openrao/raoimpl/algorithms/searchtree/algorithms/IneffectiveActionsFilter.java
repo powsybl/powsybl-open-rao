@@ -32,7 +32,7 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
     private final Supplier<LogicalNetworkState> networkStateSupplier;
 
     /**
-     * @param network              only read for the actions whose impact depends on a topological computation
+     * @param network              only read when the state does not track the network elements
      * @param networkStateSupplier gives the state of the network on which the impact of the actions is evaluated
      */
     public IneffectiveActionsFilter(Network network, Supplier<LogicalNetworkState> networkStateSupplier) {
@@ -102,9 +102,8 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
     }
 
     private boolean hasImpact(Action action, LogicalNetworkState networkState) {
-        // the network is only read when the state cannot answer: when it does not track the network elements, or when
-        // the answer depends on a topological computation
-        if (networkState.tracksNetworkElements() && !networkState.requiresTopologicalComputation(action)) {
+        // the network is only read when the state does not track the network elements, i.e. outside of Castor
+        if (networkState.tracksNetworkElements()) {
             return networkState.hasImpact(action);
         }
         return action.toModification().hasImpactOnNetwork(network) == NetworkModificationImpact.HAS_IMPACT_ON_NETWORK;

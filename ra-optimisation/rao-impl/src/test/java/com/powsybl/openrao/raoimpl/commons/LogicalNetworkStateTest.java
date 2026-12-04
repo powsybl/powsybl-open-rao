@@ -97,7 +97,6 @@ class LogicalNetworkStateTest {
 
     private void assertConsistentWithNetwork() {
         for (NetworkAction networkAction : networkActions) {
-            assertFalse(state.requiresTopologicalComputation(networkAction));
             assertEquals(networkAction.hasImpactOnNetwork(network), state.hasImpact(networkAction), "impact of " + networkAction.getId());
             assertEquals(networkAction.canBeApplied(network), state.canBeApplied(networkAction), "applicability of " + networkAction.getId());
         }

@@ -70,7 +70,7 @@ public final class TopologyHypotheses {
             } else if (action instanceof TerminalsConnectionAction terminalsAction) {
                 List<Terminal> terminals = getTerminals(network, terminalsAction.getElementId(), terminalsAction.getSide().orElse(null));
                 if (!terminals.isEmpty()) {
-                    builder.withTerminalsConnected(terminals, !terminalsAction.isOpen(), terminalsAction.isOpen() ? OPENABLE_SWITCHES : CLOSABLE_SWITCHES);
+                    builder.withTerminalsConnected(terminals, !terminalsAction.isOpen(), getOperableSwitches(!terminalsAction.isOpen()));
                 }
             }
             // the other actions do not modify the topology
@@ -83,10 +83,18 @@ public final class TopologyHypotheses {
     }
 
     /**
+     * The switches which may be operated to connect or disconnect an element, as the modifications of the terminals
+     * connection actions do
+     */
+    static Predicate<Switch> getOperableSwitches(boolean connect) {
+        return connect ? CLOSABLE_SWITCHES : OPENABLE_SWITCHES;
+    }
+
+    /**
      * Terminals of a network element on a given side (all of them if the side is null), as the connection
      * modifications of powsybl-core select them. Empty if the element does not exist or cannot be connected.
      */
-    private static List<Terminal> getTerminals(Network network, String elementId, ThreeSides side) {
+    static List<Terminal> getTerminals(Network network, String elementId, ThreeSides side) {
         List<Terminal> terminals = new ArrayList<>();
         switch (network.getIdentifiable(elementId)) {
             case Connectable<?> connectable -> connectable.getTerminals().stream()

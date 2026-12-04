@@ -120,7 +120,7 @@ final class RaoResultHelper {
             );
             final PrePerimeterResult initialFlowResult = initialPrePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, reportNode);
             // the state of the network is read here, before any remedial action is applied
-            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialFlowResult);
+            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, initialFlowResult);
 
             // create a new network variant from initial variant to perform the results merging
             final String variantName = "RaoResultMerging";

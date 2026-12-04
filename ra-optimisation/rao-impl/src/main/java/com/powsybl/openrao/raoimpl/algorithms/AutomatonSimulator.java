@@ -861,11 +861,8 @@ public final class AutomatonSimulator {
     }
 
     private static boolean hasImpact(NetworkAction networkAction, LogicalNetworkState currentState, Network network) {
-        // the network is only read when the state cannot answer: when it does not track the network elements (i.e.
-        // outside of Castor), or when the answer depends on a topological computation
-        return currentState.tracksNetworkElements() && !currentState.requiresTopologicalComputation(networkAction)
-            ? currentState.hasImpact(networkAction)
-            : networkAction.hasImpactOnNetwork(network);
+        // the network is only read when the state does not track the network elements, i.e. outside of Castor
+        return currentState.tracksNetworkElements() ? currentState.hasImpact(networkAction) : networkAction.hasImpactOnNetwork(network);
     }
 
     private double getCurrentSetpoint(RangeAction<?> rangeAction, Map<RangeAction<?>, Double> modifiedSetpoints) {

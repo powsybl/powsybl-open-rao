@@ -7,6 +7,7 @@
 package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.action.Action;
+import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
@@ -28,7 +29,9 @@ import java.util.Set;
 
 /**
  * State of the network as the RAO knows it, without reading it in the network: the state of the initial network
- * (read once) on top of which the remedial actions applied since then are tracked.
+ * (read once) on top of which the remedial actions applied since then are tracked. What depends on the topology
+ * (connection of the network elements) is evaluated by powsybl-core on a reference copy of the initial network, which
+ * is never modified.
  * <p>
  * It makes the RAO independent of whether the remedial actions are actually applied on the network object or not.
  * This object is immutable: applying remedial actions returns a new state.
@@ -45,13 +48,16 @@ public final class LogicalNetworkState {
     private final List<NetworkAction> appliedNetworkActions;
     // state of the network elements targeted by the remedial actions (switches, taps, injections...)
     private final NetworkElementsState elementsState;
+    // topology of the network: reference network and topological changes applied since then
+    private final TopologyState topologyState;
 
     private LogicalNetworkState(HvdcLinesState initialHvdcLinesState, RangeActionSetpointResult setpoints, List<NetworkAction> appliedNetworkActions,
-                                NetworkElementsState elementsState) {
+                                NetworkElementsState elementsState, TopologyState topologyState) {
         this.initialHvdcLinesState = initialHvdcLinesState;
         this.setpoints = setpoints;
         this.appliedNetworkActions = appliedNetworkActions;
         this.elementsState = elementsState;
+        this.topologyState = topologyState;
     }
 
     /**
@@ -62,7 +68,13 @@ public final class LogicalNetworkState {
      * @param setpoints set-points of the range actions in this network
      */
     public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints) {
-        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac));
+        // a copy of the network is only kept as a reference when the CRAC has remedial actions whose effect depends on
+        // the topology (connection or disconnection of network elements)
+        boolean topologyNeeded = crac.getNetworkActions().stream()
+            .flatMap(networkAction -> networkAction.getElementaryActions().stream())
+            .anyMatch(TerminalsConnectionAction.class::isInstance);
+        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac),
+            topologyNeeded ? TopologyState.fromNetwork(network) : TopologyState.none());
     }
 
     /**
@@ -70,7 +82,7 @@ public final class LogicalNetworkState {
      * targeted by the network actions: {@link #hasImpact} and {@link #canBeApplied} cannot be used on such a state.
      */
     public static LogicalNetworkState fromNetwork(Network network, RangeActionSetpointResult setpoints) {
-        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.empty());
+        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.empty(), TopologyState.none());
     }
 
     /**
@@ -80,7 +92,7 @@ public final class LogicalNetworkState {
      * @param setpoints      set-points of the range actions
      */
     public static LogicalNetworkState of(HvdcLinesState hvdcLinesState, RangeActionSetpointResult setpoints) {
-        return new LogicalNetworkState(hvdcLinesState, setpoints, List.of(), NetworkElementsState.empty());
+        return new LogicalNetworkState(hvdcLinesState, setpoints, List.of(), NetworkElementsState.empty(), TopologyState.none());
     }
 
     /**
@@ -95,11 +107,16 @@ public final class LogicalNetworkState {
         }
         List<NetworkAction> newAppliedNetworkActions = new ArrayList<>(appliedNetworkActions);
         NetworkElementsState newElementsState = elementsState;
+        TopologyState newTopologyState = topologyState;
         Set<String> modifiedElements = new HashSet<>();
         for (NetworkAction networkAction : networkActions) {
             if (!newElementsState.isEmpty()) {
                 Set<String> hvdcLinesInAcEmulation = initialHvdcLinesState.withNetworkActions(newAppliedNetworkActions).linesInAcEmulation();
-                newElementsState = newElementsState.withNetworkAction(networkAction, hvdcLinesInAcEmulation, modifiedElements);
+                // as on a network, a network action which cannot be applied changes nothing
+                if (newElementsState.canBeApplied(networkAction, hvdcLinesInAcEmulation, newTopologyState)) {
+                    newElementsState = newElementsState.withNetworkAction(networkAction, hvdcLinesInAcEmulation, newTopologyState, modifiedElements);
+                    newTopologyState = newTopologyState.withNetworkAction(networkAction);
+                }
             }
             newAppliedNetworkActions.add(networkAction);
         }
@@ -113,7 +130,7 @@ public final class LogicalNetworkState {
             }
             newSetpoints = RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, modifiedSetpoints);
         }
-        return new LogicalNetworkState(initialHvdcLinesState, newSetpoints, newAppliedNetworkActions, newElementsState);
+        return new LogicalNetworkState(initialHvdcLinesState, newSetpoints, newAppliedNetworkActions, newElementsState, newTopologyState);
     }
 
     /**
@@ -125,7 +142,7 @@ public final class LogicalNetworkState {
             return this;
         }
         return new LogicalNetworkState(initialHvdcLinesState, RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, newSetpoints), appliedNetworkActions,
-            elementsState.withSetpoints(newSetpoints));
+            elementsState.withSetpoints(newSetpoints), topologyState);
     }
 
     /**
@@ -148,31 +165,18 @@ public final class LogicalNetworkState {
     }
 
     /**
-     * Whether the impact or the applicability of the network action depends on a topological computation, in which
-     * case {@link #hasImpact} and {@link #canBeApplied} cannot evaluate it: connection or disconnection of an element
-     * with a terminal in a node/breaker voltage level.
-     */
-    public boolean requiresTopologicalComputation(NetworkAction networkAction) {
-        return elementsState.requiresTopologicalComputation(networkAction);
-    }
-
-    public boolean requiresTopologicalComputation(Action elementaryAction) {
-        return elementsState.requiresTopologicalComputation(elementaryAction);
-    }
-
-    /**
      * Whether the network action would modify the network. Same as {@code NetworkAction::hasImpactOnNetwork}, without
      * reading the network.
      */
     public boolean hasImpact(NetworkAction networkAction) {
-        return elementsState.hasImpact(networkAction, getHvdcLinesInAcEmulation());
+        return elementsState.hasImpact(networkAction, getHvdcLinesInAcEmulation(), topologyState);
     }
 
     /**
      * Whether an elementary action would modify the network
      */
     public boolean hasImpact(Action elementaryAction) {
-        return elementsState.hasImpact(elementaryAction, getHvdcLinesInAcEmulation());
+        return elementsState.hasImpact(elementaryAction, getHvdcLinesInAcEmulation(), topologyState);
     }
 
     /**
@@ -180,7 +184,7 @@ public final class LogicalNetworkState {
      * network.
      */
     public boolean canBeApplied(NetworkAction networkAction) {
-        return elementsState.canBeApplied(networkAction, getHvdcLinesInAcEmulation());
+        return elementsState.canBeApplied(networkAction, getHvdcLinesInAcEmulation(), topologyState);
     }
 
     /**

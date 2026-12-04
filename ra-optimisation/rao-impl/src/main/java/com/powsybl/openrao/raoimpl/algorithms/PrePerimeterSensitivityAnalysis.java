@@ -68,7 +68,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
         objectiveFunction = ObjectiveFunction.buildForInitialSensitivityComputation(flowCnecs, raoParameters, optimizedStates);
 
         // the network is in its initial state: this is the only place where the set-points are read in the network
-        LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, crac, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions));
+        LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions));
         return runAndGetResult(network, initialNetworkState, objectiveFunction, reportNode);
     }
 
