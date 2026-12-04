@@ -6,6 +6,9 @@
 Feature: 3.3.1: Linear RAO with relative margin
   This feature covers the objective-function/type MAX_MIN_RELATIVE_MARGIN.
 
+  /!\ FIXME: attempting to query post-PRA results but since flow results are built from the global optimization result,
+  they only exist for post-CRA
+
   @fast @rao @ac @preventive-only @relative @max-min-relative-margin
   Scenario: 3.3.1.1: Unsecured case
     Given network file is "common/network_12nodes.uct"
