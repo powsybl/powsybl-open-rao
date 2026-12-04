@@ -22,5 +22,4 @@ public record CounterTradeGeneratorOrdering(
         int downwardLastStage,
         double maxDownwardMagnitude,
         Map<String, Double> initialTargetP,
-        Set<String> zeroWeightGeneratorIds,
-        Set<String> outOfRangeGeneratorIds) { }
+        Set<String> zeroWeightGeneratorIds) { }

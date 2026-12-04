@@ -24,6 +24,8 @@ import com.powsybl.sensitivity.SensitivityVariableSet;
 
 import java.util.*;
 
+import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
+
 /**
  * @author Gabriel Plante {@literal <gabriel.plante_externe at rte-france.com>}
  */
@@ -113,7 +115,7 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
     private void applyCT(Network network, String generatorId, double targetSetpoint) {
         Generator generator = network.getGenerator(generatorId);
         if (generator != null) {
-            new GeneratorActionBuilder().withId("id")
+            new GeneratorActionBuilder().withId("counterTrade-" + generatorId)
                                         .withGeneratorId(generatorId)
                                         .withActivePowerRelativeValue(false)
                                         .withActivePowerValue(targetSetpoint)
@@ -122,7 +124,11 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
                                         .apply(network, true, ReportNode.NO_OP);
             return;
         }
-        // TODO do the same with loads (see: injection range actions)
+        Load load = network.getLoad(generatorId);
+        if (load != null) {
+            // loads are not yet included in the model.
+            BUSINESS_WARNS.warn("Loads are not yet included in the model. Counter trade action will not be applied to load {}.", generatorId);
+        }
 
         if (network.getIdentifiable(generatorId) == null) {
             throw new OpenRaoException(String.format("Injection %s not found in network", generatorId));
@@ -133,6 +139,9 @@ public class CounterTradeRangeActionImpl extends AbstractRangeAction<CounterTrad
         }
     }
 
+    /**
+     * The current set point of a counter-trade action is considered in delta mode: variation w.r.t. initial value
+     */
     @Override
     public double getCurrentSetpoint(Network network) {
         if (generatorOrdering == null) {

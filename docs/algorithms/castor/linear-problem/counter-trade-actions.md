@@ -24,10 +24,14 @@
 | RA layer quantity               | $X_k$             | The amount of counter-trade quantity assigned at layer $k$                                                           | Real positive value | One variable for every layer for each CounterTradeRangeAction | MW   | 0                 | m_k               |
 | RA layer activation             | $Y_k$             | Binary variable that indicates whether the layer $k$ is saturated                                                    | Binary              | One variable for every layer for each CounterTradeRangeAction | None | 0                 | 1                 |
 
+The counter-trade exchanges can be done on the borders with the *connectedAreas* of the action, which are Countries which share a border with the Country of the action.
+Counter trade exchanges are now considered only between neighboring Countries.
+In addition, a Country that does not define a counter-trade action cannot exchange counter-trading with its neighbors.
+
 ## Defined constraints
 
 Counter trade actions are modeled as linear range actions and are defined for each area where they are defined.
-We notice that they are only optimized at the preventive state, so for ease of notation the $s$ index for the state will be skipped.
+We notice that they are only optimized at the preventive perimeter, so for ease of notation the $s$ index for the state will be skipped.
 Since counter trading must handle the possibility of generator's saturation, a specific modelization using "layers" is used and presented below.
 
 A counter trade exchange on an area is the net sum of the exchanges on all of its borders. Hence, for each zone, the value $A(r)$ is the sum of the values of all its borders:

@@ -11,7 +11,6 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Bus;
-import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
@@ -57,7 +56,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
-import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getLoadFlowProvider;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.getPstModel;
@@ -116,18 +114,6 @@ public final class RaoUtil {
                 ra.getMaxAdmissibleSetpoint(0)
         );
         ra.setGeneratorOrdering(counterTradeGeneratorOrdering);
-        warnAboutNetworkLimits(network, ra);
-    }
-
-    /**
-     * raise a warning if there are generators in the glsk that are ignored because they are out of their limits
-     */
-    private static void warnAboutNetworkLimits(Network network, CounterTradeRangeAction ra) {
-        for (String generatorId : new TreeSet<>(ra.getGeneratorOrdering().outOfRangeGeneratorIds())) {
-            Generator generator = network.getGenerator(generatorId);
-            BUSINESS_WARNS.warn("Counter trade range action {}: generator {} is ignored because its targetP {} MW is outside its [minP, maxP] range [{}, {}] MW in the network",
-                    ra.getId(), generatorId, generator.getTargetP(), generator.getMinP(), generator.getMaxP());
-        }
     }
 
     /**

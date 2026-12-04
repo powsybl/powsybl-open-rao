@@ -9,6 +9,7 @@ package com.powsybl.openrao.commons;
 
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 
 import java.util.*;
 import java.util.function.ToDoubleFunction;
@@ -49,8 +50,7 @@ public final class GeneratorOrderingComputer {
             double maxUpwardMagnitude) {
         // Notation: lambda_i = normalised glsk weight, v+_i / v-_i = up / down available capacity, P0_i = initial targetP,
         // M+ = maxUpwardMagnitude, M- = -maxDownwardMagnitude (both positive), eps = tolerance.
-        Set<String> zeroWeightIds = new HashSet<>();
-        Set<String> outOfRangeIds = new HashSet<>();
+        Set<String> excludedIds = new HashSet<>();
         Map<String, Double> nonZeroWeights = new HashMap<>();
         List<RawAllocation> upwardRaw = new ArrayList<>();
         List<RawAllocation> downwardRaw = new ArrayList<>();
@@ -60,20 +60,37 @@ public final class GeneratorOrderingComputer {
             throw new OpenRaoException("tolerance must be non-negative");
         }
 
+        if (maxUpwardMagnitude < 0) {
+            throw new OpenRaoException("upward magnitude must be non-negative");
+        }
+
+        if (maxDownwardMagnitude > 0) {
+            throw new OpenRaoException("Downward magnitude must be non-positive");
+        }
+
         glskWeights.forEach((generatorId, weight) -> {
             Generator generator = network.getGenerator(generatorId);
-            if (!(weight > tolerance) || generator == null || Double.isNaN(generator.getTargetP())) {
-                zeroWeightIds.add(generatorId);
+            if (generator == null) {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} of the GLSK is not in the network, it is ignored", generatorId);
+                excludedIds.add(generatorId);
+            } else if (Double.isNaN(generator.getTargetP())) {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} has no target active power (NaN), it is ignored", generatorId);
+                excludedIds.add(generatorId);
+            } else if (weight <= tolerance) {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.debug("Counter-trade: generator {} is ignored because its GLSK weight {} is below the tolerance {}",
+                        generatorId, weight, tolerance);
+                excludedIds.add(generatorId);
             } else if (!hasUsableActivePowerRange(generator)) {
-                zeroWeightIds.add(generatorId);
-                outOfRangeIds.add(generatorId);
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} has active power range outside its limits (minP={}, maxP={}, targetP={}), it is ignored",
+                        generatorId, generator.getMinP(), generator.getMaxP(), generator.getTargetP());
+                excludedIds.add(generatorId);
             } else {
                 nonZeroWeights.put(generatorId, weight);
             }
         });
         double keptTotal = nonZeroWeights.values().stream().mapToDouble(Double::doubleValue).sum();
         nonZeroWeights.replaceAll((id, w) -> w / keptTotal);
-        // non-null: missing generators were filtered into zeroWeightIds above.
+        // non-null: missing generators were filtered into excludedIds above.
         nonZeroWeights.forEach((generatorId, weight) -> {
             Generator generator = network.getGenerator(generatorId);
             double targetP = generator.getTargetP();
@@ -103,33 +120,35 @@ public final class GeneratorOrderingComputer {
                 downwardLastStage,
                 max(0, -maxDownwardMagnitude),
                 initialTargetP,
-                zeroWeightIds,
-                outOfRangeIds);
+                excludedIds);
     }
 
+    /**
+    if a generator's set point is outside its limits, it will be discarded.
+     */
     private static boolean hasUsableActivePowerRange(Generator generator) {
         return generator.getTargetP() >= generator.getMinP()
                 && generator.getMaxP() >= generator.getTargetP();
     }
 
     /**
-     * Generators are sorted by v_k / lambda_k; layer k is the CT range where generators k..n-1 move together, until k saturates.
+     * Generators are sorted by v_k / lambda_k; layer k is the CT range where generators k..n-1 change power together, until k saturates.
      * Notation: v_k = available capacity, lambda_k = weight, S_k = sum of weights of generators k..n-1, T_k = sum of m_h / S_h over h before k.
      * Computes the layer capacity {@code m_k = S_k * (v_k / lambda_k - T_k)}, clamped at 0.
      */
     private static List<GlskGeneratorAllocation> withLayerCapacity(List<RawAllocation> sorted) {
         int n = sorted.size();
         double[] suffixSum = new double[n + 1];
-        for (int i = n - 1; i >= 0; i--) {
-            suffixSum[i] = suffixSum[i + 1] + sorted.get(i).weight();
+        for (int layerIndex = n - 1; layerIndex >= 0; layerIndex--) {
+            suffixSum[layerIndex] = suffixSum[layerIndex + 1] + sorted.get(layerIndex).weight();
         }
 
         List<GlskGeneratorAllocation> result = new ArrayList<>(n);
         double runningT = 0.0;
 
-        for (int k = 0; k < n; k++) {
-            RawAllocation entry = sorted.get(k);
-            double sk = suffixSum[k];
+        for (int layerIndex = 0; layerIndex < n; layerIndex++) {
+            RawAllocation entry = sorted.get(layerIndex);
+            double sk = suffixSum[layerIndex];
             double mk = max(0, sk * (entry.availableCapacity() / entry.weight()) - sk * runningT);
 
             result.add(new GlskGeneratorAllocation(
@@ -151,21 +170,21 @@ public final class GeneratorOrderingComputer {
 
         int n = sortedAllocations.size();
         double[] suffixSum = new double[n + 1];
-        for (int i = n - 1; i >= 0; i--) {
-            suffixSum[i] = suffixSum[i + 1] + sortedAllocations.get(i).weight();
+        for (int layerIndex = n - 1; layerIndex >= 0; layerIndex--) {
+            suffixSum[layerIndex] = suffixSum[layerIndex + 1] + sortedAllocations.get(layerIndex).weight();
         }
 
         double[] ratio = new double[n + 1];
-        for (int h = 0; h < n; h++) {
-            String generatorId = sortedAllocations.get(h).generatorId();
+        for (int layerIndex = 0; layerIndex < n; layerIndex++) {
+            String generatorId = sortedAllocations.get(layerIndex).generatorId();
             double xh = ctXValue.getOrDefault(generatorId, 0.0);
-            ratio[h + 1] = ratio[h] + xh / suffixSum[h];
+            ratio[layerIndex + 1] = ratio[layerIndex] + xh / suffixSum[layerIndex];
         }
 
         Map<String, Double> result = new LinkedHashMap<>();
-        for (int i = 0; i < n; i++) {
-            GlskGeneratorAllocation allocation = sortedAllocations.get(i);
-            result.put(allocation.generatorId(), allocation.weight() * ratio[i + 1]);
+        for (int layerIndex = 0; layerIndex < n; layerIndex++) {
+            GlskGeneratorAllocation allocation = sortedAllocations.get(layerIndex);
+            result.put(allocation.generatorId(), allocation.weight() * ratio[layerIndex + 1]);
         }
         return result;
     }
@@ -182,31 +201,31 @@ public final class GeneratorOrderingComputer {
             x.put(allocation.generatorId(), xh);
             remaining -= xh;
         }
-        return x; // any leftover means the setpoint exceeds total capacity
+        return x; // any leftover means the set-point exceeds total capacity
     }
 
     /**
-     * Notation: K = lastStage, lambda_i = weight, s_i = sensitivity of generator i, S_h = sum of weights of generators h..n-1.
-     * Returns sigma_h, the sensitivity of one MW of CT in layer h: {@code sigma_h = sum_{i>=h} lambda_i * s_i / S_h},
+     * Notation: K = lastLayer, lambda_i = weight, s_i = sensitivity of generator i, S_h = sum of weights of generators h..n-1.
+     * Returns sensitivities_h, the sensitivity of one MW of CT in layer h: {@code sigma_h = sum_{i>=h} lambda_i * s_i / S_h},
      * where the sum over {@code i >= K} is passed as tailWeightedSensitivity.
      */
-    public static double[] stageSensitivities(List<GlskGeneratorAllocation> order, int lastStage,
+    public static double[] layerSensitivities(List<GlskGeneratorAllocation> order, int lastLayer,
                                               ToDoubleFunction<String> individualSensitivity,
                                               double tailWeightedSensitivity) {
-        double[] sigma = new double[lastStage + 1];
+        double[] sensitivities = new double[lastLayer + 1];
         double suffixWeight = 0.0;
-        for (int i = lastStage; i < order.size(); i++) {
-            suffixWeight += order.get(i).weight();
+        for (int layerIndex = lastLayer; layerIndex < order.size(); layerIndex++) {
+            suffixWeight += order.get(layerIndex).weight();
         }
         double weightedSum = tailWeightedSensitivity; // sum_{i>=K} lambda_i * s_i
-        sigma[lastStage] = suffixWeight == 0 ? weightedSum : weightedSum / suffixWeight;
-        for (int h = lastStage - 1; h >= 0; h--) {
-            GlskGeneratorAllocation a = order.get(h);
+        sensitivities[lastLayer] = suffixWeight == 0 ? weightedSum : weightedSum / suffixWeight;
+        for (int layerIndex = lastLayer - 1; layerIndex >= 0; layerIndex--) {
+            GlskGeneratorAllocation a = order.get(layerIndex);
             weightedSum += a.weight() * individualSensitivity.applyAsDouble(a.generatorId());
             suffixWeight += a.weight();
-            sigma[h] = weightedSum / suffixWeight;
+            sensitivities[layerIndex] = weightedSum / suffixWeight;
         }
-        return sigma;
+        return sensitivities;
     }
 
     /**
@@ -218,10 +237,10 @@ public final class GeneratorOrderingComputer {
             return 0;
         }
         double cumulative = 0.0;
-        for (int k = 0; k < order.size(); k++) {
-            cumulative += order.get(k).layerCapacity();
+        for (int layerIndex = 0; layerIndex < order.size(); layerIndex++) {
+            cumulative += order.get(layerIndex).layerCapacity();
             if (cumulative >= maxMagnitude) {
-                return k;
+                return layerIndex;
             }
         }
         return order.size() - 1;

@@ -229,7 +229,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         }
         double tailSensitivity = tailWeight * sensitivityResult.getSensitivityValue(cnec, side, tailId, unit);
 
-        double[] stageSensitivities = GeneratorOrderingComputer.stageSensitivities(order, lastStage,
+        double[] stageSensitivities = GeneratorOrderingComputer.layerSensitivities(order, lastStage,
                 generatorId -> sensitivityResult.getSensitivityValue(cnec, side, generatorId, unit),
                 tailSensitivity);
         Map<String, Double> currentDispatchByGenerator = GeneratorOrderingComputer.layerAllocation(order, currentMagnitude);
