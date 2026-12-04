@@ -236,6 +236,8 @@ class SystematicSensitivityAdapterTest {
             network,
             factorProvider,
             appliedRemedialActions,
+            HvdcLinesState.fromNetwork(network),
+            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),
@@ -283,6 +285,8 @@ class SystematicSensitivityAdapterTest {
             network,
             factorProvider,
             appliedRemedialActions,
+            HvdcLinesState.fromNetwork(network),
+            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),
@@ -312,6 +316,7 @@ class SystematicSensitivityAdapterTest {
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID)), unsupportedRangeAction, -3.1);
 
         SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(network, factorProvider, appliedRemedialActions,
+            HvdcLinesState.fromNetwork(network), NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(), "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
 
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.PARTIAL_FAILURE, result.getStatus());
@@ -331,6 +336,7 @@ class SystematicSensitivityAdapterTest {
         appliedRemedialActions.addAppliedRangeAction(curativeState, crac.getPstRangeAction("pst"), -3.1);
 
         SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(network, factorProvider, appliedRemedialActions,
+            HvdcLinesState.fromNetwork(network), NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(), "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
 
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus());

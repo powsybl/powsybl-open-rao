@@ -61,7 +61,8 @@ class SensitivityAnalysisParametersCopyTest {
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", crac.getInstant("curative")), crac.getPstRangeAction("pst"), -3.1);
         SensitivityAnalysisParameters sharedParameters = new SensitivityAnalysisParameters();
 
-        SystematicSensitivityAdapter.runSensitivity(network, factorProvider, appliedRemedialActions, sharedParameters, "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
+        SystematicSensitivityAdapter.runSensitivity(network, factorProvider, appliedRemedialActions, HvdcLinesState.fromNetwork(network), NetworkConnectivity.ofNetwork(network),
+            sharedParameters, "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
 
         assertEquals(SensitivityOperatorStrategiesCalculationMode.NONE, sharedParameters.getOperatorStrategiesCalculationMode());
     }
