@@ -9,6 +9,8 @@ package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.action.HvdcAction;
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.contingency.Contingency;
+import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
@@ -33,9 +35,21 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.reports.CastorReports;
+import com.powsybl.security.SecurityAnalysis;
+import com.powsybl.security.SecurityAnalysisParameters;
+import com.powsybl.security.SecurityAnalysisResult;
+import com.powsybl.security.SecurityAnalysisRunParameters;
+import com.powsybl.security.monitor.StateMonitor;
+import com.powsybl.security.results.HvdcResult;
+import com.powsybl.security.results.NetworkResult;
+import com.powsybl.security.results.PostContingencyResult;
+import com.powsybl.security.results.PreContingencyResult;
 
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -47,6 +61,9 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyContingency;
  * @author Roxane Chen {@literal <roxane.chen at rte-france.com>}
  */
 public final class HvdcUtils {
+
+    // load-flow provider whose security analysis can monitor the active power of HVDC lines
+    private static final String HVDC_MONITORING_SECURITY_ANALYSIS_PROVIDER = "OpenLoadFlow";
 
     private HvdcUtils() {
     }
@@ -258,14 +275,61 @@ public final class HvdcUtils {
     }
 
     /**
-     * Computes the active power setpoints for HVDC lines with {@code HvdcAngleDroopActivePowerControl} enabled,
-     * by creating a temporary network variant, applying the given contingency state, and running a load-flow calculation.
-     * Restores the original network state after computation.
+     * Computes the active power setpoints for HVDC lines with {@code HvdcAngleDroopActivePowerControl}, as a load-flow
+     * calculation would give them once the contingency of the state is applied.
+     * <p>
+     * With a load-flow provider which is also a security analysis provider able to monitor HVDC lines (OpenLoadFlow),
+     * the network is neither modified nor cloned: the contingency is simulated by a security analysis and the active
+     * power of the HVDC lines is read in its results. Otherwise a temporary variant is created, on which the
+     * contingency is applied and a load flow is run.
      *
-     * @return A map of HVDC line IDs to their computed active power setpoints
+     * @return A map of HVDC line IDs to their computed active power setpoints (NaN if it could not be computed)
      * @throws OpenRaoException If a required contingency is invalid or cannot be applied
      */
     public static Map<String, Double> computeHvdcAngleDroopActivePowerControlValues(Network network, State state, String loadFlowProvider, LoadFlowParameters loadFlowParameters) {
+        if (HVDC_MONITORING_SECURITY_ANALYSIS_PROVIDER.equals(loadFlowProvider)) {
+            return computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(network, state, loadFlowProvider, loadFlowParameters);
+        }
+        return computeHvdcAngleDroopActivePowerControlValuesOnTemporaryVariant(network, state, loadFlowProvider, loadFlowParameters);
+    }
+
+    private static Map<String, Double> computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(Network network, State state, String provider,
+                                                                                                         LoadFlowParameters loadFlowParameters) {
+        Optional<Contingency> contingency = state.getContingency();
+        if (contingency.isPresent() && !contingency.get().isValid(network)) {
+            throw new OpenRaoException("Unable to apply contingency " + contingency.get().getId());
+        }
+        Set<String> hvdcLineIds = network.getHvdcLineStream()
+            .filter(hvdcLine -> hvdcLine.getExtension(HvdcAngleDroopActivePowerControl.class) != null)
+            .map(com.powsybl.iidm.network.Identifiable::getId)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        SecurityAnalysisRunParameters runParameters = new SecurityAnalysisRunParameters()
+            .setSecurityAnalysisParameters(new SecurityAnalysisParameters().setLoadFlowParameters(loadFlowParameters))
+            .setMonitors(List.of(new StateMonitor(ContingencyContext.all(), Set.of(), Set.of(), Set.of(), hvdcLineIds)));
+        SecurityAnalysisResult result = SecurityAnalysis.find(provider)
+            .run(network, contingency.map(List::of).orElseGet(List::of), runParameters)
+            .getResult();
+
+        // results of the situation of the state: after its contingency if any, the base case otherwise
+        Optional<NetworkResult> networkResult = contingency.isPresent()
+            ? result.getPostContingencyResults().stream()
+                .filter(postContingencyResult -> postContingencyResult.getContingency().getId().equals(contingency.get().getId()))
+                .map(PostContingencyResult::getNetworkResult)
+                .findFirst()
+            : Optional.ofNullable(result.getPreContingencyResult()).map(PreContingencyResult::getNetworkResult);
+
+        Map<String, Double> controls = new HashMap<>();
+        for (String hvdcLineId : hvdcLineIds) {
+            // no result if the computation failed, or if the HVDC line is disconnected or not in AC emulation
+            HvdcResult hvdcResult = networkResult.map(nr -> nr.getHvdcResult(hvdcLineId)).orElse(null);
+            controls.put(hvdcLineId, hvdcResult != null ? hvdcResult.getP1() : Double.NaN);
+        }
+        return controls;
+    }
+
+    private static Map<String, Double> computeHvdcAngleDroopActivePowerControlValuesOnTemporaryVariant(Network network, State state, String loadFlowProvider,
+                                                                                                       LoadFlowParameters loadFlowParameters) {
         // Create a temporary variant to apply contingency and compute load-flow on
         String initialVariantId = network.getVariantManager().getWorkingVariantId();
         String tmpVariant = RandomizedString.getRandomizedString("HVDC_LF", network.getVariantManager().getVariantIds(), 10);
