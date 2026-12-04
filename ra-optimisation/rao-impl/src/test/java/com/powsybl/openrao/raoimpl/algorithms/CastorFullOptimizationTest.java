@@ -211,7 +211,7 @@ class CastorFullOptimizationTest {
         ToolProvider failingPreSolveToolProvider = Mockito.mock(ToolProvider.class);
         SystematicSensitivityInterface failingSensitivityInterface = Mockito.mock(SystematicSensitivityInterface.class);
         SystematicSensitivityResult failingSensitivityResult = Mockito.mock(SystematicSensitivityResult.class);
-        when(failingSensitivityInterface.run(Mockito.eq(network), Mockito.any(), Mockito.any())).thenReturn(failingSensitivityResult);
+        when(failingSensitivityInterface.run(Mockito.eq(network), Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(failingSensitivityResult);
         when(failingSensitivityResult.getStatus()).thenReturn(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
         when(failingSensitivityResult.getStatus(any())).thenReturn(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
         when(failingPreSolveToolProvider.getSystematicSensitivityInterface(any(), any(), anyBoolean(), anyBoolean(), any(), any(), any(), any()))

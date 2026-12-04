@@ -23,6 +23,7 @@ import com.powsybl.openrao.raoimpl.result.impl.SensitivityResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
+import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
@@ -58,8 +59,24 @@ public final class SensitivityComputer {
      *                            analysis is run (it is not read in the network)
      */
     public void compute(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity) {
+        compute(network, hvdcLinesState, networkConnectivity, SimulatedRemedialActions.none());
+    }
+
+    /**
+     * Runs the sensitivity analysis on the situation described by a state of the network: its remedial actions which
+     * are not applied on the network are simulated by the sensitivity provider.
+     */
+    public void computeOnState(Network network, LogicalNetworkState networkState) {
+        compute(network, networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(network), networkState.getSimulatedRemedialActions());
+    }
+
+    /**
+     * @param simulatedRemedialActions remedial actions of the situation which are not applied on the network: the
+     *                                 sensitivity provider simulates them
+     */
+    public void compute(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity, SimulatedRemedialActions simulatedRemedialActions) {
         this.networkConnectivity = networkConnectivity;
-        result = systematicSensitivityInterface.run(network, hvdcLinesState, networkConnectivity);
+        result = systematicSensitivityInterface.run(network, hvdcLinesState, networkConnectivity, simulatedRemedialActions);
     }
 
     public FlowResult getBranchResult(Network network) {

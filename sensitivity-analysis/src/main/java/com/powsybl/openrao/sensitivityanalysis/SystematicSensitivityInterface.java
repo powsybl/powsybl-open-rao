@@ -182,7 +182,17 @@ public final class SystematicSensitivityInterface {
      *                            is not read in the network)
      */
     public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity) {
-        SystematicSensitivityResult result = runWithConfig(network, hvdcLinesState, networkConnectivity);
+        return run(network, hvdcLinesState, networkConnectivity, SimulatedRemedialActions.none());
+    }
+
+    /**
+     * @param baseCaseRemedialActions remedial actions of the situation on which the analysis is run which are NOT
+     *                               applied on the network: the sensitivity provider simulates them. The state of
+     *                               the HVDC lines and the connectivity must take them into account.
+     */
+    public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity,
+                                           SimulatedRemedialActions baseCaseRemedialActions) {
+        SystematicSensitivityResult result = runWithConfig(network, hvdcLinesState, networkConnectivity, baseCaseRemedialActions);
         if (!result.isSuccess()) {
             BUSINESS_WARNS.warn("Sensitivity analysis failed.");
         }
@@ -193,13 +203,15 @@ public final class SystematicSensitivityInterface {
      * Run the systematic sensitivity analysis with given SensitivityComputationParameters, throw a
      * SensitivityComputationException is the computation fails.
      */
-    private SystematicSensitivityResult runWithConfig(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity) {
+    private SystematicSensitivityResult runWithConfig(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity,
+                                                      SimulatedRemedialActions baseCaseRemedialActions) {
         if (cnecSensitivityProvider.getFlowCnecs().isEmpty()) {
             TECHNICAL_LOGS.error("Sensitivity analysis skipped: no FlowCNEC provided.");
             return new SystematicSensitivityResult();
         }
         SystematicSensitivityResult tempSystematicSensitivityAnalysisResult = SystematicSensitivityAdapter
-                .runSensitivity(network, cnecSensitivityProvider, appliedRemedialActions, hvdcLinesState, networkConnectivity, parameters, sensitivityProvider, outageInstant, computationManager);
+                .runSensitivity(network, cnecSensitivityProvider, appliedRemedialActions, baseCaseRemedialActions, hvdcLinesState, networkConnectivity,
+                    parameters, sensitivityProvider, outageInstant, computationManager);
 
         if (!tempSystematicSensitivityAnalysisResult.isSuccess()) {
             TECHNICAL_LOGS.error("Sensitivity analysis failed: no output data available.");

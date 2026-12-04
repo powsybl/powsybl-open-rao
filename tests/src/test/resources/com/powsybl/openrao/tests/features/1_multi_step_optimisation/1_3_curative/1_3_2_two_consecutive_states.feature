@@ -115,16 +115,18 @@ Feature: 1.3.2: Solve a RAO for two consecutive states (preventive THEN curative
     Then the remedial action "open_be1_be4" is used in preventive
     Then the remedial action "open_fr1_fr2" is used in preventive
     Then the tap of PstRangeAction "pst_be" should be -15 in preventive
-    Then 2 remedial actions are used after "co1_fr2_fr3_1" at "curative"
+    # pst_fr has no effect on the limiting element once open_fr1_fr3 is applied: taps -5 and 5 give exactly the
+    # same cost, and the tap of the initial situation (5) is kept
+    Then 1 remedial actions are used after "co1_fr2_fr3_1" at "curative"
     Then the remedial action "open_fr1_fr3" is used after "co1_fr2_fr3_1" at "curative"
-    Then the tap of PstRangeAction "pst_fr" should be -5 after "co1_fr2_fr3_1" at "curative"
+    Then the tap of PstRangeAction "pst_fr" should be 5 after "co1_fr2_fr3_1" at "curative"
     Then the worst margin is -244 A on cnec "FFR1AA1  FFR4AA1  1 - co1_fr2_fr3_1 - curative"
     Then the margin on cnec "BBE4AA1  FFR5AA1  1 - preventive" after PRA should be 300 A
     Then the margin on cnec "BBE2AA1  FFR3AA1  1 - preventive" after PRA should be 308 A
     Then the margin on cnec "FFR1AA1  FFR4AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be -244 A
-    Then the margin on cnec "BBE4AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 366 A
-    Then the margin on cnec "FFR3AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 417 A
-    Then the margin on cnec "BBE2AA1  FFR3AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 469 A
+    Then the margin on cnec "BBE4AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 393 A
+    Then the margin on cnec "FFR3AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 472 A
+    Then the margin on cnec "BBE2AA1  FFR3AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 532 A
     Then the value of the objective function after CRA should be 244
 
   @fast @rao @ac @contingency-scenarios @max-min-margin

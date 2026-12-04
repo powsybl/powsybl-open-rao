@@ -8,6 +8,7 @@
 package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.util.HypotheticalTopology;
@@ -117,6 +118,29 @@ public class Leaf implements OptimizationResult {
          AppliedRemedialActions appliedRemedialActionsInSecondaryStates,
          boolean allowElectricalIslandCreation,
          Integer initialNumberOfConnectedComponent) {
+        this(optimizationPerimeter, network, prePerimeterNetworkState, alreadyAppliedNetworkActionsInPrimaryState, newCombinationToApply,
+            raActivationResultFromParentLeaf, prePerimeterSetpoints, appliedRemedialActionsInSecondaryStates, allowElectricalIslandCreation,
+            initialNumberOfConnectedComponent, false);
+    }
+
+    /**
+     * @param prePerimeterNetworkState state of the network before the optimization of the perimeter (it is not read
+     *                                 in the network)
+     * @param simulateNetworkActions   if true, the network actions of the leaf are NOT applied on the network: the
+     *                                 sensitivity analyses simulate them. The state of the network must then track
+     *                                 the network elements.
+     */
+    Leaf(OptimizationPerimeter optimizationPerimeter,
+         Network network,
+         LogicalNetworkState prePerimeterNetworkState,
+         Set<NetworkAction> alreadyAppliedNetworkActionsInPrimaryState,
+         NetworkActionCombination newCombinationToApply,
+         RangeActionActivationResult raActivationResultFromParentLeaf,
+         RangeActionSetpointResult prePerimeterSetpoints,
+         AppliedRemedialActions appliedRemedialActionsInSecondaryStates,
+         boolean allowElectricalIslandCreation,
+         Integer initialNumberOfConnectedComponent,
+         boolean simulateNetworkActions) {
 
         this.optimizationPerimeter = optimizationPerimeter;
         this.network = network;
@@ -136,10 +160,13 @@ public class Leaf implements OptimizationResult {
         // The state of the network of the leaf is built at the same time: the network actions of the leaf are applied
         // one after the other on the pre-perimeter state. It tells whether each network action can be applied,
         // without reading the network.
+        boolean simulate = simulateNetworkActions
+            && !createsIsland(prePerimeterNetworkState, appliedNetworkActionsInPrimaryState)
+            && !actsOnContingencyElement(appliedNetworkActionsInPrimaryState, optimizationPerimeter);
         LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
             Boolean canBeApplied = leafNetworkState.tracksNetworkElements() ? leafNetworkState.canBeApplied(na) : null;
-            leafNetworkState = leafNetworkState.withNetworkActions(List.of(na));
+            leafNetworkState = simulate ? leafNetworkState.withNetworkActionsNotOnNetwork(List.of(na)) : leafNetworkState.withNetworkActions(List.of(na));
 
             // If island creation is not allowed, verify whether the network action (+ contingency in curative) creates an island
             // before evaluating or optimizing the leaf. This saves computation time by rejecting invalid network actions upfront.
@@ -158,7 +185,16 @@ public class Leaf implements OptimizationResult {
                 }
             }
 
-            boolean applicationSuccess = na.apply(network);
+            boolean applicationSuccess;
+            if (simulate) {
+                // the network action is not applied on the network: its applicability is given by the state
+                if (canBeApplied == null) {
+                    throw new OpenRaoException("Network actions can only be simulated when the state of the network tracks the network elements");
+                }
+                applicationSuccess = canBeApplied;
+            } else {
+                applicationSuccess = na.apply(network);
+            }
             if (canBeApplied != null && canBeApplied != applicationSuccess) {
                 // as long as the remedial actions are also applied on the network, check that both agree
                 throw new OpenRaoException(String.format("The applicability of %s deduced from the state of the network is not consistent with its application on the network", na.getId()));
@@ -191,6 +227,39 @@ public class Leaf implements OptimizationResult {
         this.status = Status.EVALUATED;
         this.preOptimFlowResult = prePerimeterOutput;
         this.preOptimSensitivityResult = prePerimeterOutput;
+    }
+
+    /**
+     * Whether the network actions split the network in more connected components than before. Such network actions
+     * are applied on the network instead of being simulated: on the network the sensitivity provider fails when the
+     * main component loses too much, whereas a simulation only gives undefined flows on the lost part.
+     */
+    private static boolean createsIsland(LogicalNetworkState prePerimeterNetworkState, Set<NetworkAction> networkActions) {
+        if (networkActions.isEmpty() || !prePerimeterNetworkState.knowsTopology()) {
+            return false;
+        }
+        return prePerimeterNetworkState.withNetworkActions(networkActions).getConnectedComponentCount(Optional.empty())
+            > prePerimeterNetworkState.getConnectedComponentCount(Optional.empty());
+    }
+
+    /**
+     * Whether a network action acts on a network element which is also an element of a contingency of the perimeter.
+     * Such network actions are applied on the network instead of being simulated: simulating both the contingency
+     * and an action on the same element gives wrong flows.
+     */
+    private static boolean actsOnContingencyElement(Set<NetworkAction> networkActions, OptimizationPerimeter optimizationPerimeter) {
+        if (networkActions.isEmpty()) {
+            return false;
+        }
+        Set<String> contingencyElementIds = optimizationPerimeter.getFlowCnecs().stream()
+            .flatMap(flowCnec -> flowCnec.getState().getContingency().stream())
+            .distinct()
+            .flatMap(contingency -> contingency.getElements().stream())
+            .map(ContingencyElement::getId)
+            .collect(Collectors.toSet());
+        return networkActions.stream()
+            .flatMap(networkAction -> networkAction.getNetworkElementsIds().stream())
+            .anyMatch(contingencyElementIds::contains);
     }
 
     public FlowResult getPreOptimBranchResult() {
@@ -226,11 +295,11 @@ public class Leaf implements OptimizationResult {
             return;
         }
         TECHNICAL_LOGS.debug("Evaluating {}", this);
-        // the network holds the network actions of the leaf, and the range action set-points inherited from the
-        // parent leaf on the main optimization state
-        sensitivityComputer.compute(network, networkState
-            .withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState()))
-            .getHvdcLinesState(), networkState.getNetworkConnectivity(network));
+        // the situation of the leaf: the range action set-points inherited from the parent leaf on the main
+        // optimization state, and the network actions of the leaf. The sensitivity analysis simulates the ones which
+        // are not applied on the network.
+        sensitivityComputer.computeOnState(network, networkState
+            .withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState())));
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;
@@ -323,6 +392,10 @@ public class Leaf implements OptimizationResult {
     }
 
     private void resetPreOptimRangeActionsSetpoints(OptimizationPerimeter optimizationContext) {
+        if (networkState.simulatesSetpoints()) {
+            // the set-points are not applied on the network: nothing to reset
+            return;
+        }
         optimizationContext.getRangeActionsPerState().forEach((state, rangeActions) ->
             rangeActions.forEach(ra -> ra.apply(network, raActivationResultFromParentLeaf.getOptimizedSetpoint(ra, state))));
     }

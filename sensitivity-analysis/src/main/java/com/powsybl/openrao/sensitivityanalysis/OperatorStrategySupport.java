@@ -20,7 +20,13 @@ import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
+import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
+
+import java.util.Collection;
+import java.util.Map;
 
 /**
  * Actions OpenLoadFlow can simulate in the operator strategies of a sensitivity analysis.
@@ -28,6 +34,8 @@ import com.powsybl.sensitivity.SensitivityAnalysisParameters;
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
 public final class OperatorStrategySupport {
+
+    private static final String PROVIDER_WITH_OPERATOR_STRATEGIES = "OpenLoadFlow";
 
     private OperatorStrategySupport() {
     }
@@ -118,6 +126,38 @@ public final class OperatorStrategySupport {
         return rtcAction.getSide()
             .map(side -> threeWindingsTransformer.getLeg(side).hasRatioTapChanger())
             .orElseGet(() -> threeWindingsTransformer.getLegStream().anyMatch(ThreeWindingsTransformer.Leg::hasRatioTapChanger));
+    }
+
+    /**
+     * Whether the sensitivity provider can simulate all these network actions, instead of having them applied on the
+     * network. Only the structure of the network is read.
+     */
+    public static boolean canSimulate(Collection<NetworkAction> networkActions, Network network, String sensitivityProvider, SensitivityAnalysisParameters parameters) {
+        if (!PROVIDER_WITH_OPERATOR_STRATEGIES.equals(sensitivityProvider)) {
+            return false;
+        }
+        Mode mode = Mode.of(parameters);
+        return AppliedRemedialActions.toPowsyblActions(networkActions).stream().allMatch(action -> isSupported(action, network, mode));
+    }
+
+    /**
+     * Whether the sensitivity provider can simulate these set-points of range actions, instead of having them applied
+     * on the network. The range actions are tested with the given set-points: the type of their actions does not
+     * depend on it.
+     */
+    public static boolean canSimulate(Map<RangeAction<?>, Double> setpoints, Network network, String sensitivityProvider, SensitivityAnalysisParameters parameters) {
+        if (!PROVIDER_WITH_OPERATOR_STRATEGIES.equals(sensitivityProvider)) {
+            return false;
+        }
+        Mode mode = Mode.of(parameters);
+        try {
+            return setpoints.entrySet().stream()
+                .flatMap(e -> e.getKey().toActions(e.getValue(), network).stream())
+                .allMatch(action -> isSupported(action, network, mode));
+        } catch (OpenRaoException | UnsupportedOperationException e) {
+            // the range action cannot be converted to actions
+            return false;
+        }
     }
 
     public static boolean isSupported(Action action, Network network, Mode mode) {

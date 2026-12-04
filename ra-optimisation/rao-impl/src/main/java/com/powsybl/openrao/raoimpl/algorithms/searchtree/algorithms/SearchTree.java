@@ -12,6 +12,8 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
@@ -31,11 +33,14 @@ import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.OperatorStrategySupport;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -46,6 +51,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
+import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityProvider;
+import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getNumberOfConnectedComponent;
 
 /**
@@ -72,6 +79,12 @@ public class SearchTree {
      * attribute defined in constructor of the search tree class
      */
 
+    /**
+     * System property to set to false to always apply the network actions of the leaves on the network
+     */
+    public static final String SIMULATE_NETWORK_ACTIONS_PROPERTY = "openrao.search-tree.simulate-network-actions";
+    public static final String SIMULATE_RANGE_ACTIONS_PROPERTY = "openrao.search-tree.simulate-range-actions";
+
     private final SearchTreeInput input;
     private final SearchTreeParameters parameters;
     private final boolean verbose;
@@ -88,6 +101,11 @@ public class SearchTree {
     private Leaf optimalLeaf;
     private Leaf previousDepthOptimalLeaf;
     private Integer initialNumberOfConnectedComponent;
+    // whether the network actions of the leaves are simulated by the sensitivity analyses, not applied on the network
+    private final boolean simulateNetworkActions;
+    // state of the network before the optimization of the perimeter, as given to the leaves: when the sensitivity
+    // provider can simulate the range actions of the perimeter, their set-points are not applied on the network
+    private final LogicalNetworkState leavesPrePerimeterNetworkState;
 
     private Optional<NetworkActionCombination> combinationFulfillingStopCriterion = Optional.empty();
 
@@ -104,6 +122,8 @@ public class SearchTree {
         // build from inputs
         this.purelyVirtual = input.getOptimizationPerimeter().getOptimizedFlowCnecs().isEmpty();
         this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingNetworkState);
+        this.simulateNetworkActions = canSimulateNetworkActions();
+        this.leavesPrePerimeterNetworkState = canSimulateRangeActions() ? input.getNetworkState().withSetpointsNotAppliedOnNetwork() : input.getNetworkState();
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
             // the network is only read when the state does not know the topology, i.e. outside of Castor
@@ -191,7 +211,7 @@ public class SearchTree {
     }
 
     Leaf makeLeaf(OptimizationPerimeter optimizationPerimeter, Network network, PrePerimeterResult prePerimeterOutput, AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
-        return new Leaf(optimizationPerimeter, network, input.getNetworkState(), prePerimeterOutput, appliedRemedialActionsInSecondaryStates);
+        return new Leaf(optimizationPerimeter, network, leavesPrePerimeterNetworkState, prePerimeterOutput, appliedRemedialActionsInSecondaryStates);
     }
 
     private void iterateOnTree() {
@@ -277,7 +297,11 @@ public class SearchTree {
         try {
             if (combinationFulfillingStopCriterion.isEmpty() || deterministicNetworkActionCombinationComparison(naCombination, combinationFulfillingStopCriterion.get()) < 0) {
                 boolean shouldRangeActionBeRemoved = bloomer.shouldRangeActionsBeRemovedToApplyNa(naCombination, optimalLeaf);
-                if (shouldRangeActionBeRemoved) {
+                if (leavesPrePerimeterNetworkState != null && leavesPrePerimeterNetworkState.simulatesSetpoints()) {
+                    // the set-points of the range actions are not applied on the network: the leaf simulates the
+                    // ones it starts from
+                    TECHNICAL_LOGS.debug("The range actions of the leaf are simulated, not applied on its network");
+                } else if (shouldRangeActionBeRemoved) {
                     // Remove parentLeaf range actions to respect every maxRa or maxOperator limitation
                     // If the HVDC line is in AC emulation the we won't be able to apply setpoint
                     HvdcUtils.filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(input.getOptimizationPerimeter().getRangeActions(), input.getNetworkState())
@@ -388,14 +412,52 @@ public class SearchTree {
         return new Leaf(
             input.getOptimizationPerimeter(),
             network,
-            input.getNetworkState(),
+            leavesPrePerimeterNetworkState,
             previousDepthOptimalLeaf.getActivatedNetworkActions(),
             naCombination,
             shouldRangeActionBeRemoved ? new RangeActionActivationResultImpl(input.getPrePerimeterResult()) : previousDepthOptimalLeaf.getRangeActionActivationResult(),
             input.getPrePerimeterResult(),
             shouldRangeActionBeRemoved ? input.getPreOptimizationAppliedRemedialActions() : getPreviousDepthAppliedRemedialActionsBeforeNewLeafEvaluation(previousDepthOptimalLeaf),
             parameters.getNetworkActionParameters().isAllowElectricalIslandCreation(),
-            initialNumberOfConnectedComponent);
+            initialNumberOfConnectedComponent,
+            simulateNetworkActions);
+    }
+
+    /**
+     * Whether the network actions of the leaves can be simulated by the sensitivity analyses instead of being applied
+     * on the network: the state of the network must be able to answer everything which depends on them, and the
+     * sensitivity provider must support all the network actions of the perimeter.
+     */
+    private boolean canSimulateNetworkActions() {
+        if (!Boolean.parseBoolean(System.getProperty(SIMULATE_NETWORK_ACTIONS_PROPERTY, "true"))) {
+            return false;
+        }
+        LogicalNetworkState networkState = input.getNetworkState();
+        if (networkState == null || !networkState.tracksNetworkElements() || !networkState.knowsTopology()
+            || input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null) {
+            return false;
+        }
+        RaoParameters raoParameters = input.getToolProvider().getRaoParameters();
+        return OperatorStrategySupport.canSimulate(input.getOptimizationPerimeter().getNetworkActions(), input.getNetwork(),
+            getSensitivityProvider(raoParameters), getSensitivityWithLoadFlowParameters(raoParameters));
+    }
+
+    /**
+     * Whether the set-points of the range actions can be simulated by the sensitivity analyses instead of being
+     * applied on the network: the sensitivity provider must support all the range actions of the perimeter.
+     */
+    private boolean canSimulateRangeActions() {
+        if (!Boolean.parseBoolean(System.getProperty(SIMULATE_RANGE_ACTIONS_PROPERTY, "true"))) {
+            return false;
+        }
+        if (input.getNetworkState() == null || input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null
+            || input.getOptimizationPerimeter().getRangeActions().isEmpty()) {
+            return false;
+        }
+        RaoParameters raoParameters = input.getToolProvider().getRaoParameters();
+        Map<RangeAction<?>, Double> setpoints = new HashMap<>();
+        input.getOptimizationPerimeter().getRangeActions().forEach(rangeAction -> setpoints.put(rangeAction, input.getNetworkState().getSetpoint(rangeAction)));
+        return OperatorStrategySupport.canSimulate(setpoints, input.getNetwork(), getSensitivityProvider(raoParameters), getSensitivityWithLoadFlowParameters(raoParameters));
     }
 
     private void optimizeLeaf(final Leaf leaf, final ReportNode reportNode) {

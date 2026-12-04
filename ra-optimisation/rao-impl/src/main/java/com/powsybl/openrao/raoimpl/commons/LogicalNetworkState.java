@@ -20,9 +20,11 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
+import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -54,8 +56,23 @@ public final class LogicalNetworkState {
     // topology of the network: reference network and topological changes applied since then
     private final TopologyState topologyState;
 
+    // network actions of this state which are NOT applied on the network: they have to be simulated by the computations
+    private final List<NetworkAction> networkActionsNotOnNetwork;
+
+    // set-points held by the network when it does not follow the ones of this state (null if it follows them): the
+    // set-points which differ have to be simulated by the computations
+    private final RangeActionSetpointResult setpointsOnNetwork;
+
     private LogicalNetworkState(HvdcLinesState initialHvdcLinesState, RangeActionSetpointResult setpoints, List<NetworkAction> appliedNetworkActions,
                                 NetworkElementsState elementsState, TopologyState topologyState) {
+        this(initialHvdcLinesState, setpoints, appliedNetworkActions, elementsState, topologyState, List.of(), null);
+    }
+
+    private LogicalNetworkState(HvdcLinesState initialHvdcLinesState, RangeActionSetpointResult setpoints, List<NetworkAction> appliedNetworkActions,
+                                NetworkElementsState elementsState, TopologyState topologyState, List<NetworkAction> networkActionsNotOnNetwork,
+                                RangeActionSetpointResult setpointsOnNetwork) {
+        this.networkActionsNotOnNetwork = networkActionsNotOnNetwork;
+        this.setpointsOnNetwork = setpointsOnNetwork;
         this.initialHvdcLinesState = initialHvdcLinesState;
         this.setpoints = setpoints;
         this.appliedNetworkActions = appliedNetworkActions;
@@ -130,7 +147,69 @@ public final class LogicalNetworkState {
             }
             newSetpoints = RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, modifiedSetpoints);
         }
-        return new LogicalNetworkState(initialHvdcLinesState, newSetpoints, newAppliedNetworkActions, newElementsState, newTopologyState);
+        return new LogicalNetworkState(initialHvdcLinesState, newSetpoints, newAppliedNetworkActions, newElementsState, newTopologyState, networkActionsNotOnNetwork, setpointsOnNetwork);
+    }
+
+    /**
+     * Same as {@link #withNetworkActions}, for network actions which are not applied on the network: the computations
+     * run on the network have to simulate them (see {@link #getNetworkActionsNotOnNetwork}).
+     */
+    public LogicalNetworkState withNetworkActionsNotOnNetwork(Collection<NetworkAction> networkActions) {
+        if (networkActions.isEmpty()) {
+            return this;
+        }
+        LogicalNetworkState newState = withNetworkActions(networkActions);
+        List<NetworkAction> newNetworkActionsNotOnNetwork = new ArrayList<>(networkActionsNotOnNetwork);
+        newNetworkActionsNotOnNetwork.addAll(networkActions);
+        return new LogicalNetworkState(newState.initialHvdcLinesState, newState.setpoints, newState.appliedNetworkActions, newState.elementsState,
+            newState.topologyState, Collections.unmodifiableList(newNetworkActionsNotOnNetwork), setpointsOnNetwork);
+    }
+
+    /**
+     * Network actions of this state which are not applied on the network, in the order of their application
+     */
+    public List<NetworkAction> getNetworkActionsNotOnNetwork() {
+        return networkActionsNotOnNetwork;
+    }
+
+    /**
+     * Same state, the set-points of the range actions being from now on NOT applied on the network: the network
+     * keeps the current set-points of this state, and the computations run on it have to simulate the set-points
+     * which differ (see {@link #getSimulatedRemedialActions}).
+     */
+    public LogicalNetworkState withSetpointsNotAppliedOnNetwork() {
+        if (setpointsOnNetwork != null) {
+            return this;
+        }
+        return new LogicalNetworkState(initialHvdcLinesState, setpoints, appliedNetworkActions, elementsState, topologyState, networkActionsNotOnNetwork, setpoints);
+    }
+
+    /**
+     * Whether the set-points of the range actions are simulated by the computations, instead of being applied on the
+     * network
+     */
+    public boolean simulatesSetpoints() {
+        return setpointsOnNetwork != null;
+    }
+
+    /**
+     * Remedial actions of this state which are not applied on the network: the network actions declared as such, and
+     * the set-points which differ from the ones held by the network.
+     */
+    public SimulatedRemedialActions getSimulatedRemedialActions() {
+        Map<RangeAction<?>, Double> setpointsNotOnNetwork = new HashMap<>();
+        if (setpointsOnNetwork != null) {
+            for (RangeAction<?> rangeAction : setpoints.getRangeActions()) {
+                double setpoint = setpoints.getSetpoint(rangeAction);
+                if (Math.abs(setpoint - setpointsOnNetwork.getSetpoint(rangeAction)) > 1e-6) {
+                    setpointsNotOnNetwork.put(rangeAction, setpoint);
+                }
+            }
+        }
+        if (networkActionsNotOnNetwork.isEmpty() && setpointsNotOnNetwork.isEmpty()) {
+            return SimulatedRemedialActions.none();
+        }
+        return new SimulatedRemedialActions(networkActionsNotOnNetwork, setpointsNotOnNetwork);
     }
 
     /**
@@ -142,7 +221,7 @@ public final class LogicalNetworkState {
             return this;
         }
         return new LogicalNetworkState(initialHvdcLinesState, RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, newSetpoints), appliedNetworkActions,
-            elementsState.withSetpoints(newSetpoints), topologyState);
+            elementsState.withSetpoints(newSetpoints), topologyState, networkActionsNotOnNetwork, setpointsOnNetwork);
     }
 
     /**

@@ -19,6 +19,7 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeAction
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
@@ -39,6 +40,7 @@ import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImp
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
+import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Map;
@@ -154,12 +156,13 @@ public final class IteratingLinearOptimizer {
                 tmpSensitivityComputer = createSensitivityComputer(input.preOptimizationAppliedRemedialActions(), input, parameters, reportNode);
             }
         }
-        // the HVDC set-points of the main optimization state have just been applied: the converters mode follows them
-        HvdcLinesState hvdcLinesState = input.networkState()
-            .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()))
-            .getHvdcLinesState();
+        // state of the network with the set-points of the main optimization state: the converters mode of the HVDC
+        // lines follows them, and the ones which are not applied on the network are simulated by the analysis
+        LogicalNetworkState networkState = input.networkState()
+            .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
         // the range actions do not change the connection of the network elements
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), hvdcLinesState, input.networkState().getNetworkConnectivity(input.network()), iteration, reportNode);
+        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), networkState.getHvdcLinesState(), input.networkState().getNetworkConnectivity(input.network()),
+            networkState.getSimulatedRemedialActions(), iteration, reportNode);
         return tmpSensitivityComputer;
     }
 
@@ -270,9 +273,11 @@ public final class IteratingLinearOptimizer {
 
         OptimizationPerimeter optimizationContext = input.optimizationPerimeter();
 
-        // apply RangeAction from first optimization state
-        optimizationContext.getRangeActionsPerState().get(optimizationContext.getMainOptimizationState())
-            .forEach(ra -> ra.apply(input.network(), rangeActionActivationResult.getOptimizedSetpoint(ra, optimizationContext.getMainOptimizationState())));
+        // apply RangeAction from first optimization state, unless the sensitivity analyses simulate them
+        if (input.networkState() == null || !input.networkState().simulatesSetpoints()) {
+            optimizationContext.getRangeActionsPerState().get(optimizationContext.getMainOptimizationState())
+                .forEach(ra -> ra.apply(input.network(), rangeActionActivationResult.getOptimizedSetpoint(ra, optimizationContext.getMainOptimizationState())));
+        }
 
         // add RangeAction activated in the following states
         if (optimizationContext instanceof GlobalOptimizationPerimeter) {
@@ -323,9 +328,10 @@ public final class IteratingLinearOptimizer {
                                                final Network network,
                                                final HvdcLinesState hvdcLinesState,
                                                final NetworkConnectivity networkConnectivity,
+                                               final SimulatedRemedialActions simulatedRemedialActions,
                                                final int iteration,
                                                final ReportNode reportNode) {
-        sensitivityComputer.compute(network, hvdcLinesState, networkConnectivity);
+        sensitivityComputer.compute(network, hvdcLinesState, networkConnectivity, simulatedRemedialActions);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

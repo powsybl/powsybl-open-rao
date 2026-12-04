@@ -17,6 +17,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.SwitchPair;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -66,6 +67,13 @@ public class AppliedRemedialActions {
             }
             return Stream.of(elementaryAction);
         }
+    }
+
+    /**
+     * The network actions as powsybl actions, as sensitivity providers know them
+     */
+    static List<Action> toPowsyblActions(Collection<NetworkAction> networkActions) {
+        return networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(AppliedRemedialActionsPerState::toPowsyblActions).toList();
     }
 
     /**
