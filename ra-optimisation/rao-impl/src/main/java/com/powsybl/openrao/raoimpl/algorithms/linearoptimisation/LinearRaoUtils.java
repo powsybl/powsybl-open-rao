@@ -196,15 +196,17 @@ public final class LinearRaoUtils {
             com.powsybl.openrao.data.raoresult.api.extension.FlowResult.class,
             createFlowResultExtension(initialResults, globalLinearOptimizationResult, cracs, RaoUtil.getFlowUnit(raoParameters))
         );
-        raoResult.addExtension(Metadata.class, getMetadataExtension(cracs, globalLinearOptimizationResult));
+        raoResult.addExtension(Metadata.class, getMetadataExtension(cracs, globalLinearOptimizationResult, EXECUTION_DETAILS));
         raoResult.addExtension(TimeCoupledCostResult.class, costResultBuilder.build());
         return raoResult;
     }
 
-    private static Metadata getMetadataExtension(final TemporalData<Crac> cracs, final FlowResult globalFlowResult) {
+    private static Metadata getMetadataExtension(final TemporalData<Crac> cracs,
+                                                 final FlowResult globalFlowResult,
+                                                 final String executionDetails) {
         Metadata.MetadataBuilder metadataBuilder = Metadata.builder()
             .withTerminationReason(TerminationReason.FINISHED)
-            .withExecutionDetails(EXECUTION_DETAILS);
+            .withExecutionDetails(executionDetails);
         for (State state : cracs.flatMap(Crac::getStates)) {
             ComputationStatus computationStatus = globalFlowResult.getComputationStatus(state);
             if (computationStatus != ComputationStatus.DEFAULT) {
@@ -267,18 +269,8 @@ public final class LinearRaoUtils {
         RaoResult raoResult = RaoResultImpl.builder(cracs)
             .withSecurityStatus(PhysicalParameter.FLOW, false)
             .build();
-        Metadata.MetadataBuilder metadataBuilder = Metadata.builder()
-            .withTerminationReason(TerminationReason.FINISHED)
-            .withExecutionDetails("Initial sensitivity analysis failed");
-        for (OffsetDateTime timestamp : cracs.getTimestamps()) {
-            for (State state : cracs.getData(timestamp).orElseThrow().getStates()) {
-                ComputationStatus computationStatus = initialGlobalFlowResult.getComputationStatus(state);
-                if (computationStatus != ComputationStatus.DEFAULT) {
-                    metadataBuilder.addComputationStatus(state, computationStatus);
-                }
-            }
-        }
-        raoResult.addExtension(Metadata.class, metadataBuilder.build());
+        Metadata metadata = getMetadataExtension(cracs, initialGlobalFlowResult, "Initial sensitivity analysis failed");
+        raoResult.addExtension(Metadata.class, metadata);
         return raoResult;
     }
 

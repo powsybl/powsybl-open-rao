@@ -117,7 +117,7 @@ public class OpenRao implements RaoProvider {
      *     <li>no HVDC range actions (cannot activate AC emulation which is a network action)</li>
      *     <li>no automatons (require an isolated perimeter)</li>
      *     <li>no unoptimized curative CNECs for TSOS without CRAs (identified bugged feature)</li>
-     *     <li>no onFlowConstraint usage rules (may need RAs availability status refresh at each iteration)</li>
+     *     <li>no onFlowConstraint usage rules (may need RAs availability status refresh at each iteration + onFlowConstraint computed from initial and not after PRAs)</li>
      *     <li>no loop flow limitations (to implement properly)</li>
      * </ol>
      *

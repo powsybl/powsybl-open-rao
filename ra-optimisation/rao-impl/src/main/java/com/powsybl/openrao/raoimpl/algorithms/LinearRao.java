@@ -197,7 +197,7 @@ public class LinearRao implements RaoProvider {
 
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode) {
-        return RaoProvider.super.run(raoInput, parameters, reportNode);
+        return run(raoInput, parameters, reportNode, RaoStopCondition.NO_OP);
     }
 
     @Override
