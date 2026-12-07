@@ -33,14 +33,17 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.AbstractMonitoring;
 import com.powsybl.openrao.monitoring.MonitoringInput;
+import com.powsybl.openrao.monitoring.MonitoringSecurityAnalysis;
 import com.powsybl.openrao.monitoring.redispatching.RedispatchAction;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -129,22 +132,46 @@ public class AngleMonitoring extends AbstractMonitoring<AngleCnec> {
     }
 
     @Override
-    protected void applyNetworkActions(Network network, Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData, State state) {
+    protected List<Action> simulateNetworkActions(Network network, List<Action> simulatedActions, Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData, State state) {
+        // Active power of the injections which is not the one of the network: the one given by the actions already simulated
+        Map<String, Double> simulatedActivePowers = new HashMap<>();
+        simulatedActions.forEach(action -> {
+            if (action instanceof GeneratorAction generatorAction && generatorAction.getActivePowerValue().isPresent() && !generatorAction.isActivePowerRelativeValue().orElse(false)) {
+                simulatedActivePowers.put(generatorAction.getGeneratorId(), generatorAction.getActivePowerValue().getAsDouble());
+            } else if (action instanceof LoadAction loadAction && loadAction.getActivePowerValue().isPresent() && !loadAction.isRelativeValue()) {
+                simulatedActivePowers.put(loadAction.getLoadId(), loadAction.getActivePowerValue().getAsDouble());
+            }
+        });
+
         // Make sure that the network will be balanced if injection actions are going to be applied -> for the load flow to converge.
         // Ex. if we have to decrease the power of a generator, we need to re-balance the network by increasing the power elsewhere in the country.
-        // Do this here because we need the setpoint of the injection elements in the network BEFORE applying the network actions
-        rebalanceNetwork(network, networkActionsToApply, scalableZonalData);
+        // This needs the setpoint of the injection elements BEFORE the network actions
+        List<Action> actions = new ArrayList<>(computeRebalancingActions(network, simulatedActivePowers, networkActionsToApply, scalableZonalData));
 
-        // Apply all the actions on the network
-        networkActionsToApply.forEach(networkAction -> {
+        // Simulate all the actions
+        networkActionsToApply.stream().sorted(Comparator.comparing(NetworkAction::getId)).forEach(networkAction -> {
             BUSINESS_LOGS.info("Applying network action {} on state {}.", networkAction.getId(), state);
-            networkAction.apply(network);
+            actions.addAll(networkAction.getElementaryActions());
         });
+        return actions;
     }
 
     @Override
-    protected AngleCnecMonitoringResult computeCnecResult(AngleCnec angleCnec, Network network, Unit unit) {
-        return new AngleCnecMonitoringResult(angleCnec, unit, network);
+    protected AngleCnecMonitoringResult computeCnecResult(AngleCnec angleCnec, Network network, MonitoringSecurityAnalysis.NetworkValues values, Unit unit) {
+        return new AngleCnecMonitoringResult(angleCnec, unit, network, values::angles);
+    }
+
+    @Override
+    protected Set<String> getVoltageLevelIds(AngleCnec angleCnec, Network network) {
+        Set<String> voltageLevelIds = new HashSet<>();
+        for (String elementId : List.of(angleCnec.getExportingNetworkElementId(), angleCnec.getImportingNetworkElementId())) {
+            if (network.getBusBreakerView().getBus(elementId) != null) {
+                voltageLevelIds.add(network.getBusBreakerView().getBus(elementId).getVoltageLevel().getId());
+            } else if (network.getVoltageLevel(elementId) != null) {
+                voltageLevelIds.add(elementId);
+            }
+        }
+        return voltageLevelIds;
     }
 
     @Override
@@ -159,7 +186,13 @@ public class AngleMonitoring extends AbstractMonitoring<AngleCnec> {
 
     // Helper functions
 
-    protected void rebalanceNetwork(Network network, Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData) {
+    /**
+     * The actions rebalancing the countries of the injections the network actions change. The network is not modified.
+     *
+     * @param simulatedActivePowers active power of the injections whose value is not the one of the network, by
+     *                              injection id
+     */
+    protected List<Action> computeRebalancingActions(Network network, Map<String, Double> simulatedActivePowers, Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData) {
         // Get setpoint per network element
         Map<Injection<?>, Double> setpointPerNetworkElement = new HashMap<>();
         networkActionsToApply.forEach(networkAction -> networkAction.getElementaryActions().forEach(ea ->
@@ -167,11 +200,14 @@ public class AngleMonitoring extends AbstractMonitoring<AngleCnec> {
         ));
 
         // Get power to be redispatched and network elements to be excluded
+        List<Action> rebalancingActions = new ArrayList<>();
+        // a redispatching starts from the active powers the previous ones give
+        Map<String, Double> activePowers = new HashMap<>(simulatedActivePowers);
         EnumMap<Country, Double> powerToBeRedispatchedPerCountry = new EnumMap<>(Country.class);
         Set<String> networkElementsToBeExcluded = setpointPerNetworkElement.keySet().stream().map(Injection::getId).collect(Collectors.toSet());
         setpointPerNetworkElement.forEach((injectionElement, setPoint) -> {
             Country country = injectionElement.getTerminal().getVoltageLevel().getSubstation().get().getCountry().get();
-            powerToBeRedispatchedPerCountry.merge(country, getPowerToRedispatch(injectionElement, setPoint), Double::sum);
+            powerToBeRedispatchedPerCountry.merge(country, getPowerToRedispatch(injectionElement, setPoint, simulatedActivePowers), Double::sum);
         });
 
         // Apply "redispatch" actions per country
@@ -183,9 +219,18 @@ public class AngleMonitoring extends AbstractMonitoring<AngleCnec> {
             if (countryScalables.size() > 1) {
                 throw new OpenRaoException(String.format("> 1 (%s) glskPoints defined for country %s", countryScalables.size(), country));
             }
-            new RedispatchAction(powerToRedispatch, networkElementsToBeExcluded, countryScalables.get(0)).apply(network);
+            List<Action> countryActions = new RedispatchAction(powerToRedispatch, networkElementsToBeExcluded, countryScalables.get(0)).toActions(network, activePowers);
+            countryActions.forEach(action -> {
+                if (action instanceof GeneratorAction generatorAction) {
+                    activePowers.put(generatorAction.getGeneratorId(), generatorAction.getActivePowerValue().getAsDouble());
+                } else if (action instanceof LoadAction loadAction) {
+                    activePowers.put(loadAction.getLoadId(), loadAction.getActivePowerValue().getAsDouble());
+                }
+            });
+            rebalancingActions.addAll(countryActions);
             BUSINESS_LOGS.info("Redispatching {} MW in {} [end]", powerToRedispatch, country);
         });
+        return rebalancingActions;
     }
 
     private boolean isValidInjectionAction(Action ea,
@@ -254,10 +299,10 @@ public class AngleMonitoring extends AbstractMonitoring<AngleCnec> {
         }
     }
 
-    private double getPowerToRedispatch(Injection<?> ne, Double setpoint) {
+    private double getPowerToRedispatch(Injection<?> ne, Double setpoint, Map<String, Double> simulatedActivePowers) {
         return switch (ne.getType()) {
-            case GENERATOR -> ((Generator) ne).getTargetP() - setpoint;
-            case LOAD -> -((Load) ne).getP0() + setpoint;
+            case GENERATOR -> simulatedActivePowers.getOrDefault(ne.getId(), ((Generator) ne).getTargetP()) - setpoint;
+            case LOAD -> -simulatedActivePowers.getOrDefault(ne.getId(), ((Load) ne).getP0()) + setpoint;
             default -> throw new OpenRaoException(String.format(
                 "Network element %s of type %s is not a generator or load", ne.getId(), ne.getType()
             ));

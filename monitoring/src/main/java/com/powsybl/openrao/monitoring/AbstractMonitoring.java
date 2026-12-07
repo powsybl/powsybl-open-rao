@@ -7,14 +7,13 @@
 
 package com.powsybl.openrao.monitoring;
 
+import com.powsybl.action.Action;
 import com.powsybl.computation.ComputationManager;
+import com.powsybl.contingency.Contingency;
 import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.modification.scalable.Scalable;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.loadflow.LoadFlow;
 import com.powsybl.loadflow.LoadFlowParameters;
-import com.powsybl.loadflow.LoadFlowResult;
-import com.powsybl.loadflow.LoadFlowRunParameters;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.Unit;
@@ -22,23 +21,28 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.results.CnecMonitoringResult;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
-import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
+import com.powsybl.openrao.sensitivityanalysis.OperatorStrategySupport;
+import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.*;
-import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyContingency;
 
 /**
  * @author Godelaine de Montmorillon {@literal <godelaine.demontmorillon at rte-france.com>}
@@ -50,12 +54,13 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyContingency;
 public abstract class AbstractMonitoring<I extends Cnec<?>> {
 
     private final String loadFlowProvider;
-    private final LoadFlowRunParameters loadFlowRunParameters;
+    private final LoadFlowParameters loadFlowParameters;
+    private ComputationManager computationManager;
     private final Map<PhysicalParameter, Unit> parameterToUnitMap = new EnumMap<>(PhysicalParameter.class);
 
     protected AbstractMonitoring(String loadFlowProvider, LoadFlowParameters loadFlowParameters) {
         this.loadFlowProvider = loadFlowProvider;
-        this.loadFlowRunParameters = new LoadFlowRunParameters().setParameters(loadFlowParameters);
+        this.loadFlowParameters = loadFlowParameters;
         parameterToUnitMap.put(PhysicalParameter.ANGLE, Unit.DEGREE);
         parameterToUnitMap.put(PhysicalParameter.VOLTAGE, Unit.KILOVOLT);
     }
@@ -66,7 +71,7 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
      */
     protected AbstractMonitoring(String loadFlowProvider, LoadFlowParameters loadFlowParameters, ComputationManager computationManager) {
         this(loadFlowProvider, loadFlowParameters);
-        this.loadFlowRunParameters.setComputationManager(computationManager);
+        this.computationManager = computationManager;
     }
 
     /**
@@ -100,99 +105,155 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
             return monitoringResult;
         }
 
-        // I) Monitor preventive state
+        // The network is neither modified nor copied: the contingency and the remedial actions of each state are
+        // simulated by a security analysis, in which the voltages and the angles are read.
+        // I) preventive state, II) curative states
         State preventiveState = crac.getPreventiveState();
+        List<State> states = new ArrayList<>();
         if (Objects.nonNull(preventiveState)) {
-            applyOptimalRemedialActions(preventiveState, inputNetwork, raoResult);
-            MonitoringResult preventiveStateMonitoringResult = monitorState(preventiveState, crac, inputNetwork, physicalParameter, scalableZonalData);
-            preventiveStateMonitoringResult.printConstraints().forEach(BUSINESS_LOGS::info);
-            monitoringResult.combine(preventiveStateMonitoringResult);
+            states.add(preventiveState);
         }
+        crac.getCnecs(physicalParameter).stream()
+            .map(Cnec::getState)
+            .filter(state -> !state.isPreventive())
+            .distinct()
+            .sorted(Comparator.comparing(State::getId))
+            .forEach(states::add);
 
-        // II) Monitor curative states
-        Set<State> contingencyStates = crac.getCnecs(physicalParameter).stream().map(Cnec::getState).filter(state -> !state.isPreventive()).collect(Collectors.toSet());
-
-        if (contingencyStates.isEmpty()) {
-            BUSINESS_LOGS.info("----- {} monitoring [end]", physicalParameter);
-            return monitoringResult;
-        }
-
-        try (AbstractNetworkPool networkPool = AbstractNetworkPool.create(
-            inputNetwork,
-            inputNetwork.getVariantManager().getWorkingVariantId(),
-            Math.min(numberOfLoadFlowsInParallel, contingencyStates.size()),
-            true
-        )) {
-            contingencyStates.stream()
-                .map(state -> networkPool.submit(() ->
-                    optimizeOneContingencyState(networkPool, state, crac, physicalParameter, scalableZonalData, raoResult)))
-                .forEach(task -> {
-                    try {
-                        monitoringResult.combine(task.get());
-                    } catch (InterruptedException | ExecutionException e) {
-                        Thread.currentThread().interrupt();
-                        throw new OpenRaoException(e);
-                    }
-                });
-
-            networkPool.shutdownAndAwaitTermination(24, TimeUnit.HOURS);
-        } catch (InterruptedException | OpenRaoException e) {
-            Thread.currentThread().interrupt();
+        try {
+            MonitoringSecurityAnalysis.checkProvider(loadFlowProvider);
+            Map<State, MonitoringResult> stateResults = monitorStates(states, crac, inputNetwork, raoResult, physicalParameter, scalableZonalData, numberOfLoadFlowsInParallel);
+            states.forEach(state -> {
+                MonitoringResult stateResult = stateResults.get(state);
+                stateResult.printConstraints().forEach(BUSINESS_LOGS::info);
+                monitoringResult.combine(stateResult);
+            });
+        } catch (OpenRaoException e) {
             BUSINESS_LOGS.error(e.getMessage());
             monitoringResult.setStatusToFailure();
         }
 
         BUSINESS_LOGS.info("----- {} monitoring [end]", physicalParameter);
-        monitoringResult.printConstraints().forEach(BUSINESS_LOGS::info);
+        if (states.size() > 1) {
+            monitoringResult.printConstraints().forEach(BUSINESS_LOGS::info);
+        }
         return monitoringResult;
     }
 
     /**
-     * Optimizes one contingency state by applying the contingency to a cloned network,
-     * applying optimal remedial actions, and monitoring the state to return the monitoring results.
-     * The cloned network is sourced from a pool of available networks and is released back to the
-     * pool once processing is complete.
+     * A state being monitored: its CNECs, the actions simulating its remedial actions, and its results so far.
      */
-    private MonitoringResult optimizeOneContingencyState(AbstractNetworkPool networkPool,
-                                                         State state,
-                                                         Crac crac,
-                                                         PhysicalParameter physicalParameter,
-                                                         ZonalData<Scalable> scalableZonalData,
-                                                         RaoResult raoResult) throws InterruptedException {
+    private final class MonitoredState {
+        private final State state;
+        private final Set<I> cnecs;
+        private List<Action> actions;
+        private final Set<CnecMonitoringResult<?>> cnecResults = new HashSet<>();
+        private final Set<NetworkAction> networkActionsToApply = new HashSet<>();
 
-        Network networkClone = networkPool.getAvailableNetwork();
-        try {
-            // Apply contingency
-            try {
-                applyContingency(networkClone, state);
-            } catch (OpenRaoException e) {
-                return makeFailedMonitoringResultForStateWithNaNCnecResults(
-                    crac,
-                    physicalParameter,
-                    state,
-                    e.getMessage()
-                );
-            }
-
-            applyOptimalRemedialActions(state, networkClone, raoResult);
-            MonitoringResult currentStateMonitoringResult = monitorState(
-                state, crac, networkClone, physicalParameter, scalableZonalData
-            );
-            currentStateMonitoringResult.printConstraints().forEach(BUSINESS_LOGS::info);
-            return currentStateMonitoringResult;
-        } finally {
-            networkPool.releaseUsedNetwork(networkClone);
+        private MonitoredState(State state, Set<I> cnecs, List<Action> actions) {
+            this.state = state;
+            this.cnecs = cnecs;
+            this.actions = actions;
         }
     }
 
     /**
-     * Monitors the given state. This involves evaluating the load flow, analyzing the CNECs, detecting overloads,
-     * applying network actions if necessary (if the state is curative), and generating a monitoring result that summarizes the
-     * findings.
+     * Monitors the given states. This involves evaluating the load flow of each of them (after its contingency and
+     * its remedial actions), analyzing the CNECs, detecting overloads, simulating network actions if necessary (if the
+     * state is curative), and generating for each state a monitoring result that summarizes the findings.
      */
-    private MonitoringResult monitorState(State state, Crac crac, Network network, PhysicalParameter physicalParameter, ZonalData<Scalable> scalableZonalData) {
+    private Map<State, MonitoringResult> monitorStates(List<State> states, Crac crac, Network network, RaoResult raoResult,
+                                                       PhysicalParameter physicalParameter, ZonalData<Scalable> scalableZonalData,
+                                                       int numberOfLoadFlowsInParallel) {
         Unit unit = parameterToUnitMap.get(physicalParameter);
-        Set<CnecMonitoringResult<?>> cnecMonitoringResults = new HashSet<>();
+        Map<State, MonitoringResult> results = new HashMap<>();
+
+        // states to compute
+        List<MonitoredState> monitoredStates = new ArrayList<>();
+        for (State state : states) {
+            prepareState(state, crac, network, raoResult, physicalParameter, results).ifPresent(monitoredStates::add);
+        }
+        Set<String> voltageLevelIds = monitoredStates.stream()
+            .flatMap(monitoredState -> monitoredState.cnecs.stream())
+            .flatMap(cnec -> getVoltageLevelIds(cnec, network).stream())
+            .collect(Collectors.toSet());
+
+        // first computation: after the contingency and the remedial actions of the RAO
+        Map<State, MonitoringSecurityAnalysis.NetworkValues> values = computeValues(network, monitoredStates, voltageLevelIds, numberOfLoadFlowsInParallel);
+        List<MonitoredState> statesWithNetworkActions = new ArrayList<>();
+        for (MonitoredState monitoredState : monitoredStates) {
+            State state = monitoredState.state;
+            MonitoringSecurityAnalysis.NetworkValues stateValues = values.get(state);
+            if (!stateValues.converged()) {
+                String failureReason = String.format("Load flow computation failed at state %s. Skipping this state.", state);
+                results.put(state, makeFailedMonitoringResultForStateWithNaNCnecResults(crac, physicalParameter, state, failureReason));
+                continue;
+            }
+
+            // Fill monitoringResult
+            monitoredState.cnecs.forEach(cnec -> monitoredState.cnecResults.add(computeCnecResult(cnec, network, stateValues, unit)));
+
+            // Get overloaded CNECs
+            Set<Cnec> overloadedCnecs = monitoredState.cnecResults.stream().filter(cnecResult -> cnecResult.getMargin() < 0).map(CnecMonitoringResult::getCnec).collect(Collectors.toSet());
+
+            if (state.isPreventive()) {
+                if (!overloadedCnecs.isEmpty()) {
+                    BUSINESS_WARNS.warn("{} {} CNEC(s) are constrained in preventive state but it cannot be secured.", overloadedCnecs.size(), physicalParameter);
+                }
+            } else {
+                try {
+                    // Get all network actions associated with overloaded CNECs that can be used to solve the overload
+                    overloadedCnecs.forEach(cnec ->
+                        monitoredState.networkActionsToApply.addAll(getValidNetworkActionsAssociatedToCnec(network, crac, cnec, physicalParameter, scalableZonalData)));
+                    if (!monitoredState.networkActionsToApply.isEmpty()) {
+                        // the network actions are not applied on the network: they are added to the simulated actions
+                        List<Action> actions = new ArrayList<>(monitoredState.actions);
+                        actions.addAll(simulateNetworkActions(network, monitoredState.actions, monitoredState.networkActionsToApply, scalableZonalData, state));
+                        monitoredState.actions = SimulatedRemedialActions.keepLastActionPerTarget(actions);
+                        checkActionsCanBeSimulated(monitoredState.actions, network, state);
+                        statesWithNetworkActions.add(monitoredState);
+                        continue;
+                    }
+                } catch (Exception e) {
+                    String failureReason = String.format("Unable to apply remedial actions at state %s", state.getId());
+                    TECHNICAL_LOGS.error(failureReason);
+                    results.put(state, makeFailedMonitoringResultForState(physicalParameter, state, failureReason, monitoredState.cnecResults));
+                    continue;
+                }
+            }
+            results.put(state, makeMonitoringResult(monitoredState, physicalParameter));
+        }
+
+        // second computation, for the states on which network actions are taken: recompute load flow
+        Map<State, MonitoringSecurityAnalysis.NetworkValues> valuesAfterNetworkActions = computeValues(network, statesWithNetworkActions, voltageLevelIds, numberOfLoadFlowsInParallel);
+        for (MonitoredState monitoredState : statesWithNetworkActions) {
+            State state = monitoredState.state;
+            MonitoringSecurityAnalysis.NetworkValues stateValues = valuesAfterNetworkActions.get(state);
+            if (!stateValues.converged()) {
+                String failureReason = String.format("Load flow computation failed at state %s after applying RAs. Skipping this state.", state);
+                results.put(state, makeFailedMonitoringResultForState(physicalParameter, state, failureReason, monitoredState.cnecResults));
+                continue;
+            }
+            monitoredState.cnecResults.clear();
+            monitoredState.cnecs.forEach(cnec -> monitoredState.cnecResults.add(computeCnecResult(cnec, network, stateValues, unit)));
+            results.put(state, makeMonitoringResult(monitoredState, physicalParameter));
+        }
+        return results;
+    }
+
+    /**
+     * Checks that the state can be monitored and collects what its computation needs. If it does not need any
+     * computation, its result is put in the results and nothing is returned.
+     */
+    private Optional<MonitoredState> prepareState(State state, Crac crac, Network network, RaoResult raoResult,
+                                                  PhysicalParameter physicalParameter, Map<State, MonitoringResult> results) {
+        // Check contingency
+        Optional<Contingency> contingency = state.getContingency();
+        if (contingency.isPresent() && !contingency.get().isValid(network)) {
+            results.put(state, makeFailedMonitoringResultForStateWithNaNCnecResults(crac, physicalParameter, state,
+                "Unable to apply contingency " + contingency.get().getId()));
+            return Optional.empty();
+        }
 
         BUSINESS_LOGS.info("-- '{}' Monitoring at state '{}' [start]", physicalParameter, state);
 
@@ -202,99 +263,42 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
                 "State %s is not valid. Monitoring is only allowed on preventive state or curative states defined on the last curative instant %s.",
                 state.getId(), crac.getLastInstant()
             ));
-            return new MonitoringResult(physicalParameter, Collections.emptySet(), Collections.emptyMap(), Cnec.SecurityStatus.SECURE);
+            results.put(state, new MonitoringResult(physicalParameter, Collections.emptySet(), Collections.emptyMap(), Cnec.SecurityStatus.SECURE));
+            return Optional.empty();
         }
 
         Set<I> consideredCnecs = getCnecs(crac, state);
         if (consideredCnecs.isEmpty()) {
             BUSINESS_WARNS.warn("No {} CNECs in state '{}' defined.", physicalParameter, state);
-            return new MonitoringResult(physicalParameter, Collections.emptySet(), Collections.emptyMap(), Cnec.SecurityStatus.SECURE);
+            results.put(state, new MonitoringResult(physicalParameter, Collections.emptySet(), Collections.emptyMap(), Cnec.SecurityStatus.SECURE));
+            return Optional.empty();
         }
 
-        // Compute loadflow
-        boolean lfSuccess = computeLoadFlow(network, loadFlowProvider, loadFlowRunParameters);
-        if (!lfSuccess) {
-            String failureReason = String.format("Load flow computation failed at state %s. Skipping this state.", state);
-            return makeFailedMonitoringResultForStateWithNaNCnecResults(crac, physicalParameter, state, failureReason);
+        try {
+            return Optional.of(new MonitoredState(state, consideredCnecs, getOptimalRemedialActions(state, crac, network, raoResult)));
+        } catch (OpenRaoException | UnsupportedOperationException e) {
+            results.put(state, makeFailedMonitoringResultForStateWithNaNCnecResults(crac, physicalParameter, state,
+                String.format("Unable to simulate the remedial actions of state %s (%s). Skipping this state.", state, e.getMessage())));
+            return Optional.empty();
         }
-
-        // Fill monitoringResult
-        consideredCnecs.forEach(cnec -> cnecMonitoringResults.add(computeCnecResult(cnec, network, unit)));
-
-        // Get overloaded CNECs
-        Set<Cnec> overloadedCnecs = cnecMonitoringResults.stream().filter(cnecResult -> cnecResult.getMargin() < 0).map(CnecMonitoringResult::getCnec).collect(Collectors.toSet());
-
-        Set<NetworkAction> networkActionsToApply = new HashSet<>();
-
-        if (state.isPreventive()) {
-            if (!overloadedCnecs.isEmpty()) {
-                BUSINESS_WARNS.warn("{} {} CNEC(s) are constrained in preventive state but it cannot be secured.", overloadedCnecs.size(), physicalParameter);
-            }
-        } else {
-            MonitoringResult curativeResult = handleCurativeState(
-                state, crac, network, physicalParameter, scalableZonalData,
-                overloadedCnecs, networkActionsToApply, cnecMonitoringResults, consideredCnecs, unit
-            );
-
-            if (curativeResult != null) {
-                return curativeResult;
-            }
-        }
-
-        // Combine all CnecMonitoringResult into a MonitoringResult
-        Cnec.SecurityStatus monitoringResultStatus = computeMonitoringResultStatus(cnecMonitoringResults);
-
-        BUSINESS_LOGS.info("-- '{}' Monitoring at state '{}' [end]", physicalParameter, state);
-        return new MonitoringResult(physicalParameter,
-            cnecMonitoringResults,
-            Map.of(
-                state,
-                networkActionsToApply.stream()
-                    .collect(Collectors.toSet())
-            ),
-            monitoringResultStatus);
     }
 
-    private MonitoringResult handleCurativeState(State state, Crac crac, Network network,
-                                                 PhysicalParameter physicalParameter,
-                                                 ZonalData<Scalable> scalableZonalData,
-                                                 Set<Cnec> overloadedCnecs,
-                                                 Set<NetworkAction> networkActionsToApply,
-                                                 Set<CnecMonitoringResult<?>> cnecMonitoringResults,
-                                                 Set<I> consideredCnecs,
-                                                 Unit unit
-    ) {
-        try {
-            // Get all network actions associated with overloaded CNECs that can be used to solve the overload
-            overloadedCnecs.forEach(cnec -> {
-                networkActionsToApply.addAll(getValidNetworkActionsAssociatedToCnec(network, crac, cnec, physicalParameter, scalableZonalData));
-            });
+    private Map<State, MonitoringSecurityAnalysis.NetworkValues> computeValues(Network network, List<MonitoredState> monitoredStates,
+                                                                               Set<String> voltageLevelIds, int numberOfLoadFlowsInParallel) {
+        Map<State, List<Action>> actionsPerState = new LinkedHashMap<>();
+        monitoredStates.forEach(monitoredState -> actionsPerState.put(monitoredState.state, monitoredState.actions));
+        return MonitoringSecurityAnalysis.run(network, actionsPerState, voltageLevelIds, loadFlowProvider, loadFlowParameters, computationManager, numberOfLoadFlowsInParallel);
+    }
 
-            if (!networkActionsToApply.isEmpty()) {
+    private MonitoringResult makeMonitoringResult(MonitoredState monitoredState, PhysicalParameter physicalParameter) {
+        // Combine all CnecMonitoringResult into a MonitoringResult
+        Cnec.SecurityStatus monitoringResultStatus = computeMonitoringResultStatus(monitoredState.cnecResults);
 
-                applyNetworkActions(network, networkActionsToApply, scalableZonalData, state);
-
-                // recompute load flow
-                boolean lfSuccess = computeLoadFlow(network, loadFlowProvider, loadFlowRunParameters);
-                if (!lfSuccess) {
-                    String failureReason = String.format("Load flow computation failed at state %s after applying RAs. Skipping this state.", state);
-                    return makeFailedMonitoringResultForState(physicalParameter, state, failureReason, cnecMonitoringResults);
-                }
-
-                cnecMonitoringResults.clear();
-                consideredCnecs.forEach(cnec ->
-                    cnecMonitoringResults.add(computeCnecResult(cnec, network, unit))
-                );
-
-                return null;
-            }
-            return null;
-        } catch (Exception e) {
-            String failureReason = String.format("Unable to apply remedial actions at state %s", state.getId());
-            TECHNICAL_LOGS.error(failureReason);
-            return makeFailedMonitoringResultForState(physicalParameter, state, failureReason, cnecMonitoringResults);
-        }
-
+        BUSINESS_LOGS.info("-- '{}' Monitoring at state '{}' [end]", physicalParameter, monitoredState.state);
+        return new MonitoringResult(physicalParameter,
+            monitoredState.cnecResults,
+            Map.of(monitoredState.state, new HashSet<>(monitoredState.networkActionsToApply)),
+            monitoringResultStatus);
     }
 
     private Cnec.SecurityStatus computeMonitoringResultStatus(Set<CnecMonitoringResult<?>> cnecMonitoringResults) {
@@ -307,23 +311,40 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
         return Cnec.SecurityStatus.SECURE;
     }
 
-    //TODO: put in common with applyRemedialActions function in raoUtil after result refactoring
-    private void applyOptimalRemedialActions(State state, Network network, RaoResult raoResult) {
-        raoResult.getActivatedNetworkActionsDuringState(state)
-            .forEach(networkAction -> networkAction.apply(network));
-        raoResult.getActivatedRangeActionsDuringState(state)
-            .forEach(rangeAction -> rangeAction.apply(network, raoResult.getOptimizedSetPointOnState(state, rangeAction)));
+    /**
+     * The remedial actions of the RAO in the situation of the state (the preventive ones, and the ones of the state),
+     * as actions to simulate: they are not applied on the network.
+     */
+    private List<Action> getOptimalRemedialActions(State state, Crac crac, Network network, RaoResult raoResult) {
+        List<State> raStates = new ArrayList<>();
+        if (!state.isPreventive() && Objects.nonNull(crac.getPreventiveState())) {
+            raStates.add(crac.getPreventiveState());
+        }
+        raStates.add(state);
+        List<NetworkAction> networkActions = new ArrayList<>();
+        Map<RangeAction<?>, Double> setpoints = new HashMap<>();
+        for (State raState : raStates) {
+            raoResult.getActivatedNetworkActionsDuringState(raState).stream()
+                .sorted(Comparator.comparing(NetworkAction::getId))
+                .forEach(networkActions::add);
+            raoResult.getActivatedRangeActionsDuringState(raState)
+                .forEach(rangeAction -> setpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(raState, rangeAction)));
+        }
+        List<Action> actions = new SimulatedRemedialActions(networkActions, setpoints).toPowsyblActions(network);
+        checkActionsCanBeSimulated(actions, network, state);
+        return actions;
     }
 
-    // Need loadFlowRunParameters specifically to be able to change load flow computationManager
-    public static boolean computeLoadFlow(Network network, String loadFlowProvider, LoadFlowRunParameters loadFlowRunParameters) {
-        TECHNICAL_LOGS.info("Load flow computation [start]");
-        LoadFlowResult loadFlowResult = LoadFlow.find(loadFlowProvider).run(network, loadFlowRunParameters);
-        if (loadFlowResult.isFailed()) {
-            BUSINESS_WARNS.warn("Load flow error.");
+    private void checkActionsCanBeSimulated(List<Action> actions, Network network, State state) {
+        OperatorStrategySupport.Mode mode = new OperatorStrategySupport.Mode(
+            loadFlowParameters.isDc(), loadFlowParameters.isDistributedSlack(), loadFlowParameters.isHvdcAcEmulation());
+        List<String> unsupportedActionIds = actions.stream()
+            .filter(action -> !OperatorStrategySupport.isSupported(action, network, mode))
+            .map(Action::getId)
+            .toList();
+        if (!unsupportedActionIds.isEmpty()) {
+            throw new OpenRaoException(String.format("actions %s of state %s cannot be simulated by %s", unsupportedActionIds, state.getId(), loadFlowProvider));
         }
-        TECHNICAL_LOGS.info("Load flow computation [end]");
-        return loadFlowResult.isFullyConverged();
     }
 
     private MonitoringResult makeFailedMonitoringResultForStateWithNaNCnecResults(Crac crac, PhysicalParameter physicalParameter, State state, String failureReason) {
@@ -354,9 +375,25 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
 
     protected abstract Set<NetworkAction> getValidNetworkActionsAssociatedToCnec(Network network, Crac crac, Cnec cnec, PhysicalParameter physicalParameter, ZonalData<Scalable> scalableZonalData);
 
-    protected abstract void applyNetworkActions(Network network, Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData, State state);
+    /**
+     * The network actions are not applied on the network: this gives the actions simulating them.
+     *
+     * @param simulatedActions the actions already simulated in the situation of the state, which are not applied on
+     *                         the network either
+     */
+    protected abstract List<Action> simulateNetworkActions(Network network, List<Action> simulatedActions,
+                                                           Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData, State state);
 
-    protected abstract CnecMonitoringResult<I> computeCnecResult(I cnec, Network network, Unit unit);
+    /**
+     * @param network only its structure is read
+     * @param values  the computed voltages and angles
+     */
+    protected abstract CnecMonitoringResult<I> computeCnecResult(I cnec, Network network, MonitoringSecurityAnalysis.NetworkValues values, Unit unit);
+
+    /**
+     * The voltage levels whose voltages or angles are needed to monitor the CNEC
+     */
+    protected abstract Set<String> getVoltageLevelIds(I cnec, Network network);
 
     protected abstract Set<I> getCnecs(Crac crac);
 

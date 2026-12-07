@@ -7,6 +7,7 @@
 
 package com.powsybl.openrao.monitoring.voltage;
 
+import com.powsybl.action.Action;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.modification.scalable.Scalable;
@@ -22,10 +23,12 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.AbstractMonitoring;
 import com.powsybl.openrao.monitoring.MonitoringInput;
+import com.powsybl.openrao.monitoring.MonitoringSecurityAnalysis;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 
+import java.util.List;
 import java.util.Set;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
@@ -90,13 +93,19 @@ public class VoltageMonitoring extends AbstractMonitoring<VoltageCnec> {
     }
 
     @Override
-    protected void applyNetworkActions(Network network, Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData, State state) {
+    protected List<Action> simulateNetworkActions(Network network, List<Action> simulatedActions, Set<NetworkAction> networkActionsToApply, ZonalData<Scalable> scalableZonalData, State state) {
         BUSINESS_WARNS.warn("No actions can be applied in voltage monitoring");
+        return List.of();
     }
 
     @Override
-    protected VoltageCnecMonitoringResult computeCnecResult(VoltageCnec cnec, Network network, Unit unit) {
-        return new VoltageCnecMonitoringResult(cnec, unit, network);
+    protected VoltageCnecMonitoringResult computeCnecResult(VoltageCnec cnec, Network network, MonitoringSecurityAnalysis.NetworkValues values, Unit unit) {
+        return new VoltageCnecMonitoringResult(cnec, unit, network, values::voltages);
+    }
+
+    @Override
+    protected Set<String> getVoltageLevelIds(VoltageCnec cnec, Network network) {
+        return network.getVoltageLevel(cnec.getNetworkElementId()) != null ? Set.of(cnec.getNetworkElementId()) : Set.of();
     }
 
     @Override

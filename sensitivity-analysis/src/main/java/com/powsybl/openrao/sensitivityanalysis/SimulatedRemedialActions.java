@@ -71,7 +71,7 @@ public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<R
      * When several actions have the same target, only the last one is kept (at the place of the last one): this is
      * what applying them one after the other gives.
      */
-    static List<Action> keepLastActionPerTarget(List<Action> actions) {
+    public static List<Action> keepLastActionPerTarget(List<Action> actions) {
         Map<String, Action> actionsByTarget = new LinkedHashMap<>();
         for (Action action : actions) {
             String target = getTarget(action);

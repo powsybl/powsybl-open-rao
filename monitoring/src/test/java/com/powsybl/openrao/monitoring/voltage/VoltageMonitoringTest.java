@@ -431,7 +431,8 @@ class VoltageMonitoringTest {
         mockPreventiveState();
         //Add contingency that doesn't break the loadflow
         crac.newContingency().withId("coL3").withContingencyElement("L3", ContingencyElementType.LINE).add();
-        VoltageCnec vc = addVoltageCnec("vcCur1", CURATIVE_INSTANT_ID, "coL3", "VL3", 375., 395.);
+        // VL3 has no breaker: the contingency on L3 trips all its equipment, it is not energized any more. VL1 still is.
+        VoltageCnec vc = addVoltageCnec("vcCur1", CURATIVE_INSTANT_ID, "coL3", "VL1", 375., 405.);
         crac.newNetworkAction()
             .withId("Open L1 - 2")
             .newTerminalsConnectionAction().withNetworkElement("L1").withActionType(ActionType.OPEN).add()
@@ -521,13 +522,13 @@ class VoltageMonitoringTest {
         final MonitoringInput monitoringInput = new MonitoringInput.MonitoringInputBuilder()
             .withCrac(crac).withNetwork(network).withRaoResult(raoResult).withPhysicalParameter(PhysicalParameter.VOLTAGE).build();
         final AtomicInteger referenceValue = new AtomicInteger(2);
-        final CountDownLatch latch = new CountDownLatch(2);
+        final CountDownLatch latch = new CountDownLatch(1);
         final ComputationManager computationManager = MonitoringTestUtil.getComputationManager(referenceValue, latch);
 
         final RaoResult raoResultWithVoltageMonitoring = VoltageMonitoring.runAndUpdateRaoResult("OpenLoadFlow", raoParameters, computationManager, 1, monitoringInput, false);
 
-        // Loadflow is expected to be run 2 times: 2+2=4. Once to evaluate preventive state and another time to evaluate curative state
-        assertEquals(4, referenceValue.get());
+        // One computation is expected: 2+1=3. A single security analysis evaluates the preventive state and the curative state
+        assertEquals(3, referenceValue.get());
         assertTrue(latch.await(5, TimeUnit.SECONDS));
         assertFalse(raoResultWithVoltageMonitoring.isSecure(PhysicalParameter.FLOW, PhysicalParameter.VOLTAGE));
     }
@@ -573,7 +574,7 @@ class VoltageMonitoringTest {
         ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
         listAppender.start();
         logger.addAppender(listAppender);
-        new VoltageMonitoring("FakeProvider", new LoadFlowParameters()).applyNetworkActions(network, Set.of(), null, Mockito.mock(State.class));
+        assertTrue(new VoltageMonitoring("FakeProvider", new LoadFlowParameters()).simulateNetworkActions(network, List.of(), Set.of(), null, Mockito.mock(State.class)).isEmpty());
         listAppender.stop();
         List<ILoggingEvent> logsList = listAppender.list;
         ILoggingEvent lastEvent = logsList.getLast();

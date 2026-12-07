@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-package com.powsybl.openrao.raoimpl.networkpool;
+package com.powsybl.openrao.raoimpl.commons;
 
 import org.slf4j.MDC;
 

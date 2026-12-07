@@ -20,6 +20,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
@@ -140,7 +141,7 @@ public class CastorContingencyScenarios {
         // the network computes lazily is made available first.
         RaoUtil.warmUpNetwork(network);
         String workingVariantId = network.getVariantManager().getWorkingVariantId();
-        ForkJoinPool networkPool = new ForkJoinPool(getAvailableCPUs(raoParameters));
+        ForkJoinPool networkPool = new MdcAwareForkJoinPool(getAvailableCPUs(raoParameters));
         try {
             AtomicInteger remainingScenarios = new AtomicInteger(stateTree.getContingencyScenarios().size());
             List<ForkJoinTask<Object>> tasks = stateTree.getContingencyScenarios().stream().map(optimizedScenario -> {

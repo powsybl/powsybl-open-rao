@@ -17,6 +17,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
@@ -341,7 +342,7 @@ public class SearchTree {
     }
 
     ForkJoinPool makeLeavesExecutor(int leavesInParallel) {
-        return new ForkJoinPool(leavesInParallel);
+        return new MdcAwareForkJoinPool(leavesInParallel);
     }
 
     /**

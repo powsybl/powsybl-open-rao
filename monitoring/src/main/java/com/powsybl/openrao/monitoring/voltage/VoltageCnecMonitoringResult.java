@@ -20,7 +20,9 @@ import com.powsybl.openrao.monitoring.results.AbstractCnecMonitoringResult;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.DoubleStream;
 
 /**
  * @author Roxane Chen {@literal <roxane.chen at rte-france.com>}
@@ -31,6 +33,21 @@ public class VoltageCnecMonitoringResult extends AbstractCnecMonitoringResult<Vo
 
     public VoltageCnecMonitoringResult(VoltageCnec voltageCnec, Unit unit, Network network) {
         super(voltageCnec, unit, network);
+    }
+
+    /**
+     * The voltages are not read in the network (only its structure is): they are given by the voltages of the
+     * energized buses of each voltage level, as a computation gives them.
+     */
+    public VoltageCnecMonitoringResult(VoltageCnec voltageCnec, Unit unit, Network network, Function<String, DoubleStream> voltagesOfVoltageLevel) {
+        super(voltageCnec, unit);
+        VoltageLevel voltageLevel = network.getVoltageLevel(cnec.getNetworkElementId());
+        if (voltageLevel == null) {
+            throw new OpenRaoException("Voltage level is missing on network element " + cnec.getNetworkElementId());
+        }
+        this.minVoltage = voltagesOfVoltageLevel.apply(voltageLevel.getId()).min().orElse(Double.NEGATIVE_INFINITY);
+        this.maxVoltage = voltagesOfVoltageLevel.apply(voltageLevel.getId()).max().orElse(Double.POSITIVE_INFINITY);
+        computeMargin();
     }
 
     public VoltageCnecMonitoringResult(VoltageCnec voltageCnec, Unit unit, Double minVoltage, Double maxVoltage) {

@@ -17,6 +17,9 @@ import com.powsybl.openrao.data.crac.api.cnec.AngleCnec;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.monitoring.results.AbstractCnecMonitoringResult;
 
+import java.util.function.Function;
+import java.util.stream.DoubleStream;
+
 /**
  * @author Mohamed Ben Rejeb {@literal <mohamed.ben-rejeb at rte-france.com>}
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -27,6 +30,20 @@ public class AngleCnecMonitoringResult extends AbstractCnecMonitoringResult<Angl
 
     public AngleCnecMonitoringResult(AngleCnec angleCnec, Unit unit, Network network) {
         super(angleCnec, unit, network);
+    }
+
+    /**
+     * The angle is not read in the network (only its structure is): it is given by the angles (in degrees) of the
+     * energized buses of each voltage level, as a computation gives them.
+     */
+    public AngleCnecMonitoringResult(AngleCnec angleCnec, Unit unit, Network network, Function<String, DoubleStream> anglesOfVoltageLevel) {
+        super(angleCnec, unit);
+        VoltageLevel exportingVoltageLevel = getVoltageLevelOfElement(angleCnec.getExportingNetworkElementId(), network);
+        VoltageLevel importingVoltageLevel = getVoltageLevelOfElement(angleCnec.getImportingNetworkElementId(), network);
+        // NaN if a voltage level is not energized
+        this.angle = anglesOfVoltageLevel.apply(exportingVoltageLevel.getId()).max().orElse(Double.NaN)
+            - anglesOfVoltageLevel.apply(importingVoltageLevel.getId()).min().orElse(Double.NaN);
+        computeMargin();
     }
 
     public AngleCnecMonitoringResult(AngleCnec angleCnec, Unit unit, double angle) {

@@ -29,9 +29,9 @@ import com.powsybl.openrao.raoimpl.algorithms.PostPerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
-import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
@@ -43,14 +43,14 @@ import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinTask;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters.getAvailableCPUs;
@@ -108,9 +108,6 @@ final class RaoResultHelper {
                                                EnumMap<PhysicalParameter, Boolean> additionalSecurityStatuses,
                                                RaoParameters raoParameters,
                                                ReportNode reportNode) {
-        String initialVariant = network.getVariantManager().getWorkingVariantId();
-        Set<String> initialVariants = new HashSet<>(network.getVariantManager().getVariantIds());
-
         try {
             final ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(
                 RaoInput.build(network, crac).build(), raoParameters
@@ -119,25 +116,12 @@ final class RaoResultHelper {
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true
             );
             final PrePerimeterResult initialFlowResult = initialPrePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, reportNode);
-            // the state of the network is read here, before any remedial action is applied
-            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, initialFlowResult);
-
-            // create a new network variant from initial variant to perform the results merging
-            final String variantName = "RaoResultMerging";
-            network.getVariantManager().cloneVariant(initialVariant, variantName);
-            network.getVariantManager().setWorkingVariant(variantName);
-
-            // apply PRAs
+            // The network is neither modified nor copied: no remedial action is applied on it, the sensitivity
+            // analyses simulate them.
+            RaoUtil.warmUpNetwork(network);
+            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, initialFlowResult)
+                .withRemedialActionsNotAppliedOnNetwork();
             final State preventiveState = crac.getPreventiveState();
-            raoResult.getActivatedNetworkActionsDuringState(preventiveState).forEach(
-                networkAction -> networkAction.apply(network)
-            );
-            raoResult.getActivatedRangeActionsDuringState(preventiveState).forEach(
-                rangeAction -> rangeAction.apply(
-                    network,
-                    raoResult.getOptimizedSetPointOnState(preventiveState, rangeAction)
-                )
-            );
 
             // this result is only used as a data holder for flows: it does not contain the proper objective function value in costly
             // the state of the network after PRAs is deduced from the RAO result, it is not read in the network
@@ -176,13 +160,15 @@ final class RaoResultHelper {
                 .filter(instant -> instant.isAuto() || instant.isCurative())
                 .toList();
 
-            try (AbstractNetworkPool networkPool = AbstractNetworkPool.create(network, network.getVariantManager().getWorkingVariantId(), getAvailableCPUs(raoParameters), true)) {
+            // the contingency scenarios all read the same network
+            final ForkJoinPool executor = new MdcAwareForkJoinPool(getAvailableCPUs(raoParameters));
+            try {
                 List<ForkJoinTask<Object>> tasks = crac.getContingencies()
                     .stream()
-                    .map(contingency -> networkPool.submit(() -> buildContingencyScenario(
+                    .map(contingency -> executor.submit((Callable<Object>) () -> buildContingencyScenario(
                         raoResult,
                         crac,
-                        networkPool,
+                        network,
                         contingency,
                         appliedRemedialAction,
                         postOutageInstants, initialFlowResult, preventivePostPerimeterResult, postPraNetworkState, postMergingContingencyResults, toolProvider, raoParameters,
@@ -196,9 +182,10 @@ final class RaoResultHelper {
                         throw new OpenRaoException(e);
                     }
                 }
-                networkPool.shutdownAndAwaitTermination(24, TimeUnit.HOURS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            } finally {
+                executor.shutdown();
             }
 
             final RaoResultImpl.RaoResultImplBuilder raoResultImplBuilder = RaoResultImpl.builder(crac);
@@ -246,19 +233,16 @@ final class RaoResultHelper {
                 postMergingContingencyResults,
                 executionDetails
             );
-            cleanNetworkVariants(network, initialVariant, initialVariants);
-
             return mergedRaoResult;
         } catch (OpenRaoException e) {
             OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("An error occurred during merging, returning original RAO Result. Error was: {}", e.getMessage());
-            cleanNetworkVariants(network, initialVariant, initialVariants);
             return raoResult;
         }
     }
 
     private static Object buildContingencyScenario(RaoResult raoResult,
                                                    Crac crac,
-                                                   AbstractNetworkPool networkPool,
+                                                   Network network,
                                                    Contingency contingency,
                                                    AppliedRemedialActions appliedRemedialAction,
                                                    List<Instant> postOutageInstants,
@@ -268,8 +252,7 @@ final class RaoResultHelper {
                                                    Map<State, PostPerimeterResult> postMergingContingencyResults,
                                                    ToolProvider toolProvider,
                                                    RaoParameters raoParameters,
-                                                   ReportNode reportNode) throws InterruptedException {
-        Network network = networkPool.getAvailableNetwork();
+                                                   ReportNode reportNode) {
         final AppliedRemedialActions allAppliedRemedialActions = new AppliedRemedialActions();
 
         PrePerimeterResult contingencyPrePerimeterResult = preventivePostPerimeterResult.prePerimeterResultForAllFollowingStates();
@@ -335,19 +318,7 @@ final class RaoResultHelper {
             }
         }
 
-        networkPool.releaseUsedNetwork(network, true);
         return null;
-    }
-
-    private static void cleanNetworkVariants(Network network, String initialVariant, Set<String> initialVariants) {
-        network.getVariantManager().setWorkingVariant(initialVariant);
-        Set<String> variantsToRemove = new HashSet<>();
-        for (String variant : network.getVariantManager().getVariantIds()) {
-            if (!initialVariants.contains(variant)) {
-                variantsToRemove.add(variant);
-            }
-        }
-        variantsToRemove.forEach(network.getVariantManager()::removeVariant);
     }
 
     private static void fillAndAddMetadata(RaoResult raoResult,

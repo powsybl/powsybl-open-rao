@@ -272,7 +272,7 @@ class AngleMonitoringTest {
         assertEquals(Cnec.SecurityStatus.LOW_CONSTRAINT, angleMonitoringResult.getStatus());
         angleMonitoringResult.getAppliedRas().forEach((state, networkActions) -> assertTrue(networkActions.isEmpty()));
         assertEquals(List.of("Some ANGLE CNECs are not secure:",
-                "AngleCnec acCur1 (with importing network element VL1 and exporting network element VL2) at state coL1 - curative has an angle of -7.71°."),
+                "AngleCnec acCur1 (with importing network element VL1 and exporting network element VL2) at state coL1 - curative has an angle of -7.73°."),
             angleMonitoringResult.printConstraints());
     }
 
@@ -286,7 +286,7 @@ class AngleMonitoringTest {
         assertEquals(Cnec.SecurityStatus.LOW_CONSTRAINT, angleMonitoringResult.getStatus());
         angleMonitoringResult.getAppliedRas().forEach((state, networkActions) -> assertTrue(networkActions.isEmpty()));
         assertEquals(List.of("Some ANGLE CNECs are not secure:",
-                "AngleCnec acCur1 (with importing network element VL1 and exporting network element VL2) at state coL1 - curative has an angle of -7.71°."),
+                "AngleCnec acCur1 (with importing network element VL1 and exporting network element VL2) at state coL1 - curative has an angle of -7.73°."),
             angleMonitoringResult.printConstraints());
     }
 
@@ -308,7 +308,7 @@ class AngleMonitoringTest {
         assertEquals(List.of("ANGLE monitoring failed due to a load flow divergence or an inconsistency in the crac or in the parameters."),
             angleMonitoringResult.printConstraints());
         assertEquals(1, angleMonitoringResult.getCnecResults().size());
-        assertEquals(-4.714, angleMonitoringResult.getCnecResult(acCur1.getId()).get().getMargin(), 0.001);
+        assertEquals(-4.728, angleMonitoringResult.getCnecResult(acCur1.getId()).get().getMargin(), 0.001);
     }
 
     @Test
@@ -326,7 +326,7 @@ class AngleMonitoringTest {
         assertEquals(Cnec.SecurityStatus.LOW_CONSTRAINT, angleMonitoringResult.getStatus());
         angleMonitoringResult.getAppliedRas().forEach((state, networkActions) -> assertTrue(networkActions.isEmpty()));
         assertEquals(1, angleMonitoringResult.getCnecResults().size());
-        assertEquals(-4.714, angleMonitoringResult.getCnecResult(acCur1.getId()).get().getMargin(), 0.001);
+        assertEquals(-4.728, angleMonitoringResult.getCnecResult(acCur1.getId()).get().getMargin(), 0.001);
 
     }
 
@@ -346,10 +346,10 @@ class AngleMonitoringTest {
         assertEquals(Cnec.SecurityStatus.LOW_CONSTRAINT, angleMonitoringResult.getStatus());
         angleMonitoringResult.getAppliedRas().forEach((state, networkActions) -> assertTrue(networkActions.isEmpty()));
         assertEquals(List.of("Some ANGLE CNECs are not secure:",
-                "AngleCnec acCur1 (with importing network element VL1 and exporting network element VL2) at state coL1 - curative has an angle of -7.71°."),
+                "AngleCnec acCur1 (with importing network element VL1 and exporting network element VL2) at state coL1 - curative has an angle of -7.73°."),
             angleMonitoringResult.printConstraints());
         assertEquals(1, angleMonitoringResult.getCnecResults().size());
-        assertEquals(-4.714, angleMonitoringResult.getCnecResult(acCur1.getId()).get().getMargin(), 0.001);
+        assertEquals(-4.728, angleMonitoringResult.getCnecResult(acCur1.getId()).get().getMargin(), 0.001);
 
     }
 
@@ -415,7 +415,7 @@ class AngleMonitoringTest {
             List.of(
                 "Some ANGLE CNECs are not secure:",
                 "AngleCnec AngleCnec1 (with importing network element _d77b61ef-61aa-4b22-95f6-b56ca080788d and exporting network element _8d8a82ba-b5b0-4e94-861a-192af055f2b8) " +
-                    "at state Co-1 - curative has an angle of 5.22°."
+                    "at state Co-1 - curative has an angle of 5.29°."
             ),
             angleMonitoringResult.printConstraints());
     }
@@ -468,9 +468,9 @@ class AngleMonitoringTest {
         Cnec.SecurityStatus acCur1SecurityStatus = acCur1CnecOpt.get().getCnecSecurityStatus();
         double acCur1Margin = acCur1CnecOpt.get().getMargin();
 
-        assertEquals(-7.71, acCur1CnecValue, 0.01);
+        assertEquals(-7.73, acCur1CnecValue, 0.01);
         assertEquals(Cnec.SecurityStatus.SECURE, acCur1SecurityStatus);
-        assertEquals(0.28, acCur1Margin, 0.01);
+        assertEquals(0.27, acCur1Margin, 0.01);
 
         Optional<CnecMonitoringResult<?>> acCur2CnecOpt = angleMonitoringResult.getCnecResults().stream().filter(cr -> cr.getId().equals("acCur2")).findFirst();
         Double acCur2CnecValue = ((AngleCnecMonitoringResult) acCur2CnecOpt.get()).getAngle();
