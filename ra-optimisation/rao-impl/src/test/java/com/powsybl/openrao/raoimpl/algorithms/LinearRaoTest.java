@@ -13,6 +13,7 @@ import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.timecoupledconstraints.GeneratorConstraints;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.raoapi.RaoInput;
@@ -20,6 +21,7 @@ import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -85,35 +87,35 @@ class LinearRaoTest {
         return Crac.read(cracFile, LinearRaoTest.class.getResourceAsStream("/crac/" + cracFile), network);
     }
 
-    //    @Test
-    //    void testTwoTimestampsAndGradientOnGeneratorWithNoAssociatedRemedialAction() throws IOException {
-    //        Crac crac1 = readCrac("crac-20250213.json", readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"));
-    //        Crac crac2 = readCrac("crac-20250214.json", readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"));
-    //        RaoParameters raoParameters = readParameters("RaoParameters_dc_minObjective_discretePst.json");
-    //        // networks are read from the CRACs' own networks, so rebuild the inputs from fresh networks
-    //        OffsetDateTime timestamp1 = OffsetDateTime.of(2025, 2, 13, 11, 35, 0, 0, ZoneOffset.UTC);
-    //        OffsetDateTime timestamp2 = OffsetDateTime.of(2025, 2, 14, 11, 35, 0, 0, ZoneOffset.UTC);
-    //        TemporalData<RaoInput> raoInputs = new TemporalDataImpl<>(Map.of(
-    //            timestamp1, RaoInput.build(readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"), crac1).build(),
-    //            timestamp2, RaoInput.build(readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"), crac2).build()
-    //        ));
-    //        TimeCoupledConstraints timeCoupledConstraints = new TimeCoupledConstraints();
-    //        timeCoupledConstraints.addGeneratorConstraints(
-    //            GeneratorConstraints.create()
-    //                .withGeneratorId("FFR1AA1 _generator")
-    //                .withLeadTime(0.0).withLagTime(0.0)
-    //                .withUpwardPowerGradient(1000.0).withDownwardPowerGradient(-1000.0)
-    //                .build()
-    //        );
-    //
-    //        RaoResult results = new LinearRao().run(new TimeCoupledRaoInput(raoInputs, timeCoupledConstraints), raoParameters, ReportNode.NO_OP).join();
-    //
-    //        assertEquals(-5, results.getOptimizedTapOnState(crac1.getPreventiveState(), crac1.getPstRangeAction("pstBeFr2")));
-    //        assertEquals(-5, results.getOptimizedTapOnState(crac2.getPreventiveState(), crac2.getPstRangeAction("pstBeFr2")));
-    //        assertEquals(110., results.getGlobalCost(crac1.getLastInstant()));
-    //        assertEquals(55., results.getCost(crac1.getLastInstant(), timestamp1));
-    //        assertEquals(55., results.getCost(crac2.getLastInstant(), timestamp2));
-    //    }
+    @Test
+    void testTwoTimestampsAndGradientOnGeneratorWithNoAssociatedRemedialAction() throws IOException {
+        Crac crac1 = readCrac("crac-20250213.json", readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"));
+        Crac crac2 = readCrac("crac-20250214.json", readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"));
+        RaoParameters raoParameters = readParameters("RaoParameters_dc_minObjective_discretePst.json");
+        // networks are read from the CRACs' own networks, so rebuild the inputs from fresh networks
+        OffsetDateTime timestamp1 = OffsetDateTime.of(2025, 2, 13, 11, 35, 0, 0, ZoneOffset.UTC);
+        OffsetDateTime timestamp2 = OffsetDateTime.of(2025, 2, 14, 11, 35, 0, 0, ZoneOffset.UTC);
+        TemporalData<RaoInput> raoInputs = new TemporalDataImpl<>(Map.of(
+            timestamp1, RaoInput.build(readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"), crac1).build(),
+            timestamp2, RaoInput.build(readNetwork("2Nodes2ParallelLinesPST_1000MW.uct"), crac2).build()
+        ));
+        TimeCoupledConstraints timeCoupledConstraints = new TimeCoupledConstraints();
+        timeCoupledConstraints.addGeneratorConstraints(
+            GeneratorConstraints.create()
+                .withGeneratorId("FFR1AA1 _generator")
+                .withLeadTime(0.0).withLagTime(0.0)
+                .withUpwardPowerGradient(1000.0).withDownwardPowerGradient(-1000.0)
+                .build()
+        );
+
+        RaoResult raoResult = new LinearRao().run(new TimeCoupledRaoInput(raoInputs, timeCoupledConstraints), raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join();
+
+        assertEquals(-5, raoResult.getOptimizedTapOnState(crac1.getPreventiveState(), crac1.getPstRangeAction("pstBeFr2")));
+        assertEquals(-5, raoResult.getOptimizedTapOnState(crac2.getPreventiveState(), crac2.getPstRangeAction("pstBeFr2")));
+        assertEquals(110., raoResult.getExtension(CostResult.class).getCost(crac1.getLastInstant()));
+        assertEquals(55., raoResult.getExtension(TimeCoupledCostResult.class).getCost(crac1.getLastInstant(), timestamp1));
+        assertEquals(55., raoResult.getExtension(TimeCoupledCostResult.class).getCost(crac2.getLastInstant(), timestamp2));
+    }
 
     private record RedispatchingCase(Crac crac1, Crac crac2, Crac crac3, TimeCoupledRaoInput input) {
     }
@@ -149,51 +151,51 @@ class LinearRaoTest {
         return timeCoupledConstraints;
     }
 
-    //    private static void assertRedispatching(RedispatchingCase testCase, RaoResult results, double[] setPoints, double globalCost, double[] costs) {
-    //        Crac[] cracs = {testCase.crac1(), testCase.crac2(), testCase.crac3()};
-    //        OffsetDateTime[] timestamps = {TIMESTAMP_1, TIMESTAMP_2, TIMESTAMP_3};
-    //        for (int i = 0; i < 3; i++) {
-    //            assertEquals(setPoints[i], results.getOptimizedSetPointOnState(cracs[i].getPreventiveState(), cracs[i].getRangeAction("redispatchingAction")));
-    //        }
-    //        assertEquals(globalCost, results.getExtension(TimeCoupledCostResult.class).getCost(testCase.crac1().getLastInstant()));
-    //        for (int i = 0; i < 3; i++) {
-    //            assertEquals(costs[i], results.getCost(cracs[i].getLastInstant(), timestamps[i]));
-    //        }
-    //    }
+    private static void assertRedispatching(RedispatchingCase testCase, RaoResult raoResult, double[] setPoints, double globalCost, double[] costs) {
+        Crac[] cracs = {testCase.crac1(), testCase.crac2(), testCase.crac3()};
+        OffsetDateTime[] timestamps = {TIMESTAMP_1, TIMESTAMP_2, TIMESTAMP_3};
+        for (int i = 0; i < 3; i++) {
+            assertEquals(setPoints[i], raoResult.getOptimizedSetPointOnState(cracs[i].getPreventiveState(), cracs[i].getRangeAction("redispatchingAction")));
+        }
+        assertEquals(globalCost, raoResult.getExtension(CostResult.class).getCost(testCase.crac1().getLastInstant()));
+        for (int i = 0; i < 3; i++) {
+            assertEquals(costs[i], raoResult.getExtension(TimeCoupledCostResult.class).getCost(cracs[i].getLastInstant(), timestamps[i]));
+        }
+    }
 
-    //    @Test
-    //    void testWithRedispatchingAndNoGradientOnImplicatedGenerators() throws IOException {
-    //        RaoParameters raoParameters = readParameters("RaoParameters_minCost_megawatt_dc.json");
-    //        RedispatchingCase testCase = buildRedispatchingCase(generatorConstraints("FFR1AA1 _generator", 250.0, -250.0));
-    //
-    //        TimeCoupledRaoResult results = new LinearRao().run(testCase.input(), raoParameters, ReportNode.NO_OP).join();
-    //
-    //        assertRedispatching(testCase, results, new double[] {-0.0, 530.0, 530.0}, 53020., new double[] {0., 26510., 26510.});
-    //        // initial set points
-    //        for (Crac crac : new Crac[] {testCase.crac1(), testCase.crac2(), testCase.crac3()}) {
-    //            assertEquals(-0.0, results.getPreOptimizationSetPointOnState(crac.getPreventiveState(), crac.getRangeAction("redispatchingAction")));
-    //        }
-    //    }
-    //
-    //    @Test
-    //    void testWithRedispatchingAndNoGradients() throws IOException {
-    //        RaoParameters raoParameters = readParameters("RaoParameters_minCost_megawatt_dc.json");
-    //        RedispatchingCase testCase = buildRedispatchingCase(new TimeCoupledConstraints());
-    //
-    //        TimeCoupledRaoResult results = new LinearRao().run(testCase.input(), raoParameters, ReportNode.NO_OP).join();
-    //
-    //        assertRedispatching(testCase, results, new double[] {-0.0, 530.0, 530.0}, 53020., new double[] {0., 26510., 26510.});
-    //    }
-    //
-    //    @Test
-    //    void testWithRedispatchingAndGradientOnImplicatedGenerators() throws IOException {
-    //        RaoParameters raoParameters = readParameters("RaoParameters_minCost_megawatt_dc.json");
-    //        RedispatchingCase testCase = buildRedispatchingCase(generatorConstraints("FFR3AA1 _generator", 200.0, 0.0));
-    //
-    //        // 330 MW are activated in the first timestamp: it is the minimum necessary to be able to activate 530 MW in
-    //        // the second one due to the maximum gradient of 200 MW/h
-    //        RaoResult results = new LinearRao().run(testCase.input(), raoParameters, ReportNode.NO_OP).join();
-    //
-    //        assertRedispatching(testCase, results, new double[] {330.0, 530.0, 530.0}, 69530., new double[] {16510., 26510., 26510.});
-    //    }
+    @Test
+    void testWithRedispatchingAndNoGradientOnImplicatedGenerators() throws IOException {
+        RaoParameters raoParameters = readParameters("RaoParameters_minCost_megawatt_dc.json");
+        RedispatchingCase testCase = buildRedispatchingCase(generatorConstraints("FFR1AA1 _generator", 250.0, -250.0));
+
+        RaoResult raoResult = new LinearRao().run(testCase.input(), raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join();
+
+        assertRedispatching(testCase, raoResult, new double[]{-0.0, 530.0, 530.0}, 53020., new double[]{0., 26510., 26510.});
+        // initial set points
+        for (Crac crac : new Crac[]{testCase.crac1(), testCase.crac2(), testCase.crac3()}) {
+            assertEquals(-0.0, raoResult.getPreOptimizationSetPointOnState(crac.getPreventiveState(), crac.getRangeAction("redispatchingAction")));
+        }
+    }
+
+    @Test
+    void testWithRedispatchingAndNoGradients() throws IOException {
+        RaoParameters raoParameters = readParameters("RaoParameters_minCost_megawatt_dc.json");
+        RedispatchingCase testCase = buildRedispatchingCase(new TimeCoupledConstraints());
+
+        RaoResult raoResult = new LinearRao().run(testCase.input(), raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join();
+
+        assertRedispatching(testCase, raoResult, new double[]{-0.0, 530.0, 530.0}, 53020., new double[]{0., 26510., 26510.});
+    }
+
+    @Test
+    void testWithRedispatchingAndGradientOnImplicatedGenerators() throws IOException {
+        RaoParameters raoParameters = readParameters("RaoParameters_minCost_megawatt_dc.json");
+        RedispatchingCase testCase = buildRedispatchingCase(generatorConstraints("FFR3AA1 _generator", 200.0, 0.0));
+
+        // 330 MW are activated in the first timestamp: it is the minimum necessary to be able to activate 530 MW in
+        // the second one due to the maximum gradient of 200 MW/h
+        RaoResult raoResult = new LinearRao().run(testCase.input(), raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join();
+
+        assertRedispatching(testCase, raoResult, new double[]{330.0, 530.0, 530.0}, 69530., new double[]{16510., 26510., 26510.});
+    }
 }
