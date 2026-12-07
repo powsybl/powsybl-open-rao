@@ -359,6 +359,23 @@ public class RaoSteps {
         }
     }
 
+    private void preProcessNetworkWithCra() {
+        String preventiveVariantId = "SearchTreeWorkingVariantId";
+        Network network = CommonTestData.getNetwork();
+        RaoResult raoResult = CommonTestData.getRaoResult();
+        assertEquals(1, crac.getContingencies().size());
+        if (!network.getVariantManager().getVariantIds().contains(preventiveVariantId)) {
+            network.getVariantManager().cloneVariant("InitialState", preventiveVariantId);
+            network.getVariantManager().setWorkingVariant(preventiveVariantId);
+            for (State state : crac.getStates()) {
+                raoResult.getActivatedNetworkActionsDuringState(state).forEach(
+                    na -> na.apply(network));
+                raoResult.getActivatedRangeActionsDuringState(state).forEach(
+                    ra -> ra.apply(network, raoResult.getOptimizedSetPointOnState(state, ra)));
+            }
+        }
+    }
+
     @Then("the remedial action {string} is not used in preventive")
     public void remedialActionNotUsedInPreventive(String remedialAction) {
         RangeAction<?> rangeAction = crac.getRangeAction(remedialAction);
@@ -448,6 +465,7 @@ public class RaoSteps {
 
     @Then("the generator {string} should have a targetP of {double} MW after CRA")
     public void theGeneratorShouldHaveATargetPOfAfterCra(String generatorId, Double expectedTargetP) {
+        preProcessNetworkWithCra();
         final double targetPAfterCRA = getTargetPFromVariant(generatorId, "SearchTreeWorkingVariantId");
         assertEquals(expectedTargetP, targetPAfterCRA);
     }
