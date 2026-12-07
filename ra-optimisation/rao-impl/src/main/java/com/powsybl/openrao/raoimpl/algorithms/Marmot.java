@@ -172,6 +172,7 @@ class Marmot {
     }
 
     private static TemporalData<PrePerimeterResult> applyActionsAndRunFullSensitivityAnalysis(final TemporalData<RaoInput> postTopoInputs,
+                                                                                              final TemporalData<NetworkActionsResult> preventiveTopologicalActions,
                                                                                               final TemporalData<AppliedRemedialActions> curativeTopologicalActions,
                                                                                               final LinearOptimizationResult filteredResult,
                                                                                               final TemporalData<PrePerimeterResult> initialResults,
@@ -183,6 +184,7 @@ class Marmot {
             raoInput -> applyActionsAndRunFullSensitivityAnalysisForTimestamp(
                 raoInput,
                 postTopoInputs,
+                preventiveTopologicalActions,
                 curativeTopologicalActions,
                 filteredResult,
                 initialResults,
@@ -195,6 +197,7 @@ class Marmot {
 
     private static PrePerimeterResult applyActionsAndRunFullSensitivityAnalysisForTimestamp(final RaoInput raoInput,
                                                                                             final TemporalData<RaoInput> postTopoInputs,
+                                                                                            final TemporalData<NetworkActionsResult> preventiveTopologicalActions,
                                                                                             final TemporalData<AppliedRemedialActions> curativeTopologicalActions,
                                                                                             final LinearOptimizationResult filteredResult,
                                                                                             final TemporalData<PrePerimeterResult> initialResults,
@@ -202,8 +205,10 @@ class Marmot {
                                                                                             final ReportNode reportNode) {
         OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
         State preventiveState = raoInput.getCrac().getPreventiveState();
+        // the preventive remedial actions are not applied on the network: the sensitivity analysis simulates them
+        Map<RangeAction<?>, Double> preventiveSetpoints = new HashMap<>();
         raoInput.getCrac().getRangeActions(preventiveState).forEach(rangeAction ->
-            rangeAction.apply(raoInput.getNetwork(), filteredResult.getOptimizedSetpoint(rangeAction, preventiveState))
+            preventiveSetpoints.put(rangeAction, filteredResult.getOptimizedSetpoint(rangeAction, preventiveState))
         );
 
         AppliedRemedialActions allCurativeActions = new AppliedRemedialActions();
@@ -219,6 +224,8 @@ class Marmot {
 
         PrePerimeterResult sensitivityAnalysisResults = runInitialPrePerimeterSensitivityAnalysisWithoutRangeActions(
             postTopoInputs.getData(timestamp).orElseThrow(),
+            preventiveTopologicalActions.getData(timestamp).orElseThrow().getActivatedNetworkActionsPerState().get(preventiveState),
+            preventiveSetpoints,
             allCurativeActions,
             initialResults.getData(timestamp).orElseThrow(),
             raoParameters.getData(timestamp).orElseThrow(),
@@ -245,7 +252,7 @@ class Marmot {
     }
 
     /**
-     * Runs a CASTOR optimization for a given RAO input and applies the optimal preventive network actions on the input network.
+     * Runs a CASTOR optimization for a given RAO input. The optimal preventive network actions are not applied on the input network.
      *
      * @param raoInput        The RAO input for the optimization.
      * @param consideredCnecs The temporal data of flow CNECs to be considered by FastRAO.
@@ -268,7 +275,7 @@ class Marmot {
         State preventiveState = raoInput.getCrac().getPreventiveState();
         NetworkActionsResult networkActionsResult = new NetworkActionsResultImpl(Map.of(preventiveState, raoResult.getActivatedNetworkActionsDuringState(preventiveState)));
         MarmotReports.reportMarmotApplyingPraAfterOptimForTimestamp(reportNode, timestamp);
-        MarmotUtils.applyPreventiveRemedialActions(raoInput, networkActionsResult, reportNode);
+        MarmotUtils.reportPreventiveRemedialActions(raoInput, networkActionsResult, reportNode);
         return raoResult;
     }
 
@@ -294,7 +301,7 @@ class Marmot {
         State preventiveState = raoInput.getCrac().getPreventiveState();
         NetworkActionsResult networkActionsResult = new NetworkActionsResultImpl(Map.of(preventiveState, raoResult.getActivatedNetworkActionsDuringState(preventiveState)));
         MarmotReports.reportMarmotApplyingPraAfterOptimForTimestamp(reportNode, timestamp);
-        MarmotUtils.applyPreventiveRemedialActions(raoInput, networkActionsResult, reportNode);
+        MarmotUtils.reportPreventiveRemedialActions(raoInput, networkActionsResult, reportNode);
         Set<FlowCnec> cnecs = new HashSet<>();
         CriticalCnecsResult criticalCnecsResult = raoResult.getExtension(CriticalCnecsResult.class);
         if (criticalCnecsResult != null) {
@@ -329,6 +336,7 @@ class Marmot {
     }
 
     private static TemporalData<PrePerimeterResult> runAllSensitivityAnalysesBasedOnInitialResult(final TemporalData<RaoInput> raoInputs,
+                                                                                                  final TemporalData<NetworkActionsResult> preventiveTopologicalActions,
                                                                                                   final TemporalData<AppliedRemedialActions> curativeTopologicalActions,
                                                                                                   final TemporalData<? extends FlowResult> initialFlowResults,
                                                                                                   final TemporalData<RaoParameters> raoParameters,
@@ -341,6 +349,7 @@ class Marmot {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
                 PrePerimeterResult sensitivityAnalysisResult = runSensitivityAnalysisBasedOnInitialResult(
                     raoInput,
+                    preventiveTopologicalActions.getData(timestamp).orElseThrow().getActivatedNetworkActionsPerState().get(raoInput.getCrac().getPreventiveState()),
                     curativeTopologicalActions.getData(timestamp).orElseThrow(),
                     initialFlowResults.getData(timestamp).orElseThrow(),
                     raoParameters.getData(timestamp).orElseThrow(),
@@ -389,10 +398,11 @@ class Marmot {
             raoInput.getRaoInputs(),
             individualRaoInput -> {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(individualRaoInput);
+                LogicalNetworkState postTopologicalNetworkState = createPostTopologicalNetworkState(individualRaoInput, initialSetpoints, preventiveTopologicalActions);
                 IteratingLinearOptimizerInput iteratingLinearOptimizerInput = IteratingLinearOptimizerInput.create()
-                    .withNetwork(new LazyNetwork(individualRaoInput.getNetwork()))
+                    .withNetwork(individualRaoInput.getNetwork()).withNetworkState(postTopologicalNetworkState)
                     .withOptimizationPerimeter(optimizationPerimeterPerTimestamp.getData(timestamp).orElseThrow()
-                        .copyWithFilteredAvailableHvdcRangeAction(LogicalNetworkState.fromNetwork(individualRaoInput.getNetwork(), new RangeActionSetpointResultImpl(Map.of()))))
+                        .copyWithFilteredAvailableHvdcRangeAction(postTopologicalNetworkState))
                     .withInitialFlowResult(initialResults.getData(timestamp).orElseThrow())
                     .withPrePerimeterFlowResult(initialResults.getData(timestamp).orElseThrow())
                     .withPreOptimizationFlowResult(postTopologicalActionsResults.getData(timestamp).orElseThrow())
@@ -404,7 +414,6 @@ class Marmot {
                     .withAppliedNetworkActionsInPrimaryState(preventiveTopologicalActions.getData(timestamp).orElseThrow())
                     .build();
                 MarmotUtils.releaseNetworkWithoutOverwrite(individualRaoInput.getNetwork());
-                MarmotUtils.releaseNetworkWithoutOverwrite(iteratingLinearOptimizerInput.network());
                 return iteratingLinearOptimizerInput;
             },
             parallelism
@@ -440,6 +449,21 @@ class Marmot {
         IteratingLinearOptimizerParameters linearOptimizerParameters = linearOptimizerParametersBuilder.build();
 
         return TimeCoupledIteratingLinearOptimizer.optimize(timeCoupledLinearOptimizerInput, linearOptimizerParameters, parallelism, reportNode);
+    }
+
+    /**
+     * The network of the timestamp is neither copied nor modified: its state after the preventive network actions is
+     * described apart, and the sensitivity analyses simulate them and the range actions.
+     */
+    private static LogicalNetworkState createPostTopologicalNetworkState(final RaoInput raoInput,
+                                                                         final TemporalData<RangeActionSetpointResult> initialSetpoints,
+                                                                         final TemporalData<NetworkActionsResult> preventiveTopologicalActions) {
+        OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
+        return MarmotUtils.createPostTopologicalNetworkState(
+            raoInput.getNetwork(),
+            raoInput.getCrac(),
+            initialSetpoints.getData(timestamp).orElseThrow(),
+            preventiveTopologicalActions.getData(timestamp).orElseThrow().getActivatedNetworkActionsPerState().get(raoInput.getCrac().getPreventiveState()));
     }
 
     private static TemporalData<OptimizationPerimeter> computeOptimizationPerimetersPerTimestamp(TemporalData<Crac> cracs, TemporalData<Set<FlowCnec>> consideredCnecs, int parallelism) {
@@ -749,6 +773,7 @@ class Marmot {
             final ReportNode systematicTimeCoupledSensiAnalysisReportNode = MarmotReports.reportMarmotSystematicTimeCoupledSensitivityAnalysis(globalRangeActionsOptimizationReportNode);
             TemporalData<PrePerimeterResult> postTopoResults = runAllSensitivityAnalysesBasedOnInitialResult(
                 initialInputs,
+                preventiveTopologicalActions,
                 curativeTopologicalActions,
                 initialResults,
                 raoParametersDuplicates,
@@ -787,6 +812,7 @@ class Marmot {
             // Compute the flows on ALL the cnecs to check if the worst cnecs have changed and were considered in the MIP or not
             sensiResults = applyActionsAndRunFullSensitivityAnalysis(
                 initialInputs,
+                preventiveTopologicalActions,
                 curativeTopologicalActions,
                 linearOptimizationResults,
                 initialResults,

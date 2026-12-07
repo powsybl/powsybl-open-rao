@@ -103,6 +103,15 @@ public final class LogicalNetworkState {
     }
 
     /**
+     * Same state, whose topology is computed again on the network: to be used when the network is one which is
+     * released and loaded again between two uses of the state (time-coupled optimization).
+     */
+    public LogicalNetworkState forReloadedNetwork() {
+        return new LogicalNetworkState(initialHvdcLinesState, setpoints, appliedNetworkActions, elementsState, topologyState.withoutComputedTopology(),
+            networkActionsNotOnNetwork, setpointsOnNetwork);
+    }
+
+    /**
      * Builds a state from an explicit description of the network, without reading any network.
      *
      * @param hvdcLinesState state of the HVDC lines

@@ -30,6 +30,7 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
@@ -157,7 +158,8 @@ public final class TimeCoupledIteratingLinearOptimizer {
                         reportNode
                     )
                 );
-                MarmotUtils.releaseNetwork(inputForTimestamp.network());
+                // the network is not modified: the range actions are simulated
+                MarmotUtils.releaseNetworkWithoutOverwrite(inputForTimestamp.network());
             }
 
             if (newSensitivityComputers.values().stream().anyMatch(sensitivityComputer -> sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE)) {
@@ -361,7 +363,20 @@ public final class TimeCoupledIteratingLinearOptimizer {
                 tmpSensitivityComputer = createSensitivityComputer(input.preOptimizationAppliedRemedialActions(), input, parameters, reportNode);
             }
         }
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode);
+        if (input.networkState() != null) {
+            // state of the network with the set-points of the main optimization state: the ones which are not applied
+            // on the network are simulated by the analysis
+            // the network may have been released and loaded again since the state was built
+            LogicalNetworkState networkState = input.networkState().forReloadedNetwork()
+                .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
+            tmpSensitivityComputer.compute(input.network(), networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(input.network()),
+                networkState.getSimulatedRemedialActions());
+            if (tmpSensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
+                LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
+            }
+        } else {
+            runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode);
+        }
         return tmpSensitivityComputer;
     }
 

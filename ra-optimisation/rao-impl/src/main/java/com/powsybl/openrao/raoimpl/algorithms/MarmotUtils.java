@@ -79,7 +79,26 @@ public final class MarmotUtils {
             .runInitialSensitivityAnalysis(network, reportNode);
     }
 
+    /**
+     * State of the network of a timestamp once its preventive network actions are taken. The network is neither
+     * modified nor copied: the state says that they are not applied on it, the sensitivity analyses simulate them.
+     */
+    public static LogicalNetworkState createPostTopologicalNetworkState(final Network network,
+                                                                        final Crac crac,
+                                                                        final RangeActionSetpointResult initialSetpoints,
+                                                                        final Set<NetworkAction> preventiveNetworkActions) {
+        return LogicalNetworkState.fromNetwork(network, crac, initialSetpoints)
+            .withRemedialActionsNotAppliedOnNetwork()
+            .withNetworkActions(preventiveNetworkActions);
+    }
+
+    /**
+     * @param preventiveNetworkActions preventive network actions of the timestamp, which are not applied on the network
+     * @param preventiveSetpoints      set-points of the preventive range actions, which are not applied on the network
+     */
     public static PrePerimeterResult runInitialPrePerimeterSensitivityAnalysisWithoutRangeActions(final RaoInput raoInput,
+                                                                                                  final Set<NetworkAction> preventiveNetworkActions,
+                                                                                                  final Map<RangeAction<?>, Double> preventiveSetpoints,
                                                                                                   final AppliedRemedialActions curativeRemedialActions,
                                                                                                   final PrePerimeterResult initialResult,
                                                                                                   final RaoParameters raoParameters,
@@ -93,8 +112,9 @@ public final class MarmotUtils {
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
             false
-        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, LogicalNetworkState.fromNetwork(network,
-            RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, Set.of())), reportNode);
+        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions,
+            createPostTopologicalNetworkState(network, crac, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, preventiveSetpoints.keySet()), preventiveNetworkActions)
+                .withSetpoints(preventiveSetpoints), reportNode);
     }
 
     public static TemporalData<AppliedRemedialActions> getAppliedRemedialActionsInCurative(TemporalData<Crac> cracs, TemporalData<RaoResult> raoResults) {
@@ -119,7 +139,11 @@ public final class MarmotUtils {
         return curativeRemedialActions;
     }
 
+    /**
+     * @param preventiveNetworkActions preventive network actions of the timestamp, which are not applied on the network
+     */
     public static PrePerimeterResult runSensitivityAnalysisBasedOnInitialResult(final RaoInput raoInput,
+                                                                                final Set<NetworkAction> preventiveNetworkActions,
                                                                                 final AppliedRemedialActions curativeRemedialActions,
                                                                                 final FlowResult initialFlowResult,
                                                                                 final RaoParameters raoParameters,
@@ -130,8 +154,8 @@ public final class MarmotUtils {
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
-            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, LogicalNetworkState.fromNetwork(network,
-                RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions)), reportNode);
+            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions,
+                createPostTopologicalNetworkState(network, crac, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions), preventiveNetworkActions), reportNode);
     }
 
     public static void fillRaoResult(TemporalData<Crac> cracs,
@@ -267,21 +291,19 @@ public final class MarmotUtils {
         return allStatuses.contains(ComputationStatus.PARTIAL_FAILURE) ? ComputationStatus.PARTIAL_FAILURE : ComputationStatus.DEFAULT;
     }
 
-    public static void applyPreventiveRemedialActions(final RaoInput raoInput,
-                                                      final NetworkActionsResult networkActionsResult,
-                                                      final ReportNode reportNode) {
-        Network network = raoInput.getNetwork();
+    /**
+     * The preventive network actions are not applied on the network of the timestamp, which is never modified: they
+     * are kept aside and simulated by the following sensitivity analyses.
+     */
+    public static void reportPreventiveRemedialActions(final RaoInput raoInput,
+                                                       final NetworkActionsResult networkActionsResult,
+                                                       final ReportNode reportNode) {
         Crac crac = raoInput.getCrac();
-        network.getVariantManager().setWorkingVariant("InitialState");
         State preventiveState = crac.getPreventiveState();
-        Set<NetworkAction> networkActionsToBeApplied = networkActionsResult.getActivatedNetworkActionsPerState().get(preventiveState);
-        if (networkActionsToBeApplied.isEmpty()) {
+        if (networkActionsResult.getActivatedNetworkActionsPerState().get(preventiveState).isEmpty()) {
             MarmotReports.reportMarmotNoPreventiveTopologicalActionsAppliedForTimestamp(reportNode, crac.getTimestamp().orElseThrow());
-            MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
-        } else {
-            networkActionsToBeApplied.forEach(networkAction -> networkAction.apply(network));
-            MarmotUtils.releaseNetwork(raoInput.getNetwork());
         }
+        MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
     }
 
     // Use releaseNetwork : we don't want to delete networks.
@@ -309,16 +331,6 @@ public final class MarmotUtils {
 
     public static <N extends Network> void closeAll(TemporalData<N> networks) {
         networks.getDataPerTimestamp().values().forEach(MarmotUtils::closeNetwork);
-    }
-
-    public static <N extends Network> void releaseNetwork(N network) {
-        if (network instanceof LazyNetwork lazyNetwork) {
-            try {
-                lazyNetwork.release();
-            } catch (Exception e) {
-                throw new OpenRaoException(e);
-            }
-        }
     }
 
     public static <N extends Network> void releaseNetworkWithoutOverwrite(N network) {

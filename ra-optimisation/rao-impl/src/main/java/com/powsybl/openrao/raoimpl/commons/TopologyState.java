@@ -77,6 +77,14 @@ final class TopologyState {
         return new TopologyState(network, Map.of(), Map.of());
     }
 
+    /**
+     * Same topology, to be computed again on the reference network: needed when the reference network is a network
+     * which is released and loaded again (its objects are then not the ones the topology was computed with).
+     */
+    TopologyState withoutComputedTopology() {
+        return referenceNetwork == null ? this : new TopologyState(referenceNetwork, switchOpen, connectionChanges);
+    }
+
     boolean isAvailable() {
         return referenceNetwork != null;
     }
