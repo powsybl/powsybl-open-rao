@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation;
+package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
@@ -16,10 +16,10 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.timecoupledconstraints.GeneratorConstraints;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoimpl.algorithms.LinearRao;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -55,7 +55,7 @@ class LinearRaoTest {
         RaoInput raoInput = buildRaoInput("4Nodes.uct", "empty-crac.json");
         RaoParameters raoParameters = readParameters("RaoParameters_2P_v2.json");
 
-        RaoResult raoResult = new LinearRao().run(raoInput, raoParameters, ReportNode.NO_OP).join();
+        RaoResult raoResult = new LinearRao().run(raoInput, raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join();
 
         assertNotNull(raoResult);
         // When no cnec is present, a default value of -1e9 is returned
@@ -69,7 +69,7 @@ class LinearRaoTest {
         RaoParameters raoParameters = readParameters("RaoParameters_secure.json");
         raoParameters.getObjectiveFunctionParameters().setEnforceCurativeSecurity(true);
 
-        RaoResult raoResult = new LinearRao().run(raoInput, raoParameters, ReportNode.NO_OP).join();
+        RaoResult raoResult = new LinearRao().run(raoInput, raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join();
 
         // differs from CastorFullOptimization because the PST is also optimized in curative
         assertEquals(-13, raoResult.getOptimizedTapOnState(crac.getState("N-1 NL1-NL3", crac.getLastInstant()), crac.getPstRangeAction("CRA_PST_BE")));

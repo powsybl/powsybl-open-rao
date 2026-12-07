@@ -60,10 +60,13 @@ class OpenRaoTest {
         technicalLogs.stop();
     }
 
-    private RaoInput mockRaoInput(int numberOfCurativeInstants) {
+    private RaoInput mockRaoInput(int numberOfCurativeInstants, boolean withNetworkActions) {
         NetworkAction networkAction = mock(NetworkAction.class);
         Crac crac = mock(Crac.class);
-        when(crac.getNetworkActions()).thenReturn(Set.of(networkAction));
+        when(crac.getNetworkActions()).thenReturn(withNetworkActions ? Set.of(networkAction) : Set.of());
+        when(crac.hasAutoInstant()).thenReturn(false);
+        when(crac.getRemedialActions()).thenReturn(withNetworkActions ? Set.of(networkAction) : Set.of());
+        when(crac.getHvdcRangeActions()).thenReturn(Set.of());
         SortedSet<Instant> curativeInstants = mock(SortedSet.class);
         when(curativeInstants.size()).thenReturn(numberOfCurativeInstants);
         when(crac.getInstants(InstantKind.CURATIVE)).thenReturn(curativeInstants);
@@ -72,8 +75,8 @@ class OpenRaoTest {
         return raoInput;
     }
 
-    private TimeCoupledRaoInput mockTimeCoupledRaoInput() {
-        TemporalData<RaoInput> raoInputs = new SinglePointTemporalData<>(mockRaoInput(1));
+    private TimeCoupledRaoInput mockTimeCoupledRaoInput(boolean withNetworkActions) {
+        TemporalData<RaoInput> raoInputs = new SinglePointTemporalData<>(mockRaoInput(1, withNetworkActions));
         TimeCoupledRaoInput timeCoupledRaoInput = mock(TimeCoupledRaoInput.class);
         when(timeCoupledRaoInput.getRaoInputs()).thenReturn(raoInputs);
         return timeCoupledRaoInput;
@@ -89,7 +92,7 @@ class OpenRaoTest {
         RaoResult timeCoupledRaoResult = mock(RaoResult.class);
         try (MockedConstruction<Marmot> marmot = mockConstruction(Marmot.class,
             (m, context) -> when(m.run(any(TimeCoupledRaoInput.class), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(timeCoupledRaoResult)))) {
-            RaoResult result = new OpenRao().run(mockTimeCoupledRaoInput(), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join();
+            RaoResult result = new OpenRao().run(mockTimeCoupledRaoInput(true), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join();
             assertSame(timeCoupledRaoResult, result);
             assertEquals(1, marmot.constructed().size());
         }
@@ -104,7 +107,7 @@ class OpenRaoTest {
              MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class,
                  (m, context) -> when(m.run()).thenReturn(CompletableFuture.completedFuture(raoResult)));
              MockedConstruction<FastRao> fastRao = mockConstruction(FastRao.class)) {
-            assertSame(raoResult, new OpenRao().run(mockRaoInput(2), parameters, ReportNode.NO_OP).join());
+            assertSame(raoResult, new OpenRao().run(mockRaoInput(2, true), parameters, ReportNode.NO_OP).join());
             assertEquals(1, castor.constructed().size());
             assertEquals(0, fastRao.constructed().size());
         }
@@ -116,13 +119,39 @@ class OpenRaoTest {
         RaoParameters parameters = new RaoParameters(ReportNode.NO_OP);
         parameters.addExtension(FastRaoParameters.class, new FastRaoParameters());
         try (MockedConstruction<FastRao> fastRao = mockConstruction(FastRao.class,
-                (m, context) -> when(m.run(any(RaoInput.class), any(), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
+            (m, context) -> when(m.run(any(RaoInput.class), any(), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
              MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class)) {
-            assertSame(raoResult, new OpenRao().run(mockRaoInput(1), parameters, ReportNode.NO_OP).join());
+            assertSame(raoResult, new OpenRao().run(mockRaoInput(1, true), parameters, ReportNode.NO_OP).join());
             assertEquals(1, fastRao.constructed().size());
             assertEquals(0, castor.constructed().size());
         }
         assertLastLog("FastRAO parameters extension found; using FastRAO algorithm as the computation engine");
+    }
+
+    @Test
+    void testFullyLinearUsesLinearRao() {
+        try (MockedStatic<RaoUtil> raoUtil = mockStatic(RaoUtil.class);
+             MockedConstruction<LinearRao> linearRao = mockConstruction(LinearRao.class,
+                 (m, context) -> when(m.run(any(RaoInput.class), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
+             MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class)) {
+            assertSame(raoResult, new OpenRao().run(mockRaoInput(1, false), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join());
+            assertEquals(1, linearRao.constructed().size());
+            assertEquals(0, castor.constructed().size());
+        }
+        assertLastLog("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine");
+    }
+
+    @Test
+    void testFullyLinearMultiTimestampUsesLinearRao() {
+        try (MockedStatic<RaoUtil> raoUtil = mockStatic(RaoUtil.class);
+             MockedConstruction<LinearRao> linearRao = mockConstruction(LinearRao.class,
+                 (m, context) -> when(m.run(any(TimeCoupledRaoInput.class), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
+             MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class)) {
+            assertSame(raoResult, new OpenRao().run(mockTimeCoupledRaoInput(false), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join());
+            assertEquals(1, linearRao.constructed().size());
+            assertEquals(0, castor.constructed().size());
+        }
+        assertLastLog("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine");
     }
 
     @Test
@@ -131,7 +160,7 @@ class OpenRaoTest {
              MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class,
                  (m, context) -> when(m.run()).thenReturn(CompletableFuture.completedFuture(raoResult)));
              MockedConstruction<FastRao> fastRao = mockConstruction(FastRao.class)) {
-            assertSame(raoResult, new OpenRao().run(mockRaoInput(1), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join());
+            assertSame(raoResult, new OpenRao().run(mockRaoInput(1, true), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join());
             assertEquals(1, castor.constructed().size());
             assertEquals(0, fastRao.constructed().size());
         }

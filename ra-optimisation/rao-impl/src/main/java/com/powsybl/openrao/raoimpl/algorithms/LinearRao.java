@@ -24,7 +24,6 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoInterruptionKind;
-import com.powsybl.openrao.raoapi.RaoProvider;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
@@ -71,23 +70,11 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
  *
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public class LinearRao implements RaoProvider {
+public class LinearRao {
 
     private static final String LINEAR_OPTIMIZATION_VARIANT = "LinearOptimization";
-    private static final String PROVIDER_NAME = "LinearRAO";
 
-    @Override
-    public String getName() {
-        return PROVIDER_NAME;
-    }
-
-    @Override
-    public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
-        return run(raoInput, parameters, null, reportNode, raoStopCondition);
-    }
-
-    @Override
-    public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
+    CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
 
         List<OffsetDateTime> timestamps = raoInput.getRaoInputs().getTimestamps();
@@ -193,22 +180,7 @@ public class LinearRao implements RaoProvider {
         return CompletableFuture.completedFuture(raoResult);
     }
 
-    @Override
-    public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode) {
-        return run(raoInput, parameters, reportNode, RaoStopCondition.NO_OP);
-    }
-
-    @Override
-    public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, ReportNode reportNode) {
-        return run(raoInput, parameters, null, reportNode);
-    }
-
-    @Override
-    public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, java.time.Instant targetEndInstant, ReportNode reportNode) {
-        return run(raoInput, parameters, targetEndInstant, reportNode, RaoStopCondition.NO_OP);
-    }
-
-    private CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, java.time.Instant targetEndInstant, ReportNode reportNode, RaoStopCondition raoStopCondition) {
+    CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
         if (raoInput.getCrac().getFlowCnecs().isEmpty()) {
             Crac crac = raoInput.getCrac();
