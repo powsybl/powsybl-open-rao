@@ -10,7 +10,6 @@ package com.powsybl.openrao.raoimpl.algorithms;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
-import com.powsybl.openrao.commons.RandomizedString;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -71,7 +70,6 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
  * @author Baptiste Seguinot {@literal <baptiste.seguinot at rte-france.com>}
  */
 public class CastorSecondPreventive {
-    private static final String SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT = "SecondPreventiveScenario";
     private static final int NUMBER_LOGGED_ELEMENTS_DURING_RAO = 2;
     private static final int NUMBER_LOGGED_ELEMENTS_END_RAO = 10;
     private final Crac crac;
@@ -272,8 +270,7 @@ public class CastorSecondPreventive {
                                                              PrePerimeterResult initialOutput,
                                                              OptimizationResult firstPreventiveResult,
                                                              Map<State, PostPerimeterResult> postContingencyResults) {
-        // Go back to the initial state of the network, saved in the SECOND_PREVENTIVE_STATE variant
-        network.getVariantManager().setWorkingVariant(SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT);
+        // The network is still in its initial state: the RAO never modifies it
 
         // Get the applied network actions for every contingency perimeter
         AppliedRemedialActions appliedArasAndCras = new AppliedRemedialActions();
@@ -306,9 +303,6 @@ public class CastorSecondPreventive {
 
         // Run second preventive RAO
         CastorReports.reportSecondPreventivePerimeterOptimizationStart(secondPreventiveReportNode);
-        String newVariant = RandomizedString.getRandomizedString("SecondPreventive", network.getVariantManager().getVariantIds(), 10);
-        network.getVariantManager().cloneVariant(SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT, newVariant, true);
-        network.getVariantManager().setWorkingVariant(newVariant);
         OptimizationResult secondPreventiveResult = optimizeSecondPreventivePerimeter(initialOutput, sensiWithPostContingencyRemedialActions, firstPreventiveResult, appliedArasAndCras).join();
         // the state of the network after the second preventive RAs is deduced from the result, it is not read in the network
         LogicalNetworkState postPraNetworkState = initialNetworkState.withOptimizationResult(secondPreventiveResult, crac.getPreventiveState());
@@ -406,7 +400,6 @@ public class CastorSecondPreventive {
         }
 
         // the PRAs are not applied on the network: the states of the network keep track of them
-        network.getVariantManager().setWorkingVariant(SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT);
 
         return CompletableFuture.completedFuture(result);
     }

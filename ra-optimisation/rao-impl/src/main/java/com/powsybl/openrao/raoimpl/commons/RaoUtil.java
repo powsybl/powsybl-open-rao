@@ -10,6 +10,7 @@ package com.powsybl.openrao.raoimpl.commons;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
+import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
@@ -361,6 +362,15 @@ public final class RaoUtil {
                     Math.max(Math.abs(flowCnec.getUpperBound(side, unit).orElse(0.)), Math.abs(flowCnec.getLowerBound(side, unit).orElse(0.)))).max(Double::compare).orElse(0.))
             .max(Double::compare)
             .orElse(0.);
+    }
+
+    /**
+     * Computes what the network computes lazily and caches (buses, connected components), so that it can then be read
+     * by several threads, as long as nobody modifies it.
+     */
+    public static void warmUpNetwork(Network network) {
+        network.getBusView().getBusStream().forEach(Bus::getConnectedComponent);
+        network.getBusBreakerView().getBusStream().forEach(Bus::getSynchronousComponent);
     }
 
     public static void applyRemedialActions(Network network, OptimizationResult optResult, State state) {

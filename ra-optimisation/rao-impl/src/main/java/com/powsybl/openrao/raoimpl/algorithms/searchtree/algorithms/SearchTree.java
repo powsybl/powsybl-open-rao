@@ -9,7 +9,6 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 
 import com.google.common.hash.Hashing;
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
@@ -19,6 +18,7 @@ import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -349,8 +349,7 @@ public class SearchTree {
      * in parallel only read it.
      */
     void warmUpNetwork(Network network) {
-        network.getBusView().getBusStream().forEach(Bus::getConnectedComponent);
-        network.getBusBreakerView().getBusStream().forEach(Bus::getSynchronousComponent);
+        RaoUtil.warmUpNetwork(network);
     }
 
     void optimizeNextLeafAndUpdate(final NetworkActionCombination naCombination,

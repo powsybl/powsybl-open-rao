@@ -18,7 +18,6 @@ import com.powsybl.iidm.network.Terminal;
 import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.util.HypotheticalTopology;
 import com.powsybl.iidm.network.util.TopologyHypothesis;
-import com.powsybl.iidm.serde.NetworkSerDe;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.networkaction.SwitchPair;
@@ -28,18 +27,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Topology of the network as the RAO knows it: a reference network, which is a copy of the initial network and is
- * never modified, and the topological changes of the network actions applied since then (positions of switches,
+ * Topology of the network as the RAO knows it: the network itself, which the RAO never modifies and which therefore
+ * stays in its initial state, and the topological changes of the network actions since then (positions of switches,
  * connections and disconnections of elements).
  * <p>
- * The topology which results from these changes is computed by powsybl-core on the reference network, without
- * modifying it and whatever the kind of topology of its voltage levels. It makes the answers independent of the
- * state of the network on which the remedial actions are actually applied.
- * <p>
- * <b>The copy of the network is temporary.</b> The target is that the RAO neither copies nor modifies the network:
- * every intermediate state is described virtually. The copy is only needed as long as the remedial actions are still
- * applied on the input network; once they are not, the input network remains in its initial state, becomes the
- * reference itself, and the copy must be removed.
+ * The topology which results from these changes is computed by powsybl-core on the network, without modifying it and
+ * whatever the kind of topology of its voltage levels. The network must not be modified as long as this object, or
+ * a state deduced from it, is used.
  * <p>
  * This object is immutable: applying a network action returns a new state.
  *
@@ -76,19 +70,11 @@ final class TopologyState {
     }
 
     /**
-     * Takes a copy of the network as reference. This must only be used on a network whose state is known, i.e. the
-     * initial network of the RAO.
-     * <p>
-     * TODO remove this copy when the remedial actions are no longer applied on the input network (see class comment)
+     * Takes the network as reference: the RAO never modifies it, so it stays in the state it has when this method is
+     * called, i.e. its initial state. No copy is made.
      */
     static TopologyState fromNetwork(Network network) {
-        Network referenceNetwork = NetworkSerDe.copy(network);
-        // the reference network is read by several threads: its calculated topology is computed once and for all
-        // here, so that it is never computed (and cached) concurrently afterwards
-        referenceNetwork.getBusView().getBuses().forEach(bus -> bus.getConnectedComponent());
-        referenceNetwork.getVoltageLevels().forEach(voltageLevel -> voltageLevel.getConnectables().forEach(connectable ->
-            connectable.getTerminals().forEach(terminal -> ((Terminal) terminal).isConnected())));
-        return new TopologyState(referenceNetwork, Map.of(), Map.of());
+        return new TopologyState(network, Map.of(), Map.of());
     }
 
     boolean isAvailable() {

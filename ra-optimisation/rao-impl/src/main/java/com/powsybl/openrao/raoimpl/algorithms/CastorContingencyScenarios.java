@@ -10,7 +10,6 @@ package com.powsybl.openrao.raoimpl.algorithms;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
-import com.powsybl.openrao.commons.RandomizedString;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -21,13 +20,13 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.AbstractOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.CurativeOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
-import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
 import com.powsybl.openrao.raoimpl.reports.CastorReports;
 import com.powsybl.openrao.raoimpl.result.api.NetworkActionsResult;
 import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
@@ -53,10 +52,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinTask;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -135,22 +135,24 @@ public class CastorContingencyScenarios {
                                                                         final boolean automatonsOnly,
                                                                         final ReportNode reportNode) {
         Map<State, PostPerimeterResult> contingencyScenarioResults = new ConcurrentHashMap<>();
-        // Create a new variant
-        String newVariant = RandomizedString.getRandomizedString(CONTINGENCY_SCENARIO, network.getVariantManager().getVariantIds(), 10);
-        network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), newVariant);
-        network.getVariantManager().setWorkingVariant(newVariant);
-        // Go through all contingency scenarios
-        try (AbstractNetworkPool networkPool = AbstractNetworkPool.create(network, newVariant, getAvailableCPUs(raoParameters), true)) {
+        // Go through all contingency scenarios. They all read the same network, which nobody modifies: neither the
+        // RAO (the remedial actions are simulated by the sensitivity analyses) nor the sensitivity provider. What
+        // the network computes lazily is made available first.
+        RaoUtil.warmUpNetwork(network);
+        String workingVariantId = network.getVariantManager().getWorkingVariantId();
+        ForkJoinPool networkPool = new ForkJoinPool(getAvailableCPUs(raoParameters));
+        try {
             AtomicInteger remainingScenarios = new AtomicInteger(stateTree.getContingencyScenarios().size());
             List<ForkJoinTask<Object>> tasks = stateTree.getContingencyScenarios().stream().map(optimizedScenario -> {
                     final ReportNode scenarioOptimizationReportNode = CastorReports.reportOptimizingScenarioForContingency(reportNode, optimizedScenario.getContingency().getId());
                     AutomatonSimulator automatonSimulator = createAutomatonSimulator(prePerimeterSensitivityOutput, preContingencyNetworkState, scenarioOptimizationReportNode);
-                    return networkPool.submit(() ->
+                    return networkPool.submit((Callable<Object>) () ->
                         runScenario(prePerimeterSensitivityOutput,
                             preContingencyNetworkState,
                             automatonsOnly,
                             optimizedScenario,
-                            networkPool,
+                            network,
+                            workingVariantId,
                             automatonSimulator,
                             contingencyScenarioResults,
                             remainingScenarios,
@@ -166,9 +168,10 @@ public class CastorContingencyScenarios {
                     throw new OpenRaoException(e);
                 }
             }
-            networkPool.shutdownAndAwaitTermination(24, TimeUnit.HOURS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } finally {
+            networkPool.shutdown();
         }
         return contingencyScenarioResults;
     }
@@ -191,12 +194,14 @@ public class CastorContingencyScenarios {
                                final LogicalNetworkState preContingencyNetworkState,
                                final boolean automatonsOnly,
                                final ContingencyScenario optimizedScenario,
-                               final AbstractNetworkPool networkPool,
+                               final Network networkClone,
+                               final String workingVariantId,
                                final AutomatonSimulator automatonSimulator,
                                final Map<State, PostPerimeterResult> contingencyScenarioResults,
                                final AtomicInteger remainingScenarios,
                                final ReportNode reportNode) throws InterruptedException {
-        Network networkClone = networkPool.getAvailableNetwork(); //This is where the threads actually wait for available networks
+        // the network is shared by all the scenarios, and never modified
+        networkClone.getVariantManager().setWorkingVariant(workingVariantId);
         CastorReports.reportOptimizingScenarioPostContingency(reportNode, optimizedScenario.getContingency().getId());
 
         // Init variables
@@ -279,20 +284,7 @@ public class CastorContingencyScenarios {
             }
         }
         TECHNICAL_LOGS.debug("Remaining post-contingency scenarios to optimize: {}", remainingScenarios.decrementAndGet());
-        boolean actionWasApplied = contingencyScenarioResults.entrySet().stream()
-            .filter(stateAndResult -> stateAndResult.getKey().getContingency().orElseThrow().equals(optimizedScenario.getContingency()))
-            .anyMatch(this::isAnyActionApplied);
-        networkPool.releaseUsedNetwork(networkClone, actionWasApplied);
         return null;
-    }
-
-    private boolean isAnyActionApplied(Map.Entry<State, PostPerimeterResult> stateAndResult) {
-        State state = stateAndResult.getKey();
-        PostPerimeterResult postPerimeterResult = stateAndResult.getValue();
-        boolean anyRangeActionApplied = !postPerimeterResult.optimizationResult().getActivatedRangeActions(state).isEmpty();
-        boolean anyNetworkActionApplied = !postPerimeterResult.optimizationResult().getActivatedNetworkActions().isEmpty();
-        return anyRangeActionApplied || anyNetworkActionApplied;
-
     }
 
     private PostPerimeterResult generateSkippedPostPerimeterResult(State state, double sensitivityFailureOvercost) {

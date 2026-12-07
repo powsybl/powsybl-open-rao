@@ -56,9 +56,6 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 class CastorFullOptimization {
-    private static final String INITIAL_SCENARIO = "InitialScenario";
-    private static final String PREVENTIVE_SCENARIO = "PreventiveScenario";
-    private static final String SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT = "SecondPreventiveScenario";
     private static final int NUMBER_LOGGED_ELEMENTS_DURING_RAO = 2;
     private static final int NUMBER_LOGGED_ELEMENTS_END_RAO = 10;
     private static final double EPSILON = 1e-6;
@@ -277,10 +274,7 @@ class CastorFullOptimization {
     private void runFirstPreventiveOptimization(final RaoRunContext context, final ReportNode preventivePerimeterOptimReportNode) {
         java.time.Instant preventiveRaoStartInstant = java.time.Instant.now();
 
-        network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), INITIAL_SCENARIO);
-        network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), PREVENTIVE_SCENARIO);
-        network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT);
-        network.getVariantManager().setWorkingVariant(PREVENTIVE_SCENARIO);
+        // the network is never modified by the RAO: no variant is needed to keep its initial state
 
         PrePerimeterResult initialOutput = context.getMainSolve().getInitialOutput();
         OptimizationResult preventiveResult;
@@ -305,10 +299,6 @@ class CastorFullOptimization {
     private void computePostPraSensitivity(final RaoRunContext context, final ReportNode postPraSensiAnalysisReportNode) {
         PrePerimeterResult initialOutput = context.getMainSolve().getInitialOutput();
         OptimizationResult preventiveResult = context.getPreventiveResult();
-
-        network.getVariantManager().setWorkingVariant(INITIAL_SCENARIO);
-        network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), PREVENTIVE_SCENARIO, true);
-        network.getVariantManager().setWorkingVariant(PREVENTIVE_SCENARIO);
 
         // The preventive remedial actions are NOT applied on the network: the state of the network after PRAs is
         // deduced from the preventive result, and the sensitivity analyses simulate the remedial actions of the state

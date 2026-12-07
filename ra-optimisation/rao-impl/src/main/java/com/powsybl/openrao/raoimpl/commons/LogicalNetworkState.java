@@ -36,8 +36,8 @@ import java.util.Set;
 /**
  * State of the network as the RAO knows it, without reading it in the network: the state of the initial network
  * (read once) on top of which the remedial actions applied since then are tracked. What depends on the topology
- * (connection of the network elements) is evaluated by powsybl-core on a reference copy of the initial network, which
- * is never modified.
+ * (connection of the network elements) is evaluated by powsybl-core on the network itself, which is never modified
+ * and stays in its initial state.
  * <p>
  * It makes the RAO independent of whether the remedial actions are actually applied on the network object or not.
  * This object is immutable: applying remedial actions returns a new state.
@@ -89,8 +89,7 @@ public final class LogicalNetworkState {
      * @param setpoints set-points of the range actions in this network
      */
     public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints) {
-        // a copy of the network is kept as a reference for everything which depends on the topology (TEMPORARY, see
-        // TopologyState)
+        // the network is the reference for everything which depends on the topology: it must not be modified afterwards
         return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac),
             TopologyState.fromNetwork(network));
     }
