@@ -368,28 +368,25 @@ class CastorSecondPreventiveTest {
         castorSecondPreventive.addAppliedNetworkActionsPostContingency(Set.of(autoInstant), appliedRemedialActions, curativeResults);
         castorSecondPreventive.addAppliedNetworkActionsPostContingency(Set.of(curativeInstant), appliedRemedialActions, curativeResults);
 
-        // do not apply network action
-        // do not apply range action as it was not yet added to applied RAs
-        appliedRemedialActions.applyOnNetwork(state1, network);
-        assertEquals(0, network.getTwoWindingsTransformer(pstNeId).getPhaseTapChanger().getTapPosition());
-        assertTrue(network.getLine(naNeId).getTerminal1().isConnected());
+        // no network action on state 1
+        // no range action as it was not yet added to applied RAs
+        assertTrue(appliedRemedialActions.getAppliedNetworkActions(state1).isEmpty());
+        assertTrue(appliedRemedialActions.getAppliedRangeActions(state1).isEmpty());
 
-        // reset network
-        network = NetworkImportsUtil.import12NodesNetwork();
-
-        // apply only network action
-        appliedRemedialActions.applyOnNetwork(state2, network);
-        assertEquals(0, network.getTwoWindingsTransformer(pstNeId).getPhaseTapChanger().getTapPosition());
-        assertFalse(network.getLine(naNeId).getTerminal1().isConnected());
+        // only the network action on state 2
+        assertEquals(Set.of(na1), appliedRemedialActions.getAppliedNetworkActions(state2));
+        assertTrue(appliedRemedialActions.getAppliedRangeActions(state2).isEmpty());
 
         // add range action
         castorSecondPreventive.addAppliedRangeActionsPostContingency(Set.of(autoInstant), appliedRemedialActions, curativeResults);
         castorSecondPreventive.addAppliedRangeActionsPostContingency(Set.of(curativeInstant), appliedRemedialActions, curativeResults);
 
-        // apply also range action
-        appliedRemedialActions.applyOnNetwork(state1, network);
-        assertEquals(-4, network.getTwoWindingsTransformer(pstNeId).getPhaseTapChanger().getTapPosition());
-        assertFalse(network.getLine(naNeId).getTerminal1().isConnected());
+        // the range action is now applied on state 1
+        assertEquals(-1.5583491325378418, appliedRemedialActions.getAppliedRangeActions(state1).get(ra1), 1e-9);
+        assertTrue(appliedRemedialActions.getAppliedNetworkActions(state1).isEmpty());
+        // the network is never modified
+        assertEquals(0, network.getTwoWindingsTransformer(pstNeId).getPhaseTapChanger().getTapPosition());
+        assertTrue(network.getLine(naNeId).getTerminal1().isConnected());
     }
 
     @Test

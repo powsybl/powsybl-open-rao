@@ -195,14 +195,14 @@ public class CastorContingencyScenarios {
                                final LogicalNetworkState preContingencyNetworkState,
                                final boolean automatonsOnly,
                                final ContingencyScenario optimizedScenario,
-                               final Network networkClone,
+                               final Network network,
                                final String workingVariantId,
                                final AutomatonSimulator automatonSimulator,
                                final Map<State, PostPerimeterResult> contingencyScenarioResults,
                                final AtomicInteger remainingScenarios,
                                final ReportNode reportNode) throws InterruptedException {
         // the network is shared by all the scenarios, and never modified
-        networkClone.getVariantManager().setWorkingVariant(workingVariantId);
+        network.getVariantManager().setWorkingVariant(workingVariantId);
         CastorReports.reportOptimizingScenarioPostContingency(reportNode, optimizedScenario.getContingency().getId());
 
         // Init variables
@@ -217,10 +217,10 @@ public class CastorContingencyScenarios {
         // Simulate automaton instant
         boolean autoStateSensiFailed = false;
         if (automatonState.isPresent()) {
-            AutomatonPerimeterResultImpl automatonResult = automatonSimulator.simulateAutomatonState(automatonState.get(), curativeStates, networkClone);
+            AutomatonPerimeterResultImpl automatonResult = automatonSimulator.simulateAutomatonState(automatonState.get(), curativeStates, network);
             //recompute sensi and objective function considering auto + all instants following auto
             currentState = currentState.withOptimizationResult(automatonResult, automatonState.get());
-            PostPerimeterResult postAutoResult = getResultPostState(automatonState.get(), networkClone, prePerimeterSensitivityOutput, automatonResult, currentState, reportNode);
+            PostPerimeterResult postAutoResult = getResultPostState(automatonState.get(), network, prePerimeterSensitivityOutput, automatonResult, currentState, reportNode);
             contingencyScenarioResults.put(automatonState.get(), postAutoResult);
             if (automatonResult.getComputationStatus() == ComputationStatus.FAILURE) {
                 autoStateSensiFailed = true;
@@ -250,7 +250,7 @@ public class CastorContingencyScenarios {
                 if (previousPerimeterResult == null) {
                     previousPerimeterResult = getPreCurativePerimeterSensitivityAnalysis(curativePerimeter)
                         .runBasedOnInitialResults(
-                            networkClone,
+                            network,
                             null,
                             stateTree.getOperatorsNotSharingCras(),
                             null,
@@ -262,7 +262,7 @@ public class CastorContingencyScenarios {
                 if (allPreviousPerimetersSucceded) {
                     OptimizationResult curativeResult = optimizeCurativePerimeter(
                         curativePerimeter,
-                        networkClone,
+                        network,
                         previousPerimeterResult,
                         currentState,
                         resultsPerPerimeter,
@@ -273,7 +273,7 @@ public class CastorContingencyScenarios {
                     // the curative remedial actions are not applied on the network: the state keeps track of them
                     currentState = currentState.withOptimizationResult(curativeResult, curativeState);
                     //recompute sensi and objective function considering curative + all instants following curative (useful if multi curative)
-                    PostPerimeterResult postCurativeResult = getResultPostState(curativeState, networkClone, previousPerimeterResult, curativeResult, currentState, reportNode);
+                    PostPerimeterResult postCurativeResult = getResultPostState(curativeState, network, previousPerimeterResult, curativeResult, currentState, reportNode);
                     contingencyScenarioResults.put(curativeState, postCurativeResult);
                     previousPerimeterResult = null;
                     if (allPreviousPerimetersSucceded) {
@@ -295,7 +295,7 @@ public class CastorContingencyScenarios {
     }
 
     private PostPerimeterResult getResultPostState(final State state,
-                                                   final Network networkClone,
+                                                   final Network network,
                                                    final PrePerimeterResult prePerimeterSensitivityOutput,
                                                    final OptimizationResult optimizationResult,
                                                    final LogicalNetworkState postOptimizationState,
@@ -319,7 +319,7 @@ public class CastorContingencyScenarios {
         PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statesToConsider, raoParameters, toolProvider, false);
 
         return postPerimeterSensitivityAnalysis.runBasedOnInitialPreviousAndOptimizationResults(
-            networkClone,
+            network,
             initialSensitivityOutput,
             prePerimeterSensitivityOutput,
             stateTree.getOperatorsNotSharingCras(),

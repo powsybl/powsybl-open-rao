@@ -521,23 +521,6 @@ class RaoUtilTest {
         assertEquals(numberOfComponents + 1, RaoUtil.getNumberOfConnectedComponent(network));
     }
 
-    @Test
-    void testApplyContingencyWithInvalidContingency() {
-        crac.newContingency()
-            .withId("InvalidContingency")
-            .withContingencyElement("NonExistentElement", com.powsybl.contingency.ContingencyElementType.LINE)
-            .add();
-        State stateWithInvalidContingency = Mockito.mock(State.class);
-        when(stateWithInvalidContingency.getContingency()).thenReturn(Optional.of(crac.getContingency("InvalidContingency")));
-
-        OpenRaoException exception = assertThrows(
-            OpenRaoException.class,
-            () -> RaoUtil.applyContingency(network, stateWithInvalidContingency)
-        );
-        assertEquals("Unable to apply contingency InvalidContingency", exception.getMessage());
-
-    }
-
     @ParameterizedTest
     @MethodSource("provideLimitDataForCheckRaUsageLimit")
     void testCheckRaUsageLimit(String limitType, Map<String, Map<String, Integer>> usageLimitsByInstant, String expectedExceptionMessage) {

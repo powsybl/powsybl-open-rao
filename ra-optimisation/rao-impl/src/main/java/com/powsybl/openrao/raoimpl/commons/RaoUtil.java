@@ -8,8 +8,6 @@
 package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.computation.ComputationManager;
-import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
@@ -371,16 +369,6 @@ public final class RaoUtil {
     public static void warmUpNetwork(Network network) {
         network.getBusView().getBusStream().forEach(Bus::getConnectedComponent);
         network.getBusBreakerView().getBusStream().forEach(Bus::getSynchronousComponent);
-    }
-
-    public static void applyContingency(Network network, State state) {
-        if (state.getContingency().isPresent()) {
-            Contingency contingency = state.getContingency().orElseThrow();
-            if (!contingency.isValid(network)) {
-                throw new OpenRaoException("Unable to apply contingency " + contingency.getId());
-            }
-            contingency.toModification().apply(network, (ComputationManager) null);
-        }
     }
 
     /**

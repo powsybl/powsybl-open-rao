@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -80,16 +81,11 @@ class AppliedRemedialActionsTest {
         assertEquals(1, appliedRemedialActions.getStatesWithRa().size());
         assertEquals("Contingency FR1 FR3", appliedRemedialActions.getStatesWithRa().iterator().next().getContingency().orElseThrow().getId());
 
-        // apply remedial actions on network
+        // remedial actions of the state: they are never applied on the network
+        assertEquals(Set.of(networkAction), appliedRemedialActions.getAppliedNetworkActions(crac.getState("Contingency FR1 FR3", curativeInstant)));
+        assertEquals(Map.of(pstRangeAction, 3.1), appliedRemedialActions.getAppliedRangeActions(crac.getState("Contingency FR1 FR3", curativeInstant)));
         assertTrue(network.getBranch("BBE2AA1  FFR3AA1  1").getTerminal1().isConnected());
         assertEquals(0, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition(), 0);
-        assertEquals(0, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getCurrentStep().getAlpha(), 1e-3);
-
-        appliedRemedialActions.applyOnNetwork(crac.getState("Contingency FR1 FR3", curativeInstant), network);
-
-        assertFalse(network.getBranch("BBE2AA1  FFR3AA1  1").getTerminal1().isConnected());
-        assertEquals(8, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition(), 0);
-        assertEquals(3.1, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getCurrentStep().getAlpha(), 1e-1);
     }
 
     @Test
@@ -101,14 +97,11 @@ class AppliedRemedialActionsTest {
         assertFalse(appliedRemedialActions.isEmpty());
         assertEquals(2, appliedRemedialActions.getStatesWithRa().size());
 
-        // apply remedial actions on network
-        assertTrue(network.getBranch("BBE2AA1  FFR3AA1  1").getTerminal1().isConnected());
-        assertEquals(0, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition(), 0);
-
-        appliedRemedialActions.applyOnNetwork(crac.getState("Contingency FR1 FR3", curativeInstant), network);
-
-        assertFalse(network.getBranch("BBE2AA1  FFR3AA1  1").getTerminal1().isConnected());
-        assertEquals(0, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition(), 0);
+        // remedial actions of each state
+        assertEquals(Set.of(networkAction), appliedRemedialActions.getAppliedNetworkActions(crac.getState("Contingency FR1 FR3", curativeInstant)));
+        assertTrue(appliedRemedialActions.getAppliedRangeActions(crac.getState("Contingency FR1 FR3", curativeInstant)).isEmpty());
+        assertTrue(appliedRemedialActions.getAppliedNetworkActions(crac.getState("Contingency FR1 FR2", curativeInstant)).isEmpty());
+        assertEquals(Map.of(pstRangeAction, 3.2), appliedRemedialActions.getAppliedRangeActions(crac.getState("Contingency FR1 FR2", curativeInstant)));
     }
 
     @Test

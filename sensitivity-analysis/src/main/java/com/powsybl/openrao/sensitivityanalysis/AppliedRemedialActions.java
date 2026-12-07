@@ -226,19 +226,6 @@ public class AppliedRemedialActions {
             .toList();
     }
 
-    public void applyOnNetwork(State state, Network network) {
-        // Apply remedial actions from all states before or equal to given state
-        appliedRa.keySet().stream().filter(stateBefore ->
-            (stateBefore.getInstant().comesBefore(state.getInstant()) || stateBefore.getInstant().equals(state.getInstant()))
-                && (stateBefore.getContingency().isEmpty() || stateBefore.getContingency().equals(state.getContingency())))
-            .sorted(Comparator.comparingInt(stateBefore -> stateBefore.getInstant().getOrder()))
-            .forEach(stateBefore -> {
-                // network actions need to be applied BEFORE range actions because to apply HVDC range actions we need to apply AC emulation deactivation network actions beforehand
-                appliedRa.get(stateBefore).networkActions.forEach(networkAction -> networkAction.apply(network));
-                appliedRa.get(stateBefore).rangeActions.forEach((rangeAction, setPoint) -> rangeAction.apply(network, setPoint));
-            });
-    }
-
     public AppliedRemedialActions copy() {
         AppliedRemedialActions ara = new AppliedRemedialActions();
         appliedRa.forEach((state, appliedRaOnState) -> {

@@ -9,7 +9,6 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.VariantManager;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.Unit;
@@ -88,7 +87,6 @@ class FastRao {
         try {
             // Retrieve input data
             Crac crac = raoInput.getCrac();
-            Collection<String> initialNetworkVariants = new HashSet<>(raoInput.getNetwork().getVariantManager().getVariantIds());
 
             ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, parameters);
 
@@ -141,7 +139,8 @@ class FastRao {
                     consideredCnecs.addAll(getUnsecureFunctionalCnecs(stepResult, getFlowUnit(parameters), parameters.getExtension(FastRaoParameters.class).getMarginLimit()));
                 }
                 consideredCnecs.addAll(getCostlyVirtualCnecs(stepResult));
-                cleanVariants(raoInput.getNetwork(), initialNetworkVariants, raoInput.getNetworkVariantId());
+                // no variant is created by the RAO: only the working variant has to be set back
+                raoInput.getNetwork().getVariantManager().setWorkingVariant(raoInput.getNetworkVariantId());
 
                 Pair<RaoResultImpl, PrePerimeterResult> filteredRaoResults = runFilteredRao(
                     raoInput,
@@ -187,16 +186,6 @@ class FastRao {
                 counter++;
             }
         }
-    }
-
-    private static void cleanVariants(Network network, Collection<String> initialNetworkVariants, String initialNetworkVariantId) {
-        VariantManager variantManager = network.getVariantManager();
-        Set<String> variantsToRemove = new HashSet<>();
-        variantManager.getVariantIds().stream()
-            .filter(id -> !initialNetworkVariants.contains(id))
-            .forEach(variantsToRemove::add);
-        variantsToRemove.forEach(variantManager::removeVariant);
-        network.getVariantManager().setWorkingVariant(initialNetworkVariantId);
     }
 
     private static Set<FlowCnec> getUnsecureFunctionalCnecs(PrePerimeterResult prePerimeterResult, Unit unit, Double marginLimit) {
