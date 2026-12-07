@@ -17,6 +17,7 @@ import com.powsybl.action.RatioTapChangerTapPositionAction;
 import com.powsybl.action.ShuntCompensatorPositionAction;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
+import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
@@ -88,11 +89,14 @@ public final class OperatorStrategySupport {
     }
 
     /**
-     * False e.g. for a connection action on a tie line half: it is a dangling line, not a branch.
+     * False e.g. for a connection action on a boundary line which is not a half of a tie line: it is not a branch.
      */
     public static boolean existsInNetwork(Action action, Network network) {
         if (action instanceof TerminalsConnectionAction terminalsConnectionAction) {
-            return network.getBranch(terminalsConnectionAction.getElementId()) != null || network.getThreeWindingsTransformer(terminalsConnectionAction.getElementId()) != null;
+            // a paired boundary line is a half of a tie line: the sensitivity provider operates the tie line
+            BoundaryLine boundaryLine = network.getBoundaryLine(terminalsConnectionAction.getElementId());
+            return network.getBranch(terminalsConnectionAction.getElementId()) != null || network.getThreeWindingsTransformer(terminalsConnectionAction.getElementId()) != null
+                || boundaryLine != null && boundaryLine.isPaired();
         }
         if (action instanceof SwitchAction switchAction) {
             return network.getSwitch(switchAction.getSwitchId()) != null;
