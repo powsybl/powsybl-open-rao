@@ -373,11 +373,6 @@ public final class RaoUtil {
         network.getBusBreakerView().getBusStream().forEach(Bus::getSynchronousComponent);
     }
 
-    public static void applyRemedialActions(Network network, OptimizationResult optResult, State state) {
-        optResult.getActivatedNetworkActions().forEach(networkAction -> networkAction.apply(network));
-        optResult.getActivatedRangeActions(state).forEach(rangeAction -> rangeAction.apply(network, optResult.getOptimizedSetpoint(rangeAction, state)));
-    }
-
     public static void applyContingency(Network network, State state) {
         if (state.getContingency().isPresent()) {
             Contingency contingency = state.getContingency().orElseThrow();

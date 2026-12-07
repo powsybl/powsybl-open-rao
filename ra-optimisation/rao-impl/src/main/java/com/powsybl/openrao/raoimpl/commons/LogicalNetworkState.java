@@ -241,9 +241,9 @@ public final class LogicalNetworkState {
     }
 
     /**
-     * State once the remedial actions of an optimization result are applied on a given state, exactly as
-     * {@code RaoUtil::applyRemedialActions} applies them on a network: the activated network actions, then the
-     * optimized set-points of the range actions activated on this state.
+     * State once the remedial actions of an optimization result are applied on a given state, in the order they
+     * would be applied on a network: the activated network actions, then the optimized set-points of the range
+     * actions activated on this state.
      */
     public LogicalNetworkState withOptimizationResult(OptimizationResult optimizationResult, State state) {
         Map<RangeAction<?>, Double> activatedSetpoints = new HashMap<>();

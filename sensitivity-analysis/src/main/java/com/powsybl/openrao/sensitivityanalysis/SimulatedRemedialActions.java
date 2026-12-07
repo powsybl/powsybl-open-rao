@@ -68,14 +68,6 @@ public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<R
     }
 
     /**
-     * Applies the remedial actions on a network, for the computations which cannot simulate them.
-     */
-    void applyOnNetwork(Network network) {
-        networkActions.forEach(networkAction -> networkAction.apply(network));
-        setpoints.forEach((rangeAction, setpoint) -> rangeAction.apply(network, setpoint));
-    }
-
-    /**
      * When several actions have the same target, only the last one is kept (at the place of the last one): this is
      * what applying them one after the other gives.
      */

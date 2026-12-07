@@ -35,9 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -213,7 +211,7 @@ class SystematicSensitivityAdapterTest {
 
     @Test
     void testWithAppliedRaNotSupportedByOperatorStrategies() {
-        // range action not convertible to actions: fallback on one run per state with RA
+        // range action not convertible to actions: the remedial actions are never applied on the network, its state fails
         Network network = NetworkImportsUtil.import12NodesNetwork();
         String workingVariantId = network.getVariantManager().getWorkingVariantId();
         Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
@@ -223,14 +221,9 @@ class SystematicSensitivityAdapterTest {
         RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
         when(unsupportedRangeAction.getCurrentSetpoint(any())).thenReturn(0.);
         when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
-        doAnswer(invocation -> {
-            // applying the range action moves the PST, which makes the MockSensiProvider return its "alternative" results
-            Network n = invocation.getArgument(0);
-            n.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().setTapPosition(-3);
-            return null;
-        }).when(unsupportedRangeAction).apply(any(), anyDouble());
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
-        appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", curativeInstant), unsupportedRangeAction, -3.1);
+        State unsupportedState = crac.getState("Contingency FR1 FR3", curativeInstant);
+        appliedRemedialActions.addAppliedRangeAction(unsupportedState, unsupportedRangeAction, -3.1);
 
         SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
             network,
@@ -250,11 +243,9 @@ class SystematicSensitivityAdapterTest {
         assertEquals(-20, result.getReferenceFlow(crac.getFlowCnec("cnec1stateCurativeContingency2"), ONE), DOUBLE_TOLERANCE);
         assertEquals(25, result.getReferenceFlow(crac.getFlowCnec("cnec1stateCurativeContingency2"), TWO), DOUBLE_TOLERANCE);
 
-        // after contingency with CRA, "alternative" results of the MockSensiProvider are expected
-        assertEquals(-40, result.getReferenceFlow(crac.getFlowCnec("cnec2stateCurativeContingency1"), ONE), DOUBLE_TOLERANCE);
-        assertEquals(45, result.getReferenceFlow(crac.getFlowCnec("cnec2stateCurativeContingency1"), TWO), DOUBLE_TOLERANCE);
-        assertEquals(-2.5, result.getSensitivityOnFlow(crac.getRangeAction("pst"), crac.getFlowCnec("cnec2stateCurativeContingency1"), ONE), DOUBLE_TOLERANCE);
-        assertEquals(3.0, result.getSensitivityOnFlow(crac.getRangeAction("pst"), crac.getFlowCnec("cnec2stateCurativeContingency1"), TWO), DOUBLE_TOLERANCE);
+        // the state whose CRA cannot be simulated fails, and its range action is not applied on the network
+        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(unsupportedState));
+        verify(unsupportedRangeAction, never()).apply(any(), anyDouble());
 
         // the network is left untouched
         assertEquals(workingVariantId, network.getVariantManager().getWorkingVariantId());
@@ -293,11 +284,11 @@ class SystematicSensitivityAdapterTest {
             LocalComputationManager.getDefault()
         );
 
-        // only the unsupported state is applied on the network
+        // nothing is applied on the network: the supported state is simulated, the unsupported one fails
         verify(supportedRangeAction, never()).apply(any(), anyDouble());
-        verify(unsupportedRangeAction, times(1)).apply(any(), anyDouble());
+        verify(unsupportedRangeAction, never()).apply(any(), anyDouble());
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus(supportedState));
-        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus(unsupportedState));
+        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(unsupportedState));
         // operator strategy state: "alternative" results of the MockSensiProvider
         assertEquals(-40, result.getReferenceFlow(crac.getFlowCnec("cnec2stateCurativeContingency1"), ONE), DOUBLE_TOLERANCE);
         assertEquals(1, network.getVariantManager().getVariantIds().size());
