@@ -23,7 +23,6 @@ import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.*;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -130,6 +129,8 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
      * @param operatorsNotSharingCras        the set of operators not sharing CRAs
      * @param remedialActionActivationResult the set of remedial actions that were activated in the previous perimeter
      * @param appliedCurativeRemedialActions the applied curative remedial actions for 2P
+     * @param networkState                   state of the network on which the analysis is run (it is not read in the
+     *                                       network)
      * @return a {@code Future<PostPerimeterResult>}
      */
 
@@ -139,6 +140,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                                final Set<String> operatorsNotSharingCras,
                                                                                                final RemedialActionActivationResult remedialActionActivationResult,
                                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
+                                                                                               final LogicalNetworkState networkState,
                                                                                                final ReportNode reportNode) {
         return CompletableFuture.supplyAsync(() -> computePostPerimeterResult(
             network,
@@ -147,6 +149,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             operatorsNotSharingCras,
             remedialActionActivationResult,
             appliedCurativeRemedialActions,
+            networkState,
             reportNode
         ));
     }
@@ -157,6 +160,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                            final Set<String> operatorsNotSharingCras,
                                                            final RemedialActionActivationResult remedialActionActivationResult,
                                                            final AppliedRemedialActions appliedCurativeRemedialActions,
+                                                           final LogicalNetworkState networkState,
                                                            final ReportNode reportNode) {
         AtomicReference<FlowResult> flowResult = new AtomicReference<>();
         AtomicReference<SensitivityResult> sensitivityResult = new AtomicReference<>();
@@ -172,8 +176,8 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             );
 
             int oldThreadCount = PostPerimeterSensitivityAnalysis.this.setNewThreadCountAndGetOldValue();
-            // FastRao only: the state of the HVDC lines is still read in the network
-            sensitivityComputer.compute(network, HvdcLinesState.fromNetwork(network));
+            // the remedial actions of the state which are not applied on the network are simulated by the analysis
+            sensitivityComputer.computeOnState(network, networkState);
             PostPerimeterSensitivityAnalysis.this.resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());

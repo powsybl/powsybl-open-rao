@@ -20,6 +20,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.io.json.JsonExport;
 import com.powsybl.openrao.data.crac.io.json.JsonImport;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
@@ -34,9 +35,9 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
-import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.reports.FastRaoReports;
 import com.powsybl.openrao.raoimpl.result.api.*;
@@ -50,7 +51,6 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 
@@ -132,7 +132,6 @@ class FastRao {
             PrePerimeterResult stepResult = initialResult;
             FlowCnec worstCnec;
             RaoResultImpl raoResult;
-            AbstractNetworkPool networkPool = AbstractNetworkPool.create(raoInput.getNetwork(), raoInput.getNetworkVariantId(), 3, true);
             int counter = 1;
 
             do {
@@ -152,7 +151,6 @@ class FastRao {
                     toolProvider,
                     initialResult,
                     initialRangeActionSetpointResult,
-                    networkPool,
                     counter,
                     iterationReportNode
                 );
@@ -164,8 +162,6 @@ class FastRao {
                 worstCnec = stepResult.getMostLimitingElements(1).getFirst();
                 counter++;
             } while (!(consideredCnecs.contains(worstCnec) && consideredCnecs.containsAll(getCostlyVirtualCnecs(stepResult))));
-
-            networkPool.shutdownAndAwaitTermination(24, TimeUnit.HOURS);
 
             FastRaoReports.reportFastRaoFinalResult(reportNode, stepResult, parameters, NUMBER_LOGGED_ELEMENTS_DURING_RAO);
 
@@ -227,7 +223,6 @@ class FastRao {
                                                                           final ToolProvider toolProvider,
                                                                           final PrePerimeterResult initialResult,
                                                                           final RangeActionSetpointResult initialRangeActionSetpointResult,
-                                                                          final AbstractNetworkPool networkPool,
                                                                           final int counter,
                                                                           final ReportNode reportNode) throws ExecutionException, InterruptedException {
         Crac crac = raoInput.getCrac();
@@ -269,15 +264,29 @@ class FastRao {
 
         final ReportNode fullSensiAnalysisReportNode = FastRaoReports.reportFastRaoIterationRunFullSensitivityAnalysis(reportNode, counter);
 
-        // Compute sensitivity analyses after PRA, after ARA, after CRA to build RaoResult
-        Network networkCopyPra = networkPool.getAvailableNetwork();
-        Network networkCopyAra = networkPool.getAvailableNetwork();
-        Network networkCopyCra = networkPool.getAvailableNetwork();
+        // Compute sensitivity analyses after PRA, after ARA, after CRA to build RaoResult. They all read the same
+        // network, which is neither copied nor modified: the preventive remedial actions are described by the state
+        // of the network after PRA, and simulated by the sensitivity analyses.
+        Network network = raoInput.getNetwork();
+        RaoUtil.warmUpNetwork(network);
+        LogicalNetworkState postPraNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialRangeActionSetpointResult)
+            .withRemedialActionsNotAppliedOnNetwork();
+        if (!Objects.isNull(crac.getPreventiveState())) {
+            State preventiveState = crac.getPreventiveState();
+            Map<RangeAction<?>, Double> preventiveSetpoints = new HashMap<>();
+            raoResult.getActivatedRangeActionsDuringState(preventiveState)
+                .forEach(rangeAction -> preventiveSetpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(preventiveState, rangeAction)));
+            // network actions first: a HVDC range action needs the AC emulation to be deactivated beforehand
+            postPraNetworkState = postPraNetworkState
+                .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(preventiveState))
+                .withSetpoints(preventiveSetpoints);
+        }
         Set<String> operatorsNotSharingCras = crac.findOperatorsNotSharingCras();
 
         // 1) Post PRA
         CompletableFuture<PostPerimeterResult> postPraSensi = runPostPerimeterAnalysis(
-            networkCopyPra,
+            network,
+            postPraNetworkState,
             crac,
             raoResult,
             initialResult,
@@ -292,7 +301,8 @@ class FastRao {
 
         // 2) Post ARA
         CompletableFuture<PostPerimeterResult> postAraSensi = runPostPerimeterAnalysis(
-            networkCopyAra,
+            network,
+            postPraNetworkState,
             crac,
             raoResult,
             initialResult,
@@ -307,7 +317,8 @@ class FastRao {
 
         // 3) Post CRA
         CompletableFuture<PostPerimeterResult> postCraSensi = runPostPerimeterAnalysis(
-            networkCopyCra,
+            network,
+            postPraNetworkState,
             crac,
             raoResult,
             initialResult,
@@ -330,11 +341,6 @@ class FastRao {
                 throw new OpenRaoException(e);
             }
         }
-
-        // Now it's safe to release the network copy
-        networkPool.releaseUsedNetwork(networkCopyPra);
-        networkPool.releaseUsedNetwork(networkCopyAra);
-        networkPool.releaseUsedNetwork(networkCopyCra);
 
         raoInput.getNetwork().getVariantManager().setWorkingVariant(finalVariantId);
 
@@ -448,6 +454,7 @@ class FastRao {
 
     private static CompletableFuture<PostPerimeterResult> runPostPerimeterAnalysis(
         Network networkCopy,
+        LogicalNetworkState postPraNetworkState,
         Crac crac,
         RaoResult raoResult,
         PrePerimeterResult initialResult,
@@ -462,14 +469,9 @@ class FastRao {
         // Collect all activated remedial actions (for costly evaluation)
         RemedialActionActivationResult remedialActionActivationResult = createRemedialActionsActivationResults(instantKind, raoResult, crac, initialRangeActionSetpointResult);
 
-        // Apply Preventive Remedial Actions
-        if (!Objects.isNull(crac.getPreventiveState())) {
-            applyOptimalPreventiveRemedialActions(networkCopy, crac.getPreventiveState(), raoResult);
-        }
-
         AppliedRemedialActions appliedRemedialActions;
         if (instantKind.equals(InstantKind.PREVENTIVE)) {
-            // for preventive no need the preventive RAs were already applied on the network
+            // the preventive RAs are in the state of the network after PRA
             appliedRemedialActions = new AppliedRemedialActions();
         } else {
             // Collect non preventive applied remedial actions until instantKind
@@ -493,6 +495,7 @@ class FastRao {
             operatorsNotSharingCras,
             remedialActionActivationResult,
             appliedRemedialActions,
+            postPraNetworkState,
             reportNode
         );
     }
@@ -541,12 +544,6 @@ class FastRao {
         Set<String> flowCnecsToRemoveIds = new HashSet<>();
         flowCnecsToRemove.forEach(cnec -> flowCnecsToRemoveIds.add(cnec.getId()));
         crac.removeFlowCnecs(flowCnecsToRemoveIds);
-    }
-
-    private static void applyOptimalPreventiveRemedialActions(Network networkCopy, State state, RaoResult raoResult) {
-        // network actions need to be applied BEFORE range actions because to apply HVDC range actions we need to apply AC emulation deactivation network actions beforehand
-        raoResult.getActivatedNetworkActionsDuringState(state).forEach(networkAction -> networkAction.apply(networkCopy));
-        raoResult.getActivatedRangeActionsDuringState(state).forEach(rangeAction -> rangeAction.apply(networkCopy, raoResult.getOptimizedSetPointOnState(state, rangeAction)));
     }
 
     private static AppliedRemedialActions createAppliedRemedialActions(Crac crac, RaoResult raoResult, InstantKind instantKind) {
