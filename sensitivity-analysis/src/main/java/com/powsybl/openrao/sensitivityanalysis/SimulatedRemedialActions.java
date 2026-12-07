@@ -58,7 +58,7 @@ public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<R
      *
      * @param network only its structure is read
      */
-    List<Action> toPowsyblActions(Network network) {
+    public List<Action> toPowsyblActions(Network network) {
         List<Action> actions = new ArrayList<>(AppliedRemedialActions.toPowsyblActions(networkActions, network));
         // sorted for the analysis to be deterministic
         setpoints.entrySet().stream()

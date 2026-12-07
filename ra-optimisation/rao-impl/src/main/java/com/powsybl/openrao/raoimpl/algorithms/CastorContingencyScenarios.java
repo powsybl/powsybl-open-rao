@@ -65,7 +65,6 @@ import static com.powsybl.openrao.data.raoresult.api.ComputationStatus.DEFAULT;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityFailureOvercost;
 import static com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters.getAvailableCPUs;
 import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.*;
-import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyRemedialActions;
 
 /**
  * @author Joris Mancini {@literal <joris.mancini at rte-france.com>}
@@ -265,7 +264,7 @@ public class CastorContingencyScenarios {
                         reportNode
                     );
                     allPreviousPerimetersSucceded = curativeResult.getSensitivityStatus() == DEFAULT;
-                    applyRemedialActions(networkClone, curativeResult, curativeState);
+                    // the curative remedial actions are not applied on the network: the state keeps track of them
                     currentState = currentState.withOptimizationResult(curativeResult, curativeState);
                     //recompute sensi and objective function considering curative + all instants following curative (useful if multi curative)
                     PostPerimeterResult postCurativeResult = getResultPostState(curativeState, networkClone, previousPerimeterResult, curativeResult, currentState, reportNode);

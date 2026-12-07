@@ -142,8 +142,7 @@ public final class AutomatonSimulator {
         TECHNICAL_LOGS.debug("Disabling HvdcAngleDroopActivePowerControl on HVDC line {}", hvdcLineId, activePowerSetpoint);
         // get AC emulation deactivation network action that acts on hvdc line
         NetworkAction acEmulationDeactivationAction = getAcEmulationDeactivationNetworkActionOnHvdcLine(crac, hvdcLineId, reportNode);
-        // deactivate AC emulation using the AC emulation deactivation network action found above
-        acEmulationDeactivationAction.apply(network);
+        // the action is not applied on the network: the state of the network keeps track of it
         // add network action to topoSimulationResult !
         topoSimulationResult.addActivatedNetworkActions(Set.of(acEmulationDeactivationAction));
     }
@@ -174,7 +173,7 @@ public final class AutomatonSimulator {
 
     private static void applyAllRangeActions(List<RangeAction<?>> alignedRangeActions, Network network, double optimalSetpoint, Map<RangeAction<?>, Double> activatedRangeActionsWithSetpoint) {
         for (RangeAction<?> rangeAction : alignedRangeActions) {
-            rangeAction.apply(network, optimalSetpoint);
+            // the set-point is not applied on the network: the state of the network keeps track of it
             activatedRangeActionsWithSetpoint.put(rangeAction, optimalSetpoint);
         }
     }
@@ -450,8 +449,8 @@ public final class AutomatonSimulator {
 
         // -- Apply
         appliedNetworkActions.forEach(na -> {
+            // the automaton is not applied on the network: the state of the network keeps track of it
             TECHNICAL_LOGS.debug("Activating automaton {} - {}.", na.getId(), na.getName());
-            na.apply(network);
         });
 
         Set<NetworkAction> allAppliedAutomatons = new HashSet<>(previouslyActivatedTopologicalAutomatons);
@@ -666,6 +665,7 @@ public final class AutomatonSimulator {
                 getLoadFlowProvider(raoParameters),
                 getSensitivityWithLoadFlowParameters(raoParameters).getLoadFlowParameters(),
                 hvdcRasWithControl,
+                getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPoints).getSimulatedRemedialActions(),
                 simulationReportNode
             );
         }

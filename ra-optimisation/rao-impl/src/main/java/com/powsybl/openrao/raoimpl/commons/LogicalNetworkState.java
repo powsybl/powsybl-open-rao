@@ -123,6 +123,14 @@ public final class LogicalNetworkState {
         if (networkActions.isEmpty()) {
             return this;
         }
+        if (setpointsOnNetwork != null) {
+            // the remedial actions of this state are not applied on the network
+            return withNetworkActionsNotOnNetwork(networkActions);
+        }
+        return applyNetworkActions(networkActions);
+    }
+
+    private LogicalNetworkState applyNetworkActions(Collection<NetworkAction> networkActions) {
         List<NetworkAction> newAppliedNetworkActions = new ArrayList<>(appliedNetworkActions);
         NetworkElementsState newElementsState = elementsState;
         TopologyState newTopologyState = topologyState;
@@ -159,7 +167,7 @@ public final class LogicalNetworkState {
         if (networkActions.isEmpty()) {
             return this;
         }
-        LogicalNetworkState newState = withNetworkActions(networkActions);
+        LogicalNetworkState newState = applyNetworkActions(networkActions);
         List<NetworkAction> newNetworkActionsNotOnNetwork = new ArrayList<>(networkActionsNotOnNetwork);
         newNetworkActionsNotOnNetwork.addAll(networkActions);
         return new LogicalNetworkState(newState.initialHvdcLinesState, newState.setpoints, newState.appliedNetworkActions, newState.elementsState,
@@ -174,9 +182,17 @@ public final class LogicalNetworkState {
     }
 
     /**
-     * Same state, the set-points of the range actions being from now on NOT applied on the network: the network
-     * keeps the current set-points of this state, and the computations run on it have to simulate the set-points
-     * which differ (see {@link #getSimulatedRemedialActions}).
+     * Same state, the remedial actions being from now on NOT applied on the network: the network stays as it is in
+     * this state. The states deduced from this one keep track of the network actions which are not applied (see
+     * {@link #withNetworkActions}) and of the set-points which differ from the ones held by the network, and the
+     * computations run on the network have to simulate them (see {@link #getSimulatedRemedialActions}).
+     */
+    public LogicalNetworkState withRemedialActionsNotAppliedOnNetwork() {
+        return withSetpointsNotAppliedOnNetwork();
+    }
+
+    /**
+     * Same as {@link #withRemedialActionsNotAppliedOnNetwork()}
      */
     public LogicalNetworkState withSetpointsNotAppliedOnNetwork() {
         if (setpointsOnNetwork != null) {

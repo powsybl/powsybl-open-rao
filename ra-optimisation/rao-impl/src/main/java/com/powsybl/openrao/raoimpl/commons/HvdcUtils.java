@@ -7,11 +7,13 @@
 
 package com.powsybl.openrao.raoimpl.commons;
 
+import com.powsybl.action.Action;
 import com.powsybl.action.HvdcAction;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyContext;
-import com.powsybl.iidm.network.HvdcLine;
+import com.powsybl.contingency.strategy.OperatorStrategy;
+import com.powsybl.contingency.strategy.condition.TrueCondition;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
 import com.powsybl.loadflow.LoadFlow;
@@ -35,6 +37,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.reports.CastorReports;
+import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import com.powsybl.security.SecurityAnalysis;
 import com.powsybl.security.SecurityAnalysisParameters;
 import com.powsybl.security.SecurityAnalysisResult;
@@ -42,6 +45,7 @@ import com.powsybl.security.SecurityAnalysisRunParameters;
 import com.powsybl.security.monitor.StateMonitor;
 import com.powsybl.security.results.HvdcResult;
 import com.powsybl.security.results.NetworkResult;
+import com.powsybl.security.results.OperatorStrategyResult;
 import com.powsybl.security.results.PostContingencyResult;
 import com.powsybl.security.results.PreContingencyResult;
 
@@ -49,12 +53,12 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
-import static com.powsybl.openrao.data.crac.io.commons.iidm.IidmHvdcHelper.setActivePowerSetpointOnHvdcLine;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyContingency;
 
 /**
@@ -231,6 +235,29 @@ public final class HvdcUtils {
         final Set<HvdcRangeAction> hvdcRangeActionsWithHvdcLineInAcEmulation,
         final ReportNode reportNode
     ) {
+        Map<HvdcRangeAction, Double> activePowerSetpoints = runLoadFlowAndUpdateHvdcActivePowerSetpoint(network, optimizationState, loadFlowProvider, loadFlowParameters,
+            hvdcRangeActionsWithHvdcLineInAcEmulation, SimulatedRemedialActions.none(), reportNode);
+        // Initialization of the network given to the RAO (TEMPORARY: the only modification of the input network left):
+        // the set-point of the lines is the one a deactivation of their AC emulation starts from.
+        activePowerSetpoints.forEach((hvdcRa, activePowerSetpoint) ->
+            IidmHvdcHelper.setActivePowerSetpointOnHvdcLine(IidmHvdcHelper.getHvdcLine(network, hvdcRa.getNetworkElementId()), activePowerSetpoint));
+        return activePowerSetpoints;
+    }
+
+    /**
+     * @param simulatedRemedialActions remedial actions of the situation which are not applied on the network: the
+     *                                 computation simulates them. The network is not modified: the set-points are
+     *                                 only returned.
+     */
+    public static Map<HvdcRangeAction, Double> runLoadFlowAndUpdateHvdcActivePowerSetpoint(
+        final Network network,
+        final State optimizationState,
+        final String loadFlowProvider,
+        final LoadFlowParameters loadFlowParameters,
+        final Set<HvdcRangeAction> hvdcRangeActionsWithHvdcLineInAcEmulation,
+        final SimulatedRemedialActions simulatedRemedialActions,
+        final ReportNode reportNode
+    ) {
 
         Map<HvdcRangeAction, Double> activePowerSetpoints = new HashMap<>();
 
@@ -242,13 +269,13 @@ public final class HvdcUtils {
                 network,
                 optimizationState,
                 loadFlowProvider,
-                loadFlowParameters
+                loadFlowParameters,
+                simulatedRemedialActions
         );
 
         // Set active power set-points
         for (HvdcRangeAction hvdcRa : hvdcRangeActionsWithHvdcLineInAcEmulation) {
             String hvdcLineId = hvdcRa.getNetworkElementId();
-            HvdcLine hvdcLine = IidmHvdcHelper.getHvdcLine(network, hvdcLineId);
             double activePowerSetpoint = controls.get(hvdcLineId);
 
             // Valid only if not NaN and within admissible range
@@ -259,8 +286,8 @@ public final class HvdcUtils {
             if (isValid) {
                 TECHNICAL_LOGS.debug(String.format("HVDC line %s active power setpoint is set to abs(%.1f)", hvdcLineId, activePowerSetpoint));
 
+                // the set-point is not written in the network: the caller keeps track of it
                 activePowerSetpoints.put(hvdcRa, activePowerSetpoint);
-                setActivePowerSetpointOnHvdcLine(hvdcLine, activePowerSetpoint);
             } else {
                 CastorReports.reportHvdcLineSetpointNotUpdated(
                     reportNode,
@@ -287,14 +314,27 @@ public final class HvdcUtils {
      * @throws OpenRaoException If a required contingency is invalid or cannot be applied
      */
     public static Map<String, Double> computeHvdcAngleDroopActivePowerControlValues(Network network, State state, String loadFlowProvider, LoadFlowParameters loadFlowParameters) {
+        return computeHvdcAngleDroopActivePowerControlValues(network, state, loadFlowProvider, loadFlowParameters, SimulatedRemedialActions.none());
+    }
+
+    /**
+     * @param simulatedRemedialActions remedial actions of the situation which are not applied on the network: the
+     *                                 security analysis simulates them
+     */
+    public static Map<String, Double> computeHvdcAngleDroopActivePowerControlValues(Network network, State state, String loadFlowProvider, LoadFlowParameters loadFlowParameters,
+                                                                                    SimulatedRemedialActions simulatedRemedialActions) {
         if (HVDC_MONITORING_SECURITY_ANALYSIS_PROVIDER.equals(loadFlowProvider)) {
-            return computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(network, state, loadFlowProvider, loadFlowParameters);
+            return computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(network, state, loadFlowProvider, loadFlowParameters, simulatedRemedialActions);
+        }
+        if (!simulatedRemedialActions.isEmpty()) {
+            throw new OpenRaoException("Remedial actions can only be simulated with " + HVDC_MONITORING_SECURITY_ANALYSIS_PROVIDER);
         }
         return computeHvdcAngleDroopActivePowerControlValuesOnTemporaryVariant(network, state, loadFlowProvider, loadFlowParameters);
     }
 
     private static Map<String, Double> computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(Network network, State state, String provider,
-                                                                                                         LoadFlowParameters loadFlowParameters) {
+                                                                                                         LoadFlowParameters loadFlowParameters,
+                                                                                                         SimulatedRemedialActions simulatedRemedialActions) {
         Optional<Contingency> contingency = state.getContingency();
         if (contingency.isPresent() && !contingency.get().isValid(network)) {
             throw new OpenRaoException("Unable to apply contingency " + contingency.get().getId());
@@ -307,12 +347,27 @@ public final class HvdcUtils {
         SecurityAnalysisRunParameters runParameters = new SecurityAnalysisRunParameters()
             .setSecurityAnalysisParameters(new SecurityAnalysisParameters().setLoadFlowParameters(loadFlowParameters))
             .setMonitors(List.of(new StateMonitor(ContingencyContext.all(), Set.of(), Set.of(), Set.of(), hvdcLineIds)));
+        // the remedial actions which are not applied on the network are simulated in an operator strategy
+        List<Action> actions = simulatedRemedialActions.toPowsyblActions(network);
+        String operatorStrategyId = "simulated-remedial-actions";
+        if (!actions.isEmpty()) {
+            ContingencyContext context = contingency.map(c -> ContingencyContext.specificContingency(c.getId())).orElseGet(ContingencyContext::none);
+            runParameters
+                .setActions(actions)
+                .setOperatorStrategies(List.of(new OperatorStrategy(operatorStrategyId, context, new TrueCondition(), actions.stream().map(Action::getId).distinct().toList())));
+        }
         SecurityAnalysisResult result = SecurityAnalysis.find(provider)
             .run(network, contingency.map(List::of).orElseGet(List::of), runParameters)
             .getResult();
 
         // results of the situation of the state: after its contingency if any, the base case otherwise
-        Optional<NetworkResult> networkResult = contingency.isPresent()
+        Optional<NetworkResult> networkResult = !actions.isEmpty()
+            ? result.getOperatorStrategyResults().stream()
+                .filter(operatorStrategyResult -> operatorStrategyResult.getOperatorStrategy().getId().equals(operatorStrategyId))
+                .map(OperatorStrategyResult::getNetworkResult)
+                .filter(Objects::nonNull)
+                .findFirst()
+            : contingency.isPresent()
             ? result.getPostContingencyResults().stream()
                 .filter(postContingencyResult -> postContingencyResult.getContingency().getId().equals(contingency.get().getId()))
                 .map(PostContingencyResult::getNetworkResult)

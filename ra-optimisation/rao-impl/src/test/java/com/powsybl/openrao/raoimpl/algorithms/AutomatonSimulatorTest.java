@@ -10,7 +10,6 @@ package com.powsybl.openrao.raoimpl.algorithms;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyElementType;
-import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
@@ -342,7 +341,8 @@ class AutomatonSimulatorTest {
             List.of(hvdcRa1), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
         // check that angle-droop control was disabled on HVDC
-        assertFalse(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
+        // the network is not modified: the AC emulation is deactivated in the state of the network only
+        assertTrue(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertTrue(topoAutomatonSimulationResult.getActivatedNetworkActions().contains(acEmulationDeactivation1));
         // check that other HVDC was not touched
         assertTrue(network.getHvdcLine("BBE2AA12 FFR3AA12 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
@@ -352,25 +352,17 @@ class AutomatonSimulatorTest {
         assertEquals(mockedPrePerimeterResult, result.getLeft());
         assertEquals(1, result.getRight().size());
         assertEquals(2451.3764524964786, result.getRight().get(hvdcRa1), DOUBLE_TOLERANCE);
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, network.getHvdcLine(hvdcRa1.getNetworkElementId()).getConvertersMode());
-        assertEquals(2451.3764524964786, network.getHvdcLine(hvdcRa1.getNetworkElementId()).getActivePowerSetpoint(), DOUBLE_TOLERANCE);
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, network.getHvdcLine(hvdcRa2.getNetworkElementId()).getConvertersMode());
-        assertEquals(0, network.getHvdcLine(hvdcRa2.getNetworkElementId()).getActivePowerSetpoint(), DOUBLE_TOLERANCE);
 
         // run a second time => no influence + sensitivity not run
         result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
             List.of(hvdcRa1), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
-        assertFalse(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
+        assertTrue(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertTrue(network.getHvdcLine("BBE2AA12 FFR3AA12 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertTrue(topoAutomatonSimulationResult.getActivatedNetworkActions().contains(acEmulationDeactivation1));
         assertFalse(topoAutomatonSimulationResult.getActivatedNetworkActions().contains(acEmulationDeactivation2));
         assertEquals(prePerimeterResult, result.getLeft());
         assertEquals(Map.of(), result.getRight());
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, network.getHvdcLine(hvdcRa1.getNetworkElementId()).getConvertersMode());
-        assertEquals(2451.3764524964786, network.getHvdcLine(hvdcRa1.getNetworkElementId()).getActivePowerSetpoint(), DOUBLE_TOLERANCE);
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, network.getHvdcLine(hvdcRa2.getNetworkElementId()).getConvertersMode());
-        assertEquals(0, network.getHvdcLine(hvdcRa2.getNetworkElementId()).getActivePowerSetpoint(), DOUBLE_TOLERANCE);
     }
 
     @Test
@@ -383,17 +375,14 @@ class AutomatonSimulatorTest {
         Pair<PrePerimeterResult, Map<HvdcRangeAction, Double>> result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
             List.of(hvdcRa1, hvdcRa2), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
-        assertFalse(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
-        assertFalse(network.getHvdcLine("BBE2AA12 FFR3AA12 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
+        // the network is not modified: the AC emulation is deactivated in the state of the network only
+        assertTrue(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
+        assertTrue(network.getHvdcLine("BBE2AA12 FFR3AA12 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertTrue(topoAutomatonSimulationResult.getActivatedNetworkActions().equals(Set.of(acEmulationDeactivation1, acEmulationDeactivation2)));
         assertEquals(mockedPrePerimeterResult, result.getLeft());
         assertEquals(2, result.getRight().size());
         assertEquals(2451.3764524964786, result.getRight().get(hvdcRa1), DOUBLE_TOLERANCE);
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, network.getHvdcLine(hvdcRa1.getNetworkElementId()).getConvertersMode());
-        assertEquals(2451.3764524964786, network.getHvdcLine(hvdcRa1.getNetworkElementId()).getActivePowerSetpoint(), DOUBLE_TOLERANCE);
         assertEquals(-45.72718047413281, result.getRight().get(hvdcRa2), DOUBLE_TOLERANCE);
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER, network.getHvdcLine(hvdcRa2.getNetworkElementId()).getConvertersMode());
-        assertEquals(45.72718047413281, network.getHvdcLine(hvdcRa2.getNetworkElementId()).getActivePowerSetpoint(), DOUBLE_TOLERANCE);
     }
 
     @Test
@@ -702,12 +691,12 @@ class AutomatonSimulatorTest {
         assertNotNull(result.getPerimeterResult());
         assertEquals(Set.of(na), result.getActivatedNetworkActions());
 
-        // NA already activated (stay on same variant), do not activate NA
+        // NA already activated (the automatons are not applied on the network: the simulator is told about it), do not activate NA again
         when(mockedPrePerimeterResult.getMargin(cnec2, Unit.AMPERE)).thenReturn(-100.);
-        result = automatonSimulator.simulateTopologicalAutomatons(autoState, network, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
+        result = automatonSimulator.simulateTopologicalAutomatons(autoState, network, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(na), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
         assertNotNull(result);
         assertNotNull(result.getPerimeterResult());
-        assertEquals(Set.of(), result.getActivatedNetworkActions());
+        assertEquals(Set.of(na), result.getActivatedNetworkActions());
 
         // margin = 0 => activate NA
         when(mockedPrePerimeterResult.getMargin(cnec2, Unit.AMPERE)).thenReturn(0.);
@@ -859,12 +848,9 @@ class AutomatonSimulatorTest {
             topoAutomatonSimulationResult,
             ReportNode.NO_OP
         );
-        assertFalse(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
-        assertFalse(network.getHvdcLine("BBE2AA12 FFR3AA12 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
-        assertEquals(2451.3764524964786, network.getHvdcLine("BBE2AA11 FFR3AA11 1").getActivePowerSetpoint(), DOUBLE_TOLERANCE);
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, network.getHvdcLine("BBE2AA11 FFR3AA11 1").getConvertersMode());
-        assertEquals(45.72718047413281, network.getHvdcLine("BBE2AA12 FFR3AA12 1").getActivePowerSetpoint(), DOUBLE_TOLERANCE);
-        assertEquals(HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER, network.getHvdcLine("BBE2AA12 FFR3AA12 1").getConvertersMode());
+        // the network is not modified: the AC emulation is deactivated in the state of the network only
+        assertTrue(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
+        assertTrue(network.getHvdcLine("BBE2AA12 FFR3AA12 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertTrue(topoAutomatonSimulationResult.getActivatedNetworkActions().equals(Set.of(acEmulationDeactivation1, acEmulationDeactivation2)));
 
     }

@@ -26,7 +26,6 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParam
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
-import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
@@ -406,10 +405,8 @@ public class CastorSecondPreventive {
             CastorReports.reportDcPreSolveCombinationRetained(secondPreventiveReportNode, result.getActivatedNetworkActions().containsAll(preSolveCombination));
         }
 
-        // apply PRAs
+        // the PRAs are not applied on the network: the states of the network keep track of them
         network.getVariantManager().setWorkingVariant(SECOND_PREVENTIVE_SCENARIO_BEFORE_OPT);
-        // network actions need to be applied BEFORE range actions because to apply HVDC range actions we need to apply AC emulation deactivation network actions beforehand
-        RaoUtil.applyRemedialActions(network, result, preventiveState);
 
         return CompletableFuture.completedFuture(result);
     }

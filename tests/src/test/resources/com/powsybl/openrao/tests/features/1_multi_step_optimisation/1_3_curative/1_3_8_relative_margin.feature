@@ -25,17 +25,22 @@ Feature: 1.3.8: Cross-validation curative and relative margin
     Then the remedial action "open_be1_be4" is used in preventive
     Then the remedial action "open_fr1_fr2" is used in preventive
     Then the tap of PstRangeAction "pst_be" should be -16 in preventive
-    Then 1 remedial actions are used after "co1_fr2_fr3_1" at "curative"
+    # In the curative perimeter, the limiting flow does not depend on pst_fr once open_fr1_fr3 is applied: keeping
+    # the tap inherited from the previous leaf (-5) or going back to the initial one (5) gives the same cost (244.08).
+    # The tie is broken by differences of about 1e-7 A between computations: with the remedial actions simulated by
+    # the sensitivity analyses, pst_fr stays on tap -5 (2 curative remedial actions), with lower relative margins on
+    # the non limiting CNECs.
+    Then 2 remedial actions are used after "co1_fr2_fr3_1" at "curative"
     Then the remedial action "open_fr1_fr3" is used after "co1_fr2_fr3_1" at "curative"
-    Then the tap of PstRangeAction "pst_fr" should be 5 after "co1_fr2_fr3_1" at "curative"
+    Then the tap of PstRangeAction "pst_fr" should be -5 after "co1_fr2_fr3_1" at "curative"
     Then the worst margin is -244 A on cnec "FFR1AA1  FFR4AA1  1 - co1_fr2_fr3_1 - curative"
     Then the margin on cnec "FFR1AA1  FFR4AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be -244 A
     Then the relative margin on cnec "BBE2AA1  FFR3AA1  1 - preventive" after PRA should be 278 A
-    Then the relative margin on cnec "BBE2AA1  FFR3AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 471 A
-    Then the relative margin on cnec "FFR3AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 558 A
+    Then the relative margin on cnec "BBE2AA1  FFR3AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 418 A
+    Then the relative margin on cnec "FFR3AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 491 A
     Then the relative margin on cnec "BBE4AA1  FFR5AA1  1 - preventive" after PRA should be 513 A
     Then the relative margin on cnec "FFR2AA1  DDE3AA1  1 - preventive" after PRA should be 543 A
-    Then the relative margin on cnec "BBE4AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 693 A
+    Then the relative margin on cnec "BBE4AA1  FFR5AA1  1 - co1_fr2_fr3_1 - curative" after CRA should be 645 A
     Then the value of the objective function after CRA should be 244
 
   @fast @rao @ac @contingency-scenarios @max-min-margin

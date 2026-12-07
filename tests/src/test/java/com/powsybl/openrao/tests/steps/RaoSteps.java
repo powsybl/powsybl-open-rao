@@ -326,18 +326,15 @@ public class RaoSteps {
 
     @Then("line {string} in network file with PRA has connection status to {string}")
     public void lineConnectionStatusInNetworkWithPra(String line, String isConnectedStr) {
-        CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
         boolean isConnected = Boolean.parseBoolean(isConnectedStr);
-        assertEquals(network.getBranch(line).getTerminal1().isConnected(), isConnected);
-        assertEquals(network.getBranch(line).getTerminal2().isConnected(), isConnected);
-        CommonTestData.getNetwork().getVariantManager().setWorkingVariant("InitialState");
+        assertEquals(readInNetworkWithRemedialActions(false, n -> n.getBranch(line).getTerminal1().isConnected()), isConnected);
+        assertEquals(readInNetworkWithRemedialActions(false, n -> n.getBranch(line).getTerminal2().isConnected()), isConnected);
     }
 
     @Then("PST {string} in network file with PRA is on tap {int}")
     public void pstTapInNetworkWithPra(String pst, int tap) {
-        CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
-        assertEquals(tap, network.getTwoWindingsTransformer(pst).getPhaseTapChanger().getTapPosition());
-        CommonTestData.getNetwork().getVariantManager().setWorkingVariant("InitialState");
+        int tapWithPra = readInNetworkWithRemedialActions(false, n -> n.getTwoWindingsTransformer(pst).getPhaseTapChanger().getTapPosition());
+        assertEquals(tap, tapWithPra);
     }
 
     @Then("the remedial action {string} is not used in preventive")
@@ -416,40 +413,49 @@ public class RaoSteps {
 
     @Then("the generator {string} should have a targetP of {double} MW after PRA")
     public void theGeneratorShouldHaveATargetPOfAfterPra(String generatorId, Double expectedTargetP) {
-        final double targetPAfterPRA = getTargetPFromVariant(generatorId, "PreventiveScenario");
+        final double targetPAfterPRA = readInNetworkWithRemedialActions(false, n -> n.getGenerator(generatorId).getTargetP());
         assertEquals(expectedTargetP, targetPAfterPRA);
     }
 
     @Then("the generator {string} should have a targetP of {double} MW after 2PRA")
     public void theGeneratorShouldHaveATargetPOfAfter2Pra(String generatorId, Double expectedTargetP) {
-        final double targetPAfterPRA = getTargetPFromVariant(generatorId, "SecondPreventiveScenario");
+        final double targetPAfterPRA = readInNetworkWithRemedialActions(false, n -> n.getGenerator(generatorId).getTargetP());
         assertEquals(expectedTargetP, targetPAfterPRA);
     }
 
     @Then("the generator {string} should have a targetP of {double} MW after CRA")
     public void theGeneratorShouldHaveATargetPOfAfterCra(String generatorId, Double expectedTargetP) {
-        // the RAO does not leave the curative remedial actions on the network: they are applied here, from the RAO
-        // result, on a temporary variant created from the one holding the preventive remedial actions
+        final double targetPAfterCRA = readInNetworkWithRemedialActions(true, n -> n.getGenerator(generatorId).getTargetP());
+        assertEquals(expectedTargetP, targetPAfterCRA);
+    }
+
+    /**
+     * The RAO does not modify the network: the remedial actions of the RAO result are applied here on a temporary
+     * variant created from the initial one, on which the value is read.
+     *
+     * @param withCurativeRemedialActions whether the automatic and curative remedial actions are applied too (the
+     *                                    preventive ones only otherwise)
+     */
+    private <T> T readInNetworkWithRemedialActions(boolean withCurativeRemedialActions, java.util.function.Function<Network, T> reader) {
         final String previousWorkingVariantId = network.getVariantManager().getWorkingVariantId();
-        final String afterCraVariantId = "AfterCraForTest";
-        network.getVariantManager().cloneVariant("PreventiveScenario", afterCraVariantId, true);
-        network.getVariantManager().setWorkingVariant(afterCraVariantId);
-        final double targetPAfterCRA;
+        final String variantId = "RemedialActionsAppliedForTest";
+        network.getVariantManager().cloneVariant("InitialState", variantId, true);
+        network.getVariantManager().setWorkingVariant(variantId);
         try {
             RaoResult result = CommonTestData.getRaoResult();
             crac.getStates().stream()
-                .filter(state -> !state.isPreventive() && !state.getInstant().isOutage())
+                .filter(state -> state.isPreventive() || withCurativeRemedialActions && !state.getInstant().isOutage())
                 .sorted(Comparator.comparingInt(state -> state.getInstant().getOrder()))
                 .forEach(state -> {
+                    // network actions first: a HVDC range action needs the AC emulation to be deactivated beforehand
                     result.getActivatedNetworkActionsDuringState(state).forEach(networkAction -> networkAction.apply(network));
                     result.getActivatedRangeActionsDuringState(state).forEach(rangeAction -> rangeAction.apply(network, result.getOptimizedSetPointOnState(state, rangeAction)));
                 });
-            targetPAfterCRA = network.getGenerator(generatorId).getTargetP();
+            return reader.apply(network);
         } finally {
             network.getVariantManager().setWorkingVariant(previousWorkingVariantId);
-            network.getVariantManager().removeVariant(afterCraVariantId);
+            network.getVariantManager().removeVariant(variantId);
         }
-        assertEquals(expectedTargetP, targetPAfterCRA);
     }
 
     private double getTargetPFromVariant(final String generatorId, final String searchTreeWorkingVariantId) {

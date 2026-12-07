@@ -45,7 +45,6 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.*;
-import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyRemedialActions;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 
 /**
@@ -256,7 +255,10 @@ class CastorFullOptimization {
 
         context.getMainSolve().setInitialOutput(prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, optimizationReportNode));
         // the state of the network is read here once and for all: afterwards it is deduced from the applied remedial actions
-        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, crac, context.getMainSolve().getInitialOutput()));
+        // From now on, the remedial actions are described by the state deduced from this one, and simulated by the
+        // sensitivity analyses: they do not have to be applied on the network.
+        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, crac, context.getMainSolve().getInitialOutput())
+            .withRemedialActionsNotAppliedOnNetwork());
 
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();
@@ -307,9 +309,9 @@ class CastorFullOptimization {
         network.getVariantManager().setWorkingVariant(INITIAL_SCENARIO);
         network.getVariantManager().cloneVariant(network.getVariantManager().getWorkingVariantId(), PREVENTIVE_SCENARIO, true);
         network.getVariantManager().setWorkingVariant(PREVENTIVE_SCENARIO);
-        applyRemedialActions(network, preventiveResult, crac.getPreventiveState());
 
-        // the state of the network after PRAs is deduced from the preventive result, it is not read in the network
+        // The preventive remedial actions are NOT applied on the network: the state of the network after PRAs is
+        // deduced from the preventive result, and the sensitivity analyses simulate the remedial actions of the state
         LogicalNetworkState postPraNetworkState = Objects.isNull(crac.getPreventiveState()) ? context.getInitialNetworkState() :
             context.getInitialNetworkState().withOptimizationResult(preventiveResult, crac.getPreventiveState());
         context.setPostPraNetworkState(postPraNetworkState);
@@ -640,7 +642,6 @@ class CastorFullOptimization {
         if (!preSolveCombination.isEmpty()) {
             CastorReports.reportDcPreSolveCombinationRetained(preventivePerimeterOptimReportNode, optResult.getActivatedNetworkActions().containsAll(preSolveCombination));
         }
-        applyRemedialActions(network, optResult, crac.getPreventiveState());
         return optResult;
     }
 
