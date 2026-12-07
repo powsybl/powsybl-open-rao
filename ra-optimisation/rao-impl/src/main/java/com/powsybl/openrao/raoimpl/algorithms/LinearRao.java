@@ -72,6 +72,8 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public class LinearRao implements RaoProvider {
+
+    private static final String LINEAR_OPTIMIZATION_VARIANT = "LinearOptimization";
     private static final String PROVIDER_NAME = "LinearRAO";
 
     @Override
@@ -90,6 +92,8 @@ public class LinearRao implements RaoProvider {
 
         List<OffsetDateTime> timestamps = raoInput.getRaoInputs().getTimestamps();
         TemporalData<Network> networks = raoInput.getRaoInputs().map(RaoInput::getNetwork);
+        MultiNetworkVariantManager variantManager = new MultiNetworkVariantManager(networks, LINEAR_OPTIMIZATION_VARIANT);
+
         raoInput.getRaoInputs().getDataPerTimestamp().forEach((timestamp, r) -> LinearRaoUtils.initData(r, raoParameters, reportNode));
         TemporalData<Crac> cracs = raoInput.getRaoInputs().map(RaoInput::getCrac);
         int parallelism = Math.min(MultithreadingParameters.getAvailableCPUs(raoParameters), timestamps.size());
@@ -176,17 +180,17 @@ public class LinearRao implements RaoProvider {
                 raoParameters,
                 reportNode
             );
+            variantManager.reset();
             return CompletableFuture.completedFuture(raoResult);
         }
 
         // TODO: log range actions variations
-
         LinearRaoReports.reportInitialLinearRaoResults(initialOptimizationResult, 10, raoParameters, reportNode);
         LinearRaoReports.reportFinalLinearRaoResults(optimizationResult, 10, raoParameters, reportNode);
 
-        return CompletableFuture.completedFuture(
-            LinearRaoUtils.mergeLinearOptimizationResults(cracs, initialFlowResults, initialOptimizationResult, optimizationResult, raoParameters, reportNode)
-        );
+        RaoResult raoResult = LinearRaoUtils.mergeLinearOptimizationResults(cracs, initialFlowResults, initialOptimizationResult, optimizationResult, raoParameters, reportNode);
+        variantManager.reset();
+        return CompletableFuture.completedFuture(raoResult);
     }
 
     @Override

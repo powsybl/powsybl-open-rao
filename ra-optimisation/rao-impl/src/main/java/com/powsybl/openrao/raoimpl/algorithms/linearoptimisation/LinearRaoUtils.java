@@ -62,7 +62,6 @@ import static com.powsybl.openrao.raoimpl.commons.optimizationperimeters.Abstrac
  */
 public final class LinearRaoUtils {
 
-    private static final String LINEAR_OPTIMIZATION_VARIANT = "LinearOptimization";
     public static final String EXECUTION_DETAILS = "RAO went through global linear optimization.";
 
     private LinearRaoUtils() {
@@ -382,9 +381,6 @@ public final class LinearRaoUtils {
     public static void initData(final RaoInput raoInput, final RaoParameters raoParameters, final ReportNode reportNode) {
         RaoUtil.checkParameters(raoParameters, raoInput, reportNode);
         RaoUtil.checkCnecsThresholdsUnit(raoParameters, raoInput, reportNode);
-        String initialVariant = raoInput.getNetwork().getVariantManager().getWorkingVariantId();
-        raoInput.getNetwork().getVariantManager().cloneVariant(initialVariant, LINEAR_OPTIMIZATION_VARIANT);
-        raoInput.getNetwork().getVariantManager().setWorkingVariant(LINEAR_OPTIMIZATION_VARIANT);
         RaoUtil.checkCurativeRaUsageLimit(raoInput.getCrac());
     }
 }
