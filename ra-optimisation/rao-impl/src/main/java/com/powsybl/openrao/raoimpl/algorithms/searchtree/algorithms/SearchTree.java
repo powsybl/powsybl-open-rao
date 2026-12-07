@@ -16,7 +16,6 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
@@ -37,7 +36,6 @@ import com.powsybl.openrao.sensitivityanalysis.OperatorStrategySupport;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -73,7 +71,6 @@ public class SearchTree {
     private static final double EPSILON = 1e-6;
     private static final int NUMBER_LOGGED_ELEMENTS_DURING_TREE = 2;
     private static final int NUMBER_LOGGED_ELEMENTS_END_TREE = 5;
-    private static final String SEARCH_TREE_WORKING_VARIANT_ID = "SearchTreeWorkingVariantId";
 
     /**
      * attribute defined in constructor of the search tree class
@@ -82,8 +79,6 @@ public class SearchTree {
     /**
      * System property to set to false to always apply the network actions of the leaves on the network
      */
-    public static final String SIMULATE_NETWORK_ACTIONS_PROPERTY = "openrao.search-tree.simulate-network-actions";
-    public static final String SIMULATE_RANGE_ACTIONS_PROPERTY = "openrao.search-tree.simulate-range-actions";
 
     private final SearchTreeInput input;
     private final SearchTreeParameters parameters;
@@ -101,10 +96,8 @@ public class SearchTree {
     private Leaf optimalLeaf;
     private Leaf previousDepthOptimalLeaf;
     private Integer initialNumberOfConnectedComponent;
-    // whether the network actions of the leaves are simulated by the sensitivity analyses, not applied on the network
-    private final boolean simulateNetworkActions;
-    // state of the network before the optimization of the perimeter, as given to the leaves: when the sensitivity
-    // provider can simulate the range actions of the perimeter, their set-points are not applied on the network
+    // state of the network before the optimization of the perimeter, as given to the leaves: the remedial actions of
+    // the leaves are not applied on the network, the sensitivity analyses simulate them
     private final LogicalNetworkState leavesPrePerimeterNetworkState;
 
     private Optional<NetworkActionCombination> combinationFulfillingStopCriterion = Optional.empty();
@@ -122,8 +115,8 @@ public class SearchTree {
         // build from inputs
         this.purelyVirtual = input.getOptimizationPerimeter().getOptimizedFlowCnecs().isEmpty();
         this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingNetworkState);
-        this.simulateNetworkActions = canSimulateNetworkActions();
-        this.leavesPrePerimeterNetworkState = canSimulateRangeActions() ? input.getNetworkState().withSetpointsNotAppliedOnNetwork() : input.getNetworkState();
+        checkRemedialActionsCanBeSimulated();
+        this.leavesPrePerimeterNetworkState = input.getNetworkState() != null ? input.getNetworkState().withSetpointsNotAppliedOnNetwork() : null;
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
             // the network is only read when the state does not know the topology, i.e. outside of Castor
@@ -134,61 +127,55 @@ public class SearchTree {
     }
 
     public CompletableFuture<OptimizationResult> run() {
-        String preSearchTreeVariantId = input.getNetwork().getVariantManager().getWorkingVariantId();
-        input.getNetwork().getVariantManager().cloneVariant(preSearchTreeVariantId, SEARCH_TREE_WORKING_VARIANT_ID, true);
-        input.getNetwork().getVariantManager().setWorkingVariant(SEARCH_TREE_WORKING_VARIANT_ID); // the variant used for root leaf and all the child leaves
-        try {
-            initLeaves(input);
+        // The network is not modified by the search tree: the remedial actions of the leaves are simulated by the
+        // sensitivity analyses. All the leaves work on the same network, in the same variant.
+        initLeaves(input);
 
-            TECHNICAL_LOGS.debug("Evaluating root leaf");
+        TECHNICAL_LOGS.debug("Evaluating root leaf");
 
-            rootLeaf.evaluate(input.getObjectiveFunction(), getSensitivityComputerForEvaluation(true, reportNode), reportNode);
-            if (rootLeaf.getStatus().equals(Leaf.Status.ERROR)) {
-                SearchTreeReports.reportCouldNotEvaluateLeaf(reportNode, verbose, rootLeaf);
-                reportOptimizationSummary(rootLeaf);
-                rootLeaf.finalizeOptimization();
+        rootLeaf.evaluate(input.getObjectiveFunction(), getSensitivityComputerForEvaluation(true, reportNode), reportNode);
+        if (rootLeaf.getStatus().equals(Leaf.Status.ERROR)) {
+            SearchTreeReports.reportCouldNotEvaluateLeaf(reportNode, verbose, rootLeaf);
+            reportOptimizationSummary(rootLeaf);
+            rootLeaf.finalizeOptimization();
 
-                return CompletableFuture.completedFuture(rootLeaf);
-            } else if (stopCriterionReached(rootLeaf)) {
-                SearchTreeReports.reportStopCriterionReachedOnLeaf(reportNode, verbose, rootLeaf);
-                reportMostLimitingElementsWithVerbose(rootLeaf, NUMBER_LOGGED_ELEMENTS_END_TREE);
-                reportOptimizationSummary(rootLeaf);
-                rootLeaf.finalizeOptimization();
-                return CompletableFuture.completedFuture(rootLeaf);
-            }
-
-            SearchTreeReports.reportRootLeaf(reportNode, false, rootLeaf);
-            reportTechnicalMostLimitingElements(rootLeaf, NUMBER_LOGGED_ELEMENTS_DURING_TREE);
-
-            SearchTreeReports.reportLinearOptimizationOnRootLeaf(reportNode);
-            optimizeLeaf(rootLeaf, reportNode);
-
-            SearchTreeReports.reportRootLeaf(reportNode, verbose, rootLeaf);
-            SearchTreeReports.reportRangeActions(reportNode, optimalLeaf, input.getOptimizationPerimeter());
-            reportMostLimitingElementsWithVerbose(optimalLeaf, NUMBER_LOGGED_ELEMENTS_DURING_TREE);
-            reportVirtualCostInformation(reportNode, rootLeaf, false);
-
-            if (stopCriterionReached(rootLeaf)) {
-                reportOptimizationSummary(rootLeaf);
-                rootLeaf.finalizeOptimization();
-                return CompletableFuture.completedFuture(rootLeaf);
-            }
-
-            iterateOnTree();
-
-            SearchTreeReports.reportSearchTreeRaoCompletedWithStatus(reportNode, optimalLeaf.getSensitivityStatus());
-
-            SearchTreeReports.reportBestLeaf(reportNode, optimalLeaf);
-            SearchTreeReports.reportBestLeafRangeActions(reportNode, optimalLeaf, input.getOptimizationPerimeter());
-            reportTechnicalMostLimitingElements(optimalLeaf, NUMBER_LOGGED_ELEMENTS_END_TREE);
-
-            reportOptimizationSummary(optimalLeaf);
-            optimalLeaf.finalizeOptimization();
-            return CompletableFuture.completedFuture(optimalLeaf);
-        // Actions have been applied on root leaf, finally revert to initial network
-        } finally {
-            input.getNetwork().getVariantManager().setWorkingVariant(preSearchTreeVariantId);
+            return CompletableFuture.completedFuture(rootLeaf);
+        } else if (stopCriterionReached(rootLeaf)) {
+            SearchTreeReports.reportStopCriterionReachedOnLeaf(reportNode, verbose, rootLeaf);
+            reportMostLimitingElementsWithVerbose(rootLeaf, NUMBER_LOGGED_ELEMENTS_END_TREE);
+            reportOptimizationSummary(rootLeaf);
+            rootLeaf.finalizeOptimization();
+            return CompletableFuture.completedFuture(rootLeaf);
         }
+
+        SearchTreeReports.reportRootLeaf(reportNode, false, rootLeaf);
+        reportTechnicalMostLimitingElements(rootLeaf, NUMBER_LOGGED_ELEMENTS_DURING_TREE);
+
+        SearchTreeReports.reportLinearOptimizationOnRootLeaf(reportNode);
+        optimizeLeaf(rootLeaf, reportNode);
+
+        SearchTreeReports.reportRootLeaf(reportNode, verbose, rootLeaf);
+        SearchTreeReports.reportRangeActions(reportNode, optimalLeaf, input.getOptimizationPerimeter());
+        reportMostLimitingElementsWithVerbose(optimalLeaf, NUMBER_LOGGED_ELEMENTS_DURING_TREE);
+        reportVirtualCostInformation(reportNode, rootLeaf, false);
+
+        if (stopCriterionReached(rootLeaf)) {
+            reportOptimizationSummary(rootLeaf);
+            rootLeaf.finalizeOptimization();
+            return CompletableFuture.completedFuture(rootLeaf);
+        }
+
+        iterateOnTree();
+
+        SearchTreeReports.reportSearchTreeRaoCompletedWithStatus(reportNode, optimalLeaf.getSensitivityStatus());
+
+        SearchTreeReports.reportBestLeaf(reportNode, optimalLeaf);
+        SearchTreeReports.reportBestLeafRangeActions(reportNode, optimalLeaf, input.getOptimizationPerimeter());
+        reportTechnicalMostLimitingElements(optimalLeaf, NUMBER_LOGGED_ELEMENTS_END_TREE);
+
+        reportOptimizationSummary(optimalLeaf);
+        optimalLeaf.finalizeOptimization();
+        return CompletableFuture.completedFuture(optimalLeaf);
     }
 
     void initLeaves(SearchTreeInput input) {
@@ -224,6 +211,9 @@ public class SearchTree {
 
         int leavesInParallel = Math.min(input.getOptimizationPerimeter().getNetworkActions().size(), parameters.getTreeParameters().leavesInParallel());
         TECHNICAL_LOGS.debug("Evaluating {} leaves in parallel", leavesInParallel);
+        // open-rao does not modify the network of a leaf any more, but the sensitivity provider still works on
+        // temporary variants of the network it is given (to close branches or switches): each leaf evaluated in
+        // parallel still needs its own copy of the network (TEMPORARY, until the provider stops doing so)
         try (AbstractNetworkPool networkPool = makeOpenRaoNetworkPool(input.getNetwork(), leavesInParallel)) {
             while (depth < parameters.getTreeParameters().maximumSearchDepth() && hasImproved && !stopCriterionReached(optimalLeaf)) {
                 final int depthForLogs = depth + 1;
@@ -258,7 +248,6 @@ public class SearchTree {
     private void updateOptimalLeafWithNextDepthBestLeaf(final AbstractNetworkPool networkPool, final boolean firstDepth, final ReportNode reportNode) throws InterruptedException {
 
         TreeSet<NetworkActionCombination> naCombinationsSorted = new TreeSet<>(this::deterministicNetworkActionCombinationComparison);
-        input.getNetwork().getVariantManager().setWorkingVariant(SEARCH_TREE_WORKING_VARIANT_ID);
         List<NetworkActionCombination> forcedCombinations = parameters.getNetworkActionParameters().getForcedCombinations();
         if (firstDepth && !forcedCombinations.isEmpty()) {
             naCombinationsSorted.addAll(forcedCombinations);
@@ -268,6 +257,7 @@ public class SearchTree {
         int numberOfCombinations = naCombinationsSorted.size();
 
         networkPool.initClones(numberOfCombinations);
+
         if (naCombinationsSorted.isEmpty()) {
             SearchTreeReports.reportNoMoreNetworkActionAvailable(reportNode);
             return;
@@ -293,33 +283,14 @@ public class SearchTree {
                                    final NetworkActionCombination naCombination,
                                    final AtomicInteger remainingLeaves,
                                    final ReportNode reportNode) throws InterruptedException {
-        Network networkClone = networkPool.getAvailableNetwork(); //This is where the threads actually wait for available networks
+        // the copy is in the state the network had before the optimization of the perimeter: open-rao does not modify it
+        Network network = networkPool.getAvailableNetwork(); //This is where the threads actually wait for available networks
         try {
             if (combinationFulfillingStopCriterion.isEmpty() || deterministicNetworkActionCombinationComparison(naCombination, combinationFulfillingStopCriterion.get()) < 0) {
                 boolean shouldRangeActionBeRemoved = bloomer.shouldRangeActionsBeRemovedToApplyNa(naCombination, optimalLeaf);
-                if (leavesPrePerimeterNetworkState != null && leavesPrePerimeterNetworkState.simulatesSetpoints()) {
-                    // the set-points of the range actions are not applied on the network: the leaf simulates the
-                    // ones it starts from
-                    TECHNICAL_LOGS.debug("The range actions of the leaf are simulated, not applied on its network");
-                } else if (shouldRangeActionBeRemoved) {
-                    // Remove parentLeaf range actions to respect every maxRa or maxOperator limitation
-                    // If the HVDC line is in AC emulation the we won't be able to apply setpoint
-                    HvdcUtils.filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(input.getOptimizationPerimeter().getRangeActions(), input.getNetworkState())
-                        .forEach(ra ->
-                            ra.apply(networkClone, input.getPrePerimeterResult().getRangeActionSetpointResult().getSetpoint(ra))
-                        );
-
-                } else {
-                    // Apply range actions that have been changed by the previous leaf on the network to start next depth leaves
-                    // from previous optimal leaf starting point
-                    // Network actions are not applied here. If in previous leaf AC emulation was deactivated to optimize HVDC range action
-                    // we won't be able to apply the optimized setpoint because the HVDC line will still be in AC emulation
-                    HvdcUtils.filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(previousDepthOptimalLeaf.getRangeActions(), input.getNetworkState())
-                        .forEach(ra ->
-                            ra.apply(networkClone, previousDepthOptimalLeaf.getOptimizedSetpoint(ra, input.getOptimizationPerimeter().getMainOptimizationState()))
-                        );
-                }
-                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, networkClone, reportNode);
+                // the set-points of the range actions the leaf starts from are not applied on the network: the leaf
+                // simulates them
+                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, network, reportNode);
 
             } else {
                 SearchTreeReports.reportSkippingOptimization(reportNode, verbose, naCombination.getConcatenatedId());
@@ -328,7 +299,7 @@ public class SearchTree {
             SearchTreeReports.reportCanNotOptimizeRemedialActionCombination(reportNode, naCombination.getConcatenatedId(), e.getMessage());
         }
         SearchTreeReports.reportRemainingLeavesToEvaluate(reportNode, remainingLeaves.decrementAndGet());
-        networkPool.releaseUsedNetwork(networkClone);
+        networkPool.releaseUsedNetwork(network);
         return null;
     }
 
@@ -419,45 +390,31 @@ public class SearchTree {
             input.getPrePerimeterResult(),
             shouldRangeActionBeRemoved ? input.getPreOptimizationAppliedRemedialActions() : getPreviousDepthAppliedRemedialActionsBeforeNewLeafEvaluation(previousDepthOptimalLeaf),
             parameters.getNetworkActionParameters().isAllowElectricalIslandCreation(),
-            initialNumberOfConnectedComponent,
-            simulateNetworkActions);
+            initialNumberOfConnectedComponent);
     }
 
     /**
-     * Whether the network actions of the leaves can be simulated by the sensitivity analyses instead of being applied
-     * on the network: the state of the network must be able to answer everything which depends on them, and the
-     * sensitivity provider must support all the network actions of the perimeter.
+     * The remedial actions of the leaves are simulated by the sensitivity analyses, never applied on the network: the
+     * sensitivity provider must support all the remedial actions of the perimeter.
      */
-    private boolean canSimulateNetworkActions() {
-        if (!Boolean.parseBoolean(System.getProperty(SIMULATE_NETWORK_ACTIONS_PROPERTY, "true"))) {
-            return false;
-        }
-        LogicalNetworkState networkState = input.getNetworkState();
-        if (networkState == null || !networkState.tracksNetworkElements() || !networkState.knowsTopology()
-            || input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null) {
-            return false;
+    private void checkRemedialActionsCanBeSimulated() {
+        if (input.getNetworkState() == null || input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null) {
+            // outside of a RAO (unit tests): nothing to check against
+            return;
         }
         RaoParameters raoParameters = input.getToolProvider().getRaoParameters();
-        return OperatorStrategySupport.canSimulate(input.getOptimizationPerimeter().getNetworkActions(), input.getNetwork(),
-            getSensitivityProvider(raoParameters), getSensitivityWithLoadFlowParameters(raoParameters));
-    }
-
-    /**
-     * Whether the set-points of the range actions can be simulated by the sensitivity analyses instead of being
-     * applied on the network: the sensitivity provider must support all the range actions of the perimeter.
-     */
-    private boolean canSimulateRangeActions() {
-        if (!Boolean.parseBoolean(System.getProperty(SIMULATE_RANGE_ACTIONS_PROPERTY, "true"))) {
-            return false;
+        String sensitivityProvider = getSensitivityProvider(raoParameters);
+        for (NetworkAction networkAction : input.getOptimizationPerimeter().getNetworkActions()) {
+            if (!OperatorStrategySupport.canSimulate(List.of(networkAction), input.getNetwork(), sensitivityProvider, getSensitivityWithLoadFlowParameters(raoParameters))) {
+                throw new OpenRaoException(String.format("The sensitivity provider %s cannot simulate the network action %s", sensitivityProvider, networkAction.getId()));
+            }
         }
-        if (input.getNetworkState() == null || input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null
-            || input.getOptimizationPerimeter().getRangeActions().isEmpty()) {
-            return false;
+        for (RangeAction<?> rangeAction : input.getOptimizationPerimeter().getRangeActions()) {
+            Map<RangeAction<?>, Double> setpoint = Map.of(rangeAction, input.getNetworkState().getSetpoint(rangeAction));
+            if (!OperatorStrategySupport.canSimulate(setpoint, input.getNetwork(), sensitivityProvider, getSensitivityWithLoadFlowParameters(raoParameters))) {
+                throw new OpenRaoException(String.format("The sensitivity provider %s cannot simulate the range action %s", sensitivityProvider, rangeAction.getId()));
+            }
         }
-        RaoParameters raoParameters = input.getToolProvider().getRaoParameters();
-        Map<RangeAction<?>, Double> setpoints = new HashMap<>();
-        input.getOptimizationPerimeter().getRangeActions().forEach(rangeAction -> setpoints.put(rangeAction, input.getNetworkState().getSetpoint(rangeAction)));
-        return OperatorStrategySupport.canSimulate(setpoints, input.getNetwork(), getSensitivityProvider(raoParameters), getSensitivityWithLoadFlowParameters(raoParameters));
     }
 
     private void optimizeLeaf(final Leaf leaf, final ReportNode reportNode) {

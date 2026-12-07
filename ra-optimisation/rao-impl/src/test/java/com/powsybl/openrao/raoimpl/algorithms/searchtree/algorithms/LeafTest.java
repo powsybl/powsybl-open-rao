@@ -274,8 +274,8 @@ class LeafTest {
 
     @Test
     void testLeafDefinitionWithAcEmulationDeactivationNetworkAction() {
-        // We test here that when an AC emulation deactivation network action is applied in a Leaf
-        // We are able to read the HVDC line active power setpoint set beforehand in the network.
+        // We test here that an AC emulation deactivation network action of a Leaf is not applied on the network:
+        // the sensitivity analyses simulate it.
 
         Network networkWithAngleDroop = import16NodesNetworkWithAngleDroopHvdcs();
         Leaf rootLeaf = new Leaf(optimizationPerimeter, networkWithAngleDroop, LogicalNetworkState.fromNetwork(networkWithAngleDroop,
@@ -308,8 +308,8 @@ class LeafTest {
             null
         );
 
-        // AC emulation is deactivated but the active power setpoint is the one we set before hand.
-        assertFalse(networkWithAngleDroop.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
+        // The network is not modified: AC emulation is still enabled, and the active power setpoint is the one we set before hand.
+        assertTrue(networkWithAngleDroop.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertEquals(812.28, networkWithAngleDroop.getHvdcLine("BBE2AA11 FFR3AA11 1").getActivePowerSetpoint(), 1e-2);
     }
 
@@ -886,8 +886,13 @@ class LeafTest {
     void testNonapplicableNa() {
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
         NetworkActionCombination naCombinationToApply = Mockito.mock(NetworkActionCombination.class);
-        when(na1.apply(any())).thenReturn(true);
-        when(na2.apply(any())).thenReturn(false);
+        // the network actions are not applied on the network: their applicability is given by the state of the network
+        LogicalNetworkState networkState = Mockito.mock(LogicalNetworkState.class);
+        when(networkState.withSetpointsNotAppliedOnNetwork()).thenReturn(networkState);
+        when(networkState.withNetworkActionsNotOnNetwork(any())).thenReturn(networkState);
+        when(networkState.tracksNetworkElements()).thenReturn(true);
+        when(networkState.canBeApplied(na1)).thenReturn(true);
+        when(networkState.canBeApplied(na2)).thenReturn(false);
         when(naCombinationToApply.getNetworkActionSet()).thenReturn(Set.of(na1, na2));
         Set<NetworkAction> alreadyAppliedNetworkActions = Set.of();
         OpenRaoException exception = assertThrows(
@@ -895,7 +900,7 @@ class LeafTest {
             () -> new Leaf(
                 optimizationPerimeter,
                 network,
-                LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())),
+                networkState,
                 alreadyAppliedNetworkActions,
                 naCombinationToApply,
                 rangeActionActivationResult,
