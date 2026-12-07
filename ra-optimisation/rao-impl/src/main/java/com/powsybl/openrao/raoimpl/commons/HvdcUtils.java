@@ -30,7 +30,6 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountryAdder;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
-import com.powsybl.openrao.data.crac.io.commons.iidm.IidmHvdcHelper;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
@@ -232,13 +231,10 @@ public final class HvdcUtils {
         final Set<HvdcRangeAction> hvdcRangeActionsWithHvdcLineInAcEmulation,
         final ReportNode reportNode
     ) {
-        Map<HvdcRangeAction, Double> activePowerSetpoints = runLoadFlowAndUpdateHvdcActivePowerSetpoint(network, optimizationState, loadFlowProvider, loadFlowParameters,
+        // The set-points are not written in the network, which is never modified: they become the initial set-points
+        // of the range actions, from which the state of the HVDC lines is built.
+        return runLoadFlowAndUpdateHvdcActivePowerSetpoint(network, optimizationState, loadFlowProvider, loadFlowParameters,
             hvdcRangeActionsWithHvdcLineInAcEmulation, SimulatedRemedialActions.none(), reportNode);
-        // Initialization of the network given to the RAO (TEMPORARY: the only modification of the input network left):
-        // the set-point of the lines is the one a deactivation of their AC emulation starts from.
-        activePowerSetpoints.forEach((hvdcRa, activePowerSetpoint) ->
-            IidmHvdcHelper.setActivePowerSetpointOnHvdcLine(IidmHvdcHelper.getHvdcLine(network, hvdcRa.getNetworkElementId()), activePowerSetpoint));
-        return activePowerSetpoints;
     }
 
     /**

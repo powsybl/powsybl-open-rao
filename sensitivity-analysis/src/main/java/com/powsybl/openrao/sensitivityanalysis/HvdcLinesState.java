@@ -14,6 +14,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -22,12 +23,25 @@ import java.util.Set;
  *
  * @param linesInAcEmulation          ids of the HVDC lines operated in AC emulation (angle-droop active power control enabled)
  * @param linesWithInvertedConverters ids of the HVDC lines whose converters mode is SIDE_1_INVERTER_SIDE_2_RECTIFIER
+ * @param acEmulationSetpoints        signed active power set-point (positive from side 1 to side 2) at which a line
+ *                                    is operated once its AC emulation is deactivated, by HVDC line id, when it is
+ *                                    not the set-point held by the network: the active power the line has in AC
+ *                                    emulation, which is not written in the network
  */
-public record HvdcLinesState(Set<String> linesInAcEmulation, Set<String> linesWithInvertedConverters) {
+public record HvdcLinesState(Set<String> linesInAcEmulation, Set<String> linesWithInvertedConverters, Map<String, Double> acEmulationSetpoints) {
 
     public HvdcLinesState {
         linesInAcEmulation = Set.copyOf(linesInAcEmulation);
         linesWithInvertedConverters = Set.copyOf(linesWithInvertedConverters);
+        acEmulationSetpoints = Map.copyOf(acEmulationSetpoints);
+    }
+
+    public HvdcLinesState(Set<String> linesInAcEmulation, Set<String> linesWithInvertedConverters) {
+        this(linesInAcEmulation, linesWithInvertedConverters, Map.of());
+    }
+
+    public HvdcLinesState withAcEmulationSetpoints(Map<String, Double> newAcEmulationSetpoints) {
+        return new HvdcLinesState(linesInAcEmulation, linesWithInvertedConverters, newAcEmulationSetpoints);
     }
 
     /**
@@ -75,6 +89,6 @@ public record HvdcLinesState(Set<String> linesInAcEmulation, Set<String> linesWi
                 }
             }
         }
-        return modified ? new HvdcLinesState(newLinesInAcEmulation, linesWithInvertedConverters) : this;
+        return modified ? new HvdcLinesState(newLinesInAcEmulation, linesWithInvertedConverters, acEmulationSetpoints) : this;
     }
 }

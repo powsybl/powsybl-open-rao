@@ -44,9 +44,9 @@ public class AppliedRemedialActions {
         private final Set<NetworkAction> networkActions = new HashSet<>();
         private final Map<RangeAction<?>, Double> rangeActions = new HashMap<>();
 
-        private List<Action> toActions(Network network) {
+        private List<Action> toActions(Network network, Map<String, Double> hvdcAcEmulationSetpoints) {
             List<Action> actions = new ArrayList<>(networkActions.size() + rangeActions.size());
-            actions.addAll(networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(a -> toPowsyblActions(a, network)).toList());
+            actions.addAll(networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(a -> toPowsyblActions(a, network, hvdcAcEmulationSetpoints)).toList());
             actions.addAll(rangeActions.entrySet().stream().flatMap(e -> e.getKey().toActions(e.getValue(), network).stream()).toList());
             return actions;
         }
@@ -54,19 +54,22 @@ public class AppliedRemedialActions {
         /**
          * {@link SwitchPair} is an OpenRAO action, unknown to sensitivity providers: it is replaced by its two switch actions.
          */
-        private static Stream<Action> toPowsyblActions(Action elementaryAction, Network network) {
+        private static Stream<Action> toPowsyblActions(Action elementaryAction, Network network, Map<String, Double> hvdcAcEmulationSetpoints) {
             if (elementaryAction instanceof HvdcAction hvdcAction && !hvdcAction.isAcEmulationEnabled().orElse(true) && hvdcAction.getActivePowerSetpoint().isEmpty()) {
                 // On a network, a line whose AC emulation is deactivated is operated at its active power set-point.
                 // A sensitivity provider simulating the deactivation would instead keep the active power the line
-                // had in AC emulation: the set-point of the line is given explicitly.
+                // had in AC emulation: the set-point of the line is given explicitly. It is the one of the network,
+                // unless another one is known for the line (the network is never modified: the active power the line
+                // has in AC emulation at the beginning of the RAO is not written in it).
                 HvdcLine hvdcLine = network.getHvdcLine(hvdcAction.getHvdcId());
+                Double signedSetpoint = hvdcAcEmulationSetpoints.get(hvdcAction.getHvdcId());
                 if (hvdcLine != null) {
                     return Stream.of(new HvdcActionBuilder()
                         .withId(hvdcAction.getId())
                         .withHvdcId(hvdcAction.getHvdcId())
                         .withAcEmulationEnabled(false)
-                        .withActivePowerSetpoint(hvdcLine.getActivePowerSetpoint())
-                        .withConverterMode(hvdcLine.getConvertersMode())
+                        .withActivePowerSetpoint(signedSetpoint != null ? Math.abs(signedSetpoint) : hvdcLine.getActivePowerSetpoint())
+                        .withConverterMode(getConvertersMode(signedSetpoint, hvdcLine))
                         .withRelativeValue(false)
                         .build());
                 }
@@ -93,18 +96,38 @@ public class AppliedRemedialActions {
      * AC emulation is deactivated is read in the network.
      */
     static List<Action> toPowsyblActions(Collection<NetworkAction> networkActions, Network network) {
-        return networkActions.stream().flatMap(a -> a.getElementaryActions().stream()).flatMap(a -> AppliedRemedialActionsPerState.toPowsyblActions(a, network)).toList();
+        return toPowsyblActions(networkActions, network, Map.of());
+    }
+
+    /**
+     * @param hvdcAcEmulationSetpoints signed active power set-point at which a HVDC line is operated once its AC
+     *                                 emulation is deactivated, when it is not the one held by the network
+     */
+    static List<Action> toPowsyblActions(Collection<NetworkAction> networkActions, Network network, Map<String, Double> hvdcAcEmulationSetpoints) {
+        return networkActions.stream().flatMap(a -> a.getElementaryActions().stream())
+            .flatMap(a -> AppliedRemedialActionsPerState.toPowsyblActions(a, network, hvdcAcEmulationSetpoints)).toList();
+    }
+
+    private static HvdcLine.ConvertersMode getConvertersMode(Double signedSetpoint, HvdcLine hvdcLine) {
+        if (signedSetpoint == null) {
+            return hvdcLine.getConvertersMode();
+        }
+        return signedSetpoint > 0 ? HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER : HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER;
     }
 
     /**
      * The remedial actions applied on the state, as powsybl actions.
      */
     List<Action> toActions(State state, Network network) {
+        return toActions(state, network, Map.of());
+    }
+
+    List<Action> toActions(State state, Network network, Map<String, Double> hvdcAcEmulationSetpoints) {
         AppliedRemedialActionsPerState appliedRemedialActionsForThisState = appliedRa.get(state);
         if (appliedRemedialActionsForThisState == null) {
             return Collections.emptyList();
         }
-        return appliedRemedialActionsForThisState.toActions(network);
+        return appliedRemedialActionsForThisState.toActions(network, hvdcAcEmulationSetpoints);
     }
 
     public void addAppliedNetworkAction(State state, NetworkAction networkAction) {

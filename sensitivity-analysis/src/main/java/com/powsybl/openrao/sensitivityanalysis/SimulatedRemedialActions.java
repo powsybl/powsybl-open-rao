@@ -29,15 +29,22 @@ import java.util.Map;
  *
  * @param networkActions network actions, in the order of their application
  * @param setpoints      set-points of the range actions, applied after the network actions
+ * @param hvdcAcEmulationSetpoints signed active power set-point at which a HVDC line is operated once its AC emulation
+ *                                 is deactivated, when it is not the one held by the network (see {@link HvdcLinesState})
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<RangeAction<?>, Double> setpoints) {
+public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<RangeAction<?>, Double> setpoints, Map<String, Double> hvdcAcEmulationSetpoints) {
 
     private static final SimulatedRemedialActions NONE = new SimulatedRemedialActions(List.of(), Map.of());
 
     public SimulatedRemedialActions {
         networkActions = List.copyOf(networkActions);
         setpoints = Map.copyOf(setpoints);
+        hvdcAcEmulationSetpoints = Map.copyOf(hvdcAcEmulationSetpoints);
+    }
+
+    public SimulatedRemedialActions(List<NetworkAction> networkActions, Map<RangeAction<?>, Double> setpoints) {
+        this(networkActions, setpoints, Map.of());
     }
 
     public static SimulatedRemedialActions none() {
@@ -59,7 +66,7 @@ public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<R
      * @param network only its structure is read
      */
     public List<Action> toPowsyblActions(Network network) {
-        List<Action> actions = new ArrayList<>(AppliedRemedialActions.toPowsyblActions(networkActions, network));
+        List<Action> actions = new ArrayList<>(AppliedRemedialActions.toPowsyblActions(networkActions, network, hvdcAcEmulationSetpoints));
         // sorted for the analysis to be deterministic
         setpoints.entrySet().stream()
             .sorted(Map.Entry.comparingByKey((ra1, ra2) -> ra1.getId().compareTo(ra2.getId())))

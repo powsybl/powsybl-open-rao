@@ -90,7 +90,7 @@ public final class LogicalNetworkState {
      */
     public static LogicalNetworkState fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints) {
         // the network is the reference for everything which depends on the topology: it must not be modified afterwards
-        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac),
+        return new LogicalNetworkState(readHvdcLinesState(network, crac.getHvdcRangeActions()), setpoints, List.of(), NetworkElementsState.fromNetwork(network, crac),
             TopologyState.fromNetwork(network));
     }
 
@@ -99,7 +99,29 @@ public final class LogicalNetworkState {
      * targeted by the network actions: {@link #hasImpact} and {@link #canBeApplied} cannot be used on such a state.
      */
     public static LogicalNetworkState fromNetwork(Network network, RangeActionSetpointResult setpoints) {
-        return new LogicalNetworkState(HvdcLinesState.fromNetwork(network), setpoints, List.of(), NetworkElementsState.empty(), TopologyState.none());
+        Set<HvdcRangeAction> hvdcRangeActions = new HashSet<>();
+        setpoints.getRangeActions().forEach(rangeAction -> {
+            if (rangeAction instanceof HvdcRangeAction hvdcRangeAction) {
+                hvdcRangeActions.add(hvdcRangeAction);
+            }
+        });
+        return new LogicalNetworkState(readHvdcLinesState(network, hvdcRangeActions), setpoints, List.of(), NetworkElementsState.empty(), TopologyState.none());
+    }
+
+    /**
+     * State of the HVDC lines of the network. The network is never modified: the active power that the lines operated
+     * in AC emulation have at the beginning of the RAO is not written in it, it is the set-point of their range
+     * actions. It is the set-point the lines are operated at once their AC emulation is deactivated.
+     */
+    private static HvdcLinesState readHvdcLinesState(Network network, Collection<HvdcRangeAction> hvdcRangeActions) {
+        HvdcLinesState hvdcLinesState = HvdcLinesState.fromNetwork(network);
+        Map<String, Double> acEmulationSetpoints = new HashMap<>();
+        for (HvdcRangeAction hvdcRangeAction : hvdcRangeActions) {
+            if (hvdcLinesState.isInAcEmulation(hvdcRangeAction.getNetworkElementId())) {
+                acEmulationSetpoints.put(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction.getCurrentSetpoint(network));
+            }
+        }
+        return acEmulationSetpoints.isEmpty() ? hvdcLinesState : hvdcLinesState.withAcEmulationSetpoints(acEmulationSetpoints);
     }
 
     /**
@@ -234,7 +256,7 @@ public final class LogicalNetworkState {
         if (networkActionsNotOnNetwork.isEmpty() && setpointsNotOnNetwork.isEmpty()) {
             return SimulatedRemedialActions.none();
         }
-        return new SimulatedRemedialActions(networkActionsNotOnNetwork, setpointsNotOnNetwork);
+        return new SimulatedRemedialActions(networkActionsNotOnNetwork, setpointsNotOnNetwork, initialHvdcLinesState.acEmulationSetpoints());
     }
 
     /**
@@ -397,8 +419,13 @@ public final class LogicalNetworkState {
      * sensitivities to the HVDC set-points, even when it simulates another set-point.
      */
     public HvdcLinesState getHvdcLinesState() {
+        if (setpointsOnNetwork != null) {
+            // The remedial actions are not applied on the network, which is never modified: its converters mode is
+            // the one read at the beginning. It is the one sensitivity providers refer to.
+            return new HvdcLinesState(getHvdcLinesInAcEmulation(), initialHvdcLinesState.linesWithInvertedConverters(), initialHvdcLinesState.acEmulationSetpoints());
+        }
         Set<String> linesWithInvertedConverters = new HashSet<>(initialHvdcLinesState.linesWithInvertedConverters());
-        RangeActionSetpointResult networkSetpoints = setpointsOnNetwork != null ? setpointsOnNetwork : setpoints;
+        RangeActionSetpointResult networkSetpoints = setpoints;
         for (RangeAction<?> rangeAction : networkSetpoints.getRangeActions()) {
             if (rangeAction instanceof HvdcRangeAction hvdcRangeAction) {
                 if (Double.compare(networkSetpoints.getSetpoint(rangeAction), 0.0) < 0) {
@@ -408,6 +435,6 @@ public final class LogicalNetworkState {
                 }
             }
         }
-        return new HvdcLinesState(getHvdcLinesInAcEmulation(), linesWithInvertedConverters);
+        return new HvdcLinesState(getHvdcLinesInAcEmulation(), linesWithInvertedConverters, initialHvdcLinesState.acEmulationSetpoints());
     }
 }

@@ -330,7 +330,12 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
             raoResult.getActivatedRangeActionsDuringState(raState)
                 .forEach(rangeAction -> setpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(raState, rangeAction)));
         }
-        List<Action> actions = new SimulatedRemedialActions(networkActions, setpoints).toPowsyblActions(network);
+        // set-point of the HVDC lines operated in AC emulation once their AC emulation is deactivated: it is not held by the network
+        Map<String, Double> hvdcAcEmulationSetpoints = new HashMap<>();
+        crac.getHvdcRangeActions().stream()
+            .filter(hvdcRangeAction -> hvdcRangeAction.isAngleDroopActivePowerControlEnabled(network))
+            .forEach(hvdcRangeAction -> hvdcAcEmulationSetpoints.put(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction.getCurrentSetpoint(network)));
+        List<Action> actions = new SimulatedRemedialActions(networkActions, setpoints, hvdcAcEmulationSetpoints).toPowsyblActions(network);
         checkActionsCanBeSimulated(actions, network, state);
         return actions;
     }

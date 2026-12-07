@@ -121,6 +121,12 @@ public class HvdcRangeActionImpl extends AbstractRangeAction<HvdcRangeAction> im
 
     @Override
     public double getCurrentSetpoint(Network network) {
+        // The set-point held by the network of a line operated in AC emulation is not the active power of the line.
+        // This one is the initial set-point of the range action (updated at the beginning of the RAO), which is not
+        // written in the network.
+        if (initialSetpoint != null && isAngleDroopActivePowerControlEnabled(network)) {
+            return initialSetpoint;
+        }
         return IidmHvdcHelper.getCurrentSetpoint(network, networkElementId);
     }
 

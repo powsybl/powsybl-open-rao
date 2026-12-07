@@ -130,8 +130,10 @@ public class HvdcUtilsTest {
         // the flow goes from converter station 2 to converter station 1 on the line => setpoint should be negative.
         assertEquals(-806, crac.getHvdcRangeAction("HVDC_RA1").getInitialSetpoint(), 1);
         assertEquals(-806, crac.getHvdcRangeAction("HVDC_RA2").getInitialSetpoint(), 1);
+        // the network is not modified: the set-point is the initial set-point of the range actions
         assertEquals(HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER, network.getHvdcLine("BBE2AA11 FFR3AA11 1").getConvertersMode());
-        assertEquals(806, network.getHvdcLine("BBE2AA11 FFR3AA11 1").getActivePowerSetpoint(), 1);
+        assertEquals(0, network.getHvdcLine("BBE2AA11 FFR3AA11 1").getActivePowerSetpoint(), 1e-6);
+        assertEquals(-806, crac.getHvdcRangeAction("HVDC_RA1").getCurrentSetpoint(network), 1);
 
     }
 
@@ -162,7 +164,8 @@ public class HvdcUtilsTest {
             ReportNode.NO_OP
         );
 
-        assertEquals(hvdcRangeActionActivePowerSetpoint.get(crac.getHvdcRangeAction("HVDC_RA1")), crac.getHvdcRangeAction("HVDC_RA1").getCurrentSetpoint(network));
+        // the set-points are only returned: the network is not modified
+        assertEquals(0.0, network.getHvdcLine(crac.getHvdcRangeAction("HVDC_RA1").getNetworkElementId()).getActivePowerSetpoint(), 1e-6);
         assertEquals(823, hvdcRangeActionActivePowerSetpoint.get(crac.getHvdcRangeAction("HVDC_RA1")), 1);
 
         // Auto state, after applying contingency
@@ -175,7 +178,7 @@ public class HvdcUtilsTest {
             crac.getHvdcRangeActions().stream().map(HvdcRangeActionImpl.class::cast).collect(Collectors.toSet()),
             ReportNode.NO_OP
         );
-        assertEquals(hvdcRangeActionActivePowerSetpoint.get(crac.getHvdcRangeAction("HVDC_RA1")), crac.getHvdcRangeAction("HVDC_RA1").getCurrentSetpoint(network));
+        assertEquals(0.0, network.getHvdcLine(crac.getHvdcRangeAction("HVDC_RA1").getNetworkElementId()).getActivePowerSetpoint(), 1e-6);
         assertEquals(864, hvdcRangeActionActivePowerSetpoint.get(crac.getHvdcRangeAction("HVDC_RA1")), 1);
     }
 

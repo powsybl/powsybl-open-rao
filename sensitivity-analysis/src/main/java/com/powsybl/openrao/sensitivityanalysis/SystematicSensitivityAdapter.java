@@ -248,7 +248,7 @@ final class SystematicSensitivityAdapter {
         Map<State, List<Action>> actionsPerState = new HashMap<>();
         Set<Optional<Contingency>> unsupportedContingencies = new HashSet<>();
         for (State state : statesWithRa) {
-            convertToOperatorStrategyActions(state, appliedRemedialActions, network, mode).ifPresentOrElse(
+            convertToOperatorStrategyActions(state, appliedRemedialActions, network, mode, hvdcLinesState.acEmulationSetpoints()).ifPresentOrElse(
                 actions -> actionsPerState.put(state, actions),
                 () -> unsupportedContingencies.add(state.getContingency()));
         }
@@ -274,9 +274,17 @@ final class SystematicSensitivityAdapter {
                                                                    AppliedRemedialActions appliedRemedialActions,
                                                                    Network network,
                                                                    OperatorStrategySupport.Mode mode) {
+        return convertToOperatorStrategyActions(state, appliedRemedialActions, network, mode, Map.of());
+    }
+
+    static Optional<List<Action>> convertToOperatorStrategyActions(State state,
+                                                                   AppliedRemedialActions appliedRemedialActions,
+                                                                   Network network,
+                                                                   OperatorStrategySupport.Mode mode,
+                                                                   Map<String, Double> hvdcAcEmulationSetpoints) {
         List<Action> actions;
         try {
-            actions = appliedRemedialActions.toActions(state, network);
+            actions = appliedRemedialActions.toActions(state, network, hvdcAcEmulationSetpoints);
         } catch (OpenRaoException | UnsupportedOperationException e) {
             TECHNICAL_LOGS.debug("Remedial actions applied on state {} cannot be converted to actions: {}", state.getId(), e.getMessage());
             return Optional.empty();
