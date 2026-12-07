@@ -25,7 +25,6 @@ import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 
 import java.time.Instant;
@@ -118,7 +117,6 @@ public class OpenRao implements RaoProvider {
      *     <li>no automatons (require an isolated perimeter)</li>
      *     <li>no unoptimized curative CNECs for TSOS without CRAs (identified bugged feature)</li>
      *     <li>no onFlowConstraint usage rules (may need RAs availability status refresh at each iteration + onFlowConstraint computed from initial and not after PRAs)</li>
-     *     <li>no loop flow limitations (to implement properly)</li>
      * </ol>
      *
      * @param crac          the CRAC of the timestamp
@@ -131,8 +129,7 @@ public class OpenRao implements RaoProvider {
             && crac.getHvdcRangeActions().isEmpty()
             && hasNoAutomatons(crac)
             && !raoParameters.getNotOptimizedCnecsParameters().getDoNotOptimizeCurativeCnecsForTsosWithoutCras()
-            && hasNoOnFlowConstraintUsageRules(crac)
-            && hasNoLoopFlowLimitations(raoParameters);
+            && hasNoOnFlowConstraintUsageRules(crac);
     }
 
     private static boolean hasNoAutomatons(Crac crac) {
@@ -152,11 +149,5 @@ public class OpenRao implements RaoProvider {
                         && onConstraint.getCnec() instanceof FlowCnec
                 ).toList().isEmpty()
             );
-    }
-
-    private static boolean hasNoLoopFlowLimitations(RaoParameters raoParameters) {
-        return raoParameters.getLoopFlowParameters().isEmpty()
-            && (raoParameters.getExtension(OpenRaoSearchTreeParameters.class) == null
-            || raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getLoopFlowParameters().isEmpty());
     }
 }

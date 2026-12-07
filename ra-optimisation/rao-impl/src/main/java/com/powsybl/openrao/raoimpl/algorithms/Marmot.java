@@ -100,6 +100,7 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
  */
 class Marmot {
 
+    public static final String MARMOT_VARIANT = "marmot-variant";
     private static final String MIN_MARGIN_VIOLATION_EVALUATOR = "min-margin-violation-evaluator";
 
     private static void updateShouldContinue(TemporalData<PrePerimeterResult> loadFlowResults,
@@ -310,7 +311,7 @@ class Marmot {
         // switch back to MARMOT variant since individual RAO provider may have not terminated on input variant
         if (!(network instanceof LazyNetwork)) {
             // lazy networks only have one working variant
-            network.getVariantManager().setWorkingVariant(MarmotVariantManager.MARMOT_VARIANT);
+            network.getVariantManager().setWorkingVariant(MARMOT_VARIANT);
         }
     }
 
@@ -698,7 +699,7 @@ class Marmot {
         TemporalData<Network> networks = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork);
         TemporalData<RaoInput> initialInputs = timeCoupledRaoInput.getRaoInputs();
 
-        MarmotVariantManager variantsManager = new MarmotVariantManager(networks);
+        MultiNetworkVariantManager variantsManager = new MultiNetworkVariantManager(networks, MARMOT_VARIANT);
 
         // Reject inputs enabling features that are not supported yet, before running any computation
         validateUnsupportedFeatures(raoParameters);

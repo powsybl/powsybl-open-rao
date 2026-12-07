@@ -61,6 +61,8 @@ import static com.powsybl.openrao.raoimpl.commons.optimizationperimeters.Abstrac
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public final class LinearRaoUtils {
+
+    private static final String LINEAR_OPTIMIZATION_VARIANT = "LinearOptimization";
     public static final String EXECUTION_DETAILS = "RAO went through global linear optimization.";
 
     private LinearRaoUtils() {
@@ -225,21 +227,53 @@ public final class LinearRaoUtils {
         cracs.getDataPerTimestamp().forEach(
             (timestamp, crac) -> crac.getFlowCnecs().forEach(
                 flowCnec -> {
-                    // commercial flows and PTDF zonal sums are rejected by validateUnsupportedFeatures (loop-flow CNECs not supported yet)
                     PrePerimeterResult prePerimeterResult = initialResults.getData(timestamp).orElseThrow();
-                    flowResultBuilder.addFlowMeasurement(prePerimeterResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), null, flowCnec, TwoSides.ONE, flowUnit)
-                        .addFlowMeasurement(prePerimeterResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), null, flowCnec, TwoSides.TWO, flowUnit)
-                        .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), crac.getPreventiveInstant(), flowCnec, TwoSides.ONE, flowUnit)
-                        .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), crac.getPreventiveInstant(), flowCnec, TwoSides.TWO, flowUnit);
+                    addFlowsForInstant(flowResultBuilder, prePerimeterResult, flowCnec, null, flowUnit);
+                    addFlowsForInstant(flowResultBuilder, finalFlowResult, flowCnec, crac.getPreventiveInstant(), flowUnit);
                     // TODO: handle multi-curative in LinearRAO (the following only works with one curative instant)
                     if (flowCnec.getState().getInstant().isCurative()) {
-                        flowResultBuilder.addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), crac.getLastInstant(), flowCnec, TwoSides.ONE, flowUnit)
-                            .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), crac.getLastInstant(), flowCnec, TwoSides.TWO, flowUnit);
+                        addFlowsForInstant(flowResultBuilder, finalFlowResult, flowCnec, flowCnec.getState().getInstant(), flowUnit);
+
                     }
                 }
             )
         );
         return flowResultBuilder.build();
+    }
+
+    private static void addFlowsForInstant(final com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder,
+                                           final FlowResult flowResult,
+                                           final FlowCnec flowCnec,
+                                           final Instant instant,
+                                           final Unit flowUnit) {
+        flowResultBuilder.addFlowMeasurement(flowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), instant, flowCnec, TwoSides.ONE, flowUnit);
+        flowResultBuilder.addFlowMeasurement(flowResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), instant, flowCnec, TwoSides.TWO, flowUnit);
+
+        // commercial flows
+        try {
+            flowResultBuilder.addCommercialFlowMeasurement(flowResult.getCommercialFlow(flowCnec, TwoSides.ONE, flowUnit), instant, flowCnec, TwoSides.ONE, flowUnit);
+        } catch (OpenRaoException e) {
+            // ignore, commercial flows not used in computation
+        }
+
+        try {
+            flowResultBuilder.addCommercialFlowMeasurement(flowResult.getCommercialFlow(flowCnec, TwoSides.TWO, flowUnit), instant, flowCnec, TwoSides.TWO, flowUnit);
+        } catch (OpenRaoException e) {
+            // ignore, commercial flows not used in computation
+        }
+
+        // PTDF zonal sum
+        try {
+            flowResultBuilder.addPtdfZonalSumMeasurement(flowResult.getPtdfZonalSum(flowCnec, TwoSides.ONE), instant, flowCnec, TwoSides.ONE);
+        } catch (OpenRaoException e) {
+            // ignore, PTDF zonal sum not used in computation
+        }
+
+        try {
+            flowResultBuilder.addPtdfZonalSumMeasurement(flowResult.getPtdfZonalSum(flowCnec, TwoSides.TWO), instant, flowCnec, TwoSides.TWO);
+        } catch (OpenRaoException e) {
+            // ignore, PTDF zonal sum not used in computation
+        }
     }
 
     private static CostResult createGlobalCostResultExtension(final ObjectiveFunctionResult initialOptimizationResult,
@@ -343,5 +377,14 @@ public final class LinearRaoUtils {
                 postMipResult.getOptimizedSetpointsOnState(state).forEach((rangeAction, setPoint) ->
                     rangeActionActivationResult.putResult(rangeAction, state, setPoint)));
         return new RemedialActionActivationResultImpl(rangeActionActivationResult, new NetworkActionsResultImpl(Map.of()));
+    }
+
+    public static void initData(final RaoInput raoInput, final RaoParameters raoParameters, final ReportNode reportNode) {
+        RaoUtil.checkParameters(raoParameters, raoInput, reportNode);
+        RaoUtil.checkCnecsThresholdsUnit(raoParameters, raoInput, reportNode);
+        String initialVariant = raoInput.getNetwork().getVariantManager().getWorkingVariantId();
+        raoInput.getNetwork().getVariantManager().cloneVariant(initialVariant, LINEAR_OPTIMIZATION_VARIANT);
+        raoInput.getNetwork().getVariantManager().setWorkingVariant(LINEAR_OPTIMIZATION_VARIANT);
+        RaoUtil.checkCurativeRaUsageLimit(raoInput.getCrac());
     }
 }

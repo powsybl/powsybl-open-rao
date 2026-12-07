@@ -20,19 +20,20 @@ import java.util.Set;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public class MarmotVariantManager {
-    public static final String MARMOT_VARIANT = "marmot-variant";
+public class MultiNetworkVariantManager {
 
     private final TemporalData<Network> networks;
     private final List<OffsetDateTime> timestamps;
     private final TemporalData<String> initialVariants;
     private final TemporalData<Set<String>> preDefinedVariants;
+    private final String workingVariantId;
 
-    public MarmotVariantManager(TemporalData<Network> networks) {
+    public MultiNetworkVariantManager(TemporalData<Network> networks, String workingVariantId) {
         this.networks = networks;
         this.timestamps = networks.getTimestamps();
         this.initialVariants = new TemporalDataImpl<>();
         this.preDefinedVariants = new TemporalDataImpl<>();
+        this.workingVariantId = workingVariantId;
         initialize();
     }
 
@@ -43,8 +44,8 @@ public class MarmotVariantManager {
             String initialVariantId = variantManager.getWorkingVariantId();
             initialVariants.put(timestamp, initialVariantId);
             preDefinedVariants.put(timestamp, new HashSet<>(variantManager.getVariantIds()));
-            variantManager.cloneVariant(initialVariantId, MARMOT_VARIANT);
-            variantManager.setWorkingVariant(MARMOT_VARIANT);
+            variantManager.cloneVariant(initialVariantId, workingVariantId);
+            variantManager.setWorkingVariant(workingVariantId);
         }
     }
 
