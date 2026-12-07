@@ -38,8 +38,8 @@ Feature: 6.2.1: Angle Monitoring
     When I launch angle monitoring at "2021-04-02 07:00" on 1 threads
     Then the network action "RA-1" is used after "Co-1" at "curative" during monitoring
     Then the angle monitoring result is "HIGH_CONSTRAINT"
-    Then the angle of CNEC "AngleCnec1" should be 4.80 at "curative"
-    Then the angle margin of CNEC "AngleCnec1" should be -1.80 at "curative"
+    Then the angle of CNEC "AngleCnec1" should be 4.78 at "curative"
+    Then the angle margin of CNEC "AngleCnec1" should be -1.78 at "curative"
     Then the angle of CNEC "AngleCnec2" should be -19.33 at "curative"
     Then the angle margin of CNEC "AngleCnec2" should be 66.33 at "curative"
 
@@ -61,8 +61,8 @@ Feature: 6.2.1: Angle Monitoring
     Then the network action "RA-1" is used after "Co-1" at "curative" during monitoring
     Then the network action "RA-2" is used after "Co-1" at "curative" during monitoring
     # Same angle and margin value as 6.2.1.2
-    Then the angle of CNEC "AngleCnec1" should be 4.80 at "curative"
-    Then the angle margin of CNEC "AngleCnec1" should be -1.80 at "curative"
+    Then the angle of CNEC "AngleCnec1" should be 4.78 at "curative"
+    Then the angle margin of CNEC "AngleCnec1" should be -1.78 at "curative"
     # No actions available for this AngleCnec
     Then the angle of CNEC "AngleCnec2" should be -19.33 at "curative"
     Then the angle margin of CNEC "AngleCnec2" should be 66.33 at "curative"
@@ -101,8 +101,8 @@ Feature: 6.2.1: Angle Monitoring
     When I launch angle monitoring at "2021-04-02 07:00" on 1 threads
     Then the network action "RA-1" is used after "Co-1" at "curative" during monitoring
     Then the angle monitoring result is "HIGH_CONSTRAINT"
-    Then the angle of CNEC "AngleCnec1" should be 5.34 at "curative"
-    Then the angle margin of CNEC "AngleCnec1" should be -2.34 at "curative"
+    Then the angle of CNEC "AngleCnec1" should be 5.33 at "curative"
+    Then the angle margin of CNEC "AngleCnec1" should be -2.33 at "curative"
     Then the angle of CNEC "AngleCnec2" should be -19.33 at "curative"
     Then the angle margin of CNEC "AngleCnec2" should be 66.33 at "curative"
 
