@@ -41,7 +41,6 @@ import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.LinearProblemResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import org.apache.commons.lang3.tuple.Pair;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -87,7 +86,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
             input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::preOptimizationSensitivityResult),
             input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::prePerimeterSetpoints));
 
-        MarmotUtils.releaseAllWithoutOverwrite(input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::network));
         logInitialResult(bestResult, reportNode);
 
         // 3. Iterate
@@ -158,8 +156,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
                         reportNode
                     )
                 );
-                // the network is not modified: the range actions are simulated
-                MarmotUtils.releaseNetworkWithoutOverwrite(inputForTimestamp.network());
             }
 
             if (newSensitivityComputers.values().stream().anyMatch(sensitivityComputer -> sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE)) {
@@ -212,7 +208,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
                 timestamp,
                 ProblemFillerHelper.getProblemFillers(linearOptimizerInput, parameters, timestamp)
             );
-            MarmotUtils.releaseNetworkWithoutOverwrite(linearOptimizerInput.network());
         }
         return new TemporalDataImpl<>(problemFillers);
     }
@@ -355,27 +350,21 @@ public final class TimeCoupledIteratingLinearOptimizer {
         SensitivityComputer tmpSensitivityComputer = sensitivityComputer;
         // TODO: if we want to force 2P, shoud always be global
         if (input.optimizationPerimeter() instanceof GlobalOptimizationPerimeter) {
-            AppliedRemedialActions appliedRemedialActionsInSecondaryStates = IteratingLinearOptimizer.applyRangeActions(currentRangeActionActivationResult, input);
+            AppliedRemedialActions appliedRemedialActionsInSecondaryStates = IteratingLinearOptimizer.getRemedialActionsOfSecondaryStates(currentRangeActionActivationResult, input);
             tmpSensitivityComputer = createSensitivityComputer(appliedRemedialActionsInSecondaryStates, input, parameters, reportNode);
         } else {
-            IteratingLinearOptimizer.applyRangeActions(currentRangeActionActivationResult, input);
             if (tmpSensitivityComputer == null) { // first iteration, do not need to be updated afterwards
                 tmpSensitivityComputer = createSensitivityComputer(input.preOptimizationAppliedRemedialActions(), input, parameters, reportNode);
             }
         }
-        if (input.networkState() != null) {
-            // state of the network with the set-points of the main optimization state: the ones which are not applied
-            // on the network are simulated by the analysis
-            // the network may have been released and loaded again since the state was built
-            LogicalNetworkState networkState = input.networkState().forReloadedNetwork()
-                .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
-            tmpSensitivityComputer.compute(input.network(), networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(input.network()),
-                networkState.getSimulatedRemedialActions());
-            if (tmpSensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
-                LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
-            }
-        } else {
-            runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode);
+        // State of the network with the set-points of the main optimization state. They are never applied on the
+        // network: the analysis simulates them.
+        LogicalNetworkState networkState = input.networkState()
+            .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
+        tmpSensitivityComputer.compute(input.network(), networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(input.network()),
+            networkState.getSimulatedRemedialActions());
+        if (tmpSensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
+            LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }
         return tmpSensitivityComputer;
     }
@@ -408,16 +397,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
         return builder.build();
     }
 
-    private static void runSensitivityAnalysis(final SensitivityComputer sensitivityComputer,
-                                               final Network network,
-                                               final int iteration,
-                                               final ReportNode reportNode) {
-        sensitivityComputer.compute(network, HvdcLinesState.fromNetwork(network));
-        if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
-            LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
-        }
-    }
-
     // Result management
     private static GlobalLinearOptimizationResult createInitialResult(final TemporalData<FlowResult> flowResults,
                                                                       final TemporalData<SensitivityResult> sensitivityResults,
@@ -440,7 +419,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
             Network network = networks.getData(timestamp).orElseThrow();
             FlowResult flowResult = sensitivityComputers.getData(timestamp).orElseThrow().getBranchResult(network);
             flowResults.put(timestamp, flowResult);
-            MarmotUtils.releaseNetworkWithoutOverwrite(network);
         }
         return new GlobalLinearOptimizationResult(
             new TemporalDataImpl<>(flowResults),
@@ -570,7 +548,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
                 previousResult,
                 parameters.getFlowUnit()
             );
-            MarmotUtils.releaseNetworkWithoutOverwrite(input.network());
             return roundedResult;
         }
         RangeActionActivationResultImpl roundedResult = new RangeActionActivationResultImpl(input.prePerimeterSetpoints());
@@ -637,9 +614,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
             return Pair.of(currentResult, false);
         }
         logWorseResult(iteration, bestResult, currentResult, reportNode);
-        for (OffsetDateTime timestamp : input.iteratingLinearOptimizerInputs().getTimestamps()) {
-            IteratingLinearOptimizer.applyRangeActions(bestResult, input.iteratingLinearOptimizerInputs().getData(timestamp).orElseThrow());
-        }
         if (raRangeShrinking) {
             updateLinearProblemBetweenSensiComputations(linearProblem, problemFillers, timeCoupledProblemFillers, currentResult);
         }

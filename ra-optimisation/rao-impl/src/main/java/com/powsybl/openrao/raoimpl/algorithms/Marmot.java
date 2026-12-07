@@ -26,7 +26,6 @@ import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CriticalCnecsResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
-import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
@@ -231,7 +230,6 @@ class Marmot {
             raoParameters.getData(timestamp).orElseThrow(),
             reportNode
         );
-        MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
         return sensitivityAnalysisResults;
     }
 
@@ -328,7 +326,6 @@ class Marmot {
                     raoParameters.getData(timestamp).orElseThrow(),
                     reportNode
                 );
-                MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
                 return sensitivityAnalysisResult;
             },
             parallelism
@@ -356,7 +353,6 @@ class Marmot {
                     consideredCnecs.getData(timestamp).orElseThrow(),
                     reportNode
                 );
-                MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
                 return sensitivityAnalysisResult;
             },
             parallelism
@@ -413,7 +409,6 @@ class Marmot {
                     .withOutageInstant(individualRaoInput.getCrac().getOutageInstant())
                     .withAppliedNetworkActionsInPrimaryState(preventiveTopologicalActions.getData(timestamp).orElseThrow())
                     .build();
-                MarmotUtils.releaseNetworkWithoutOverwrite(individualRaoInput.getNetwork());
                 return iteratingLinearOptimizerInput;
             },
             parallelism
@@ -421,11 +416,6 @@ class Marmot {
 
         TimeCoupledIteratingLinearOptimizerInput timeCoupledLinearOptimizerInput = new TimeCoupledIteratingLinearOptimizerInput(
             linearOptimizerInputs, objectiveFunction, raoInput.getTimeCoupledConstraints(), false);
-
-        // TODO : a priori ce release all ne devrait pas être utile MAIS il semblerait qu'il y ait des réseaux pas fermés en arrivant ici,
-        // à investiguer
-        MarmotUtils.releaseAllWithoutOverwrite(raoInput.getRaoInputs().map(RaoInput::getNetwork));
-        MarmotUtils.releaseAllWithoutOverwrite(timeCoupledLinearOptimizerInput.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::network));
 
         // Build parameters
         // Unoptimized cnec parameters ignored because only PRAs
@@ -668,12 +658,9 @@ class Marmot {
 
         final MarmotParameters marmotParameters = raoParameters.getExtension(MarmotParameters.class);
 
-        // Initiate lazy networks
+        // The networks of the timestamps are neither copied nor modified
         TemporalData<Crac> cracs = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getCrac);
-        TemporalData<LazyNetwork> initialNetworks = MarmotUtils.cloneNetworks(timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork));
-        MarmotUtils.closeAll(timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork));
-
-        TemporalData<RaoInput> initialInputs = MarmotUtils.merge(initialNetworks, cracs);
+        TemporalData<RaoInput> initialInputs = timeCoupledRaoInput.getRaoInputs();
 
         // Reject inputs enabling features that are not supported yet, before running any computation
         validateUnsupportedFeatures(raoParameters);
@@ -806,7 +793,6 @@ class Marmot {
                 parallelism,
                 globalRaOptimForIterationReportNode
             );
-            MarmotUtils.releaseAllWithoutOverwrite(initialInputs.map(RaoInput::getNetwork));
             MarmotReports.reportMarmotGlobalRangeActionsOptimizationForIterationEnd(counter);
 
             // Compute the flows on ALL the cnecs to check if the worst cnecs have changed and were considered in the MIP or not
@@ -855,7 +841,6 @@ class Marmot {
                 raoParameters,
                 reportNode
             );
-            MarmotUtils.closeAll(initialNetworks);
             return CompletableFuture.completedFuture(timeCoupledRaoResult);
         }
 
@@ -877,7 +862,6 @@ class Marmot {
         MarmotReports.reportMarmotInitialResults(reportNode, initialObjectiveFunctionResult, raoParameters, 10);
         MarmotReports.reportMarmotResultAfterGlobalLinearOptimization(reportNode, fullResults, raoParameters, 10);
 
-        MarmotUtils.closeAll(initialNetworks);
         return CompletableFuture.completedFuture(timeCoupledRaoResult);
     }
 

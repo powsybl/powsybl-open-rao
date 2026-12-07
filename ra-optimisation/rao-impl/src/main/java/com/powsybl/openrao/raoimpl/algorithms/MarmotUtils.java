@@ -26,7 +26,6 @@ import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
-import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
@@ -302,54 +301,6 @@ public final class MarmotUtils {
         State preventiveState = crac.getPreventiveState();
         if (networkActionsResult.getActivatedNetworkActionsPerState().get(preventiveState).isEmpty()) {
             MarmotReports.reportMarmotNoPreventiveTopologicalActionsAppliedForTimestamp(reportNode, crac.getTimestamp().orElseThrow());
-        }
-        MarmotUtils.releaseNetworkWithoutOverwrite(raoInput.getNetwork());
-    }
-
-    // Use releaseNetwork : we don't want to delete networks.
-    public static TemporalData<LazyNetwork> cloneNetworks(TemporalData<Network> networks) {
-        TemporalData<LazyNetwork> lazyNetworks = new TemporalDataImpl<>();
-        networks.getDataPerTimestamp().forEach((timestamp, network) -> {
-            lazyNetworks.put(timestamp, new LazyNetwork(network));
-            MarmotUtils.releaseNetworkWithoutOverwrite(network);
-        });
-        return lazyNetworks;
-    }
-
-    public static TemporalData<RaoInput> merge(TemporalData<LazyNetwork> networks, TemporalData<Crac> cracs) {
-        Map<OffsetDateTime, RaoInput> raoInputs = new HashMap<>();
-        for (OffsetDateTime timestamp : networks.getTimestamps()) {
-            raoInputs.put(timestamp, RaoInput.build(networks.getData(timestamp).orElseThrow(), cracs.getData(timestamp).orElseThrow()).build());
-            MarmotUtils.releaseNetworkWithoutOverwrite(networks.getData(timestamp).orElseThrow());
-        }
-        return new TemporalDataImpl<>(raoInputs);
-    }
-
-    public static <N extends Network> void releaseAllWithoutOverwrite(TemporalData<N> networks) {
-        networks.getDataPerTimestamp().values().forEach(MarmotUtils::releaseNetworkWithoutOverwrite);
-    }
-
-    public static <N extends Network> void closeAll(TemporalData<N> networks) {
-        networks.getDataPerTimestamp().values().forEach(MarmotUtils::closeNetwork);
-    }
-
-    public static <N extends Network> void releaseNetworkWithoutOverwrite(N network) {
-        if (network instanceof LazyNetwork lazyNetwork) {
-            try {
-                lazyNetwork.releaseWithOverwrite(false);
-            } catch (Exception e) {
-                throw new OpenRaoException(e);
-            }
-        }
-    }
-
-    public static <N extends Network> void closeNetwork(N network) {
-        if (network instanceof LazyNetwork lazyNetwork) {
-            try {
-                lazyNetwork.close();
-            } catch (Exception e) {
-                throw new OpenRaoException(e);
-            }
         }
     }
 

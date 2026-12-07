@@ -148,10 +148,9 @@ public final class IteratingLinearOptimizer {
                                                               final ReportNode reportNode) {
         SensitivityComputer tmpSensitivityComputer = sensitivityComputer;
         if (input.optimizationPerimeter() instanceof GlobalOptimizationPerimeter) {
-            AppliedRemedialActions appliedRemedialActionsInSecondaryStates = applyRangeActions(currentRangeActionActivationResult, input);
+            AppliedRemedialActions appliedRemedialActionsInSecondaryStates = getRemedialActionsOfSecondaryStates(currentRangeActionActivationResult, input);
             tmpSensitivityComputer = createSensitivityComputer(appliedRemedialActionsInSecondaryStates, input, parameters, reportNode);
         } else {
-            applyRangeActions(currentRangeActionActivationResult, input);
             if (tmpSensitivityComputer == null) { // first iteration, do not need to be updated afterwards
                 tmpSensitivityComputer = createSensitivityComputer(input.preOptimizationAppliedRemedialActions(), input, parameters, reportNode);
             }
@@ -269,15 +268,14 @@ public final class IteratingLinearOptimizer {
                 .anyMatch(ra -> Math.abs(newRangeActionActivationResult.getOptimizedSetpoint(ra, e.getKey()) - oldRangeActionActivationResult.getOptimizedSetpoint(ra, e.getKey())) >= 1e-6));
     }
 
-    public static AppliedRemedialActions applyRangeActions(RangeActionActivationResult rangeActionActivationResult, IteratingLinearOptimizerInput input) {
+    /**
+     * The remedial actions of the states following the main optimization state, with the given range action
+     * set-points (null if the perimeter is not a global one). Nothing is applied on the network: the range actions
+     * of the main optimization state are held by the state of the network, and the sensitivity analyses simulate them.
+     */
+    public static AppliedRemedialActions getRemedialActionsOfSecondaryStates(RangeActionActivationResult rangeActionActivationResult, IteratingLinearOptimizerInput input) {
 
         OptimizationPerimeter optimizationContext = input.optimizationPerimeter();
-
-        // apply RangeAction from first optimization state, unless the sensitivity analyses simulate them
-        if (input.networkState() == null || !input.networkState().simulatesSetpoints()) {
-            optimizationContext.getRangeActionsPerState().get(optimizationContext.getMainOptimizationState())
-                .forEach(ra -> ra.apply(input.network(), rangeActionActivationResult.getOptimizedSetpoint(ra, optimizationContext.getMainOptimizationState())));
-        }
 
         // add RangeAction activated in the following states
         if (optimizationContext instanceof GlobalOptimizationPerimeter) {
@@ -361,7 +359,6 @@ public final class IteratingLinearOptimizer {
             return Pair.of(currentResult, false);
         }
         logWorseResult(iteration, bestResult, currentResult, reportNode);
-        applyRangeActions(bestResult, input);
         if (raRangeShrinking) {
             linearProblem.updateBetweenSensiIteration(currentResult.getBranchResult(), currentResult.getSensitivityResult(), currentResult.getRangeActionActivationResult());
         }

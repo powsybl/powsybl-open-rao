@@ -441,7 +441,7 @@ class IteratingLinearOptimizerTest {
     }
 
     @Test
-    void testUnapplyRangeAction() {
+    void testBestResultIsKeptWithoutApplyingRangeActions() {
         when(parameters.getRaRangeShrinking()).thenReturn(true);
         network = NetworkImportsUtil.import12NodesNetwork();
         when(input.network()).thenReturn(network);
@@ -462,8 +462,11 @@ class IteratingLinearOptimizerTest {
         when(input.raActivationFromParentLeaf()).thenReturn(rangeActionActivationResult);
         prepareLinearProblemBuilder();
 
-        IteratingLinearOptimizer.optimize(input, parameters, ReportNode.NO_OP);
-        assertEquals(3, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition());
+        int initialTap = network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition();
+        LinearOptimizationResult result = IteratingLinearOptimizer.optimize(input, parameters, ReportNode.NO_OP);
+        // the best result is the one of the third iteration, and the range actions are never applied on the network
+        assertEquals(3, result.getOptimizedSetpoint(rangeAction, optimizedState), DOUBLE_TOLERANCE);
+        assertEquals(initialTap, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition());
     }
 
     @Test

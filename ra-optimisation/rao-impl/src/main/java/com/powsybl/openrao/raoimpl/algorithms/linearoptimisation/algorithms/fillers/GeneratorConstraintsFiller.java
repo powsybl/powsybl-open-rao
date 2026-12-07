@@ -17,7 +17,6 @@ import com.powsybl.openrao.data.crac.api.Identifiable;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.timecoupledconstraints.GeneratorConstraints;
-import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPVariable;
@@ -491,7 +490,6 @@ public class GeneratorConstraintsFiller implements ProblemFiller {
             Network network = networks.getData(timestamp).orElseThrow();
             Set<InjectionRangeAction> injections = injectionRangeActions.getData(timestamp).orElse(Set.of());
             generatorDataPerTimestamp.put(timestamp, getGeneratorData(injections, network));
-            MarmotUtils.releaseNetworkWithoutOverwrite(network);
         }
         return generatorDataPerTimestamp;
     }
