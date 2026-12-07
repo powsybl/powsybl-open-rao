@@ -19,6 +19,7 @@ import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.security.PostContingencyComputationStatus;
 import com.powsybl.security.SecurityAnalysis;
 import com.powsybl.security.SecurityAnalysisParameters;
@@ -115,7 +116,8 @@ public final class MonitoringSecurityAnalysis {
             values.putAll(runBatch(network, batches.get(0), voltageLevelIds, provider, loadFlowParameters, computationManager));
             return values;
         }
-        // the analyses all read the same network
+        // the analyses all read the same network, at the same time: what it computes lazily has to be computed before
+        RaoUtil.warmUpNetwork(network);
         ForkJoinPool executor = new MdcAwareForkJoinPool(Math.min(batches.size(), numberOfComputationsInParallel));
         try {
             List<ForkJoinTask<?>> tasks = batches.stream()
@@ -213,6 +215,7 @@ public final class MonitoringSecurityAnalysis {
             TECHNICAL_LOGS.info("Load flow computation [end]");
         } catch (Exception e) {
             BUSINESS_WARNS.warn("Load flow error: {}", e.getMessage());
+            TECHNICAL_LOGS.debug("Load flow error", e);
             actionsPerState.keySet().forEach(state -> values.put(state, NetworkValues.failed()));
             return values;
         }
