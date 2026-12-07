@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 
 import com.google.common.hash.Hashing;
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
@@ -22,7 +23,6 @@ import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
-import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
 import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
 import com.powsybl.openrao.raoimpl.reports.OptimizationSummaryReports;
 import com.powsybl.openrao.raoimpl.reports.SearchTreeReports;
@@ -44,8 +44,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinTask;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
@@ -211,15 +211,17 @@ public class SearchTree {
 
         int leavesInParallel = Math.min(input.getOptimizationPerimeter().getNetworkActions().size(), parameters.getTreeParameters().leavesInParallel());
         TECHNICAL_LOGS.debug("Evaluating {} leaves in parallel", leavesInParallel);
-        // open-rao does not modify the network of a leaf any more, but the sensitivity provider still works on
-        // temporary variants of the network it is given (to close branches or switches): each leaf evaluated in
-        // parallel still needs its own copy of the network (TEMPORARY, until the provider stops doing so)
-        try (AbstractNetworkPool networkPool = makeOpenRaoNetworkPool(input.getNetwork(), leavesInParallel)) {
+        // The leaves evaluated in parallel all read the same network, which nobody modifies: neither open-rao (the
+        // remedial actions are simulated) nor the sensitivity provider (it works on a hypothetical topology). What
+        // the network computes lazily is made available first.
+        warmUpNetwork(input.getNetwork());
+        ForkJoinPool leavesExecutor = makeLeavesExecutor(leavesInParallel);
+        try {
             while (depth < parameters.getTreeParameters().maximumSearchDepth() && hasImproved && !stopCriterionReached(optimalLeaf)) {
                 final int depthForLogs = depth + 1;
                 final ReportNode searchDepthReportNode = SearchTreeReports.reportSearchDepth(reportNode, depthForLogs);
                 previousDepthOptimalLeaf = optimalLeaf;
-                updateOptimalLeafWithNextDepthBestLeaf(networkPool, depth == 0, searchDepthReportNode);
+                updateOptimalLeafWithNextDepthBestLeaf(leavesExecutor, depth == 0, searchDepthReportNode);
                 hasImproved = previousDepthOptimalLeaf != optimalLeaf; // It means this depth evaluation has improved the global cost
                 if (hasImproved) {
                     SearchTreeReports.reportSearchDepthEnd(depthForLogs);
@@ -235,17 +237,18 @@ public class SearchTree {
                     SearchTreeReports.reportMaxSearchDepthReached(reportNode, verbose);
                 }
             }
-            networkPool.shutdownAndAwaitTermination(24, TimeUnit.HOURS);
         } catch (InterruptedException e) {
             TECHNICAL_LOGS.warn("A computation thread was interrupted");
             Thread.currentThread().interrupt();
+        } finally {
+            leavesExecutor.shutdown();
         }
     }
 
     /**
-     * Evaluate all the leaves. We use OpenRaoNetworkPool to parallelize the computation
+     * Evaluate all the leaves, in parallel, on the same network
      */
-    private void updateOptimalLeafWithNextDepthBestLeaf(final AbstractNetworkPool networkPool, final boolean firstDepth, final ReportNode reportNode) throws InterruptedException {
+    private void updateOptimalLeafWithNextDepthBestLeaf(final ForkJoinPool leavesExecutor, final boolean firstDepth, final ReportNode reportNode) throws InterruptedException {
 
         TreeSet<NetworkActionCombination> naCombinationsSorted = new TreeSet<>(this::deterministicNetworkActionCombinationComparison);
         List<NetworkActionCombination> forcedCombinations = parameters.getNetworkActionParameters().getForcedCombinations();
@@ -256,8 +259,6 @@ public class SearchTree {
         }
         int numberOfCombinations = naCombinationsSorted.size();
 
-        networkPool.initClones(numberOfCombinations);
-
         if (naCombinationsSorted.isEmpty()) {
             SearchTreeReports.reportNoMoreNetworkActionAvailable(reportNode);
             return;
@@ -265,9 +266,10 @@ public class SearchTree {
             SearchTreeReports.reportLeavesToEvaluate(reportNode, numberOfCombinations);
         }
         AtomicInteger remainingLeaves = new AtomicInteger(numberOfCombinations);
+        String workingVariantId = input.getNetwork().getVariantManager().getWorkingVariantId();
         List<ForkJoinTask<Object>> tasks = naCombinationsSorted.stream().map(naCombination -> {
                 final ReportNode leafOptimizationReportNode = SearchTreeReports.reportLeafOptimization(reportNode, verbose, naCombination.getConcatenatedId());
-                return networkPool.submit(() -> optimizeOneLeaf(networkPool, naCombination, remainingLeaves, leafOptimizationReportNode));
+                return leavesExecutor.submit(() -> optimizeOneLeaf(workingVariantId, naCombination, remainingLeaves, leafOptimizationReportNode));
             }
         ).toList();
         for (ForkJoinTask<Object> task : tasks) {
@@ -279,12 +281,13 @@ public class SearchTree {
         }
     }
 
-    private Object optimizeOneLeaf(final AbstractNetworkPool networkPool,
+    private Object optimizeOneLeaf(final String workingVariantId,
                                    final NetworkActionCombination naCombination,
                                    final AtomicInteger remainingLeaves,
                                    final ReportNode reportNode) throws InterruptedException {
-        // the copy is in the state the network had before the optimization of the perimeter: open-rao does not modify it
-        Network network = networkPool.getAvailableNetwork(); //This is where the threads actually wait for available networks
+        // every leaf reads the same network, which is never modified
+        Network network = input.getNetwork();
+        network.getVariantManager().setWorkingVariant(workingVariantId);
         try {
             if (combinationFulfillingStopCriterion.isEmpty() || deterministicNetworkActionCombinationComparison(naCombination, combinationFulfillingStopCriterion.get()) < 0) {
                 boolean shouldRangeActionBeRemoved = bloomer.shouldRangeActionsBeRemovedToApplyNa(naCombination, optimalLeaf);
@@ -299,7 +302,6 @@ public class SearchTree {
             SearchTreeReports.reportCanNotOptimizeRemedialActionCombination(reportNode, naCombination.getConcatenatedId(), e.getMessage());
         }
         SearchTreeReports.reportRemainingLeavesToEvaluate(reportNode, remainingLeaves.decrementAndGet());
-        networkPool.releaseUsedNetwork(network);
         return null;
     }
 
@@ -338,8 +340,17 @@ public class SearchTree {
         return -Integer.compare(ra1.getNetworkActionSet().size(), ra2.getNetworkActionSet().size());
     }
 
-    AbstractNetworkPool makeOpenRaoNetworkPool(Network network, int leavesInParallel) {
-        return AbstractNetworkPool.create(network, network.getVariantManager().getWorkingVariantId(), leavesInParallel, false);
+    ForkJoinPool makeLeavesExecutor(int leavesInParallel) {
+        return new ForkJoinPool(leavesInParallel);
+    }
+
+    /**
+     * Computes what the network computes lazily and caches (buses, connected components), so that the leaves evaluated
+     * in parallel only read it.
+     */
+    void warmUpNetwork(Network network) {
+        network.getBusView().getBusStream().forEach(Bus::getConnectedComponent);
+        network.getBusBreakerView().getBusStream().forEach(Bus::getSynchronousComponent);
     }
 
     void optimizeNextLeafAndUpdate(final NetworkActionCombination naCombination,

@@ -42,7 +42,6 @@ import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimiza
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.NetworkActionParameters;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
-import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
 import com.powsybl.openrao.raoimpl.reports.ReportsTestUtils;
 import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
@@ -530,12 +529,12 @@ class SearchTreeTest {
     }
 
     private void mockNetworkPool(Network network) {
+        // the leaves are evaluated on the network itself, which is a mock here
         VariantManager variantManager = Mockito.mock(VariantManager.class);
         String workingVariantId = "ID";
         when(variantManager.getWorkingVariantId()).thenReturn(workingVariantId);
         when(network.getVariantManager()).thenReturn(variantManager);
-        AbstractNetworkPool openRaoNetworkPool = AbstractNetworkPool.create(network, workingVariantId, leavesInParallel, true);
-        Mockito.doReturn(openRaoNetworkPool).when(searchTree).makeOpenRaoNetworkPool(network, leavesInParallel);
+        Mockito.doNothing().when(searchTree).warmUpNetwork(network);
     }
 
     private void searchTreeWithOneChildLeaf() {
