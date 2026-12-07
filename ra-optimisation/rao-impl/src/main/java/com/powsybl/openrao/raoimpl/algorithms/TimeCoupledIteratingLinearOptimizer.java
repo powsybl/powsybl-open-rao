@@ -71,7 +71,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
     public static GlobalLinearOptimizationResult optimize(final TimeCoupledIteratingLinearOptimizerInput input,
                                                           final IteratingLinearOptimizerParameters parameters,
-                                                          final int parallelism,
                                                           final ReportNode reportNode,
                                                           final RaoInterrupter raoInterrupter) {
         // 1. Initialize best result using input data
@@ -144,7 +143,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
             rangeActionActivationPerTimestamp = new TemporalDataImpl<>(roundedResults);
             rangeActionActivationPerTimestamp = reSolveIfApproximatedIntegerOrHybridPstModel(
-                bestResult, linearProblem, iteration, rangeActionActivationPerTimestamp, input, parameters, problemFillers, parallelism);
+                bestResult, linearProblem, iteration, rangeActionActivationPerTimestamp, input, parameters, problemFillers);
 
             // d. Check if set-points have changed; if no, return the best result
             if (!hasAnyRangeActionChanged(
@@ -241,17 +240,17 @@ public final class TimeCoupledIteratingLinearOptimizer {
         if (!isPreventiveMip && !isCurativeMip) {
             throw new OpenRaoException("Main optimization state must be either preventive or curative.");
         }
-        if (input.iteratingLinearOptimizerInputs().getTimestamps().size() > 1) {
-            if (isPreventiveMip && !input.synchronizeCurativeRangeActions() && !input.timeCoupledConstraints().getGeneratorConstraints().isEmpty()) {
-                TemporalData<Set<InjectionRangeAction>> preventiveInjectionRangeActions = input.iteratingLinearOptimizerInputs()
-                    .map(linearOptimizerInput -> filterPreventiveRangeAction(linearOptimizerInput.optimizationPerimeter().getRangeActions(), InjectionRangeAction.class));
-                problemFillers.add(new GeneratorConstraintsFiller(
-                    input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::network),
-                    mainOptimizationStates,
-                    preventiveInjectionRangeActions,
-                    input.timeCoupledConstraints().getGeneratorConstraints()
-                ));
-            }
+        if (input.iteratingLinearOptimizerInputs().getTimestamps().size() > 1
+            && isPreventiveMip && !input.synchronizeCurativeRangeActions()
+            && !input.timeCoupledConstraints().getGeneratorConstraints().isEmpty()) {
+            TemporalData<Set<InjectionRangeAction>> preventiveInjectionRangeActions = input.iteratingLinearOptimizerInputs()
+                .map(linearOptimizerInput -> filterPreventiveRangeAction(linearOptimizerInput.optimizationPerimeter().getRangeActions(), InjectionRangeAction.class));
+            problemFillers.add(new GeneratorConstraintsFiller(
+                input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::network),
+                mainOptimizationStates,
+                preventiveInjectionRangeActions,
+                input.timeCoupledConstraints().getGeneratorConstraints()
+            ));
         }
 
         Set<PstConstraints> pstConstraints = input.timeCoupledConstraints().getPstConstraints();
@@ -470,8 +469,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
                                                                                                   TemporalData<RangeActionActivationResult> currentRangeActionActivationResults,
                                                                                                   TimeCoupledIteratingLinearOptimizerInput input,
                                                                                                   IteratingLinearOptimizerParameters parameters,
-                                                                                                  TemporalData<List<ProblemFiller>> problemFillers,
-                                                                                                  int parallelism) {
+                                                                                                  TemporalData<List<ProblemFiller>> problemFillers) {
         SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel = getPstModel(parameters.getRangeActionParametersExtension());
 
         boolean hasPstInOptimizationPerimeter = input.iteratingLinearOptimizerInputs().getDataPerTimestamp().values().stream()

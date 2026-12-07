@@ -142,7 +142,7 @@ class TimeCoupledIteratingLinearOptimizerTest {
         when(linearProblem.solve()).thenReturn(LinearProblemStatus.INFEASIBLE);
 
         TemporalData<RangeActionActivationResult> result = TimeCoupledIteratingLinearOptimizer.reSolveIfApproximatedIntegerOrHybridPstModel(
-            Mockito.mock(GlobalLinearOptimizationResult.class), linearProblem, 1, firstRoundedResults, input, parameters, timestampFillers, 1
+            Mockito.mock(GlobalLinearOptimizationResult.class), linearProblem, 1, firstRoundedResults, input, parameters, timestampFillers
         );
 
         assertSame(firstRoundedResult, result.getData(TIMESTAMP_1).orElseThrow());
@@ -165,7 +165,7 @@ class TimeCoupledIteratingLinearOptimizerTest {
         LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
 
         TemporalData<RangeActionActivationResult> result = TimeCoupledIteratingLinearOptimizer.reSolveIfApproximatedIntegerOrHybridPstModel(
-            Mockito.mock(GlobalLinearOptimizationResult.class), linearProblem, 1, firstRoundedResults, input, parameters, timestampFillers, 1
+            Mockito.mock(GlobalLinearOptimizationResult.class), linearProblem, 1, firstRoundedResults, input, parameters, timestampFillers
         );
 
         assertSame(firstRoundedResult, result.getData(TIMESTAMP_1).orElseThrow());

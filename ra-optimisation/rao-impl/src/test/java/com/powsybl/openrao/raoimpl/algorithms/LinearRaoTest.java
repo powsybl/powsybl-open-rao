@@ -48,7 +48,7 @@ class LinearRaoTest {
         return RaoInput.build(network, crac).build();
     }
 
-    private static RaoParameters readParameters(String parametersFile) throws IOException {
+    private static RaoParameters readParameters(String parametersFile) {
         return JsonRaoParameters.read(LinearRaoTest.class.getResourceAsStream("/parameters/" + parametersFile), ReportNode.NO_OP);
     }
 

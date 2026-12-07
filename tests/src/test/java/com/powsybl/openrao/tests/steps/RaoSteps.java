@@ -346,32 +346,27 @@ public class RaoSteps {
 
     private void preProcessNetworkWithPra() {
         String preventiveVariantId = "PreventiveScenario";
-        Network network = CommonTestData.getNetwork();
-        RaoResult raoResult = CommonTestData.getRaoResult();
-        State preventiveState = CommonTestData.getCrac().getPreventiveState();
-        if (!network.getVariantManager().getVariantIds().contains(preventiveVariantId)) {
-            network.getVariantManager().cloneVariant("InitialState", preventiveVariantId);
-            network.getVariantManager().setWorkingVariant(preventiveVariantId);
-            raoResult.getActivatedNetworkActionsDuringState(preventiveState).forEach(
-                na -> na.apply(network));
-            raoResult.getActivatedRangeActionsDuringState(preventiveState).forEach(
-                ra -> ra.apply(network, raoResult.getOptimizedSetPointOnState(preventiveState, ra)));
+        if (!CommonTestData.getNetwork().getVariantManager().getVariantIds().contains(preventiveVariantId)) {
+            CommonTestData.getNetwork().getVariantManager().cloneVariant("InitialState", preventiveVariantId);
+            CommonTestData.getNetwork().getVariantManager().setWorkingVariant(preventiveVariantId);
+            CommonTestData.getRaoResult().getActivatedNetworkActionsDuringState(CommonTestData.getCrac().getPreventiveState()).forEach(
+                na -> na.apply(CommonTestData.getNetwork()));
+            CommonTestData.getRaoResult().getActivatedRangeActionsDuringState(CommonTestData.getCrac().getPreventiveState()).forEach(
+                ra -> ra.apply(CommonTestData.getNetwork(), CommonTestData.getRaoResult().getOptimizedSetPointOnState(CommonTestData.getCrac().getPreventiveState(), ra)));
         }
     }
 
     private void preProcessNetworkWithCra() {
         String preventiveVariantId = "SearchTreeWorkingVariantId";
-        Network network = CommonTestData.getNetwork();
-        RaoResult raoResult = CommonTestData.getRaoResult();
-        assertEquals(1, crac.getContingencies().size());
-        if (!network.getVariantManager().getVariantIds().contains(preventiveVariantId)) {
-            network.getVariantManager().cloneVariant("InitialState", preventiveVariantId);
-            network.getVariantManager().setWorkingVariant(preventiveVariantId);
-            for (State state : crac.getStates()) {
-                raoResult.getActivatedNetworkActionsDuringState(state).forEach(
-                    na -> na.apply(network));
-                raoResult.getActivatedRangeActionsDuringState(state).forEach(
-                    ra -> ra.apply(network, raoResult.getOptimizedSetPointOnState(state, ra)));
+        assertEquals(1, CommonTestData.getCrac().getContingencies().size());
+        if (!CommonTestData.getNetwork().getVariantManager().getVariantIds().contains(preventiveVariantId)) {
+            CommonTestData.getNetwork().getVariantManager().cloneVariant("InitialState", preventiveVariantId);
+            CommonTestData.getNetwork().getVariantManager().setWorkingVariant(preventiveVariantId);
+            for (State state : CommonTestData.getCrac().getStates()) {
+                CommonTestData.getRaoResult().getActivatedNetworkActionsDuringState(state).forEach(
+                    na -> na.apply(CommonTestData.getNetwork()));
+                CommonTestData.getRaoResult().getActivatedRangeActionsDuringState(state).forEach(
+                    ra -> ra.apply(CommonTestData.getNetwork(), CommonTestData.getRaoResult().getOptimizedSetPointOnState(state, ra)));
             }
         }
     }

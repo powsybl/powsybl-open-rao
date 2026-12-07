@@ -9,7 +9,6 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.SinglePointTemporalData;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
@@ -27,7 +26,6 @@ import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.LinearRaoUtils;
@@ -54,7 +52,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.RaRangeShrinking.ENABLED;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.RaRangeShrinking.ENABLED_IN_FIRST_PRAO_AND_CRAO;
@@ -83,7 +80,7 @@ public class LinearRao {
 
         raoInput.getRaoInputs().getDataPerTimestamp().forEach((timestamp, r) -> LinearRaoUtils.initData(r, raoParameters, reportNode));
         TemporalData<Crac> cracs = raoInput.getRaoInputs().map(RaoInput::getCrac);
-        int parallelism = Math.min(MultithreadingParameters.getAvailableCPUs(raoParameters), timestamps.size());
+        // TODO: int parallelism = Math.min(MultithreadingParameters.getAvailableCPUs(raoParameters), timestamps.size());
 
         // run initial sensitivity analysis
         TemporalData<ToolProvider> toolProviders = raoInput.getRaoInputs().map(r -> ToolProvider.buildFromRaoInputAndParameters(r, raoParameters));
@@ -116,7 +113,7 @@ public class LinearRao {
             optimizationPerimeters.flatMap(OptimizationPerimeter::getFlowCnecs),
             optimizationPerimeters.flatMap(OptimizationPerimeter::getLoopFlowCnecs),
             initialGlobalFlowResult,
-            initialGlobalFlowResult, // always building from preventive so prePerimeter = initial -> FIXME
+            initialGlobalFlowResult, // always building from preventive so prePerimeter = initial -> TODO
             cracs.flatMap(Crac::findOperatorsNotSharingCras),
             raoParameters,
             optimizationPerimeters.flatMap(OptimizationPerimeter::getRangeActionOptimizationStates)
@@ -153,7 +150,7 @@ public class LinearRao {
         IteratingLinearOptimizerParameters linearOptimizerParameters = buildOptimizerParameters(raoParameters, optimizationPerimeters, cracs, reportNode);
 
         // run optimizer
-        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, parallelism, reportNode, raoInterrupter);
+        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, reportNode, raoInterrupter);
 
         // handle infeasible situations
         if (optimizationResult.getStatus() == LinearProblemStatus.INFEASIBLE) {
@@ -193,13 +190,7 @@ public class LinearRao {
             ? new SinglePointTemporalData<>(raoInput, raoInput.getCrac().getTimestamp().get())
             : new SinglePointTemporalData<>(raoInput);
         TimeCoupledRaoInput timeCoupledRaoInput = new TimeCoupledRaoInput(raoInputs, new TimeCoupledConstraints());
-        try {
-            return CompletableFuture.completedFuture(
-                run(timeCoupledRaoInput, parameters, reportNode, raoStopCondition).get()
-            );
-        } catch (ExecutionException | InterruptedException e) {
-            throw new OpenRaoException("LinearRAO failed: " + e);
-        }
+        return run(timeCoupledRaoInput, parameters, reportNode, raoStopCondition);
     }
 
     private static IteratingLinearOptimizerParameters buildOptimizerParameters(RaoParameters raoParameters,

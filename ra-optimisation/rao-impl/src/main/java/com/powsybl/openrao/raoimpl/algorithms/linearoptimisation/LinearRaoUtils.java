@@ -83,8 +83,8 @@ public final class LinearRaoUtils {
                                                                     final PrePerimeterResult initialFlowResult,
                                                                     final ToolProvider toolProvider,
                                                                     final ObjectiveFunction globalObjectiveFunction) {
-        PrePerimeterResult prePerimeterResult = initialFlowResult; // FIXME: use remedial actions from previous state
-        PrePerimeterResult preOptimizationResult = initialFlowResult; // FIXME: use remedial actions from previous state and current state
+        PrePerimeterResult prePerimeterResult = initialFlowResult; // TODO: use remedial actions from previous state
+        PrePerimeterResult preOptimizationResult = initialFlowResult; // TODO: use remedial actions from previous state and current state
         return IteratingLinearOptimizerInput.create()
             .withNetwork(raoInput.getNetwork())
             .withOptimizationPerimeter(optimizationPerimeter)
