@@ -1,0 +1,56 @@
+# 0007. Triggering conditions for Linear RAO
+
+|            |              |
+|------------|--------------|
+| **Status** | Accepted     |
+| **Date**   | 2026-12-07   |
+| **Domain** | optimization |
+
+## Context
+
+OpenRAO optimization engines like [CASTOR](../algorithms/castor.md) and [MARMOT](../algorithms/marmot.md) combine
+combinatorial search trees for topological actions with decomposed preventive and curative linear optimization stages.
+When an optimization problem involves only linear remedial actions (PST range actions, redispatching, counter-trading)
+and standard constraints, this search-tree machinery introduces significant computational overhead and heuristic
+sub-optimality.
+
+A dedicated engine, [Linear RAO](../algorithms/linear-rao.md), formulates and solves a single global Mixed-Integer
+Linear Program (MIP) across all remedial actions, timestamps, and CNECs at once. However, certain modeling features in
+OpenRAO rely on search-tree exploration, multi-stage state evaluations, or dynamic perimeter filtering that the unified
+linear model does not support.
+
+## Decision
+
+The `OpenRao` provider automatically routes execution to `LinearRao` if and only if all timestamps satisfy the
+`OpenRao::isLinearOnly` predicate, which enforces five strict triggering conditions:
+
+1. **No topological actions** (`crac.getNetworkActions().isEmpty()`): Topological network actions (e.g., line openings,
+   busbar switching) cannot be linearized and require discrete search-tree exploration.
+2. **No HVDC range actions** (`crac.getHvdcRangeActions().isEmpty()`): HVDC range actions can trigger AC emulation,
+   which is modeled internally as a network action.
+3. **No automatons** (`InstantKind.AUTO`): Automatic remedial actions require an isolated optimization perimeter solved
+   before curative actions, which is incompatible with the unified global MIP.
+4. **No unoptimized curative CNECs for TSOs without CRAs** (`doNotOptimizeCurativeCnecsForTsosWithoutCras == false`):
+   This filtering feature requires specialized perimeter exclusions not implemented in the global linear model.
+5. **No `onFlowConstraint` usage rules** (`OnFlowConstraintInCountry`, `OnConstraint<FlowCnec>`): Conditional activation
+   based on flow thresholds may require refreshing remedial action availability dynamically after preventive actions,
+   which cannot be represented in a single-stage linear solve.
+
+If any timestamp violates at least one condition, `OpenRao` falls back to CASTOR / FastRAO (single timestamp) or MARMOT
+(time-coupled).
+
+## Consequences
+
+- Positive:
+    - Transparent, automatic speedup and global mathematical optimality for purely linear studies without requiring
+      manual engine selection by the caller.
+    - Safe fallback to CASTOR/MARMOT ensuring full feature compatibility whenever non-linear or multi-stage constraints
+      are present.
+- Negative / risks:
+    - Situations with mostly linear actions that use even a single unsupported feature (e.g., an automaton or a
+      flow-constrained usage rule) bypass linear RAO entirely and incur the full cost of CASTOR/MARMOT.
+- Impact:
+    - `OpenRao` acts as the single entry point dispatching between `LinearRao`, `CastorFullOptimization`, `FastRao`, and
+      `Marmot`.
+    - As unsupported features are formulated into linear constraints in the future, the corresponding conditions in
+      `isLinearOnly` will be iteratively relaxed.
