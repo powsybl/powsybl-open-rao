@@ -39,7 +39,7 @@ import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
 import com.powsybl.openrao.raoimpl.commons.parameters.UnoptimizedCnecParameters;
-import com.powsybl.openrao.raoimpl.reports.MarmotReports;
+import com.powsybl.openrao.raoimpl.reports.LinearRaoReports;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalFlowResult;
@@ -137,22 +137,7 @@ public class LinearRao implements RaoProvider {
             optimizationPerimeters.flatMap(OptimizationPerimeter::getRangeActionOptimizationStates)
         );
 
-        // create linear optimizer inputs
-        TemporalData<IteratingLinearOptimizerInput> optimizerInputsPerTimestamp = TemporalData.map(
-            raoInput.getRaoInputs(), initialFlowResults, optimizationPerimeters, toolProviders,
-            (input, initialFlowResult, optimizationPerimeter, toolProvider) ->
-                LinearRaoUtils.buildOptimizerInput(input, optimizationPerimeter, initialFlowResult, toolProvider, globalObjectiveFunction)
-        );
-        TimeCoupledIteratingLinearOptimizerInput optimizerInputs = new TimeCoupledIteratingLinearOptimizerInput(
-            optimizerInputsPerTimestamp, globalObjectiveFunction, raoInput.getTimeCoupledConstraints(), false
-        );
-        IteratingLinearOptimizerParameters linearOptimizerParameters = buildOptimizerParameters(raoParameters, optimizationPerimeters, cracs, reportNode);
-
-        // run optimizer
-        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, parallelism, reportNode, raoInterrupter);
-
-        // convert optimization result to RAO Result
-        // TODO: remove dependency to MARMOT code
+        // generate initial result
         TemporalData<Set<NetworkAction>> preventiveNetworkActions = new TemporalDataImpl<>();
         TemporalData<AppliedRemedialActions> curativeNetworkActions = new TemporalDataImpl<>();
         TemporalData<Set<FlowCnec>> consideredCnecs = new TemporalDataImpl<>();
@@ -170,10 +155,40 @@ public class LinearRao implements RaoProvider {
             LinearProblemStatus.OPTIMAL,
             reportNode
         );
+
+        // create linear optimizer inputs
+        TemporalData<IteratingLinearOptimizerInput> optimizerInputsPerTimestamp = TemporalData.map(
+            raoInput.getRaoInputs(), initialFlowResults, optimizationPerimeters, toolProviders,
+            (input, initialFlowResult, optimizationPerimeter, toolProvider) ->
+                LinearRaoUtils.buildOptimizerInput(input, optimizationPerimeter, initialFlowResult, toolProvider, globalObjectiveFunction)
+        );
+        TimeCoupledIteratingLinearOptimizerInput optimizerInputs = new TimeCoupledIteratingLinearOptimizerInput(
+            optimizerInputsPerTimestamp, globalObjectiveFunction, raoInput.getTimeCoupledConstraints(), false
+        );
+        IteratingLinearOptimizerParameters linearOptimizerParameters = buildOptimizerParameters(raoParameters, optimizationPerimeters, cracs, reportNode);
+
+        // run optimizer
+        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, parallelism, reportNode, raoInterrupter);
+
+        // handle infeasible situations
+        if (optimizationResult.getStatus() == LinearProblemStatus.INFEASIBLE) {
+            LinearRaoReports.reportInfeasibleLinearRao(reportNode);
+            LinearRaoReports.reportUnoptimizedLinearRaoResults(initialOptimizationResult, 10, raoParameters, reportNode);
+            RaoResult raoResult = LinearRaoUtils.mergeLinearOptimizationResults(
+                cracs,
+                initialFlowResults,
+                initialOptimizationResult,
+                optimizationResult,
+                raoParameters,
+                reportNode
+            );
+            return CompletableFuture.completedFuture(raoResult);
+        }
+
         // TODO: log range actions variations
 
-        MarmotReports.reportMarmotInitialResults(reportNode, initialOptimizationResult, raoParameters, 10);
-        MarmotReports.reportMarmotResultAfterGlobalLinearOptimization(reportNode, optimizationResult, raoParameters, 10);
+        LinearRaoReports.reportInitialLinearRaoResults(initialOptimizationResult, 10, raoParameters, reportNode);
+        LinearRaoReports.reportFinalLinearRaoResults(optimizationResult, 10, raoParameters, reportNode);
 
         return CompletableFuture.completedFuture(
             LinearRaoUtils.mergeLinearOptimizationResults(cracs, initialFlowResults, initialOptimizationResult, optimizationResult, raoParameters, reportNode)

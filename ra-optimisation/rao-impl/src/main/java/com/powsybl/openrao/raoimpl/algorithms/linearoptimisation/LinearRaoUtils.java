@@ -27,7 +27,6 @@ import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils;
 import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
@@ -40,11 +39,13 @@ import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPe
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RemedialActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalFlowResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 
 import java.time.OffsetDateTime;
@@ -65,22 +66,22 @@ public final class LinearRaoUtils {
     private LinearRaoUtils() {
     }
 
-    public static PrePerimeterResult runInitialSensitivityAnalysis(Network network,
-                                                                   Crac crac,
-                                                                   ToolProvider toolProvider,
-                                                                   RaoParameters raoParameters,
-                                                                   ReportNode reportNode,
-                                                                   RaoInterrupter raoInterrupter) {
+    public static PrePerimeterResult runInitialSensitivityAnalysis(final Network network,
+                                                                   final Crac crac,
+                                                                   final ToolProvider toolProvider,
+                                                                   final RaoParameters raoParameters,
+                                                                   final ReportNode reportNode,
+                                                                   final RaoInterrupter raoInterrupter) {
         return new PrePerimeterSensitivityAnalysis(
             crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter
         ).runInitialSensitivityAnalysis(network, reportNode);
     }
 
-    public static IteratingLinearOptimizerInput buildOptimizerInput(RaoInput raoInput,
-                                                                    OptimizationPerimeter optimizationPerimeter,
-                                                                    PrePerimeterResult initialFlowResult,
-                                                                    ToolProvider toolProvider,
-                                                                    ObjectiveFunction globalObjectiveFunction) {
+    public static IteratingLinearOptimizerInput buildOptimizerInput(final RaoInput raoInput,
+                                                                    final OptimizationPerimeter optimizationPerimeter,
+                                                                    final PrePerimeterResult initialFlowResult,
+                                                                    final ToolProvider toolProvider,
+                                                                    final ObjectiveFunction globalObjectiveFunction) {
         PrePerimeterResult prePerimeterResult = initialFlowResult; // FIXME: use remedial actions from previous state
         PrePerimeterResult preOptimizationResult = initialFlowResult; // FIXME: use remedial actions from previous state and current state
         return IteratingLinearOptimizerInput.create()
@@ -114,12 +115,12 @@ public final class LinearRaoUtils {
      *
      * @param states : the set of states to be optimized / monitored by the RAO
      */
-    public static OptimizationPerimeter getOptimizationPerimeter(Set<State> states,
-                                                                 Crac crac,
-                                                                 Network network,
-                                                                 PrePerimeterResult initialFlowResult,
-                                                                 RaoParameters raoParameters,
-                                                                 ReportNode reportNode) {
+    public static OptimizationPerimeter getOptimizationPerimeter(final Set<State> states,
+                                                                 final Crac crac,
+                                                                 final Network network,
+                                                                 final PrePerimeterResult initialFlowResult,
+                                                                 final RaoParameters raoParameters,
+                                                                 final ReportNode reportNode) {
         Set<State> allStates = states == null || states.isEmpty() ? crac.getStates() : states;
         State mainOptimizationState = getMainOptimizationState(allStates, crac);
         Set<FlowCnec> flowCnecs = allStates.stream().map(crac::getFlowCnecs).flatMap(Set::stream).collect(Collectors.toSet());
@@ -137,13 +138,13 @@ public final class LinearRaoUtils {
         throw new OpenRaoException("The preventive state is not part of the optimization and states from different contingencies shall be monitored. This is inconsistent.");
     }
 
-    private static Map<State, Set<RangeAction<?>>> gatherRangeActions(Crac crac,
-                                                                      Set<State> states,
-                                                                      PrePerimeterResult prePerimeterResult,
-                                                                      Set<FlowCnec> flowCnecs,
-                                                                      Network network,
-                                                                      RaoParameters raoParameters,
-                                                                      ReportNode reportNode) {
+    private static Map<State, Set<RangeAction<?>>> gatherRangeActions(final Crac crac,
+                                                                      final Set<State> states,
+                                                                      final PrePerimeterResult prePerimeterResult,
+                                                                      final Set<FlowCnec> flowCnecs,
+                                                                      final Network network,
+                                                                      final RaoParameters raoParameters,
+                                                                      final ReportNode reportNode) {
         Map<State, Set<RangeAction<?>>> availableRangeActions = new HashMap<>();
         states.stream()
             .filter(state -> state.getInstant().isPreventive() || state.getInstant().isCurative())
@@ -163,7 +164,6 @@ public final class LinearRaoUtils {
         return availableRangeActions;
     }
 
-    // TODO: remove duplicated Marmot code or gather all methods in single utility class
     // TODO: iteratively compute results to get post PRA and post each curative instant results (will fix 3.3.1.x)
     // QUESTION: does the previous actually makes sense since we want to optimize everything at once?
     public static RaoResult mergeLinearOptimizationResults(final TemporalData<Crac> cracs,
@@ -174,14 +174,12 @@ public final class LinearRaoUtils {
                                                            final ReportNode reportNode) {
         RaoResultImpl.RaoResultImplBuilder raoResultBuilder = RaoResultImpl.builder(cracs);
         TimeCoupledCostResult.TimeCoupledCostResultBuilder costResultBuilder = TimeCoupledCostResult.builder();
-        MarmotUtils.fillRaoResult(
+        fillRaoResult(
             cracs,
             raoResultBuilder,
             costResultBuilder,
             initialResults,
             globalLinearOptimizationResult,
-            cracs.map(crac -> Set.of()),
-            cracs.map(crac -> new AppliedRemedialActions()),
             raoParameters,
             reportNode
         );
@@ -192,7 +190,7 @@ public final class LinearRaoUtils {
         List<Instant> instants = cracs.getDataPerTimestamp().values().iterator().next().getSortedInstants();
         raoResult.addExtension(
             CostResult.class,
-            createCastorCostResultExtension(initialLinearOptimizationResult, globalLinearOptimizationResult, instants)
+            createGlobalCostResultExtension(initialLinearOptimizationResult, globalLinearOptimizationResult, instants)
         );
         raoResult.addExtension(
             com.powsybl.openrao.data.raoresult.api.extension.FlowResult.class,
@@ -203,25 +201,24 @@ public final class LinearRaoUtils {
         return raoResult;
     }
 
-    private static Metadata getMetadataExtension(TemporalData<Crac> cracs, FlowResult globalFlowResult) {
-        Metadata.MetadataBuilder metadataBuilder = Metadata.builder();
-        metadataBuilder.withExecutionDetails(EXECUTION_DETAILS);
-        for (OffsetDateTime timestamp : cracs.getTimestamps()) {
-            for (State state : cracs.getData(timestamp).orElseThrow().getStates()) {
-                ComputationStatus computationStatus = globalFlowResult.getComputationStatus(state);
-                if (computationStatus != ComputationStatus.DEFAULT) {
-                    metadataBuilder.addComputationStatus(state, computationStatus);
-                }
+    private static Metadata getMetadataExtension(final TemporalData<Crac> cracs, final FlowResult globalFlowResult) {
+        Metadata.MetadataBuilder metadataBuilder = Metadata.builder()
+            .withTerminationReason(TerminationReason.FINISHED)
+            .withExecutionDetails(EXECUTION_DETAILS);
+        for (State state : cracs.flatMap(Crac::getStates)) {
+            ComputationStatus computationStatus = globalFlowResult.getComputationStatus(state);
+            if (computationStatus != ComputationStatus.DEFAULT) {
+                metadataBuilder.addComputationStatus(state, computationStatus);
             }
         }
         return metadataBuilder.build();
     }
 
-    private static com.powsybl.openrao.data.raoresult.api.extension.FlowResult createFlowResultExtension(TemporalData<PrePerimeterResult> initialResults,
-                                                                                                         FlowResult finalFlowResult,
-                                                                                                         TemporalData<Crac> cracs,
-                                                                                                         Unit flowUnit) {
-        // operators not sharing CRAs currently not supported in MARMOT
+    private static com.powsybl.openrao.data.raoresult.api.extension.FlowResult createFlowResultExtension(final TemporalData<PrePerimeterResult> initialResults,
+                                                                                                         final FlowResult finalFlowResult,
+                                                                                                         final TemporalData<Crac> cracs,
+                                                                                                         final Unit flowUnit) {
+        // operators not sharing CRAs currently not supported in LinearRAO
         com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder = com.powsybl.openrao.data.raoresult.api.extension.FlowResult.builder();
         cracs.getDataPerTimestamp().forEach(
             (timestamp, crac) -> crac.getFlowCnecs().forEach(
@@ -232,7 +229,7 @@ public final class LinearRaoUtils {
                         .addFlowMeasurement(prePerimeterResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), null, flowCnec, TwoSides.TWO, flowUnit)
                         .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), crac.getPreventiveInstant(), flowCnec, TwoSides.ONE, flowUnit)
                         .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), crac.getPreventiveInstant(), flowCnec, TwoSides.TWO, flowUnit);
-                    // TODO: handle multi-curative in MARMOT (the following only works with one curative instant)
+                    // TODO: handle multi-curative in LinearRAO (the following only works with one curative instant)
                     if (flowCnec.getState().getInstant().isCurative()) {
                         flowResultBuilder.addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.ONE, flowUnit), crac.getLastInstant(), flowCnec, TwoSides.ONE, flowUnit)
                             .addFlowMeasurement(finalFlowResult.getFlow(flowCnec, TwoSides.TWO, flowUnit), crac.getLastInstant(), flowCnec, TwoSides.TWO, flowUnit);
@@ -243,9 +240,9 @@ public final class LinearRaoUtils {
         return flowResultBuilder.build();
     }
 
-    private static CostResult createCastorCostResultExtension(ObjectiveFunctionResult initialOptimizationResult,
-                                                              ObjectiveFunctionResult finalLinearOptimizationResult,
-                                                              List<Instant> instants) {
+    private static CostResult createGlobalCostResultExtension(final ObjectiveFunctionResult initialOptimizationResult,
+                                                              final ObjectiveFunctionResult finalLinearOptimizationResult,
+                                                              final List<Instant> instants) {
         CostResult.CostResultBuilder costResultBuilder = CostResult.builder();
         addCostsForInstant(costResultBuilder, initialOptimizationResult, null);
         instants.stream()
@@ -254,9 +251,9 @@ public final class LinearRaoUtils {
         return costResultBuilder.build();
     }
 
-    private static void addCostsForInstant(CostResult.CostResultBuilder costResultBuilder,
-                                           ObjectiveFunctionResult objectiveFunctionResult,
-                                           Instant optimizedInstant) {
+    private static void addCostsForInstant(final CostResult.CostResultBuilder costResultBuilder,
+                                           final ObjectiveFunctionResult objectiveFunctionResult,
+                                           final Instant optimizedInstant) {
         costResultBuilder.addFunctionalCostResult(optimizedInstant, objectiveFunctionResult.getFunctionalCost());
         objectiveFunctionResult.getVirtualCostNames()
             .forEach(virtualCostName -> costResultBuilder.addVirtualCostResult(
@@ -266,7 +263,7 @@ public final class LinearRaoUtils {
             );
     }
 
-    public static RaoResult generateFailedRaoResult(TemporalData<Crac> cracs, GlobalFlowResult initialGlobalFlowResult) {
+    public static RaoResult generateFailedRaoResult(final TemporalData<Crac> cracs, final GlobalFlowResult initialGlobalFlowResult) {
         RaoResult raoResult = RaoResultImpl.builder(cracs)
             .withSecurityStatus(PhysicalParameter.FLOW, false)
             .build();
@@ -283,5 +280,76 @@ public final class LinearRaoUtils {
         }
         raoResult.addExtension(Metadata.class, metadataBuilder.build());
         return raoResult;
+    }
+
+    private static void fillRaoResult(final TemporalData<Crac> cracs,
+                                      final RaoResultImpl.RaoResultImplBuilder raoResultBuilder,
+                                      final TimeCoupledCostResult.TimeCoupledCostResultBuilder costResultBuilder,
+                                      final TemporalData<PrePerimeterResult> initialResults,
+                                      final GlobalLinearOptimizationResult globalLinearOptimizationResult,
+                                      final RaoParameters raoParameters,
+                                      final ReportNode reportNode) {
+        for (OffsetDateTime timestamp : cracs.getTimestamps()) {
+            Crac crac = cracs.getData(timestamp).orElseThrow();
+            PrePerimeterResult initialResult = initialResults.getData(timestamp).orElseThrow();
+
+            // merge preventive and curative network actions into one networkActionsResult before entering the postOptimizationResult constructor
+            for (State state : crac.getStates()) {
+                globalLinearOptimizationResult.getActivatedRangeActions(state)
+                    .forEach(rangeAction -> raoResultBuilder.addRangeActionActivation(
+                        rangeAction, state, globalLinearOptimizationResult.getOptimizedSetpoint(rangeAction, state)));
+            }
+
+            CostResult individualCostResult = computeTimestampCostResultsExtension(
+                crac,
+                initialResult,
+                globalLinearOptimizationResult,
+                raoParameters,
+                reportNode
+            );
+            costResultBuilder.addCostResult(timestamp, individualCostResult);
+        }
+
+        boolean doNotOptimizeCurativeCnecsForTsosWithoutCras = raoParameters.getNotOptimizedCnecsParameters()
+            .getDoNotOptimizeCurativeCnecsForTsosWithoutCras();
+        raoResultBuilder.withSecurityStatus(
+            PhysicalParameter.FLOW,
+            RaoUtil.computeSecurityStatus(
+                cracs.flatMap(Crac::getFlowCnecs),
+                globalLinearOptimizationResult,
+                RaoUtil.getFlowUnit(raoParameters),
+                doNotOptimizeCurativeCnecsForTsosWithoutCras ? cracs.flatMap(Crac::findOperatorsNotSharingCras) : Set.of()
+            )
+        );
+    }
+
+    private static CostResult computeTimestampCostResultsExtension(final Crac crac,
+                                                                   final PrePerimeterResult initialResult,
+                                                                   final GlobalLinearOptimizationResult postMipResult,
+                                                                   final RaoParameters raoParameters,
+                                                                   final ReportNode reportNode) {
+        CostResult.CostResultBuilder costResultBuilder = CostResult.builder();
+        ObjectiveFunction objectiveFunction = ObjectiveFunction.build(crac.getFlowCnecs(), Set.of(), initialResult, initialResult, Set.of(), raoParameters, crac.getStates());
+        RemedialActionActivationResult remedialActionActivationResult = getRemedialActionActivationResult(initialResult, postMipResult, crac);
+        ObjectiveFunctionResult singleTimestampObjectiveFunctionResult = objectiveFunction.evaluate(postMipResult, remedialActionActivationResult, reportNode);
+        addCostsForInstant(costResultBuilder, initialResult, null);
+        crac.getSortedInstants()
+            .stream()
+            .filter(instant -> !instant.isOutage())
+            .forEach(instant -> addCostsForInstant(costResultBuilder, singleTimestampObjectiveFunctionResult, instant));
+        return costResultBuilder.build();
+    }
+
+    private static RemedialActionActivationResult getRemedialActionActivationResult(final PrePerimeterResult initialResult,
+                                                                                    final GlobalLinearOptimizationResult postMipResult,
+                                                                                    final Crac crac) {
+        RangeActionActivationResultImpl rangeActionActivationResult = new RangeActionActivationResultImpl(initialResult);
+        crac.getStates().stream()
+            // only preventive and curative states have range actions optimized by the MIP
+            .filter(state -> state.isPreventive() || state.getInstant().isCurative())
+            .forEach(state ->
+                postMipResult.getOptimizedSetpointsOnState(state).forEach((rangeAction, setPoint) ->
+                    rangeActionActivationResult.putResult(rangeAction, state, setPoint)));
+        return new RemedialActionActivationResultImpl(rangeActionActivationResult, new NetworkActionsResultImpl(Map.of()));
     }
 }
