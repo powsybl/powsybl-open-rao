@@ -221,7 +221,7 @@ class SystematicSensitivityResultTest {
     @Test
     void testPostTreatHvdcNoEffect() {
         setUpForHvdc();
-        Map<String, HvdcRangeAction> hvdcs = Map.of(hvdcRangeAction.getNetworkElement().getId(), hvdcRangeAction);
+        Map<String, HvdcRangeAction> hvdcs = Map.of(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction);
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
             rangeActionSensitivityProvider.getAllFactors(network),
             rangeActionSensitivityProvider.getContingencies(network),
@@ -230,7 +230,7 @@ class SystematicSensitivityResultTest {
         SystematicSensitivityResult result = new SystematicSensitivityResult()
             .completeData(sensitivityAnalysisResult, outageInstantOrder)
             .postTreatIntensities()
-            .postTreatHvdcs(network, hvdcs);
+            .postTreatHvdcs(HvdcLinesState.fromNetwork(network), hvdcs);
 
         assertEquals(30., result.getReferenceFlow(nStateCnec, TwoSides.ONE), EPSILON);
         assertEquals(40., result.getReferenceIntensity(nStateCnec, TwoSides.ONE), EPSILON);
@@ -244,7 +244,7 @@ class SystematicSensitivityResultTest {
     @Test
     void testPostTreatHvdcInvert() {
         setUpForHvdc();
-        Map<String, HvdcRangeAction> hvdcs = Map.of(hvdcRangeAction.getNetworkElement().getId(), hvdcRangeAction);
+        Map<String, HvdcRangeAction> hvdcs = Map.of(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction);
         network.getHvdcLine("BBE2AA11 FFR3AA11 1").setConvertersMode(HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER);
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
             rangeActionSensitivityProvider.getAllFactors(network),
@@ -254,7 +254,7 @@ class SystematicSensitivityResultTest {
         SystematicSensitivityResult result = new SystematicSensitivityResult()
             .completeData(sensitivityAnalysisResult, outageInstantOrder)
             .postTreatIntensities()
-            .postTreatHvdcs(network, hvdcs);
+            .postTreatHvdcs(HvdcLinesState.fromNetwork(network), hvdcs);
 
         assertEquals(30., result.getReferenceFlow(nStateCnec, TwoSides.ONE), EPSILON);
         assertEquals(40., result.getReferenceIntensity(nStateCnec, TwoSides.ONE), EPSILON);
@@ -340,7 +340,7 @@ class SystematicSensitivityResultTest {
         Contingency outageContingency = outageCnec.getState().getContingency().orElseThrow();
         SensitivityFactor outageSensitivityFactor = new SensitivityFactor(
             SensitivityFunctionType.BRANCH_ACTIVE_POWER_1,
-            outageCnec.getNetworkElement().getId(),
+            outageCnec.getNetworkElementId(),
             SensitivityVariableType.TRANSFORMER_PHASE,
             "BBE2AA1  BBE3AA1  1",
             false,
@@ -358,7 +358,7 @@ class SystematicSensitivityResultTest {
         Contingency curativeContingency = curativeCnec.getState().getContingency().orElseThrow();
         SensitivityFactor curativeSensitivityFactor = new SensitivityFactor(
             SensitivityFunctionType.BRANCH_ACTIVE_POWER_1,
-            curativeCnec.getNetworkElement().getId(),
+            curativeCnec.getNetworkElementId(),
             SensitivityVariableType.TRANSFORMER_PHASE,
             "BBE2AA1  BBE3AA1  1",
             false,
@@ -456,4 +456,22 @@ class SystematicSensitivityResultTest {
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus());
     }
 
+    @Test
+    void testCompleteDataWithMissingOperatorStrategyState() {
+        setUpWith12Nodes();
+        List<SensitivityFactor> factors = rangeActionSensitivityProvider.getAllFactors(network);
+        // the provider reports the contingency "Contingency FR1 FR3" but none of the two operator strategy states
+        SensitivityAnalysisResult sensitivityAnalysisResult = new SensitivityAnalysisResult(factors,
+            List.of(new SensitivityAnalysisResult.SensitivityStateStatus(SensitivityState.postContingency("Contingency FR1 FR3"), SensitivityAnalysisResult.Status.SUCCESS)),
+            List.of("Contingency FR1 FR3", "Contingency FR1 FR2"), List.of("os1", "os2"), List.of());
+        Map<SensitivityState, Integer> instantOrderByState = Map.of(
+            new SensitivityState("Contingency FR1 FR3", "os1"), outageInstantOrder,
+            new SensitivityState("Contingency FR1 FR2", "os2"), outageInstantOrder);
+
+        SystematicSensitivityResult result = new SystematicSensitivityResult().completeData(sensitivityAnalysisResult, instantOrderByState);
+
+        // fallback on the contingency status, or FAILURE when there is none
+        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus(crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID))));
+        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(crac.getState("Contingency FR1 FR2", crac.getInstant(CURATIVE_INSTANT_ID))));
+    }
 }

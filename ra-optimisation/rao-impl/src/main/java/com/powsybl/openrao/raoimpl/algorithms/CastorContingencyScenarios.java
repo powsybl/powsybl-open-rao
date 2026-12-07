@@ -1,0 +1,458 @@
+/*
+ * Copyright (c) 2024, RTE (http://www.rte-france.com)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+package com.powsybl.openrao.raoimpl.algorithms;
+
+import com.powsybl.commons.report.ReportNode;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.State;
+import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
+import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
+import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.AbstractOptimizationPerimeter;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.CurativeOptimizationPerimeter;
+import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
+import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
+import com.powsybl.openrao.raoimpl.reports.CastorReports;
+import com.powsybl.openrao.raoimpl.result.api.NetworkActionsResult;
+import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
+import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
+import com.powsybl.openrao.raoimpl.result.api.RemedialActionActivationResult;
+import com.powsybl.openrao.raoimpl.result.impl.AutomatonPerimeterResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.OptimizationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.PrePerimeterSensitivityResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.SkippedOptimizationResultImpl;
+import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.ForkJoinTask;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+
+import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
+import static com.powsybl.openrao.data.raoresult.api.ComputationStatus.DEFAULT;
+import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityFailureOvercost;
+import static com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters.getAvailableCPUs;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.*;
+
+/**
+ * @author Joris Mancini {@literal <joris.mancini at rte-france.com>}
+ * @author Philippe Edwards {@literal <philippe.edwards at rte-france.com>}
+ * @author Peter Mitri {@literal <peter.mitri at rte-france.com>}
+ * @author Godelaine de Montmorillon {@literal <godelaine.demontmorillon at rte-france.com>}
+ * @author Baptiste Seguinot {@literal <baptiste.seguinot at rte-france.com>}
+ */
+public class CastorContingencyScenarios {
+
+    private static final String CONTINGENCY_SCENARIO = "ContingencyScenario";
+    private static final int NUMBER_LOGGED_ELEMENTS_DURING_RAO = 2;
+    private static final double COST_EPSILON = 1e-6;
+
+    private final Crac crac;
+    private final RaoParameters raoParameters;
+    private final ToolProvider toolProvider;
+    private final StateTree stateTree;
+    private final TreeParameters curativeTreeParameters;
+    private final PrePerimeterResult initialSensitivityOutput;
+
+    private final SearchTreeRunContext presolve;
+    private final TreeParameters preSolveTreeParameters;
+
+    public CastorContingencyScenarios(Crac crac,
+                                      RaoParameters raoParameters,
+                                      RaoRunContext context,
+                                      TreeParameters curativeTreeParameters) {
+        this.crac = crac;
+        this.raoParameters = raoParameters;
+        this.toolProvider = context.getMainSolve().getToolProvider();
+        this.stateTree = context.getStateTree();
+        this.curativeTreeParameters = curativeTreeParameters;
+        this.initialSensitivityOutput = context.getMainSolve().getInitialOutput();
+        if (context.isPreSolveEnabled()) {
+            this.presolve = context.getPresolve();
+            this.preSolveTreeParameters = TreeParameters.buildForCurativePerimeterPreSolve(presolve.getRaoParameters(), context.getPreventiveResult().getCost());
+        } else {
+            this.presolve = null;
+            this.preSolveTreeParameters = null;
+        }
+    }
+
+    static boolean isStopCriterionChecked(ObjectiveFunctionResult result, TreeParameters treeParameters) {
+        if (result.getVirtualCost() > COST_EPSILON) {
+            return false;
+        }
+        if (result.getFunctionalCost() < -Double.MAX_VALUE / 2 && result.getVirtualCost() < COST_EPSILON) {
+            return true;
+        }
+
+        if (treeParameters.stopCriterion().equals(TreeParameters.StopCriterion.MIN_OBJECTIVE)) {
+            return false;
+        } else if (treeParameters.stopCriterion().equals(TreeParameters.StopCriterion.AT_TARGET_OBJECTIVE_VALUE)) {
+            return result.getCost() < treeParameters.targetObjectiveValue() + COST_EPSILON;
+        } else {
+            throw new OpenRaoException("Unexpected stop criterion: " + treeParameters.stopCriterion());
+        }
+    }
+
+    /**
+     * @param preContingencyNetworkState state of the network before the contingencies, i.e. the state on which
+     *                                   prePerimeterSensitivityOutput has been computed (it is not read in the network)
+     */
+    public Map<State, PostPerimeterResult> optimizeContingencyScenarios(final Network network,
+                                                                        final PrePerimeterResult prePerimeterSensitivityOutput,
+                                                                        final LogicalNetworkState preContingencyNetworkState,
+                                                                        final boolean automatonsOnly,
+                                                                        final ReportNode reportNode) {
+        Map<State, PostPerimeterResult> contingencyScenarioResults = new ConcurrentHashMap<>();
+        // Go through all contingency scenarios. They all read the same network, which nobody modifies: neither the
+        // RAO (the remedial actions are simulated by the sensitivity analyses) nor the sensitivity provider. What
+        // the network computes lazily is made available first.
+        RaoUtil.warmUpNetwork(network);
+        String workingVariantId = network.getVariantManager().getWorkingVariantId();
+        ForkJoinPool networkPool = new MdcAwareForkJoinPool(getAvailableCPUs(raoParameters));
+        try {
+            AtomicInteger remainingScenarios = new AtomicInteger(stateTree.getContingencyScenarios().size());
+            List<ForkJoinTask<Object>> tasks = stateTree.getContingencyScenarios().stream().map(optimizedScenario -> {
+                    final ReportNode scenarioOptimizationReportNode = CastorReports.reportOptimizingScenarioForContingency(reportNode, optimizedScenario.getContingency().getId());
+                    AutomatonSimulator automatonSimulator = createAutomatonSimulator(prePerimeterSensitivityOutput, preContingencyNetworkState, scenarioOptimizationReportNode);
+                    return networkPool.submit((Callable<Object>) () ->
+                        runScenario(prePerimeterSensitivityOutput,
+                            preContingencyNetworkState,
+                            automatonsOnly,
+                            optimizedScenario,
+                            network,
+                            workingVariantId,
+                            automatonSimulator,
+                            contingencyScenarioResults,
+                            remainingScenarios,
+                            scenarioOptimizationReportNode
+                        )
+                    );
+                }
+            ).toList();
+            for (ForkJoinTask<Object> task : tasks) {
+                try {
+                    task.get();
+                } catch (ExecutionException e) {
+                    throw new OpenRaoException(e);
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            networkPool.shutdown();
+        }
+        return contingencyScenarioResults;
+    }
+
+    private AutomatonSimulator createAutomatonSimulator(PrePerimeterResult prePerimeterSensitivityOutput, LogicalNetworkState preContingencyNetworkState, ReportNode reportNode) {
+        return new AutomatonSimulator(
+            crac,
+            raoParameters,
+            toolProvider,
+            initialSensitivityOutput,
+            prePerimeterSensitivityOutput,
+            preContingencyNetworkState,
+            stateTree.getOperatorsNotSharingCras(),
+            NUMBER_LOGGED_ELEMENTS_DURING_RAO,
+            reportNode
+        );
+    }
+
+    private Object runScenario(final PrePerimeterResult prePerimeterSensitivityOutput,
+                               final LogicalNetworkState preContingencyNetworkState,
+                               final boolean automatonsOnly,
+                               final ContingencyScenario optimizedScenario,
+                               final Network network,
+                               final String workingVariantId,
+                               final AutomatonSimulator automatonSimulator,
+                               final Map<State, PostPerimeterResult> contingencyScenarioResults,
+                               final AtomicInteger remainingScenarios,
+                               final ReportNode reportNode) throws InterruptedException {
+        // the network is shared by all the scenarios, and never modified
+        network.getVariantManager().setWorkingVariant(workingVariantId);
+        CastorReports.reportOptimizingScenarioPostContingency(reportNode, optimizedScenario.getContingency().getId());
+
+        // Init variables
+        Optional<State> automatonState = optimizedScenario.getAutomatonState();
+        Set<State> curativeStates = new HashSet<>();
+        optimizedScenario.getCurativePerimeters().forEach(perimeter -> curativeStates.addAll(perimeter.getAllStates()));
+        PrePerimeterResult preCurativeResult = prePerimeterSensitivityOutput;
+        // state of the network in the scenario: it is tracked from the results, and never read in the network
+        LogicalNetworkState currentState = preContingencyNetworkState;
+        double sensitivityFailureOvercost = getSensitivityFailureOvercost(raoParameters);
+
+        // Simulate automaton instant
+        boolean autoStateSensiFailed = false;
+        if (automatonState.isPresent()) {
+            AutomatonPerimeterResultImpl automatonResult = automatonSimulator.simulateAutomatonState(automatonState.get(), curativeStates, network);
+            //recompute sensi and objective function considering auto + all instants following auto
+            currentState = currentState.withOptimizationResult(automatonResult, automatonState.get());
+            PostPerimeterResult postAutoResult = getResultPostState(automatonState.get(), network, prePerimeterSensitivityOutput, automatonResult, currentState, reportNode);
+            contingencyScenarioResults.put(automatonState.get(), postAutoResult);
+            if (automatonResult.getComputationStatus() == ComputationStatus.FAILURE) {
+                autoStateSensiFailed = true;
+            } else {
+                preCurativeResult = automatonResult.getPostAutomatonSensitivityAnalysisOutput();
+            }
+        }
+        // Do not simulate curative instant if last sensitivity analysis failed
+        // -- if there was no automaton state, check prePerimeterSensitivityOutput sensi status
+        // -- or if there was an automaton state that failed
+        if (!automatonsOnly
+            && automatonState.isEmpty()
+            && !optimizedScenario.getCurativePerimeters().isEmpty()
+            && prePerimeterSensitivityOutput.getSensitivityStatus(optimizedScenario.getCurativePerimeters().getFirst().getRaOptimisationState()) == ComputationStatus.FAILURE
+            || automatonState.isPresent()
+            && autoStateSensiFailed
+        ) {
+            curativeStates.forEach(curativeState -> contingencyScenarioResults.put(curativeState, generateSkippedPostPerimeterResult(curativeState, sensitivityFailureOvercost)));
+        } else if (!automatonsOnly) {
+            boolean allPreviousPerimetersSucceded = true;
+            PrePerimeterResult previousPerimeterResult = preCurativeResult;
+            // Optimize curative perimeters
+            Map<State, OptimizationResult> resultsPerPerimeter = new HashMap<>();
+            Map<State, PrePerimeterResult> prePerimeterResultPerPerimeter = new HashMap<>();
+            for (Perimeter curativePerimeter : optimizedScenario.getCurativePerimeters()) {
+                State curativeState = curativePerimeter.getRaOptimisationState();
+                if (previousPerimeterResult == null) {
+                    previousPerimeterResult = getPreCurativePerimeterSensitivityAnalysis(curativePerimeter)
+                        .runBasedOnInitialResults(
+                            network,
+                            null,
+                            stateTree.getOperatorsNotSharingCras(),
+                            null,
+                            currentState,
+                            reportNode
+                        );
+                }
+                prePerimeterResultPerPerimeter.put(curativePerimeter.getRaOptimisationState(), previousPerimeterResult);
+                if (allPreviousPerimetersSucceded) {
+                    OptimizationResult curativeResult = optimizeCurativePerimeter(
+                        curativePerimeter,
+                        network,
+                        previousPerimeterResult,
+                        currentState,
+                        resultsPerPerimeter,
+                        prePerimeterResultPerPerimeter,
+                        reportNode
+                    );
+                    allPreviousPerimetersSucceded = curativeResult.getSensitivityStatus() == DEFAULT;
+                    // the curative remedial actions are not applied on the network: the state keeps track of them
+                    currentState = currentState.withOptimizationResult(curativeResult, curativeState);
+                    //recompute sensi and objective function considering curative + all instants following curative (useful if multi curative)
+                    PostPerimeterResult postCurativeResult = getResultPostState(curativeState, network, previousPerimeterResult, curativeResult, currentState, reportNode);
+                    contingencyScenarioResults.put(curativeState, postCurativeResult);
+                    previousPerimeterResult = null;
+                    if (allPreviousPerimetersSucceded) {
+                        resultsPerPerimeter.put(curativePerimeter.getRaOptimisationState(), curativeResult);
+                    }
+                } else {
+                    contingencyScenarioResults.put(curativeState, generateSkippedPostPerimeterResult(curativeState, sensitivityFailureOvercost));
+                }
+            }
+        }
+        TECHNICAL_LOGS.debug("Remaining post-contingency scenarios to optimize: {}", remainingScenarios.decrementAndGet());
+        return null;
+    }
+
+    private PostPerimeterResult generateSkippedPostPerimeterResult(State state, double sensitivityFailureOvercost) {
+        OptimizationResult skippedOptimizationResult = new SkippedOptimizationResultImpl(state, sensitivityFailureOvercost);
+        PrePerimeterResult prePerimeterResult = new PrePerimeterSensitivityResultImpl(skippedOptimizationResult, skippedOptimizationResult, null, skippedOptimizationResult);
+        return new PostPerimeterResult(skippedOptimizationResult, prePerimeterResult);
+    }
+
+    private PostPerimeterResult getResultPostState(final State state,
+                                                   final Network network,
+                                                   final PrePerimeterResult prePerimeterSensitivityOutput,
+                                                   final OptimizationResult optimizationResult,
+                                                   final LogicalNetworkState postOptimizationState,
+                                                   final ReportNode reportNode) {
+        // if it's the last instant, no need to recompute things because the optimization result already contains all following states. (none)
+        if (state.getInstant().equals(crac.getLastInstant())) {
+            return new PostPerimeterResult(optimizationResult,
+                new PrePerimeterSensitivityResultImpl(
+                    optimizationResult,
+                    optimizationResult,
+                    RangeActionSetpointResultImpl.buildFromActivationOfRangeActionAtState(optimizationResult, state),
+                    optimizationResult
+                )
+            );
+        }
+        Set<State> statesToConsider = new HashSet<>();
+        statesToConsider.add(state);
+        crac.getStates(state.getContingency().orElseThrow()).stream()
+            .filter(s -> s.getInstant().comesAfter(state.getInstant()))
+            .forEach(statesToConsider::add);
+        PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statesToConsider, raoParameters, toolProvider, false);
+
+        return postPerimeterSensitivityAnalysis.runBasedOnInitialPreviousAndOptimizationResults(
+            network,
+            initialSensitivityOutput,
+            prePerimeterSensitivityOutput,
+            stateTree.getOperatorsNotSharingCras(),
+            optimizationResult,
+            postOptimizationState,
+            new AppliedRemedialActions(),
+            reportNode);
+    }
+
+    private PrePerimeterSensitivityAnalysis getPreCurativePerimeterSensitivityAnalysis(Perimeter curativePerimeter) {
+        Set<FlowCnec> flowCnecsInSensi = crac.getFlowCnecs(curativePerimeter.getRaOptimisationState());
+        Set<RangeAction<?>> rangeActionsInSensi = new HashSet<>(crac.getRangeActions(curativePerimeter.getRaOptimisationState()));
+        for (State curativeState : curativePerimeter.getAllStates()) {
+            flowCnecsInSensi.addAll(crac.getFlowCnecs(curativeState));
+        }
+        return new PrePerimeterSensitivityAnalysis(crac, flowCnecsInSensi, rangeActionsInSensi, raoParameters, toolProvider, false);
+    }
+
+    private OptimizationResult optimizeCurativePerimeter(final Perimeter curativePerimeter,
+                                                         final Network network,
+                                                         final PrePerimeterResult prePerimeterSensitivityOutput,
+                                                         final LogicalNetworkState currentState,
+                                                         final Map<State, OptimizationResult> resultsPerPerimeter,
+                                                         final Map<State, PrePerimeterResult> prePerimeterResultPerPerimeter,
+                                                         final ReportNode reportNode) {
+        State curativeState = curativePerimeter.getRaOptimisationState();
+        CastorReports.reportOptimizingCurativeState(reportNode, curativeState.getId());
+
+        Set<State> filteredStates = curativePerimeter.getAllStates().stream()
+            .filter(state -> !prePerimeterSensitivityOutput.getSensitivityStatus(state).equals(ComputationStatus.FAILURE))
+            .collect(Collectors.toSet());
+
+        Set<FlowCnec> flowCnecs = crac.getFlowCnecs().stream()
+            .filter(flowCnec -> filteredStates.contains(flowCnec.getState()))
+            .collect(Collectors.toSet());
+
+        Set<FlowCnec> loopFlowCnecs = AbstractOptimizationPerimeter.getLoopFlowCnecs(flowCnecs, raoParameters, network);
+        Map<RangeAction<?>, Double> rangeActionSetpointMap = crac.getRangeActions(curativeState)
+            .stream()
+            .collect(Collectors.toMap(rangeAction -> rangeAction, prePerimeterSensitivityOutput::getSetpoint));
+        RangeActionSetpointResult rangeActionSetpointResult = new RangeActionSetpointResultImpl(rangeActionSetpointMap);
+        RangeActionActivationResult rangeActionsResult = new RangeActionActivationResultImpl(rangeActionSetpointResult);
+        RemedialActionActivationResult remedialActionActivationResult = new RemedialActionActivationResultImpl(rangeActionsResult, new NetworkActionsResultImpl(Map.of()));
+
+        ObjectiveFunction objectiveFunction = ObjectiveFunction.build(
+            flowCnecs,
+            loopFlowCnecs,
+            initialSensitivityOutput,
+            prePerimeterSensitivityOutput,
+            stateTree.getOperatorsNotSharingCras(),
+            raoParameters,
+            curativePerimeter.getAllStates()
+        );
+        ObjectiveFunctionResult objectiveFunctionResult = objectiveFunction.evaluate(prePerimeterSensitivityOutput, remedialActionActivationResult, reportNode);
+        boolean stopCriterionReached = isStopCriterionChecked(objectiveFunctionResult, curativeTreeParameters);
+        if (stopCriterionReached) {
+            NetworkActionsResult networkActionsResult = new NetworkActionsResultImpl(Map.of());
+            return new OptimizationResultImpl(objectiveFunctionResult, prePerimeterSensitivityOutput, prePerimeterSensitivityOutput, networkActionsResult, rangeActionsResult);
+        }
+
+        OptimizationPerimeter optPerimeter = CurativeOptimizationPerimeter.buildForStates(
+            curativeState,
+            curativePerimeter.getAllStates(),
+            crac,
+            network,
+            raoParameters,
+            prePerimeterSensitivityOutput,
+            reportNode
+        );
+
+        SearchTreeParameters searchTreeParameters = buildSearchTreeParameters(
+            raoParameters, curativeTreeParameters, crac, currentState, stateTree.getOperatorsNotSharingCras(), reportNode);
+
+        Set<NetworkAction> preSolveCombination = Set.of();
+        if (presolve != null && preSolveTreeParameters.maximumSearchDepth() > 0) {
+            preSolveCombination = runCurativePreSolve(curativePerimeter, network, prePerimeterSensitivityOutput, currentState, reportNode);
+            injectPreSolveCombination(searchTreeParameters, preSolveCombination,
+                SearchTreeRaoPreSolveParameters.getCurativeSolutionUsage(raoParameters));
+        }
+
+        searchTreeParameters.decreaseRemedialActionUsageLimits(resultsPerPerimeter, prePerimeterResultPerPerimeter);
+
+        OptimizationResult result = runSearchTree(network, currentState, optPerimeter, objectiveFunction,
+            initialSensitivityOutput, prePerimeterSensitivityOutput, new AppliedRemedialActions(), toolProvider, crac.getOutageInstant(),
+            searchTreeParameters, false, reportNode);
+        if (!preSolveCombination.isEmpty()) {
+            CastorReports.reportDcPreSolveCombinationRetained(reportNode, result.getActivatedNetworkActions().containsAll(preSolveCombination));
+        }
+        CastorReports.reportCurativeStateOptimized(reportNode, curativeState.getId());
+        return result;
+    }
+
+    /**
+     * Run a smaller DC search tree to get a network action combination to hint/force into the AC search.
+     */
+    private Set<NetworkAction> runCurativePreSolve(final Perimeter curativePerimeter,
+                                                    final Network network,
+                                                    final PrePerimeterResult prePerimeterSensitivityOutput,
+                                                    final LogicalNetworkState currentState,
+                                                    final ReportNode reportNode) {
+        State curativeState = curativePerimeter.getRaOptimisationState();
+        RaoParameters preSolveRaoParameters = presolve.getRaoParameters();
+
+        Set<State> filteredStates = curativePerimeter.getAllStates().stream()
+            .filter(state -> !prePerimeterSensitivityOutput.getSensitivityStatus(state).equals(ComputationStatus.FAILURE))
+            .collect(Collectors.toSet());
+        Set<FlowCnec> flowCnecs = crac.getFlowCnecs().stream()
+            .filter(flowCnec -> filteredStates.contains(flowCnec.getState()))
+            .collect(Collectors.toSet());
+        Set<FlowCnec> loopFlowCnecs = AbstractOptimizationPerimeter.getLoopFlowCnecs(flowCnecs, preSolveRaoParameters, network);
+
+        PrePerimeterResult preSolvePrePerimeterResult = new PrePerimeterSensitivityAnalysis(
+            crac, flowCnecs, crac.getRangeActions(curativeState), preSolveRaoParameters, presolve.getToolProvider(), false)
+            .runBasedOnInitialResults(network, presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), new AppliedRemedialActions(), currentState, reportNode);
+        if (preSolvePrePerimeterResult.getSensitivityStatus() == ComputationStatus.FAILURE) {
+            CastorReports.reportCurativePreSolveSensitivityAnalysisFailed(reportNode);
+            return Set.of();
+        }
+
+        OptimizationPerimeter preSolveOptPerimeter = CurativeOptimizationPerimeter.buildForStates(
+            curativeState, curativePerimeter.getAllStates(), crac, network, preSolveRaoParameters, preSolvePrePerimeterResult, reportNode);
+
+        SearchTreeParameters preSolveSearchTreeParameters = buildSearchTreeParameters(
+            preSolveRaoParameters, preSolveTreeParameters, crac, currentState, stateTree.getOperatorsNotSharingCras(), reportNode);
+
+        ObjectiveFunction preSolveObjectiveFunction = ObjectiveFunction.build(
+            flowCnecs, loopFlowCnecs, presolve.getInitialOutput(), preSolvePrePerimeterResult,
+            stateTree.getOperatorsNotSharingCras(), preSolveRaoParameters, curativePerimeter.getAllStates());
+
+        OptimizationResult preSolveResult = runSearchTree(network, currentState, preSolveOptPerimeter, preSolveObjectiveFunction,
+            presolve.getInitialOutput(), preSolvePrePerimeterResult, new AppliedRemedialActions(), presolve.getToolProvider(), crac.getOutageInstant(),
+            preSolveSearchTreeParameters, false, reportNode);
+        CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());
+        return preSolveResult.getActivatedNetworkActions();
+    }
+}

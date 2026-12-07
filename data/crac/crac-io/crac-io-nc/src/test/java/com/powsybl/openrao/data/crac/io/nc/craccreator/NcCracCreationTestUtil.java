@@ -25,9 +25,9 @@ import com.powsybl.iidm.network.ImportConfig;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
-import com.powsybl.openrao.data.crac.api.NetworkElement;
 import com.powsybl.openrao.data.crac.api.cnec.AngleCnec;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -35,9 +35,8 @@ import com.powsybl.openrao.data.crac.api.cnec.VoltageCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
-import com.powsybl.openrao.data.crac.api.threshold.BranchThreshold;
-import com.powsybl.openrao.data.crac.api.threshold.Threshold;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
@@ -51,18 +50,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
 import java.time.OffsetDateTime;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Mohamed Ben Rejeb {@literal <mohamed.ben-rejeb at rte-france.com>}
@@ -133,7 +127,7 @@ public final class NcCracCreationTestUtil {
                                            String expectedBorder) {
         assertEquals(expectedCnecIdAndName, cnec.getId());
         assertEquals(expectedCnecIdAndName, cnec.getName());
-        assertEquals(expectedNetworkElementsIds, cnec.getNetworkElements().stream().map(NetworkElement::getId).collect(Collectors.toSet()));
+        assertEquals(expectedNetworkElementsIds, cnec.getNetworkElementsIds());
         assertEquals(expectedInstant, cnec.getState().getInstant().getId());
         if (expectedContingencyId == null) {
             assertFalse(cnec.getState().getContingency().isPresent());
@@ -166,12 +160,16 @@ public final class NcCracCreationTestUtil {
             expectedBorder
         );
 
-        List<BranchThreshold> thresholds = flowCnec.getThresholds().stream().sorted(Comparator.comparing(BranchThreshold::getSide)).toList();
-        for (BranchThreshold threshold : thresholds) {
-            TwoSides side = threshold.getSide();
-            assertEquals(side == TwoSides.ONE ? expectedThresholdMaxLeft : expectedThresholdMaxRight, threshold.max().orElse(null));
-            assertEquals(side == TwoSides.ONE ? expectedThresholdMinLeft : expectedThresholdMinRight, threshold.min().orElse(null));
-        }
+        expectedThresholdSides.forEach(side -> {
+            Double expectedMax = side == TwoSides.ONE ? expectedThresholdMaxLeft : expectedThresholdMaxRight;
+            Double expectedMin = side == TwoSides.ONE ? expectedThresholdMinLeft : expectedThresholdMinRight;
+            if (expectedMax != null) {
+                assertEquals(side == TwoSides.ONE ? expectedThresholdMaxLeft : expectedThresholdMaxRight, flowCnec.getRawUpperBound(side, Unit.AMPERE).get());
+            }
+            if (expectedMin != null) {
+                assertEquals(side == TwoSides.ONE ? expectedThresholdMinLeft : expectedThresholdMinRight, flowCnec.getRawLowerBound(side, Unit.AMPERE).get());
+            }
+        });
 
         assertEquals(expectedThresholdSides, flowCnec.getMonitoredSides());
     }
@@ -195,12 +193,11 @@ public final class NcCracCreationTestUtil {
             expectedOperator,
             expectedBorder
         );
-        assertEquals(expectedImportingNetworkElementId, angleCnec.getImportingNetworkElement().getId());
-        assertEquals(expectedExportingNetworkElementId, angleCnec.getExportingNetworkElement().getId());
+        assertEquals(expectedImportingNetworkElementId, angleCnec.getImportingNetworkElementId());
+        assertEquals(expectedExportingNetworkElementId, angleCnec.getExportingNetworkElementId());
 
-        Threshold threshold = angleCnec.getThresholds().stream().toList().iterator().next();
-        assertEquals(expectedThresholdMax, threshold.max().orElse(null));
-        assertEquals(expectedThresholdMin, threshold.min().orElse(null));
+        assertEquals(expectedThresholdMax, angleCnec.getUpperBound(Unit.DEGREE).orElse(null));
+        assertEquals(expectedThresholdMin, angleCnec.getLowerBound(Unit.DEGREE).orElse(null));
     }
 
     public static void assertVoltageCnecEquality(VoltageCnec voltageCnec,
@@ -222,9 +219,8 @@ public final class NcCracCreationTestUtil {
             expectedBorder
         );
 
-        Threshold threshold = voltageCnec.getThresholds().stream().toList().iterator().next();
-        assertEquals(expectedThresholdMax, threshold.max().orElse(null));
-        assertEquals(expectedThresholdMin, threshold.min().orElse(null));
+        assertEquals(expectedThresholdMin, voltageCnec.getLowerBound(Unit.KILOVOLT).orElse(null));
+        assertEquals(expectedThresholdMax, voltageCnec.getUpperBound(Unit.KILOVOLT).orElse(null));
     }
 
     public static void assertNetworkActionImported(NcCracCreationContext cracCreationContext,
@@ -238,9 +234,7 @@ public final class NcCracCreationTestUtil {
         assertTrue(ncElementaryCreationContext.isImported());
         assertEquals(isAltered, ncElementaryCreationContext.isAltered());
         assertNotNull(cracCreationContext.getCrac().getNetworkAction(id));
-        Set<String> actualNetworkElements = cracCreationContext.getCrac().getNetworkAction(id).getNetworkElements().stream()
-            .map(NetworkElement::getId)
-            .collect(Collectors.toSet());
+        Set<String> actualNetworkElements = cracCreationContext.getCrac().getNetworkAction(id).getNetworkElementsIds();
         assertEquals(networkElements, actualNetworkElements);
         assertEquals(numberOfUsageRules, cracCreationContext.getCrac().getNetworkAction(id).getUsageRules().size());
         assertEquals(expectedOperator, cracCreationContext.getCrac().getNetworkAction(id).getOperator());
@@ -300,7 +294,7 @@ public final class NcCracCreationTestUtil {
         assertEquals(raName, networkAction.getName());
         assertEquals(1, networkAction.getElementaryActions().size());
         Action elementaryAction = networkAction.getElementaryActions().iterator().next();
-        assertTrue(elementaryAction instanceof SwitchAction);
+        assertInstanceOf(SwitchAction.class, elementaryAction);
         assertEquals(switchId, ((SwitchAction) elementaryAction).getSwitchId());
         assertEquals(actionType == ActionType.OPEN, ((SwitchAction) elementaryAction).isOpen());
         assertEquals(expectedOperator, networkAction.getOperator());
@@ -316,7 +310,7 @@ public final class NcCracCreationTestUtil {
         assertEquals(raName, networkAction.getName());
         assertEquals(1, networkAction.getElementaryActions().size());
         Action elementaryAction = networkAction.getElementaryActions().iterator().next();
-        assertTrue(elementaryAction instanceof GeneratorAction);
+        assertInstanceOf(GeneratorAction.class, elementaryAction);
         assertEquals(networkElementId, ((GeneratorAction) elementaryAction).getGeneratorId());
         assertEquals(setpoint, ((GeneratorAction) elementaryAction).getActivePowerValue().getAsDouble());
         assertEquals(expectedOperator, networkAction.getOperator());
@@ -332,7 +326,7 @@ public final class NcCracCreationTestUtil {
         assertEquals(raName, networkAction.getName());
         assertEquals(1, networkAction.getElementaryActions().size());
         Action elementaryAction = networkAction.getElementaryActions().iterator().next();
-        assertTrue(elementaryAction instanceof LoadAction);
+        assertInstanceOf(LoadAction.class, elementaryAction);
         assertEquals(networkElementId, ((LoadAction) elementaryAction).getLoadId());
         assertEquals(setpoint, ((LoadAction) elementaryAction).getActivePowerValue().getAsDouble());
         assertEquals(expectedOperator, networkAction.getOperator());
@@ -348,7 +342,7 @@ public final class NcCracCreationTestUtil {
         assertEquals(raName, networkAction.getName());
         assertEquals(1, networkAction.getElementaryActions().size());
         Action elementaryAction = networkAction.getElementaryActions().iterator().next();
-        assertTrue(elementaryAction instanceof ShuntCompensatorPositionAction);
+        assertInstanceOf(ShuntCompensatorPositionAction.class, elementaryAction);
         assertEquals(networkElementId, ((ShuntCompensatorPositionAction) elementaryAction).getShuntCompensatorId());
         assertEquals(setpoint, ((ShuntCompensatorPositionAction) elementaryAction).getSectionCount());
         assertEquals(expectedOperator, networkAction.getOperator());
@@ -363,13 +357,26 @@ public final class NcCracCreationTestUtil {
                                                     String expectedOperator) {
         assertEquals(expectedId, pstRangeAction.getId());
         assertEquals(expectedName, pstRangeAction.getName());
-        assertEquals(expectedPstId, pstRangeAction.getNetworkElement().getId());
+        assertEquals(expectedPstId, pstRangeAction.getNetworkElementId());
         assertEquals(expectedOperator, pstRangeAction.getOperator());
         if (expectedMinTap == null && expectedMaxTap == null) {
             return;
         }
-        assertEquals(expectedMinTap == null ? Integer.MIN_VALUE : expectedMinTap, pstRangeAction.getRanges().get(0).getMinTap());
-        assertEquals(expectedMaxTap == null ? Integer.MAX_VALUE : expectedMaxTap, pstRangeAction.getRanges().get(0).getMaxTap());
+        assertEquals(expectedMinTap == null ? Integer.MIN_VALUE : expectedMinTap, pstRangeAction.getRanges().getFirst().getMinTap());
+        assertEquals(expectedMaxTap == null ? Integer.MAX_VALUE : expectedMaxTap, pstRangeAction.getRanges().getFirst().getMaxTap());
+    }
+
+    public static void assertCounterTradeRangeActionsImported(CounterTradeRangeAction counterTradeRangeAction,
+                                                              String expectedId,
+                                                              String expectedName,
+                                                              double expectedMaxRange,
+                                                              double expectedMinRange,
+                                                              String expectedOperator) {
+        assertEquals(expectedId, counterTradeRangeAction.getId());
+        assertEquals(expectedName, counterTradeRangeAction.getName());
+        assertEquals(expectedOperator, counterTradeRangeAction.getOperator());
+        assertEquals(expectedMaxRange, counterTradeRangeAction.getRanges().getFirst().getMax());
+        assertEquals(expectedMinRange, counterTradeRangeAction.getRanges().getFirst().getMin());
     }
 
     public static NcCracCreationContext getNcCracCreationContext(String ncArchive, CracCreationParameters cracCreationParameters) {

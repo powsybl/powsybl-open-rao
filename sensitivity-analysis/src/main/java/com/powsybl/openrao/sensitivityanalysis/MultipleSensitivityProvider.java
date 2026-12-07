@@ -59,6 +59,16 @@ public class MultipleSensitivityProvider implements CnecSensitivityProvider {
     }
 
     @Override
+    public void setHvdcLinesState(HvdcLinesState hvdcLinesState) {
+        cnecSensitivityProviders.forEach(provider -> provider.setHvdcLinesState(hvdcLinesState));
+    }
+
+    @Override
+    public void setNetworkConnectivity(NetworkConnectivity networkConnectivity) {
+        cnecSensitivityProviders.forEach(provider -> provider.setNetworkConnectivity(networkConnectivity));
+    }
+
+    @Override
     public void enableFactorsForBaseCaseSituation() {
         cnecSensitivityProviders.forEach(CnecSensitivityProvider::enableFactorsForBaseCaseSituation);
     }

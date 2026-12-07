@@ -18,8 +18,8 @@ gradient constraints** (in MW/h for instance) that restrict the power variation 
 > For example, if a generator has an upward and downward power gradient of 50 MW/h, its power cannot increase or decrease
 > more than 50 MW between two consecutive timestamps of one hour each.
 
-When aiming for a more realistic modelling of the power grid, such constraints must be taken in account and some RCCs
-have already expressed their need for including time-coupled constraints in RAO optimization.
+When aiming for a more realistic modeling of the power grid, such constraints must be taken in account and some RCCs
+have already expressed their need for including time-coupled constraints in RAO.
 
 By coupling the optimization timestamps with one another, these time-coupled constraints increase significantly the
 combinatorics' complexity behind the mathematical problem tackled by the RAO. New technical solutions and new resolution
@@ -83,3 +83,8 @@ computation times.
 Currently, MARMOT only supports power gradient constraints but new
 [time-coupled constraints](castor/linear-problem/time-coupled-constraints.md) like minimum/maximum up/off times will
 be added in the future.
+
+MARMOT also does not support **loop-flow constraints** yet: they rely on commercial flows and
+PTDF zonal sums, which MARMOT does not compute nor report. Running MARMOT with
+`loop-flow-parameters` set fails fast with an `OpenRaoException`. Use
+[CASTOR](castor.md) or [FastRAO](castor.md) for now.

@@ -8,35 +8,35 @@ parameters/implementation-specific-parameters.md
 
 ## Introduction
 
-The RAO parameters allow tuning the RAO.
+RAO parameters allow tuning the RAO.
 
-It contains **business parameters** (see [business-parameters](parameters/business-parameters.md)) which allow
-to choose the business objective function of the RAO (maximize min margin, get a positive margin, ...), 
-to activate/deactivate optional business features, etc.
+They contain **business parameters** (see [business-parameters](parameters/business-parameters.md)), which allow
+choosing the business objective function of the RAO (maximize min margin, get a positive margin, etc.),
+activating/deactivating optional business features, etc.
 
-It also contains **extensions** which are **implementation specific parameters** 
-(see [implementation-specific-parameters](parameters/implementation-specific-parameters.md)), in particular the open 
-rao search tree extension. These extensions allow to fine-tune the search algorithm, improve performance and/or 
+They also contain **extensions**, which are **implementation-specific parameters** 
+(see [implementation-specific-parameters](parameters/implementation-specific-parameters.md)), in particular the OpenRAO
+search tree extension. These extensions allow fine-tuning the search algorithm and improving performance and/or 
 quality of results.
 
 RAO parameters can be constructed using:
-- The Java API (see [source code](https://github.com/powsybl/powsybl-open-rao/blob/main/ra-optimisation/rao-api/src/main/java/com/powsybl/openrao/raoapi/parameters/RaoParameters.java))
+- The Java API (see {src}`source code<ra-optimisation/rao-api/src/main/java/com/powsybl/openrao/raoapi/parameters/RaoParameters.java>`) 
 - A JSON file (see [example](#examples))
 - A PowSyBl configuration file (see [example](#examples))
 
 
 ## Examples
 
-Examples of rao parameters with business and implementation specific parameters
+Examples of RAO parameters with business and implementation-specific parameters
 
 > ⚠️  **NOTE**  
-> The following examples in json and yaml are not equivalent
+> The following examples in JSON and YAML are not equivalent
 
 ::::{tabs}
 :::{group-tab} JSON
 ~~~json
 {
-  "version" : "3.5",
+  "version" : "3.6",
   "objective-function" : {
     "type" : "SECURE_FLOW",
     "enforce-curative-security" : true
@@ -150,6 +150,12 @@ Examples of rao parameters with business and implementation specific parameters
         "ptdf-boundaries" : [ "{FR}-{BE}", "{FR}-{DE}", "{BE}-{NL}", "{NL}-{DE}", "{DE}-{PL}", "{DE}-{CZ}", "{DE}-{AT}", "{PL}-{CZ}", "{PL}-{SK}", "{CZ}-{SK}", "{CZ}-{AT}", "{AT}-{HU}", "{AT}-{SI}", "{SI}-{HR}", "{SK}-{HU}", "{HU}-{RO}", "{HU}-{HR}", "{BE}-{22Y201903144---9}-{DE}+{22Y201903145---4}" ],
         "ptdf-approximation" : "FIXED_PTDF",
         "ptdf-sum-lower-bound" : 0.01
+      },
+      "pre-solve-parameters" : {
+        "max-preventive-search-tree-depth" : 0,
+        "max-curative-search-tree-depth" : 0,
+        "preventive-solution-usage" : "HINT",
+        "curative-solution-usage" : "HINT"
       }
     }
   }
@@ -184,6 +190,12 @@ search-tree-topological-actions-optimization:
   predefined-combinations: [ "{na1}+{na2}", "{na3}+{na4}+{na5}" ]
   relative-minimum-impact-threshold: 0.0
   absolute-minimum-impact-threshold: 2.0
+
+search-tree-pre-solve-parameters:
+  max-preventive-search-tree-depth: 0
+  max-curative-search-tree-depth: 0
+  preventive-solution-usage: HINT
+  curative-solution-usage: HINT
 
 search-tree-multi-threading:
   available-cpus: 4

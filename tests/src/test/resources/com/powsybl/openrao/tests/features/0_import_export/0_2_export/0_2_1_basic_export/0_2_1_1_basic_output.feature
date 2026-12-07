@@ -4,13 +4,15 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 Feature: 0.2.1.1: Generate a basic output file after RAO computation
-  # TODO: This feature covers
+  This feature covers the content of the basic output file generated after a RAO. For a secured and
+  an unsecured optimization, it checks the thresholds, the initial flows, the flows after PRA and
+  after CRA, and the used remedial actions reported in the output file.
 
   @fast @rao @ac @preventive-only @secure-flow
   Scenario: 0.2.1.1.1: Secure optimization
-    Given network file is "common/TestCase12Nodes.uct"
-    Given crac file is "epic1/SL_ep1us2_selectionTopoRA.json"
-    Given configuration file is "common/RaoParameters_posMargin_ampere.json"
+    Given network file is "common/network_12nodes.uct"
+    Given crac file is "common/crac_2_1_2_1_selectionTopoRA.json"
+    Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -28,9 +30,9 @@ Feature: 0.2.1.1: Generate a basic output file after RAO computation
 
   @fast @rao @mock @ac @preventive-only @secure-flow
   Scenario: 0.2.1.1.2: Unsecure optimization
-    Given network file is "common/TestCase12Nodes.uct"
-    Given crac file is "epic1/SL_ep1us4_unsecure.json"
-    Given configuration file is "common/RaoParameters_posMargin_ampere.json"
+    Given network file is "common/network_12nodes.uct"
+    Given crac file is "0_import_export/0_2_export/0_2_1_basic_export/crac_0_2_1_1_2_unsecure.json"
+    Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"

@@ -18,7 +18,7 @@ In costly mode, the goal of the RAO is two-fold:
 
 In costly mode, the aim is no longer to maximize the minimum margin, but simply to make it secure. In order to prevent
 the RAO from choosing set-points to make the minimum margin perfectly equal to 0, which could lead to future rounding
-errors or unsecure situations using another load-flow engine or configuration, one solution is to shift the security
+errors or unsecure situations using another load flow engine or configuration, one solution is to shift the security
 domain of the lines by a few MW or A to keep a margin of error. This security shift is noted as $\Delta_{secure}$.
 
 > ⚙️ The security domain shift is set with the
@@ -54,7 +54,15 @@ Using the same notations as in the
 participation of the costs of remedial actions to the objective function is the sum of the activation and
 variation costs of remedial actions for all optimization states.
 
-<!-- TODO: rajouter tableaux de parametres-->
+The cost parameters of remedial actions are defined in the CRAC, per remedial action:
+
+| CRAC field            | Meaning                                                                                                       | Unit                            |
+|-----------------------|---------------------------------------------------------------------------------------------------------------|---------------------------------|
+| `activationCost`      | one-shot cost incurred when the RAO activates the remedial action                                             | monetary cost                   |
+| `variationCosts.up`   | cost for each upward variation (per tap for PSTs, per MW for HVDC, redispatching and injection range actions) | monetary cost per tap or per MW |
+| `variationCosts.down` | cost for each downward variation (same units as `variationCosts.up`)                                          | monetary cost per tap or per MW |
+
+See the [CRAC JSON documentation](../../../../input-data/crac/json.md) for the field definitions.
 
 $$\text{Minimize } \sum_{r \in \mathcal{RA}} \sum_{s \in \mathcal{S}} c(r, s)$$
 

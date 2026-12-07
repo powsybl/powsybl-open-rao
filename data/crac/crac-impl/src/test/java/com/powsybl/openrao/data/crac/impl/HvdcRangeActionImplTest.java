@@ -7,6 +7,8 @@
 
 package com.powsybl.openrao.data.crac.impl;
 
+import com.powsybl.action.Action;
+import com.powsybl.action.HvdcAction;
 import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
@@ -20,6 +22,7 @@ import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -113,6 +116,32 @@ class HvdcRangeActionImplTest {
     }
 
     @Test
+    void toActionsPositiveSetpoint() {
+        HvdcRangeAction hvdcRa = hvdcRangeActionAdder.newRange().withMin(-5).withMax(10).add()
+                .add();
+        List<Action> actions = hvdcRa.toActions(5, network);
+        assertEquals(1, actions.size());
+        HvdcAction action = (HvdcAction) actions.get(0);
+        assertEquals("BBE2AA11 FFR3AA11 1", action.getHvdcId());
+        assertEquals(5, action.getActivePowerSetpoint().orElseThrow(), 1e-6);
+        assertEquals(HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, action.getConverterMode().orElseThrow());
+
+        // The state of the network is not read: the same action is given for a line in AC emulation mode
+        assertEquals(6, ((HvdcAction) hvdcRa.toActions(6, networkWithAngleDroop).get(0)).getActivePowerSetpoint().orElseThrow(), 1e-6);
+    }
+
+    @Test
+    void toActionsNegativeSetpoint() {
+        HvdcRangeAction hvdcRa = hvdcRangeActionAdder.newRange().withMin(-5).withMax(10).add()
+                .add();
+        List<Action> actions = hvdcRa.toActions(-3, network);
+        assertEquals(1, actions.size());
+        HvdcAction action = (HvdcAction) actions.get(0);
+        assertEquals(3, action.getActivePowerSetpoint().orElseThrow(), 1e-6);
+        assertEquals(HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER, action.getConverterMode().orElseThrow());
+    }
+
+    @Test
     void applyOnUnknownHvdc() {
         HvdcRangeAction hvdcRa = hvdcRangeActionAdder.newRange().withMin(-5).withMax(10).add()
                 .withNetworkElement("unknownNetworkElement").add();
@@ -155,6 +184,14 @@ class HvdcRangeActionImplTest {
                 .add();
         Set<Country> countries = hvdcRa.getLocation(network);
         assertEquals(Set.of(Country.BE, Country.FR), countries);
+    }
+
+    @Test
+    void testGetNetworkElementsIds() {
+        HvdcRangeAction hvdcRa = hvdcRangeActionAdder.newRange().withMin(-5).withMax(10).add()
+                .add();
+        assertEquals("BBE2AA11 FFR3AA11 1", hvdcRa.getNetworkElementId());
+        assertEquals(Set.of(hvdcRa.getNetworkElementId()), hvdcRa.getNetworkElementsIds());
     }
 
     @Test

@@ -28,12 +28,17 @@ import com.powsybl.openrao.raoapi.parameters.extensions.PtdfApproximation;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoLoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoMnecParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters.SolutionUsage;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoTopoOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mockito;
 
 import java.nio.file.FileSystem;
@@ -116,6 +121,34 @@ class RaoParametersConfigTest {
         assertEquals("blabla", paramsExt.getLinearOptimizationSolver().getSolverSpecificParameters());
     }
 
+    @ParameterizedTest
+    @EnumSource(PstModel.class)
+    void checkPstModelConfig(PstModel pstModel) {
+        MapModuleConfig rangeActionsOptimizationModuleConfig = platformCfg.createModuleConfig("search-tree-range-actions-optimization");
+        rangeActionsOptimizationModuleConfig.setStringProperty("pst-model", pstModel.name());
+        RaoParameters parameters = RaoParameters.load(platformCfg, ReportNode.NO_OP);
+        SearchTreeRaoRangeActionsOptimizationParameters paramsExt = parameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters();
+        assertEquals(pstModel, paramsExt.getPstModel());
+    }
+
+    @Test
+    void checkDefaultPstModelConfig() {
+        platformCfg.createModuleConfig("search-tree-range-actions-optimization");
+        RaoParameters parameters = RaoParameters.load(platformCfg, ReportNode.NO_OP);
+        SearchTreeRaoRangeActionsOptimizationParameters paramsExt = parameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters();
+        assertEquals(PstModel.CONTINUOUS, paramsExt.getPstModel());
+    }
+
+    @Test
+    void checkGurobiLinearOptimizationSolverConfig() {
+        platformCfg.createModuleConfig("search-tree-range-actions-optimization");
+        MapModuleConfig linearOptimizationSolverModuleConfig = platformCfg.createModuleConfig("search-tree-linear-optimization-solver");
+        linearOptimizationSolverModuleConfig.setStringProperty("solver", "GUROBI");
+        RaoParameters parameters = RaoParameters.load(platformCfg, ReportNode.NO_OP);
+        SearchTreeRaoRangeActionsOptimizationParameters paramsExt = parameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters();
+        assertEquals(SearchTreeRaoRangeActionsOptimizationParameters.Solver.GUROBI, paramsExt.getLinearOptimizationSolver().getSolver());
+    }
+
     @Test
     void checkTopoActionsOptimizationConfig() {
         MapModuleConfig topoActionsModuleConfig = platformCfg.createModuleConfig("rao-topological-actions-optimization");
@@ -127,11 +160,21 @@ class RaoParametersConfigTest {
         topoActionsModuleConfigExt.setStringListProperty("predefined-combinations", List.of("{na12} + {na22}", "{na41} + {na5} + {na6}"));
         topoActionsModuleConfigExt.setStringProperty("skip-actions-far-from-most-limiting-element", Objects.toString(true));
         topoActionsModuleConfigExt.setStringProperty("max-number-of-boundaries-for-skipping-actions", Objects.toString(3333));
+        MapModuleConfig preSolveModuleConfigExt = platformCfg.createModuleConfig("search-tree-pre-solve-parameters");
+        preSolveModuleConfigExt.setStringProperty("max-preventive-search-tree-depth", Objects.toString(2));
+        preSolveModuleConfigExt.setStringProperty("max-curative-search-tree-depth", Objects.toString(1));
+        preSolveModuleConfigExt.setStringProperty("preventive-solution-usage", "FORCED");
+        preSolveModuleConfigExt.setStringProperty("curative-solution-usage", "HINT");
         RaoParameters parameters = RaoParameters.load(platformCfg, ReportNode.NO_OP);
         TopoOptimizationParameters params = parameters.getTopoOptimizationParameters();
         SearchTreeRaoTopoOptimizationParameters paramsExt = parameters.getExtension(OpenRaoSearchTreeParameters.class).getTopoOptimizationParameters();
+        SearchTreeRaoPreSolveParameters preSolveParamsExt = parameters.getExtension(OpenRaoSearchTreeParameters.class).getPreSolveParameters().orElseThrow();
         assertEquals(3, paramsExt.getMaxPreventiveSearchTreeDepth(), DOUBLE_TOLERANCE);
         assertEquals(3, paramsExt.getMaxCurativeSearchTreeDepth(), DOUBLE_TOLERANCE);
+        assertEquals(2, preSolveParamsExt.getMaxPreventiveSearchTreeDepth());
+        assertEquals(1, preSolveParamsExt.getMaxCurativeSearchTreeDepth());
+        assertEquals(SolutionUsage.FORCED, preSolveParamsExt.getPreventiveSolutionUsage());
+        assertEquals(SolutionUsage.HINT, preSolveParamsExt.getCurativeSolutionUsage());
         assertEquals(List.of(List.of("na12", "na22"), List.of("na41", "na5", "na6")), paramsExt.getPredefinedCombinations());
         assertEquals(0.9, params.getRelativeMinImpactThreshold(), DOUBLE_TOLERANCE);
         assertEquals(22, params.getAbsoluteMinImpactThreshold(), DOUBLE_TOLERANCE);
@@ -191,6 +234,7 @@ class RaoParametersConfigTest {
         assertEquals(32, parameters.getAcceptableIncrease(), DOUBLE_TOLERANCE);
         Set<Country> expectedCountries = Set.of(Country.FR, Country.ES, Country.PT);
         assertEquals(expectedCountries, parameters.getCountries());
+
     }
 
     @Test

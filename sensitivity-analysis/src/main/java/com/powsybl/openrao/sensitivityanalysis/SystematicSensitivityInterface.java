@@ -7,6 +7,8 @@
 
 package com.powsybl.openrao.sensitivityanalysis;
 
+import com.powsybl.computation.ComputationManager;
+import com.powsybl.computation.local.LocalComputationManager;
 import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
@@ -51,6 +53,7 @@ public final class SystematicSensitivityInterface {
      */
     private AppliedRemedialActions appliedRemedialActions;
     private Instant outageInstant;
+    private ComputationManager computationManager;
 
     /**
      * Builder
@@ -62,6 +65,7 @@ public final class SystematicSensitivityInterface {
         private AppliedRemedialActions appliedRemedialActions;
         private boolean providerInitialised = false;
         private Instant outageInstant;
+        private ComputationManager computationManager;
 
         private SystematicSensitivityInterfaceBuilder() {
 
@@ -111,6 +115,11 @@ public final class SystematicSensitivityInterface {
             return this;
         }
 
+        public SystematicSensitivityInterfaceBuilder withComputationManager(ComputationManager computationManager) {
+            this.computationManager = computationManager;
+            return this;
+        }
+
         public SystematicSensitivityInterface build() {
             if (Objects.isNull(sensitivityProvider)) {
                 throw new OpenRaoException("Please provide a sensitivity provider implementation name when building a SystematicSensitivityInterface");
@@ -124,12 +133,16 @@ public final class SystematicSensitivityInterface {
             if (Objects.isNull(outageInstant)) {
                 throw new OpenRaoException("Outage instant has not been defined in the systematic sensitivity interface");
             }
+            if (Objects.isNull(computationManager)) {
+                computationManager = LocalComputationManager.getDefault();
+            }
             SystematicSensitivityInterface systematicSensitivityInterface = new SystematicSensitivityInterface();
             systematicSensitivityInterface.sensitivityProvider = sensitivityProvider;
             systematicSensitivityInterface.parameters = defaultParameters;
             systematicSensitivityInterface.cnecSensitivityProvider = multipleSensitivityProvider;
             systematicSensitivityInterface.appliedRemedialActions = appliedRemedialActions;
             systematicSensitivityInterface.outageInstant = outageInstant;
+            systematicSensitivityInterface.computationManager = computationManager;
             return systematicSensitivityInterface;
         }
     }
@@ -146,8 +159,40 @@ public final class SystematicSensitivityInterface {
      * Run the systematic sensitivity analysis on the given network and crac, and associates the
      * SystematicSensitivityResult to the given network variant.
      */
+    /**
+     * Same as {@link #run(Network, HvdcLinesState)}, the state of the HVDC lines being read in the network.
+     * It must only be used when the network is known to be in the situation on which the analysis is run.
+     */
     public SystematicSensitivityResult run(Network network) {
-        SystematicSensitivityResult result = runWithConfig(network);
+        return run(network, HvdcLinesState.fromNetwork(network));
+    }
+
+    /**
+     * @param hvdcLinesState state of the HVDC lines in the situation on which the analysis is run (it is not read in
+     *                       the network)
+     */
+    public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState) {
+        return run(network, hvdcLinesState, NetworkConnectivity.ofNetwork(network));
+    }
+
+    /**
+     * @param hvdcLinesState      state of the HVDC lines in the situation on which the analysis is run (it is not
+     *                            read in the network)
+     * @param networkConnectivity connection of the network elements in the situation on which the analysis is run (it
+     *                            is not read in the network)
+     */
+    public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity) {
+        return run(network, hvdcLinesState, networkConnectivity, SimulatedRemedialActions.none());
+    }
+
+    /**
+     * @param baseCaseRemedialActions remedial actions of the situation on which the analysis is run which are NOT
+     *                               applied on the network: the sensitivity provider simulates them. The state of
+     *                               the HVDC lines and the connectivity must take them into account.
+     */
+    public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity,
+                                           SimulatedRemedialActions baseCaseRemedialActions) {
+        SystematicSensitivityResult result = runWithConfig(network, hvdcLinesState, networkConnectivity, baseCaseRemedialActions);
         if (!result.isSuccess()) {
             BUSINESS_WARNS.warn("Sensitivity analysis failed.");
         }
@@ -158,13 +203,15 @@ public final class SystematicSensitivityInterface {
      * Run the systematic sensitivity analysis with given SensitivityComputationParameters, throw a
      * SensitivityComputationException is the computation fails.
      */
-    private SystematicSensitivityResult runWithConfig(Network network) {
+    private SystematicSensitivityResult runWithConfig(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity,
+                                                      SimulatedRemedialActions baseCaseRemedialActions) {
         if (cnecSensitivityProvider.getFlowCnecs().isEmpty()) {
             TECHNICAL_LOGS.error("Sensitivity analysis skipped: no FlowCNEC provided.");
             return new SystematicSensitivityResult();
         }
         SystematicSensitivityResult tempSystematicSensitivityAnalysisResult = SystematicSensitivityAdapter
-                .runSensitivity(network, cnecSensitivityProvider, appliedRemedialActions, parameters, sensitivityProvider, outageInstant);
+                .runSensitivity(network, cnecSensitivityProvider, appliedRemedialActions, baseCaseRemedialActions, hvdcLinesState, networkConnectivity,
+                    parameters, sensitivityProvider, outageInstant, computationManager);
 
         if (!tempSystematicSensitivityAnalysisResult.isSuccess()) {
             TECHNICAL_LOGS.error("Sensitivity analysis failed: no output data available.");

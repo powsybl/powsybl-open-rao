@@ -4,13 +4,15 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 Feature: 5.2.3: Handle MNECs in search tree with range actions and network actions
-  # TODO: This feature covers
+  This feature covers MNECs in the search tree RAO with range actions and network actions, compared
+  to a reference run without MNEC. It checks the margin on one or two MNECs, including a curative
+  state and a run on the CBCORA crac.
 
   @fast @rao @ac @preventive-only @max-min-margin
   Scenario: 5.2.3.1: reference run, no MNEC
-    Given network file is "common/TestCase12Nodes.uct" for CORE CC
-    Given crac file is "epic11/ls_mixed_ref.json"
-    Given configuration file is "common/RaoParameters_maxMargin_ampere_ac.json"
+    Given network file is "common/network_12nodes.uct" for CORE CC
+    Given crac file is "5_special_features/5_2_mnec/crac_mixed_ref.json"
+    Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
@@ -26,9 +28,9 @@ Feature: 5.2.3: Handle MNECs in search tree with range actions and network actio
 
   @fast @rao @ac @preventive-only @mnec @max-min-margin
   Scenario: 5.2.3.2: margin on MNEC should stay positive
-    Given network file is "common/TestCase12Nodes.uct" for CORE CC
-    Given crac file is "epic11/ls_mixed_4_2.json"
-    Given configuration file is "epic11/RaoParameters_maxMargin_ampere_ac_mnecDimin30.json"
+    Given network file is "common/network_12nodes.uct" for CORE CC
+    Given crac file is "5_special_features/5_2_mnec/crac_mixed_4_2.json"
+    Given configuration file is "common/rao_parameters_max_margin_ampere_ac_mnec_dimin30.json"
     When I launch rao
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
@@ -42,9 +44,9 @@ Feature: 5.2.3: Handle MNECs in search tree with range actions and network actio
 
   @fast @rao @ac @preventive-only @mnec @max-min-margin
   Scenario: 5.2.3.3: Search Tree RAO - 2 MNECs with one curative
-    Given network file is "common/TestCase12Nodes.uct" for CORE CC
-    Given crac file is "epic11/ls_mixed_4_3.json"
-    Given configuration file is "epic11/RaoParameters_maxMargin_ampere_ac_mnecDimin30.json"
+    Given network file is "common/network_12nodes.uct" for CORE CC
+    Given crac file is "5_special_features/5_2_mnec/crac_mixed_4_3.json"
+    Given configuration file is "common/rao_parameters_max_margin_ampere_ac_mnec_dimin30.json"
     When I launch rao
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
@@ -59,9 +61,9 @@ Feature: 5.2.3: Handle MNECs in search tree with range actions and network actio
 
   @fast @rao @ac @preventive-only @max-min-margin
   Scenario: 5.2.3.4.a: reference run on CBCORA, no MNEC
-    Given network file is "common/TestCase12Nodes.uct" for CORE CC
-    Given crac file is "epic11/MergedCB_ref.xml"
-    Given configuration file is "common/RaoParameters_maxMargin_ampere_ac.json"
+    Given network file is "common/network_12nodes.uct" for CORE CC
+    Given crac file is "5_special_features/5_2_mnec/cbcora_5_2_1_1.xml"
+    Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 12:00"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
@@ -77,9 +79,9 @@ Feature: 5.2.3: Handle MNECs in search tree with range actions and network actio
 
   @fast @rao @ac @preventive-only @mnec @max-min-margin
   Scenario: 5.2.3.4.b: margin on MNEC should stay positive
-    Given network file is "common/TestCase12Nodes.uct" for CORE CC
-    Given crac file is "epic11/MergedCB_4_4.xml"
-    Given configuration file is "epic11/RaoParameters_maxMargin_ampere_ac_mnecDimin30.json"
+    Given network file is "common/network_12nodes.uct" for CORE CC
+    Given crac file is "5_special_features/5_2_mnec/cbcora_5_2_1_2.xml"
+    Given configuration file is "common/rao_parameters_max_margin_ampere_ac_mnec_dimin30.json"
     When I launch rao at "2019-01-08 12:00"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"

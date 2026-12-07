@@ -8,8 +8,6 @@
 package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.contingency.Contingency;
-import com.powsybl.iidm.network.HvdcLine;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
@@ -21,6 +19,7 @@ import com.powsybl.openrao.sensitivityanalysis.rasensihandler.RangeActionSensiHa
 import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
+import com.powsybl.sensitivity.SensitivityState;
 import com.powsybl.sensitivity.SensitivityValue;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
@@ -92,7 +91,24 @@ public class SystematicSensitivityResult {
     }
 
     public SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Integer instantOrder) {
-        postContingencyResults.putIfAbsent(instantOrder, new HashMap<>());
+        Map<SensitivityState, Integer> instantOrderByState = new HashMap<>();
+        instantOrderByState.put(SensitivityState.PRE_CONTINGENCY, instantOrder);
+        for (String contingencyId : results.getContingencyIds()) {
+            instantOrderByState.put(SensitivityState.postContingency(contingencyId), instantOrder);
+        }
+        return completeData(results, instantOrderByState);
+    }
+
+    private static SensitivityAnalysisResult.Status getStateStatusOrFallback(Map<SensitivityState, SensitivityAnalysisResult.Status> statusByState,
+                                                                            SensitivityState sensiState) {
+        SensitivityAnalysisResult.Status status = statusByState.get(sensiState);
+        if (status == null && sensiState.operatorStrategyId() != null) {
+            status = statusByState.get(SensitivityState.postContingency(sensiState.contingencyId()));
+        }
+        return status == null ? SensitivityAnalysisResult.Status.FAILURE : status;
+    }
+
+    public SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Map<SensitivityState, Integer> instantOrderByState) {
         // if a failing perimeter was already run, then the status would be set to PARTIAL_FAILURE
         // This boolean will be reused to set the global status to PARITAL_FAILURE if required
         boolean anyContingencyFailure = this.status == SensitivityComputationStatus.PARTIAL_FAILURE;
@@ -102,26 +118,39 @@ public class SystematicSensitivityResult {
             return this;
         }
 
-        results.getPreContingencyValues().forEach(sensitivityValue -> fillIndividualValue(
-            sensitivityValue,
-            nStateResult,
-            results.getFactors(),
-            SensitivityAnalysisResult.Status.SUCCESS
-        ));
-        for (SensitivityAnalysisResult.SensitivityStateStatus contingencyStatus : results.getStateStatuses()) {
-            if (contingencyStatus.getStatus() == SensitivityAnalysisResult.Status.FAILURE) {
-                anyContingencyFailure = true;
+        Map<SensitivityState, SensitivityAnalysisResult.Status> statusByState = results.getStateStatuses().stream()
+                .collect(Collectors.toMap(SensitivityAnalysisResult.SensitivityStateStatus::getState,
+                        SensitivityAnalysisResult.SensitivityStateStatus::getStatus, (first, second) -> first));
+
+        for (var e : instantOrderByState.entrySet()) {
+            SensitivityState sensiState = e.getKey();
+            Integer instantOrder = e.getValue();
+            if (sensiState.contingencyId() == null) {
+                // the provider writes no status for the pre-contingency state
+                results.getValues(sensiState).forEach(sensitivityValue -> fillIndividualValue(
+                        sensitivityValue,
+                        nStateResult,
+                        results.getFactors(),
+                        SensitivityAnalysisResult.Status.SUCCESS
+                ));
+            } else {
+                // the provider may write no status for an operator strategy state
+                SensitivityAnalysisResult.Status stateStatus = getStateStatusOrFallback(statusByState, sensiState);
+                if (stateStatus == SensitivityAnalysisResult.Status.FAILURE) {
+                    anyContingencyFailure = true;
+                }
+                StateResult stateResult = new StateResult();
+                stateResult.status = stateStatus == SensitivityAnalysisResult.Status.FAILURE ?
+                        SensitivityComputationStatus.FAILURE : SensitivityComputationStatus.SUCCESS;
+                if (stateResult.status.equals(SensitivityComputationStatus.SUCCESS)) {
+                    this.status = SensitivityComputationStatus.SUCCESS;
+                }
+                results.getValues(sensiState).forEach(sensitivityValue ->
+                        fillIndividualValue(sensitivityValue, stateResult, results.getFactors(), stateStatus)
+                );
+                postContingencyResults.computeIfAbsent(instantOrder, k -> new HashMap<>())
+                        .put(sensiState.contingencyId(), stateResult);
             }
-            StateResult contingencyStateResult = new StateResult();
-            contingencyStateResult.status = contingencyStatus.getStatus().equals(SensitivityAnalysisResult.Status.FAILURE) ?
-                SensitivityComputationStatus.FAILURE : SensitivityComputationStatus.SUCCESS;
-            if (contingencyStateResult.status.equals(SensitivityComputationStatus.SUCCESS)) {
-                this.status = SensitivityComputationStatus.SUCCESS;
-            }
-            results.getValues(contingencyStatus.getState()).forEach(sensitivityValue ->
-                fillIndividualValue(sensitivityValue, contingencyStateResult, results.getFactors(), contingencyStatus.getStatus())
-            );
-            postContingencyResults.get(instantOrder).put(contingencyStatus.getState().contingencyId(), contingencyStateResult);
         }
         if (!results.getPreContingencyValues().isEmpty()) {
             nStateResult.status = this.status;
@@ -163,18 +192,17 @@ public class SystematicSensitivityResult {
             });
     }
 
-    public SystematicSensitivityResult postTreatHvdcs(Network network, Map<String, HvdcRangeAction> hvdcRangeActions) {
-        postTreatHvdcsOnState(network, hvdcRangeActions, nStateResult);
+    public SystematicSensitivityResult postTreatHvdcs(HvdcLinesState hvdcLinesState, Map<String, HvdcRangeAction> hvdcRangeActions) {
+        postTreatHvdcsOnState(hvdcLinesState, hvdcRangeActions, nStateResult);
         postContingencyResults.values().forEach(stringStateResultMap ->
-            stringStateResultMap.values().forEach(stateResult -> postTreatHvdcsOnState(network, hvdcRangeActions, stateResult))
+            stringStateResultMap.values().forEach(stateResult -> postTreatHvdcsOnState(hvdcLinesState, hvdcRangeActions, stateResult))
         );
         return this;
     }
 
-    private void postTreatHvdcsOnState(Network network, Map<String, HvdcRangeAction> hvdcRangeActions, StateResult stateResult) {
+    private void postTreatHvdcsOnState(HvdcLinesState hvdcLinesState, Map<String, HvdcRangeAction> hvdcRangeActions, StateResult stateResult) {
         hvdcRangeActions.forEach((networkElementId, hvdcRangeAction) -> {
-            HvdcLine hvdcLine = network.getHvdcLine(networkElementId);
-            if (hvdcLine.getConvertersMode() == HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER) {
+            if (hvdcLinesState.hasInvertedConverters(networkElementId)) {
                 stateResult.getFlowSensitivities().forEach((cnecId, cnecFlowSensis) -> {
                     if (cnecFlowSensis.containsKey(networkElementId)) {
                         cnecFlowSensis.put(networkElementId, invertMapValues(cnecFlowSensis.get(networkElementId)));
@@ -278,41 +306,41 @@ public class SystematicSensitivityResult {
     public double getReferenceFlow(FlowCnec cnec, TwoSides side) {
         StateResult stateResult = getCnecStateResult(cnec);
         if (stateResult == null ||
-            !stateResult.getReferenceFlows().containsKey(cnec.getNetworkElement().getId()) ||
-            !stateResult.getReferenceFlows().get(cnec.getNetworkElement().getId()).containsKey(side)) {
+            !stateResult.getReferenceFlows().containsKey(cnec.getNetworkElementId()) ||
+            !stateResult.getReferenceFlows().get(cnec.getNetworkElementId()).containsKey(side)) {
             return 0.0;
         }
-        return stateResult.getReferenceFlows().get(cnec.getNetworkElement().getId()).get(side);
+        return stateResult.getReferenceFlows().get(cnec.getNetworkElementId()).get(side);
     }
 
     public double getReferenceFlow(FlowCnec cnec, TwoSides side, Instant instant) {
         StateResult stateResult = getCnecStateResult(cnec, instant);
         if (stateResult == null ||
-            !stateResult.getReferenceFlows().containsKey(cnec.getNetworkElement().getId()) ||
-            !stateResult.getReferenceFlows().get(cnec.getNetworkElement().getId()).containsKey(side)) {
+            !stateResult.getReferenceFlows().containsKey(cnec.getNetworkElementId()) ||
+            !stateResult.getReferenceFlows().get(cnec.getNetworkElementId()).containsKey(side)) {
             return 0.0;
         }
-        return stateResult.getReferenceFlows().get(cnec.getNetworkElement().getId()).get(side);
+        return stateResult.getReferenceFlows().get(cnec.getNetworkElementId()).get(side);
     }
 
     public double getReferenceIntensity(FlowCnec cnec, TwoSides side) {
         StateResult stateResult = getCnecStateResult(cnec);
         if (stateResult == null ||
-            !stateResult.getReferenceIntensities().containsKey(cnec.getNetworkElement().getId()) ||
-            !stateResult.getReferenceIntensities().get(cnec.getNetworkElement().getId()).containsKey(side)) {
+            !stateResult.getReferenceIntensities().containsKey(cnec.getNetworkElementId()) ||
+            !stateResult.getReferenceIntensities().get(cnec.getNetworkElementId()).containsKey(side)) {
             return 0.0;
         }
-        return stateResult.getReferenceIntensities().get(cnec.getNetworkElement().getId()).get(side);
+        return stateResult.getReferenceIntensities().get(cnec.getNetworkElementId()).get(side);
     }
 
     public double getReferenceIntensity(FlowCnec cnec, TwoSides side, Instant instant) {
         StateResult stateResult = getCnecStateResult(cnec, instant);
         if (stateResult == null ||
-            !stateResult.getReferenceIntensities().containsKey(cnec.getNetworkElement().getId()) ||
-            !stateResult.getReferenceIntensities().get(cnec.getNetworkElement().getId()).containsKey(side)) {
+            !stateResult.getReferenceIntensities().containsKey(cnec.getNetworkElementId()) ||
+            !stateResult.getReferenceIntensities().get(cnec.getNetworkElementId()).containsKey(side)) {
             return 0.0;
         }
-        return stateResult.getReferenceIntensities().get(cnec.getNetworkElement().getId()).get(side);
+        return stateResult.getReferenceIntensities().get(cnec.getNetworkElementId()).get(side);
     }
 
     public double getSensitivityOnFlow(RangeAction<?> rangeAction, FlowCnec cnec, TwoSides side) {
@@ -326,12 +354,12 @@ public class SystematicSensitivityResult {
     public double getSensitivityOnIntensity(String variableId, FlowCnec cnec, TwoSides side) {
         StateResult stateResult = getCnecStateResult(cnec);
         if (stateResult == null ||
-            !stateResult.getIntensitySensitivities().containsKey(cnec.getNetworkElement().getId()) ||
-            !stateResult.getIntensitySensitivities().get(cnec.getNetworkElement().getId()).containsKey(variableId) ||
-            !stateResult.getIntensitySensitivities().get(cnec.getNetworkElement().getId()).get(variableId).containsKey(side)) {
+            !stateResult.getIntensitySensitivities().containsKey(cnec.getNetworkElementId()) ||
+            !stateResult.getIntensitySensitivities().get(cnec.getNetworkElementId()).containsKey(variableId) ||
+            !stateResult.getIntensitySensitivities().get(cnec.getNetworkElementId()).get(variableId).containsKey(side)) {
             return 0.0;
         }
-        return stateResult.getIntensitySensitivities().get(cnec.getNetworkElement().getId()).get(variableId).get(side);
+        return stateResult.getIntensitySensitivities().get(cnec.getNetworkElementId()).get(variableId).get(side);
     }
 
     public double getSensitivityOnIntensity(SensitivityVariableSet glsk, FlowCnec cnec, TwoSides side) {
@@ -345,23 +373,23 @@ public class SystematicSensitivityResult {
     public double getSensitivityOnFlow(String variableId, FlowCnec cnec, TwoSides side) {
         StateResult stateResult = getCnecStateResult(cnec);
         if (stateResult == null ||
-            !stateResult.getFlowSensitivities().containsKey(cnec.getNetworkElement().getId()) ||
-            !stateResult.getFlowSensitivities().get(cnec.getNetworkElement().getId()).containsKey(variableId) ||
-            !stateResult.getFlowSensitivities().get(cnec.getNetworkElement().getId()).get(variableId).containsKey(side)) {
+            !stateResult.getFlowSensitivities().containsKey(cnec.getNetworkElementId()) ||
+            !stateResult.getFlowSensitivities().get(cnec.getNetworkElementId()).containsKey(variableId) ||
+            !stateResult.getFlowSensitivities().get(cnec.getNetworkElementId()).get(variableId).containsKey(side)) {
             return 0.0;
         }
-        return stateResult.getFlowSensitivities().get(cnec.getNetworkElement().getId()).get(variableId).get(side);
+        return stateResult.getFlowSensitivities().get(cnec.getNetworkElementId()).get(variableId).get(side);
     }
 
     public double getSensitivityOnFlow(String variableId, FlowCnec cnec, TwoSides side, Instant instant) {
         StateResult stateResult = getCnecStateResult(cnec, instant);
         if (stateResult == null ||
-            !stateResult.getFlowSensitivities().containsKey(cnec.getNetworkElement().getId()) ||
-            !stateResult.getFlowSensitivities().get(cnec.getNetworkElement().getId()).containsKey(variableId) ||
-            !stateResult.getFlowSensitivities().get(cnec.getNetworkElement().getId()).get(variableId).containsKey(side)) {
+            !stateResult.getFlowSensitivities().containsKey(cnec.getNetworkElementId()) ||
+            !stateResult.getFlowSensitivities().get(cnec.getNetworkElementId()).containsKey(variableId) ||
+            !stateResult.getFlowSensitivities().get(cnec.getNetworkElementId()).get(variableId).containsKey(side)) {
             return 0.0;
         }
-        return stateResult.getFlowSensitivities().get(cnec.getNetworkElement().getId()).get(variableId).get(side);
+        return stateResult.getFlowSensitivities().get(cnec.getNetworkElementId()).get(variableId).get(side);
     }
 
     private StateResult getCnecStateResult(Cnec<?> cnec) {
