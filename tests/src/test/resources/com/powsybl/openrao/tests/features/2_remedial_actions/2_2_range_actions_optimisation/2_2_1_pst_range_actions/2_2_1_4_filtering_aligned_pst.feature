@@ -8,8 +8,8 @@ Feature: 2.2.1.4: Handle aligned PSTs when filtering range actions
   the PSTs selected (or excluded) by max-curative-ra and max-curative-pst-to-tso for aligned PSTs
   from different TSOs.
 
-  /!\ FIXME: in this US, a preventive CNEC is always limiting so the linear RAO does not activate any CRA
-  => TODO: export CBCORA CRACs to JSON, increase preventive threshold and re-run tests
+  Edit: preventive CNECs were removed because they were limiting so the Linear RAO was not applying any remedial action.
+  The Imax percentage for outage CNECs was also increased from 1.133 to 10 for the same reason.
 
   @fast @rao @ac @contingency-scenarios @max-min-margin
   Scenario: 2.2.1.4.1: Do not select French PST, because of max-curative-ra

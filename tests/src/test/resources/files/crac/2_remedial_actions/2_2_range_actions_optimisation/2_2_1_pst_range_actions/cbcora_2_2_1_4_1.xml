@@ -18,7 +18,7 @@
       <imaxFactor>1</imaxFactor>
       <imaxType>SEASONAL</imaxType>
       <permanentImaxFactor>1</permanentImaxFactor>
-      <temporaryImaxFactor>1.1333</temporaryImaxFactor>
+      <temporaryImaxFactor>10</temporaryImaxFactor>
       <frmMw>0</frmMw>
       <minRAMfactor>75</minRAMfactor>
       <CNEC>true</CNEC>
@@ -35,7 +35,7 @@
       <imaxFactor>1</imaxFactor>
       <imaxType>SEASONAL</imaxType>
       <permanentImaxFactor>1</permanentImaxFactor>
-      <temporaryImaxFactor>1.1333</temporaryImaxFactor>
+      <temporaryImaxFactor>10</temporaryImaxFactor>
       <frmMw>0</frmMw>
       <minRAMfactor>75</minRAMfactor>
       <CNEC>true</CNEC>
@@ -45,20 +45,6 @@
       <outage id="CO1_fr2_fr3_1" location="FR-FR" name="co1_fr2_fr3_1">
         <branch eic="1234567890123450" from="FFR2AA1 " to="FFR3AA1 " order="1"/>
       </outage>
-    </criticalBranch>
-    <criticalBranch id="fr1_fr4_CO1_DIR">
-      <timeInterval v="2019-01-07T23:00Z/2019-01-08T23:00Z"/>
-      <branch eic="1234567890123450" from="FFR4AA1 " name="FFR4AA1  DDE1AA1  1" order="1" to="DDE1AA1 "/>
-      <imaxFactor>1</imaxFactor>
-      <imaxType>SEASONAL</imaxType>
-      <permanentImaxFactor>1</permanentImaxFactor>
-      <temporaryImaxFactor>1.1333</temporaryImaxFactor>
-      <frmMw>0</frmMw>
-      <minRAMfactor>75</minRAMfactor>
-      <CNEC>true</CNEC>
-      <MNEC>false</MNEC>
-      <direction>DIRECT</direction>
-      <tsoOrigin>FR</tsoOrigin>
     </criticalBranch>
   </criticalBranches>
   <complexVariants>
