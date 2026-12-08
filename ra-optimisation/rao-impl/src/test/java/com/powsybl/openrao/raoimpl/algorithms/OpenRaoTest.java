@@ -21,6 +21,8 @@ import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.reports.ReportsTestUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -130,24 +132,35 @@ class OpenRaoTest {
 
     @Test
     void testFullyLinearUsesLinearRao() {
+        RaoParameters raoParameters = generateRaoParametersForLinearRao();
         try (MockedStatic<RaoUtil> raoUtil = mockStatic(RaoUtil.class);
              MockedConstruction<LinearRao> linearRao = mockConstruction(LinearRao.class,
                  (m, context) -> when(m.run(any(RaoInput.class), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
              MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class)) {
-            assertSame(raoResult, new OpenRao().run(mockRaoInput(1, false), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join());
+            assertSame(raoResult, new OpenRao().run(mockRaoInput(1, false), raoParameters, ReportNode.NO_OP).join());
             assertEquals(1, linearRao.constructed().size());
             assertEquals(0, castor.constructed().size());
         }
         assertLastLog("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine");
     }
 
+    private static RaoParameters generateRaoParametersForLinearRao() {
+        RaoParameters raoParameters = new RaoParameters(ReportNode.NO_OP);
+        OpenRaoSearchTreeParameters openRaoSearchTreeParameters = new OpenRaoSearchTreeParameters(ReportNode.NO_OP);
+        SearchTreeRaoRangeActionsOptimizationParameters rangeActionsOptimizationParameters = openRaoSearchTreeParameters.getRangeActionsOptimizationParameters();
+        rangeActionsOptimizationParameters.setSeparatePreventiveAndCurativeOptimizations(false);
+        raoParameters.addExtension(OpenRaoSearchTreeParameters.class, openRaoSearchTreeParameters);
+        return raoParameters;
+    }
+
     @Test
     void testFullyLinearMultiTimestampUsesLinearRao() {
+        RaoParameters raoParameters = generateRaoParametersForLinearRao();
         try (MockedStatic<RaoUtil> raoUtil = mockStatic(RaoUtil.class);
              MockedConstruction<LinearRao> linearRao = mockConstruction(LinearRao.class,
                  (m, context) -> when(m.run(any(TimeCoupledRaoInput.class), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
              MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class)) {
-            assertSame(raoResult, new OpenRao().run(mockTimeCoupledRaoInput(false), new RaoParameters(ReportNode.NO_OP), ReportNode.NO_OP).join());
+            assertSame(raoResult, new OpenRao().run(mockTimeCoupledRaoInput(false), raoParameters, ReportNode.NO_OP).join());
             assertEquals(1, linearRao.constructed().size());
             assertEquals(0, castor.constructed().size());
         }

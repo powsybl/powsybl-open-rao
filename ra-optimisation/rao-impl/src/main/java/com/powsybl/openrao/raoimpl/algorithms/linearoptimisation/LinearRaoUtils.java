@@ -55,6 +55,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder;
 import static com.powsybl.openrao.raoimpl.commons.optimizationperimeters.AbstractOptimizationPerimeter.removeAlignedRangeActionsWithDifferentInitialSetpoints;
 
 /**
@@ -222,7 +223,7 @@ public final class LinearRaoUtils {
                                                                                                          final TemporalData<Crac> cracs,
                                                                                                          final Unit flowUnit) {
         // operators not sharing CRAs currently not supported in LinearRAO
-        com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder = com.powsybl.openrao.data.raoresult.api.extension.FlowResult.builder();
+        FlowResultBuilder flowResultBuilder = com.powsybl.openrao.data.raoresult.api.extension.FlowResult.builder();
         cracs.getDataPerTimestamp().forEach(
             (timestamp, crac) -> crac.getFlowCnecs().forEach(
                 flowCnec -> {
@@ -240,7 +241,7 @@ public final class LinearRaoUtils {
         return flowResultBuilder.build();
     }
 
-    private static void addFlowsForInstant(final com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder,
+    private static void addFlowsForInstant(final FlowResultBuilder flowResultBuilder,
                                            final FlowResult flowResult,
                                            final FlowCnec flowCnec,
                                            final Instant instant,

@@ -39,8 +39,6 @@ public interface TemporalData<T> {
 
     <U> Set<U> flatMap(Function<T, Set<U>> function);
 
-    void clear();
-
     static <A, B> TemporalData<B> map(TemporalData<A> td, Function<A, B> function) {
         return td.map(function);
     }

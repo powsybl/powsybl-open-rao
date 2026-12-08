@@ -83,8 +83,4 @@ public class TemporalDataImpl<T> implements TemporalData<T> {
             .flatMap(Set::stream)
             .collect(Collectors.toSet());
     }
-
-    public void clear() {
-        dataPerTimestamp.clear();
-    }
 }

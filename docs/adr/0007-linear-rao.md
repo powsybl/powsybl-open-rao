@@ -11,8 +11,7 @@
 OpenRAO optimization engines like [CASTOR](../algorithms/castor.md) and [MARMOT](../algorithms/marmot.md) combine
 combinatorial search trees for topological actions with decomposed preventive and curative linear optimization stages.
 When an optimization problem involves only linear remedial actions (PST range actions, redispatching, counter-trading)
-and standard constraints, this search-tree machinery introduces significant computational overhead and heuristic
-sub-optimality.
+and standard constraints, this search-tree machinery introduces significant computational overhead.
 
 A dedicated engine, [Linear RAO](../algorithms/linear-rao.md), formulates and solves a single global Mixed-Integer
 Linear Program (MIP) across all remedial actions, timestamps, and CNECs at once. However, certain modeling features in
@@ -22,7 +21,7 @@ linear model does not support.
 ## Decision
 
 The `OpenRao` provider automatically routes execution to `LinearRao` if and only if all timestamps satisfy the
-`OpenRao::isLinearOnly` predicate, which enforces five strict triggering conditions:
+`LinearRao::supportsCase` predicate, which enforces five strict triggering conditions:
 
 1. **No topological actions** (`crac.getNetworkActions().isEmpty()`): Topological network actions (e.g., line openings,
    busbar switching) cannot be linearized and require discrete search-tree exploration.
@@ -39,6 +38,11 @@ The `OpenRao` provider automatically routes execution to `LinearRao` if and only
 If any timestamp violates at least one condition, `OpenRao` falls back to CASTOR / FastRAO (single timestamp) or MARMOT
 (time-coupled).
 
+Besides, to maintain the existing behavior relying on CASTOR or MARMOT, a new parameter
+`separate-preventive-and-curative-optimizations` was introduced in `SearchTreeRaoRangeActionsOptimizationParameters` to
+enforce aforementioned engines and not introduce a breaking change (default to `true`). The linear RAO is called only if
+the parameter is set to `false` (first check carried out in `LinearRao::supportsCase`).
+
 ## Consequences
 
 - Positive:
@@ -53,4 +57,4 @@ If any timestamp violates at least one condition, `OpenRao` falls back to CASTOR
     - `OpenRao` acts as the single entry point dispatching between `LinearRao`, `CastorFullOptimization`, `FastRao`, and
       `Marmot`.
     - As unsupported features are formulated into linear constraints in the future, the corresponding conditions in
-      `isLinearOnly` will be iteratively relaxed.
+      `LinearRao::supportsCase` will be iteratively relaxed.

@@ -759,7 +759,12 @@ class Marmot {
                         .map(Identifiable::getId).forEach(postTopoOverloadedCnecs::add);
                 }
             });
-            topologicalOptimizationResults.clear(); // delete RAO results
+
+            try {
+                topologicalOptimizationResults.getDataPerTimestamp().clear(); // delete RAO results
+            } catch (UnsupportedOperationException e) {
+                // ignore, underlying temporal data map may be immutable
+            }
 
             // Update initialResults to add RangeActionSetpointResult -> make sure that the initial setpoint field appear
             // for all range actions in the final raoResult

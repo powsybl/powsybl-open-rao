@@ -49,8 +49,4 @@ public class SinglePointTemporalData<T> implements TemporalData<T> {
     public <U> Set<U> flatMap(Function<T, Set<U>> function) {
         return function.apply(data);
     }
-
-    public void clear() {
-        throw new OpenRaoException("SinglePointTemporalData is immutable.");
-    }
 }

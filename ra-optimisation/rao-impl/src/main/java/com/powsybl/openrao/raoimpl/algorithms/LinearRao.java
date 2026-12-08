@@ -14,10 +14,13 @@ import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
+import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.RaUsageLimits;
+import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
-import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
+import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
@@ -28,6 +31,7 @@ import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.LinearRaoUtils;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
@@ -43,14 +47,11 @@ import com.powsybl.openrao.raoimpl.result.impl.GlobalFlowResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RaoResultGenerator;
-import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 
 import java.time.OffsetDateTime;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.RaRangeShrinking.ENABLED;
@@ -120,14 +121,6 @@ public class LinearRao {
         );
 
         // generate initial result
-        TemporalData<Set<NetworkAction>> preventiveNetworkActions = new TemporalDataImpl<>();
-        TemporalData<AppliedRemedialActions> curativeNetworkActions = new TemporalDataImpl<>();
-        TemporalData<Set<FlowCnec>> consideredCnecs = new TemporalDataImpl<>();
-        timestamps.forEach(timestamp -> {
-            preventiveNetworkActions.put(timestamp, new HashSet<>()); // network actions are not optimized
-            curativeNetworkActions.put(timestamp, new AppliedRemedialActions());
-            consideredCnecs.put(timestamp, cracs.getData(timestamp).orElseThrow().getFlowCnecs());
-        });
         GlobalLinearOptimizationResult initialOptimizationResult = new GlobalLinearOptimizationResult(
             initialFlowResults.map(PrePerimeterResult::getFlowResult),
             initialFlowResults.map(PrePerimeterResult::getSensitivityResult),
@@ -232,17 +225,9 @@ public class LinearRao {
                 if (usageLimits.containsKey(state.getInstant())) {
                     RaUsageLimits raUsageLimits = usageLimits.get(state.getInstant());
                     Integer maxRa = raUsageLimits.getMaxRa();
-                    if (maxRa != null) {
-                        maxRa = raUsageLimits.getMaxRa();
-                    }
-
-                    Map<String, Integer> maxPstPerTso = raUsageLimits.getMaxPstPerTso();
+                    Map<String, Integer> maxPstPerTso = new HashMap<>(raUsageLimits.getMaxPstPerTso());
                     Map<String, Integer> maxRaPerTso = new HashMap<>(raUsageLimits.getMaxRaPerTso());
-                    maxRaPerTso.entrySet().forEach(entry -> {
-                        entry.setValue(entry.getValue());
-                    });
                     Map<String, Integer> maxElementaryActionsPerTso = new HashMap<>(raUsageLimits.getMaxElementaryActionsPerTso());
-                    maxElementaryActionsPerTso.entrySet().forEach(entry -> entry.setValue(Math.max(0, entry.getValue())));
 
                     limitationParameters.setMaxRangeAction(state, maxRa);
                     limitationParameters.setMaxPstPerTso(state, maxPstPerTso);
@@ -253,5 +238,48 @@ public class LinearRao {
         }
 
         return limitationParameters;
+    }
+
+    /**
+     * Determine whether a timestamp can be optimized using the linear RAO only. The criteria are:
+     * <ol>
+     *     <li>no topological actions (cannot be linearized)</li>
+     *     <li>no HVDC range actions (cannot activate AC emulation which is a network action)</li>
+     *     <li>no automatons (require an isolated perimeter)</li>
+     *     <li>no unoptimized curative CNECs for TSOS without CRAs (identified bugged feature)</li>
+     *     <li>no onFlowConstraint usage rules (may need RAs availability status refresh at each iteration + onFlowConstraint computed from initial and not after PRAs)</li>
+     * </ol>
+     *
+     * @param crac          the CRAC of the timestamp
+     * @param raoParameters the global RAO parameters
+     * @return {@code true} if the timestamp can be optimized using the linear RAO only, {@code false} otherwise
+     * @hidden TODO: iteratively remove banned behaviors as features get implemented
+     */
+    public static boolean supportsCase(Crac crac, RaoParameters raoParameters) {
+        return !SearchTreeRaoRangeActionsOptimizationParameters.getSeparatePreventiveAndCurativeOptimizations(raoParameters)
+            && crac.getNetworkActions().isEmpty()
+            && crac.getHvdcRangeActions().isEmpty()
+            && hasNoAutomatons(crac)
+            && !raoParameters.getNotOptimizedCnecsParameters().getDoNotOptimizeCurativeCnecsForTsosWithoutCras()
+            && hasNoOnFlowConstraintUsageRules(crac);
+    }
+
+    private static boolean hasNoAutomatons(Crac crac) {
+        if (crac.hasAutoInstant()) {
+            return crac.getStates(crac.getInstant(InstantKind.AUTO)).stream()
+                .allMatch(autoState -> crac.getRangeActions(autoState).isEmpty());
+        }
+        return true;
+    }
+
+    private static boolean hasNoOnFlowConstraintUsageRules(Crac crac) {
+        return crac.getRemedialActions().stream()
+            .map(RemedialAction::getUsageRules)
+            .allMatch(usageRules -> usageRules.stream().filter(
+                    usageRule -> usageRule instanceof OnFlowConstraintInCountry
+                        || usageRule instanceof OnConstraint<?> onConstraint
+                        && onConstraint.getCnec() instanceof FlowCnec
+                ).toList().isEmpty()
+            );
     }
 }

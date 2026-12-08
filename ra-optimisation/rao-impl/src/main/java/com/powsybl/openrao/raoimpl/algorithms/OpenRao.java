@@ -12,10 +12,6 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
-import com.powsybl.openrao.data.crac.api.RemedialAction;
-import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
-import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
-import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
@@ -25,7 +21,6 @@ import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 
 import java.time.Instant;
@@ -48,7 +43,7 @@ public class OpenRao implements RaoProvider {
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build();
-        if (raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().stream().allMatch(crac -> isLinearOnly(crac, parameters))) {
+        if (raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().stream().allMatch(crac -> LinearRao.supportsCase(crac, parameters))) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
             return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
@@ -84,7 +79,7 @@ public class OpenRao implements RaoProvider {
         Crac crac = raoInput.getCrac();
         FastRaoParameters fastRaoParameters = parameters.getExtension(FastRaoParameters.class);
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(crac).build();
-        if (isLinearOnly(raoInput.getCrac(), parameters)) {
+        if (LinearRao.supportsCase(raoInput.getCrac(), parameters)) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
             return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
@@ -108,50 +103,5 @@ public class OpenRao implements RaoProvider {
         } catch (Exception e) {
             throw new OpenRaoException(e.getMessage(), e);
         }
-    }
-
-    /**
-     * Determine whether a timestamp can be optimized using the linear RAO only. The criteria are:
-     * <ol>
-     *     <li>no topological actions (cannot be linearized)</li>
-     *     <li>no HVDC range actions (cannot activate AC emulation which is a network action)</li>
-     *     <li>no automatons (require an isolated perimeter)</li>
-     *     <li>no unoptimized curative CNECs for TSOS without CRAs (identified bugged feature)</li>
-     *     <li>no onFlowConstraint usage rules (may need RAs availability status refresh at each iteration + onFlowConstraint computed from initial and not after PRAs)</li>
-     * </ol>
-     *
-     * @param crac          the CRAC of the timestamp
-     * @param raoParameters the global RAO parameters
-     * @return {@code true} if the timestamp can be optimized using the linear RAO only, {@code false} otherwise
-     * @hidden TODO: iteratively remove banned behaviors as features get implemented
-     */
-    private static boolean isLinearOnly(Crac crac, RaoParameters raoParameters) {
-        if (SearchTreeRaoRangeActionsOptimizationParameters.getSeparatePreventiveAndCurativeOptimizations(raoParameters)) {
-            return false;
-        }
-        return crac.getNetworkActions().isEmpty()
-            && crac.getHvdcRangeActions().isEmpty()
-            && hasNoAutomatons(crac)
-            && !raoParameters.getNotOptimizedCnecsParameters().getDoNotOptimizeCurativeCnecsForTsosWithoutCras()
-            && hasNoOnFlowConstraintUsageRules(crac);
-    }
-
-    private static boolean hasNoAutomatons(Crac crac) {
-        if (crac.hasAutoInstant()) {
-            return crac.getStates(crac.getInstant(InstantKind.AUTO)).stream()
-                .allMatch(autoState -> crac.getRangeActions(autoState).isEmpty());
-        }
-        return true;
-    }
-
-    private static boolean hasNoOnFlowConstraintUsageRules(Crac crac) {
-        return crac.getRemedialActions().stream()
-            .map(RemedialAction::getUsageRules)
-            .allMatch(usageRules -> usageRules.stream().filter(
-                    usageRule -> usageRule instanceof OnFlowConstraintInCountry
-                        || usageRule instanceof OnConstraint<?> onConstraint
-                        && onConstraint.getCnec() instanceof FlowCnec
-                ).toList().isEmpty()
-            );
     }
 }
