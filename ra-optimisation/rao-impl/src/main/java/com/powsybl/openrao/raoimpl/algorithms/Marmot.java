@@ -736,7 +736,7 @@ class Marmot {
             // 3. Run independent RAOs to compute and apply the optimal preventive remedial actions
             final ReportNode topologicalOptimizationReportNode = MarmotReports.reportMarmotTopologicalOptimization(reportNode);
             TemporalData<Set<FlowCnec>> consideredCnecs = new TemporalDataImpl<>(); // used for FastRAO
-            final TemporalData<RaoResult> topologicalOptimizationResults = timeCoupledRaoInput.getPreComputedRaoResults() == null
+            TemporalData<RaoResult> topologicalOptimizationResults = timeCoupledRaoInput.getPreComputedRaoResults() == null
                 ? runTopologicalOptimization(initialInputs, consideredCnecs, raoParametersDuplicates, parallelism, topologicalOptimizationReportNode, raoStopCondition)
                 : applyPreventiveToposFromRaoResults(initialInputs, timeCoupledRaoInput.getPreComputedRaoResults(), consideredCnecs, parallelism, topologicalOptimizationReportNode);
             MarmotReports.reportMarmotTopologicalOptimizationEnd();
@@ -750,7 +750,7 @@ class Marmot {
             TemporalData<AppliedRemedialActions> curativeTopologicalActions = MarmotUtils.getAppliedRemedialActionsInCurative(cracs, topologicalOptimizationResults);
             TemporalData<RangeActionSetpointResult> initialSetpointResults = getInitialSetpointResults(cracs, parallelism);
             Set<String> postTopoOverloadedCnecs = new HashSet<>();
-            cracs.getTimestamps().forEach(timestamp -> {
+            for (OffsetDateTime timestamp : cracs.getTimestamps()) {
                 Crac crac = cracs.getData(timestamp).orElseThrow();
                 RaoResult raoResult = topologicalOptimizationResults.getData(timestamp).orElseThrow();
                 com.powsybl.openrao.data.raoresult.api.extension.FlowResult flowResult = raoResult.getExtension(com.powsybl.openrao.data.raoresult.api.extension.FlowResult.class);
@@ -758,13 +758,8 @@ class Marmot {
                     crac.getFlowCnecs().stream().filter(flowCnec -> flowResult.getMargin(crac.getLastInstant(), flowCnec, RaoUtil.getFlowUnit(raoParameters)) < 0)
                         .map(Identifiable::getId).forEach(postTopoOverloadedCnecs::add);
                 }
-            });
-
-            try {
-                topologicalOptimizationResults.getDataPerTimestamp().clear(); // delete RAO results
-            } catch (UnsupportedOperationException e) {
-                // ignore, underlying temporal data map may be immutable
             }
+            topologicalOptimizationResults = null;
 
             // Update initialResults to add RangeActionSetpointResult -> make sure that the initial setpoint field appear
             // for all range actions in the final raoResult
