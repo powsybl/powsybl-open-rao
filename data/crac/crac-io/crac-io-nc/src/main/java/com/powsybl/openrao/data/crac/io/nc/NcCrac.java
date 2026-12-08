@@ -249,6 +249,16 @@ public class NcCrac {
         return new NcPropertyBagsConverter<>(ParticipationFactorTimePoint::fromPropertyBag).convert(raProps);
     }
 
+    public Set<GlskSchedule> getGlskSchedules() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.GLSK_SCHEDULE);
+        return new NcPropertyBagsConverter<>(GlskSchedule::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<GlskBidActionDistribution> getGlskBidActionDistributions() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.GLSK_BID_ACTION_DISTRIBUTION);
+        return new NcPropertyBagsConverter<>(GlskBidActionDistribution::fromPropertyBag).convert(raProps);
+    }
+
     public Set<PowerBidSchedule> getPowerBidSchedules() {
         PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.POWER_BID_SCHEDULE);
         return new NcPropertyBagsConverter<>(PowerBidSchedule::fromPropertyBag).convert(raProps);
