@@ -2,8 +2,9 @@
 
 **LinearRAO** is a lightweight optimization engine in PowSyBl OpenRAO dedicated to optimizing purely linear
 remedial actions without exploring topological combinations. Currently, only two types of remedial actions are
-considered purely linear: [PST range actions](../input-data/crac/json.md#pst-range-action) and
-[injection range actions / redispatching](../input-data/crac/json.md#injection-range-action).
+considered purely linear: [PST range actions](../input-data/crac/json.md#pst-range-action),
+[injection range actions / redispatching](../input-data/crac/json.md#injection-range-action) and
+[HVDC range actions](../input-data/crac/json.md#hvdc-range-action) that do not initally rely on AC emulation.
 
 ## General presentation
 

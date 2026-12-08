@@ -43,7 +43,7 @@ public class OpenRao implements RaoProvider {
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build();
-        if (raoInput.getRaoInputs().map(RaoInput::getCrac).getDataPerTimestamp().values().stream().allMatch(crac -> LinearRao.supportsCase(crac, parameters))) {
+        if (raoInput.getRaoInputs().getDataPerTimestamp().values().stream().allMatch(r -> LinearRao.supportsCase(r, parameters))) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
             return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
@@ -79,7 +79,7 @@ public class OpenRao implements RaoProvider {
         Crac crac = raoInput.getCrac();
         FastRaoParameters fastRaoParameters = parameters.getExtension(FastRaoParameters.class);
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(crac).build();
-        if (LinearRao.supportsCase(raoInput.getCrac(), parameters)) {
+        if (LinearRao.supportsCase(raoInput, parameters)) {
             OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
             return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new LinearRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }

@@ -12,6 +12,18 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.Instant;
+import com.powsybl.openrao.data.crac.api.InstantKind;
+import com.powsybl.openrao.data.crac.api.RemedialAction;
+import com.powsybl.openrao.data.crac.api.State;
+import com.powsybl.openrao.data.crac.api.cnec.AngleCnec;
+import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
+import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
+import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.timecoupledconstraints.GeneratorConstraints;
@@ -21,6 +33,7 @@ import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import org.junit.jupiter.api.Test;
 
@@ -28,9 +41,14 @@ import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * End-to-end tests of {@link LinearRao}. They duplicate the CASTOR and MARMOT end-to-end tests that rely on CRACs
@@ -197,5 +215,188 @@ class LinearRaoTest {
         RaoResult raoResult = new LinearRao().run(testCase.input(), raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join();
 
         assertRedispatching(testCase, raoResult, new double[]{330.0, 530.0, 530.0}, 69530., new double[]{16510., 26510., 26510.});
+    }
+
+    // ----- Tests for supportsCase -----
+
+    private static RaoParameters createSupportedRaoParameters() {
+        RaoParameters raoParameters = new RaoParameters(ReportNode.NO_OP);
+        OpenRaoSearchTreeParameters openRaoSearchTreeParameters = new OpenRaoSearchTreeParameters(ReportNode.NO_OP);
+        openRaoSearchTreeParameters.getRangeActionsOptimizationParameters().setSeparatePreventiveAndCurativeOptimizations(false);
+        raoParameters.addExtension(OpenRaoSearchTreeParameters.class, openRaoSearchTreeParameters);
+        raoParameters.getNotOptimizedCnecsParameters().setDoNotOptimizeCurativeCnecsForTsosWithoutCras(false);
+        return raoParameters;
+    }
+
+    private static Crac createSupportedCrac() {
+        Crac crac = mock(Crac.class);
+        when(crac.getNetworkActions()).thenReturn(Set.of());
+        when(crac.getHvdcRangeActions()).thenReturn(Set.of());
+        when(crac.hasAutoInstant()).thenReturn(false);
+        when(crac.getRemedialActions()).thenReturn(Set.of());
+        return crac;
+    }
+
+    private static RaoInput createRaoInput(Crac crac, Network network) {
+        RaoInput raoInput = mock(RaoInput.class);
+        when(raoInput.getCrac()).thenReturn(crac);
+        when(raoInput.getNetwork()).thenReturn(network);
+        return raoInput;
+    }
+
+    @Test
+    void testSupportsCaseWhenAllConditionsSatisfied() {
+        Crac crac = createSupportedCrac();
+        Network network = mock(Network.class);
+        RaoInput raoInput = createRaoInput(crac, network);
+        RaoParameters raoParameters = createSupportedRaoParameters();
+
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
+    }
+
+    @Test
+    void testSupportsCaseSeparatePreventiveAndCurativeOptimizations() {
+        Crac crac = createSupportedCrac();
+        Network network = mock(Network.class);
+        RaoInput raoInput = createRaoInput(crac, network);
+
+        // default RaoParameters has separatePreventiveAndCurativeOptimizations = true
+        RaoParameters defaultParameters = new RaoParameters(ReportNode.NO_OP);
+        assertFalse(LinearRao.supportsCase(raoInput, defaultParameters));
+
+        // explicitly set to true
+        RaoParameters raoParameters = createSupportedRaoParameters();
+        raoParameters.getExtension(OpenRaoSearchTreeParameters.class)
+            .getRangeActionsOptimizationParameters().setSeparatePreventiveAndCurativeOptimizations(true);
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // explicitly set to false
+        raoParameters.getExtension(OpenRaoSearchTreeParameters.class)
+            .getRangeActionsOptimizationParameters().setSeparatePreventiveAndCurativeOptimizations(false);
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
+    }
+
+    @Test
+    void testSupportsCaseNetworkActions() {
+        Crac crac = createSupportedCrac();
+        Network network = mock(Network.class);
+        RaoInput raoInput = createRaoInput(crac, network);
+        RaoParameters raoParameters = createSupportedRaoParameters();
+
+        when(crac.getNetworkActions()).thenReturn(Set.of(mock(NetworkAction.class)));
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+
+        when(crac.getNetworkActions()).thenReturn(Set.of());
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
+    }
+
+    @Test
+    void testSupportsCaseAcEmulationHvdcRangeActions() {
+        Crac crac = createSupportedCrac();
+        Network network = mock(Network.class);
+        RaoInput raoInput = createRaoInput(crac, network);
+        RaoParameters raoParameters = createSupportedRaoParameters();
+
+        HvdcRangeAction hvdcRangeActionWithAngleDroop = mock(HvdcRangeAction.class);
+        when(hvdcRangeActionWithAngleDroop.isAngleDroopActivePowerControlEnabled(network)).thenReturn(true);
+
+        HvdcRangeAction hvdcRangeActionWithoutAngleDroop = mock(HvdcRangeAction.class);
+        when(hvdcRangeActionWithoutAngleDroop.isAngleDroopActivePowerControlEnabled(network)).thenReturn(false);
+
+        // HVDC with angle droop enabled is supported
+        when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithAngleDroop));
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // HVDC requiring AC emulation (angle droop disabled) is not supported
+        when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithoutAngleDroop));
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // Both HVDCs present -> false
+        when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithAngleDroop, hvdcRangeActionWithoutAngleDroop));
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+    }
+
+    @Test
+    void testSupportsCaseAutomatons() {
+        Crac crac = createSupportedCrac();
+        Network network = mock(Network.class);
+        RaoInput raoInput = createRaoInput(crac, network);
+        RaoParameters raoParameters = createSupportedRaoParameters();
+
+        Instant autoInstant = mock(Instant.class);
+        State autoState1 = mock(State.class);
+        State autoState2 = mock(State.class);
+
+        when(crac.hasAutoInstant()).thenReturn(true);
+        when(crac.getInstant(InstantKind.AUTO)).thenReturn(autoInstant);
+        when(crac.getStates(autoInstant)).thenReturn(Set.of(autoState1, autoState2));
+
+        // Auto instant with no range actions in any auto state -> supported
+        when(crac.getRangeActions(autoState1)).thenReturn(Set.of());
+        when(crac.getRangeActions(autoState2)).thenReturn(Set.of());
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // Auto instant with range actions in at least one auto state -> not supported
+        RangeAction<?> rangeAction = mock(RangeAction.class);
+        when(crac.getRangeActions(autoState1)).thenReturn(Set.of(rangeAction));
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+    }
+
+    @Test
+    void testSupportsCaseDoNotOptimizeCurativeCnecsForTsosWithoutCras() {
+        Crac crac = createSupportedCrac();
+        Network network = mock(Network.class);
+        RaoInput raoInput = createRaoInput(crac, network);
+        RaoParameters raoParameters = createSupportedRaoParameters();
+
+        raoParameters.getNotOptimizedCnecsParameters().setDoNotOptimizeCurativeCnecsForTsosWithoutCras(true);
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+
+        raoParameters.getNotOptimizedCnecsParameters().setDoNotOptimizeCurativeCnecsForTsosWithoutCras(false);
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
+    }
+
+    @Test
+    void testSupportsCaseOnFlowConstraintUsageRules() {
+        Crac crac = createSupportedCrac();
+        Network network = mock(Network.class);
+        RaoInput raoInput = createRaoInput(crac, network);
+        RaoParameters raoParameters = createSupportedRaoParameters();
+
+        // 1. Remedial action with OnFlowConstraintInCountry
+        RemedialAction<?> raWithOnFlowConstraintInCountry = mock(RemedialAction.class);
+        OnFlowConstraintInCountry onFlowConstraintInCountry = mock(OnFlowConstraintInCountry.class);
+        when(raWithOnFlowConstraintInCountry.getUsageRules()).thenReturn(Set.of(onFlowConstraintInCountry));
+
+        when(crac.getRemedialActions()).thenReturn(Set.of(raWithOnFlowConstraintInCountry));
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // 2. Remedial action with OnConstraint on FlowCnec
+        RemedialAction<?> raWithOnFlowConstraint = mock(RemedialAction.class);
+        @SuppressWarnings("unchecked")
+        OnConstraint<FlowCnec> onFlowConstraint = mock(OnConstraint.class);
+        when(onFlowConstraint.getCnec()).thenReturn(mock(FlowCnec.class));
+        when(raWithOnFlowConstraint.getUsageRules()).thenReturn(Set.of(onFlowConstraint));
+
+        when(crac.getRemedialActions()).thenReturn(Set.of(raWithOnFlowConstraint));
+        assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // 3. Remedial action with OnConstraint on non-FlowCnec (e.g., AngleCnec)
+        RemedialAction<?> raWithOnAngleConstraint = mock(RemedialAction.class);
+        @SuppressWarnings("unchecked")
+        OnConstraint<AngleCnec> onAngleConstraint = mock(OnConstraint.class);
+        when(onAngleConstraint.getCnec()).thenReturn(mock(AngleCnec.class));
+        when(raWithOnAngleConstraint.getUsageRules()).thenReturn(Set.of(onAngleConstraint));
+
+        when(crac.getRemedialActions()).thenReturn(Set.of(raWithOnAngleConstraint));
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // 4. Remedial action with OnInstant
+        RemedialAction<?> raWithOnInstant = mock(RemedialAction.class);
+        OnInstant onInstant = mock(OnInstant.class);
+        when(raWithOnInstant.getUsageRules()).thenReturn(Set.of(onInstant));
+
+        when(crac.getRemedialActions()).thenReturn(Set.of(raWithOnInstant));
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
     }
 }

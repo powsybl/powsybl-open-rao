@@ -319,7 +319,6 @@ public final class LinearRaoUtils {
             Crac crac = cracs.getData(timestamp).orElseThrow();
             PrePerimeterResult initialResult = initialResults.getData(timestamp).orElseThrow();
 
-            // merge preventive and curative network actions into one networkActionsResult before entering the postOptimizationResult constructor
             for (State state : crac.getStates()) {
                 globalLinearOptimizationResult.getActivatedRangeActions(state)
                     .forEach(rangeAction -> raoResultBuilder.addRangeActionActivation(

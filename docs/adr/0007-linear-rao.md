@@ -10,8 +10,9 @@
 
 OpenRAO optimization engines like [CASTOR](../algorithms/castor.md) and [MARMOT](../algorithms/marmot.md) combine
 combinatorial search trees for topological actions with decomposed preventive and curative linear optimization stages.
-When an optimization problem involves only linear remedial actions (PST range actions, redispatching, counter-trading)
-and standard constraints, this search-tree machinery introduces significant computational overhead.
+When an optimization problem involves only linear remedial actions (PST range actions, HVDC range actions that do not
+require AC emulation initially, redispatching, counter-trading) and standard constraints, this search-tree machinery
+introduces significant computational overhead.
 
 A dedicated engine, [Linear RAO](../algorithms/linear-rao.md), formulates and solves a single global Mixed-Integer
 Linear Program (MIP) across all remedial actions, timestamps, and CNECs at once. However, certain modeling features in
@@ -25,7 +26,7 @@ The `OpenRao` provider automatically routes execution to `LinearRao` if and only
 
 1. **No topological actions** (`crac.getNetworkActions().isEmpty()`): Topological network actions (e.g., line openings,
    busbar switching) cannot be linearized and require discrete search-tree exploration.
-2. **No HVDC range actions** (`crac.getHvdcRangeActions().isEmpty()`): HVDC range actions can trigger AC emulation,
+2. **No HVDC range actions that require AC emulation initially**: HVDC range actions can trigger AC emulation,
    which is modeled internally as a network action.
 3. **No automatons** (`InstantKind.AUTO`): Automatic remedial actions require an isolated optimization perimeter solved
    before curative actions, which is incompatible with the unified global MIP.

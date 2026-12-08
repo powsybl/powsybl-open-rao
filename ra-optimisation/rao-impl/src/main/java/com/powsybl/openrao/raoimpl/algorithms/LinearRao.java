@@ -61,12 +61,14 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 /**
  * RAO Provider that optimizes only linear remedial actions:
  * <ul>
- *     <li>PST</li>
+ *     <li>PSTs</li>
+ *     <li>HVDC range actions that do not rely on AC emulation initially</li>
  *     <li>Redispatching</li>
  *     <li>Counter-Trading</li>
  * </ul>
  *
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
+ * @apiNote Counter-trade remedial actions are not yet implemented in RAO
  */
 public class LinearRao {
 
@@ -244,24 +246,28 @@ public class LinearRao {
      * Determine whether a timestamp can be optimized using the linear RAO only. The criteria are:
      * <ol>
      *     <li>no topological actions (cannot be linearized)</li>
-     *     <li>no HVDC range actions (cannot activate AC emulation which is a network action)</li>
+     *     <li>no AC emulation HVDC range actions (cannot activate AC emulation which is a network action)</li>
      *     <li>no automatons (require an isolated perimeter)</li>
      *     <li>no unoptimized curative CNECs for TSOS without CRAs (identified bugged feature)</li>
      *     <li>no onFlowConstraint usage rules (may need RAs availability status refresh at each iteration + onFlowConstraint computed from initial and not after PRAs)</li>
      * </ol>
      *
-     * @param crac          the CRAC of the timestamp
+     * @param raoInput      the {@link RaoInput} of the timestamp
      * @param raoParameters the global RAO parameters
      * @return {@code true} if the timestamp can be optimized using the linear RAO only, {@code false} otherwise
      * @hidden TODO: iteratively remove banned behaviors as features get implemented
      */
-    public static boolean supportsCase(Crac crac, RaoParameters raoParameters) {
+    public static boolean supportsCase(RaoInput raoInput, RaoParameters raoParameters) {
         return !SearchTreeRaoRangeActionsOptimizationParameters.getSeparatePreventiveAndCurativeOptimizations(raoParameters)
-            && crac.getNetworkActions().isEmpty()
-            && crac.getHvdcRangeActions().isEmpty()
-            && hasNoAutomatons(crac)
+            && raoInput.getCrac().getNetworkActions().isEmpty()
+            && hasNoAcEmulationHvdcRangeActions(raoInput.getCrac(), raoInput.getNetwork())
+            && hasNoAutomatons(raoInput.getCrac())
             && !raoParameters.getNotOptimizedCnecsParameters().getDoNotOptimizeCurativeCnecsForTsosWithoutCras()
-            && hasNoOnFlowConstraintUsageRules(crac);
+            && hasNoOnFlowConstraintUsageRules(raoInput.getCrac());
+    }
+
+    private static boolean hasNoAcEmulationHvdcRangeActions(Crac crac, Network network) {
+        return crac.getHvdcRangeActions().stream().allMatch(hvdcRangeAction -> hvdcRangeAction.isAngleDroopActivePowerControlEnabled(network));
     }
 
     private static boolean hasNoAutomatons(Crac crac) {
