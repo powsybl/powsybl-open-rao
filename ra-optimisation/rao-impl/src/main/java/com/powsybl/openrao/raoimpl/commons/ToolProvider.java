@@ -16,6 +16,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.EICode;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
+import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -29,7 +30,9 @@ import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RelativeMarginsParameters;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
+import com.powsybl.openrao.sensitivityanalysis.ActionPool;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.SensitivityRunCustomizer;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
@@ -55,6 +58,10 @@ public final class ToolProvider {
     private ZonalData<SensitivityVariableSet> glskProvider;
     private AbsolutePtdfSumsComputation absolutePtdfSumsComputation;
     private LoopFlowComputation loopFlowComputation;
+    // the CRAC whose remedial actions may be simulated by the sensitivity analyses (may be null)
+    private Crac crac;
+    // actions declared to every sensitivity analysis, built at the first one
+    private ActionPool actionPool;
 
     private ToolProvider() {
         // Should not be used
@@ -126,6 +133,7 @@ public final class ToolProvider {
             .withParameters(getSensitivityWithLoadFlowParameters(raoParameters))
             .withRangeActionSensitivities(rangeActions, cnecs, Collections.singleton(Unit.MEGAWATT))
             .withAppliedRemedialActions(appliedRemedialActions)
+            .withActionPool(getActionPool())
             .withOutageInstant(outageInstant)
             .withComputationManager(computationManager)
             .withLoadflow(cnecs, computationUnits);
@@ -142,6 +150,15 @@ public final class ToolProvider {
         }
 
         return builder.build();
+    }
+
+    private synchronized ActionPool getActionPool() {
+        if (actionPool == null) {
+            boolean usesActionPool = crac != null
+                && SensitivityRunCustomizer.findAll().usesActionPool(getSensitivityProvider(raoParameters), getSensitivityWithLoadFlowParameters(raoParameters));
+            actionPool = usesActionPool ? ActionPool.of(crac.getNetworkActions(), crac.getRangeActions(), network) : ActionPool.empty();
+        }
+        return actionPool;
     }
 
     Set<String> getEicForObjectiveFunction() {
@@ -187,6 +204,15 @@ public final class ToolProvider {
         private ZonalData<SensitivityVariableSet> glskProvider;
         private LoopFlowComputation loopFlowComputation;
         private AbsolutePtdfSumsComputation absolutePtdfSumsComputation;
+        private Crac crac;
+
+        /**
+         * The CRAC whose remedial actions may be simulated by the sensitivity analyses
+         */
+        public ToolProviderBuilder withCrac(Crac crac) {
+            this.crac = crac;
+            return this;
+        }
 
         public ToolProviderBuilder withNetwork(Network network) {
             this.network = network;
@@ -221,6 +247,7 @@ public final class ToolProvider {
             toolProvider.glskProvider = glskProvider;
             toolProvider.loopFlowComputation = loopFlowComputation;
             toolProvider.absolutePtdfSumsComputation = absolutePtdfSumsComputation;
+            toolProvider.crac = crac;
             return toolProvider;
         }
     }
@@ -229,6 +256,7 @@ public final class ToolProvider {
 
         ToolProvider.ToolProviderBuilder toolProviderBuilder = ToolProvider.create()
             .withNetwork(raoInput.getNetwork())
+            .withCrac(raoInput.getCrac())
             .withRaoParameters(raoParameters);
         if (raoInput.getReferenceProgram() != null) {
             toolProviderBuilder.withLoopFlowComputation(
