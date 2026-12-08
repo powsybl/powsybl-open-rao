@@ -74,6 +74,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
                                                           final IteratingLinearOptimizerParameters parameters,
                                                           final int parallelism,
                                                           final ReportNode reportNode) {
+
         // 1. Initialize best result using input data
         GlobalLinearOptimizationResult bestResult = createInitialResult(
             input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::preOptimizationFlowResult),
