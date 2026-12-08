@@ -180,7 +180,7 @@ public class CounterTradingRangeActionCreator {
     /**
      * Get the maximum range of a CountertradeRemedialAction, relative to the initial net position of its bidding zone.
      * The regulating limit is maxRegulatingUp and the economic limit is maxEconomicP - initialNetPosition.
-     * If maxRegulatingUp is provided -> use it (a message is added if it is wider than the economic limit).
+     * If maxRegulatingUp is provided -> use it (a message is added if it is larger than the economic limit).
      * Else if the economic limit is available -> use it.
      * Else -> use the value from ncCracCreationParameters, or do not import the remedial action if it is not set.
      *
