@@ -299,6 +299,12 @@ public class RedispatchingActionCreator {
             participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
                 if (Double.isFinite(participationFactor / total) && participationFactor != 0d) {
                     redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
+                } else {
+                    throw new OpenRaoImportException(
+                        INCONSISTENCY_IN_DATA,
+                        String.format("Redispatching action %s will not be imported because distribution key is null",
+                            redispatchRemedialAction.mrid())
+                    );
                 }
             });
         });
@@ -398,12 +404,14 @@ public class RedispatchingActionCreator {
             participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
                 if (Double.isFinite(participationFactor / total) && participationFactor != 0d) {
                     redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
+                } else {
+                    throw new OpenRaoImportException(
+                        INCONSISTENCY_IN_DATA,
+                        String.format("Redispatching action %s will not be imported because distribution key is null",
+                            remedialActionId)
+                    );
                 }
-                throw new OpenRaoImportException(
-                    INCONSISTENCY_IN_DATA,
-                    String.format("Redispatching action %s will not be imported because distribution key is null",
-                        remedialActionId)
-                );
+
             });
 
         }
