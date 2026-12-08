@@ -25,6 +25,7 @@ import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 
 import java.time.Instant;
@@ -125,6 +126,9 @@ public class OpenRao implements RaoProvider {
      * @hidden TODO: iteratively remove banned behaviors as features get implemented
      */
     private static boolean isLinearOnly(Crac crac, RaoParameters raoParameters) {
+        if (SearchTreeRaoRangeActionsOptimizationParameters.getSeparatePreventiveAndCurativeOptimizations(raoParameters)) {
+            return false;
+        }
         return crac.getNetworkActions().isEmpty()
             && crac.getHvdcRangeActions().isEmpty()
             && hasNoAutomatons(crac)

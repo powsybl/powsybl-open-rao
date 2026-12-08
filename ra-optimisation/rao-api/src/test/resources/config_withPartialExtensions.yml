@@ -26,6 +26,7 @@ search-tree-objective-function:
     curative-min-obj-improvement: 3.0
 
 search-tree-range-actions-optimization:
+    separate-preventive-and-curative-optimizations: false
     pst-sensitivity-threshold: 0.2
     pst-model: APPROXIMATED_INTEGERS
     ra-range-shrinking: ENABLED
