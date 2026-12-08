@@ -328,7 +328,6 @@ public class RaoSteps {
 
     @Then("line {string} in network file with PRA has connection status to {string}")
     public void lineConnectionStatusInNetworkWithPra(String line, String isConnectedStr) {
-        preProcessNetworkWithPra();
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
         boolean isConnected = Boolean.parseBoolean(isConnectedStr);
         assertEquals(network.getBranch(line).getTerminal1().isConnected(), isConnected);
@@ -338,37 +337,9 @@ public class RaoSteps {
 
     @Then("PST {string} in network file with PRA is on tap {int}")
     public void pstTapInNetworkWithPra(String pst, int tap) {
-        preProcessNetworkWithPra();
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
         assertEquals(tap, network.getTwoWindingsTransformer(pst).getPhaseTapChanger().getTapPosition());
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("InitialState");
-    }
-
-    private void preProcessNetworkWithPra() {
-        String preventiveVariantId = "PreventiveScenario";
-        if (!CommonTestData.getNetwork().getVariantManager().getVariantIds().contains(preventiveVariantId)) {
-            CommonTestData.getNetwork().getVariantManager().cloneVariant("InitialState", preventiveVariantId);
-            CommonTestData.getNetwork().getVariantManager().setWorkingVariant(preventiveVariantId);
-            CommonTestData.getRaoResult().getActivatedNetworkActionsDuringState(CommonTestData.getCrac().getPreventiveState()).forEach(
-                na -> na.apply(CommonTestData.getNetwork()));
-            CommonTestData.getRaoResult().getActivatedRangeActionsDuringState(CommonTestData.getCrac().getPreventiveState()).forEach(
-                ra -> ra.apply(CommonTestData.getNetwork(), CommonTestData.getRaoResult().getOptimizedSetPointOnState(CommonTestData.getCrac().getPreventiveState(), ra)));
-        }
-    }
-
-    private void preProcessNetworkWithCra() {
-        String preventiveVariantId = "SearchTreeWorkingVariantId";
-        assertEquals(1, CommonTestData.getCrac().getContingencies().size());
-        if (!CommonTestData.getNetwork().getVariantManager().getVariantIds().contains(preventiveVariantId)) {
-            CommonTestData.getNetwork().getVariantManager().cloneVariant("InitialState", preventiveVariantId);
-            CommonTestData.getNetwork().getVariantManager().setWorkingVariant(preventiveVariantId);
-            for (State state : CommonTestData.getCrac().getStates()) {
-                CommonTestData.getRaoResult().getActivatedNetworkActionsDuringState(state).forEach(
-                    na -> na.apply(CommonTestData.getNetwork()));
-                CommonTestData.getRaoResult().getActivatedRangeActionsDuringState(state).forEach(
-                    ra -> ra.apply(CommonTestData.getNetwork(), CommonTestData.getRaoResult().getOptimizedSetPointOnState(state, ra)));
-            }
-        }
     }
 
     @Then("the remedial action {string} is not used in preventive")
@@ -447,7 +418,6 @@ public class RaoSteps {
 
     @Then("the generator {string} should have a targetP of {double} MW after PRA")
     public void theGeneratorShouldHaveATargetPOfAfterPra(String generatorId, Double expectedTargetP) {
-        preProcessNetworkWithPra();
         final double targetPAfterPRA = getTargetPFromVariant(generatorId, "PreventiveScenario");
         assertEquals(expectedTargetP, targetPAfterPRA);
     }
@@ -460,7 +430,6 @@ public class RaoSteps {
 
     @Then("the generator {string} should have a targetP of {double} MW after CRA")
     public void theGeneratorShouldHaveATargetPOfAfterCra(String generatorId, Double expectedTargetP) {
-        preProcessNetworkWithCra();
         final double targetPAfterCRA = getTargetPFromVariant(generatorId, "SearchTreeWorkingVariantId");
         assertEquals(expectedTargetP, targetPAfterCRA);
     }

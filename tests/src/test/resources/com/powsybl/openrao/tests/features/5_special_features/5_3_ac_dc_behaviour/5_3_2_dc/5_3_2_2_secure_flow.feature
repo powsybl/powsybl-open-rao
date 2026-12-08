@@ -12,7 +12,7 @@ Feature: 5.3.2.2: Computation with SECURE_FLOW objective function: manage AC/DC 
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_2_1_1.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 38.0 A
     Then the margin on cnec "FFR2AA1  DDE3AA1  1 - N-1 NL1-NL3 - curative" after PRA should be 38.0 A
@@ -26,7 +26,7 @@ Feature: 5.3.2.2: Computation with SECURE_FLOW objective function: manage AC/DC 
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_2_1_1.json"
     Given configuration file is "common/rao_parameters_pos_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 32 MW
     Then the margin on cnec "FFR2AA1  DDE3AA1  1 - N-1 NL1-NL3 - curative" after PRA should be 32 MW
@@ -50,7 +50,7 @@ Feature: 5.3.2.2: Computation with SECURE_FLOW objective function: manage AC/DC 
     Given crac file is "5_special_features/5_3_ac_dc_behaviour/5_3_2_dc/crac_5_3_2_2_1_1.json"
     Given configuration file is "common/rao_parameters_pos_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 32.0 MW
     Then the margin on cnec "FFR2AA1  DDE3AA1  1 - N-1 NL1-NL3 - curative" after PRA should be 32.0 MW

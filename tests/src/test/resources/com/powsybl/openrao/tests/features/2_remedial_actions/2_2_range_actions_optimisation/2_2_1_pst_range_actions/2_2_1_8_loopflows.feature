@@ -15,7 +15,7 @@ Feature: 2.2.1.8: MIP range action optimisation and loopflows
     Given loopflow glsk file is "common/glsk_lots_of_lf_12nodes.xml"
     Given configuration file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/rao_parameters_max_margin_mw_dc_lf_false_3_100.json"
     When I launch loopflow rao with default loopflow limit as 9.0 percent of pmax
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then 0 remedial actions are used in preventive
     Then the worst margin is 166.0 MW
@@ -29,7 +29,7 @@ Feature: 2.2.1.8: MIP range action optimisation and loopflows
     Given loopflow glsk file is "common/glsk_lots_of_lf_12nodes.xml"
     Given configuration file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/rao_parameters_max_margin_mw_dc_lf_false_3_100_mip.json"
     When I launch loopflow rao with default loopflow limit as 9.0 percent of pmax
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then 1 remedial actions are used in preventive
     Then the worst margin is 183.0 MW
@@ -42,7 +42,7 @@ Feature: 2.2.1.8: MIP range action optimisation and loopflows
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_8_3_CBCORA_alignedPsts.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere_mip.json"
     When I launch rao at "2019-01-08 12:00"
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 506.07 A
     Then the margin on cnec "fr4_de1_N_opp - preventive" after PRA should be 2844.95 A

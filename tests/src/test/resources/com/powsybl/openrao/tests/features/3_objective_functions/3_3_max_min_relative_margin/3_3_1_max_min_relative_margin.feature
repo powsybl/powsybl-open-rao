@@ -13,7 +13,7 @@ Feature: 3.3.1: Linear RAO with relative margin
     Given configuration file is "common/rao_parameters_rel_margin_megawatt.json"
     Given loopflow glsk file is "common/glsk_proportional_12nodes.xml"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
     Then the value of the objective function after CRA should be 281.02
     Then the tap of PstRangeAction "PRA_PST_BE" should be -16 in preventive
@@ -28,7 +28,7 @@ Feature: 3.3.1: Linear RAO with relative margin
     Given configuration file is "common/rao_parameters_rel_margin_megawatt.json"
     Given loopflow glsk file is "common/glsk_proportional_12nodes.xml"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the value of the objective function after CRA should be -2383.0
     Then the tap of PstRangeAction "PRA_PST_BE" should be -3 in preventive
@@ -44,7 +44,7 @@ Feature: 3.3.1: Linear RAO with relative margin
     Given configuration file is "common/rao_parameters_rel_margin_megawatt.json"
     Given loopflow glsk file is "common/glsk_proportional_12nodes.xml"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the value of the objective function after PRA should be -2383.0
     Then the value of the objective function after CRA should be -2385.0

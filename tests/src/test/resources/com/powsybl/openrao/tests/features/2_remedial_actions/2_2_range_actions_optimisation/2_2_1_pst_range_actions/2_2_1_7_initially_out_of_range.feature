@@ -14,7 +14,7 @@ Feature: 2.2.1.7: PST initially out of range
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_7_1.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao at "2019-01-08 12:00"
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 496.0 MW
     # margin on Cnec is improved
@@ -32,7 +32,7 @@ Feature: 2.2.1.7: PST initially out of range
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_1_pst_range_actions/cbcora_2_2_1_7_2.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao at "2019-01-08 12:00"
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
     Then the worst margin is -53.0 MW
     Then the tap of PstRangeAction "pst_fr" should be 10 in preventive

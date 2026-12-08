@@ -46,8 +46,8 @@
       "nominalV" : [ 400.0 ],
       "thresholds" : [ {
         "unit" : "megawatt",
-        "min" : -6000.0,
-        "max" : 6000.0,
+        "min" : -600.0,
+        "max" : 600.0,
         "side" : "left"
       } ]
     },
@@ -195,17 +195,7 @@
   ],
   "hvdcRangeActions": [],
   "injectionRangeActions": [],
-  "networkActions": [
-    {
-      "id" : "close_be1_be3_1",
-      "name" : "close_be1_be3_1",
-      "operator" : "BE",
-      "topologicalActions" : [ {
-        "networkElementId" : "BBE1AA1  BBE3AA1  1",
-        "actionType" : "close"
-      } ]
-    }
-  ],
+  "networkActions": [],
   "ra-usage-limits-per-instant" : [ {
     "instant": "curative1",
     "max-elementary-actions-per-tso" : {"BE": 1}

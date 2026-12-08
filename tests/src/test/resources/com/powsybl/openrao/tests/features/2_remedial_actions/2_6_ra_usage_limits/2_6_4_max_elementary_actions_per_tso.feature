@@ -13,7 +13,7 @@ Feature: 2.6.4: Handle maximum number of elementary actions per TSO
     Given crac file is "2_remedial_actions/2_6_ra_usage_limits/small-crac-with-max-3-elementary-actions-pst.json"
     Given configuration file is "2_remedial_actions/2_6_ra_usage_limits/rao_parameters_dc_discrete.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     # Best theoretical option is to move the PST to tap -16 (-33 MW)
     # With only three elementary actions, the best option is to move the PST to tap -3 (-462 MW)
@@ -30,7 +30,7 @@ Feature: 2.6.4: Handle maximum number of elementary actions per TSO
     Given crac file is "2_remedial_actions/2_6_ra_usage_limits/small-crac-with-max-7-elementary-actions-pst.json"
     Given configuration file is "2_remedial_actions/2_6_ra_usage_limits/rao_parameters_dc_discrete.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     # Best theoretical option is to move the PST to tap -16 (-33 MW)
     # With only three elementary actions, the best option is to move the PST to tap -7 (-329 MW)
@@ -105,7 +105,7 @@ Feature: 2.6.4: Handle maximum number of elementary actions per TSO
     Given crac file is "2_remedial_actions/2_6_ra_usage_limits/small-crac-with-max-3-elementary-actions-pst-in-curative.json"
     Given configuration file is "2_remedial_actions/2_6_ra_usage_limits/rao_parameters_dc_discrete.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then 1 remedial actions are used in preventive
     Then the remedial action "pst_be_prev" is used in preventive
@@ -139,7 +139,7 @@ Feature: 2.6.4: Handle maximum number of elementary actions per TSO
     Given crac file is "2_remedial_actions/2_6_ra_usage_limits/small-crac-with-max-elementary-actions-multiple-tsos.json"
     Given configuration file is "2_remedial_actions/2_6_ra_usage_limits/rao_parameters_dc_discrete.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then 2 remedial actions are used in preventive
     Then the remedial action "pst_be" is used in preventive

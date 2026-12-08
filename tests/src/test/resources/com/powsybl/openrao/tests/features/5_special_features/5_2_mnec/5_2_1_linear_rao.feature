@@ -15,7 +15,7 @@ Feature: 5.2.1: Handle MNECs in linear RAO
     Given crac file is "5_special_features/5_2_mnec/crac_mnec_linearRao_ref.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the tap of PstRangeAction "PRA_PST_BE" should be -16 in preventive
     Then PST "BBE2AA1  BBE3AA1  1" in network file with PRA is on tap -16
@@ -33,7 +33,7 @@ Feature: 5.2.1: Handle MNECs in linear RAO
     Given crac file is "5_special_features/5_2_mnec/crac_mnec_linearRao_1_2.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the tap of PstRangeAction "PRA_PST_BE" should be -9 in preventive
     Then PST "BBE2AA1  BBE3AA1  1" in network file with PRA is on tap -9
@@ -51,7 +51,7 @@ Feature: 5.2.1: Handle MNECs in linear RAO
     Given crac file is "5_special_features/5_2_mnec/crac_mnec_linearRao_1_3.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the tap of PstRangeAction "PRA_PST_BE" should be -7 in preventive
     Then PST "BBE2AA1  BBE3AA1  1" in network file with PRA is on tap -7
@@ -70,7 +70,7 @@ Feature: 5.2.1: Handle MNECs in linear RAO
     Given crac file is "5_special_features/5_2_mnec/crac_mnec_linearRao_1_4.json"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the tap of PstRangeAction "PRA_PST_BE" should be -7 in preventive
     Then PST "BBE2AA1  BBE3AA1  1" in network file with PRA is on tap -7

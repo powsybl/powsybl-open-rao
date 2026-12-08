@@ -13,7 +13,7 @@ Feature: 2.1.1: Security assessment without any remedial action
     Given crac file is "2_remedial_actions/2_1_network_actions_optimisation/crac_2_1_1_1_withoutRA.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "UNSECURED"
     Then the worst margin is -667.0 A
     Then the margin on cnec "FFR2AA1  DDE3AA1  1 - preventive" after PRA should be -667.0 A

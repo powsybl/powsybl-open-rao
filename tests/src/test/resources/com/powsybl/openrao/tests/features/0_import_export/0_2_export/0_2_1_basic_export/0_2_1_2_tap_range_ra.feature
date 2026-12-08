@@ -13,6 +13,6 @@ Feature: 0.2.1.2: Export the selected tap for a range RA in the basic output fil
     Given crac file is "common/crac_2_2_1_1_1.json"
     Given configuration file is "common/rao_parameters_pos_margin_ampere.json"
     Then I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the tap of PstRangeAction "PRA_PST_BE" should be 15 in preventive

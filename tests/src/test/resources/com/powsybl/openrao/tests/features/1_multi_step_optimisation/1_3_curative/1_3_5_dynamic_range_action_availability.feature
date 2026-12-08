@@ -97,14 +97,13 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_onePreventiveAndCurativePst_relativeLimit.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
-    Then the worst margin is 2207 A
-    Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2207 A
-    # With global linear RAO, PST is moved to tap 14 straight from preventive optimization
-    Then the tap of PstRangeAction "SelectTapPSTPrev" should be 14 in preventive
-    Then the tap of PstRangeAction "SelectTapPSTCur" should be 16 after "Contingency" at "curative"
-    Then the value of the objective function after CRA should be -2207
+    Then the worst margin is 2192 A
+    Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2192 A
+    Then the tap of PstRangeAction "SelectTapPSTPrev" should be 12 in preventive
+    Then the tap of PstRangeAction "SelectTapPSTCur" should be 14 after "Contingency" at "curative"
+    Then the value of the objective function after CRA should be -2192
 
   @fast @rao @ac @contingency-scenarios @max-min-margin
   Scenario: 1.3.5.6: Preventive and curative optimization with relative limit on curative PST
@@ -112,32 +111,26 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_onePreventiveAndCurativePst_absoluteLimit.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 2192 A
     Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2191 A
-    # Limiting margin is curative so the linear RAO does not try to maximize the preventive margin, hence 6 instead of 12
-    Then the tap of PstRangeAction "SelectTapPSTPrev" should be 6 in preventive
+    Then the tap of PstRangeAction "SelectTapPSTPrev" should be 12 in preventive
     Then the tap of PstRangeAction "SelectTapPSTCur" should be 14 after "Contingency" at "curative"
 
   @fast @rao @ac @contingency-scenarios @max-min-margin
   Scenario: 1.3.5.7: Preventive and curative optimization with wrong absolute limit on curative PST
-  PST can be activated in preventive on range [-16, 16] and in curative in restricted range [-10, 10].
-  Before global linear RAO, PST was moved to tap 12 to optimize the worst preventive margin, leading the
-  CRA to be out-of-range and thus filtered out for a global worst margin of -2177 A.
-  With the global linear RAO, the [-10, 10] range is enforced during the one-shot optimization, and tap 5 is enough not
-  to make a preventive/outage CNEC limiting. The new worst margin that now respects the constraints is -2158 A.
     Given network file is "common/network_12nodes_for_curative.uct"
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_onePreventiveAndCurativePst_absoluteLimitError.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
-    Then the worst margin is 2158 A
-    Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2158 A
-    Then the tap of PstRangeAction "SelectTapPSTPrev" should be 5 in preventive
-    Then the tap of PstRangeAction "SelectTapPSTCur" should be 10 after "Contingency" at "curative"
-    Then the value of the objective function after CRA should be -2158
+    Then the worst margin is 2177 A
+    Then the margin on cnec "CnecCurativeDir - curative" after CRA should be 2177 A
+    Then the tap of PstRangeAction "SelectTapPSTPrev" should be 12 in preventive
+    Then the tap of PstRangeAction "SelectTapPSTCur" should be 12 after "Contingency" at "curative"
+    Then the value of the objective function after CRA should be -2177
 
   @fast @crac
   Scenario: 1.3.5.8: PST filtering
@@ -155,7 +148,7 @@ Feature: 1.3.5: Dynamic of range actions available in several instants
     Given crac file is "1_multi_step_optimisation/1_3_curative/12nodes_oneCorrectPreventivePst.xml"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao at "2019-01-08 00:30"
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 2487 A
     Then the margin on cnec "CnecPreventiveDir - preventive" after PRA should be 2487 A

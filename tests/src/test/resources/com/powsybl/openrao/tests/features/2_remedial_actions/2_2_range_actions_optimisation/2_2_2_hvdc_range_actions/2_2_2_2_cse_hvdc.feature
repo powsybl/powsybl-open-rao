@@ -14,7 +14,7 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_2_2_2_2_1.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "PRA_HVDC" should be 1406 MW in preventive
     Then the worst margin is 380 MW
@@ -26,7 +26,7 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_2_2_2_2_2.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "PRA_HVDC" should be 1985 MW in preventive
     Then the worst margin is 172 MW
@@ -39,7 +39,7 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_2_2_2_2_3.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "PRA_HVDC" should be 828 MW in preventive
     Then the tap of PstRangeAction "PST_PRA_PST_be_BBE2AA11 BBE3AA11 1" should be 15 in preventive
@@ -53,7 +53,7 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_2_2_2_2_4.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "PRA_HVDC" should be 929 MW in preventive
     Then the tap of PstRangeAction "PST_PRA_PST_be_BBE2AA11 BBE3AA11 1" should be 14 in preventive
@@ -69,16 +69,15 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_2_2_2_2_5.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "PRA_HVDC" should be 1230 MW in preventive
     Then the tap of PstRangeAction "PST_PRA_PST_be_BBE2AA11 BBE3AA11 1" should be 10 in preventive
-    # Worst CNEC is preventive so CRA_HVDC does no longer need to be activated
-    Then 0 remedial actions are used after "co1_be1_fr5" at "curative"
+    Then the setpoint of RangeAction "CRA_HVDC" should be 1372 MW after "co1_be1_fr5" at "curative"
     Then the worst margin is 186 MW
     Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - outage" after PRA should be 191 MW
     Then the margin on cnec "be1_be2_n - BBE1AA11->BBE2AA11 - preventive" after PRA should be 186 MW
-    Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 191 MW
+    Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 285 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 329 MW
 
   @fast @rao @dc @contingency-scenarios @hvdc @max-min-margin
@@ -87,20 +86,18 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_2_2_2_2_6.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "PRA_HVDC" should be 1661 MW in preventive
     Then the tap of PstRangeAction "PST_PRA_PST_be_BBE2AA11 BBE3AA11 1" should be 3 in preventive
-    # Worst CNEC is outage so CRA_HVDC does no longer need to be activated after co1_be1_fr5
-    Then 0 remedial actions are used after "co1_be1_fr5" at "curative"
-    # Worst CNEC is outage so CRA_HVDC only needs its set-point to be 1946 and not 2000 after co2_be1fr5_be4fr5
-    Then the setpoint of RangeAction "CRA_HVDC" should be 1946 MW after "co2_be1fr5_be4fr5" at "curative"
+    Then the setpoint of RangeAction "CRA_HVDC" should be 1396 MW after "co1_be1_fr5" at "curative"
+    Then the setpoint of RangeAction "CRA_HVDC" should be 2000 MW after "co2_be1fr5_be4fr5" at "curative"
     Then the worst margin is 110 MW
     Then the margin on cnec "be1_be2_n - BBE1AA11->BBE2AA11 - preventive" after PRA should be 127 MW
     Then the margin on cnec "nl2_be3_co2 - NNL2AA11->BBE3AA11  - co2_be1fr5_be4fr5 - outage" after PRA should be 111 MW
     Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - outage" after PRA should be 110 MW
-    Then the margin on cnec "nl2_be3_co2 - NNL2AA11->BBE3AA11  - co2_be1fr5_be4fr5 - curative" after CRA should be 111 MW
-    Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 110 MW
+    Then the margin on cnec "nl2_be3_co2 - NNL2AA11->BBE3AA11  - co2_be1fr5_be4fr5 - curative" after CRA should be 165 MW
+    Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 285 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 285 MW
 
   @fast @rao @dc @preventive-only @hvdc @max-min-margin
@@ -109,7 +106,7 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given crac file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_2_2_2_2_7.xml"
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "PRA_HVDC" should be -353 MW in preventive
     Then the worst margin is 47 MW
@@ -122,7 +119,7 @@ Feature: 2.2.2.2: Handle CSE's HVDCs with range actions on injections
     Given configuration file is "common/rao_parameters_max_margin_megawatt_dc.json"
     Given crac creation parameters file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/crac_creation_parameters_2_2_2_2_8.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the setpoint of RangeAction "CRA_HVDC" should be 1406 MW after "co1_be1_fr5" at "curative"
     Then the worst margin is 285 MW

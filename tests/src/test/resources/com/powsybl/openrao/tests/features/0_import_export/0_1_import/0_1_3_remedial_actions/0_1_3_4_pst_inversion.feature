@@ -12,7 +12,7 @@ Feature: 0.1.3.4: Inversion of PSTs in remedial actions
     Given crac file is "0_import_export/0_1_import/0_1_3_remedial_actions/crac_0_1_3_4_1.json"
     Given configuration file is "common/rao_parameters_max_margin_ampere.json"
     When I launch rao
-    Then the execution details should be "RAO went through global linear optimization."
+    Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the worst margin is 26.0 A
     Then the margin on cnec "BBE2AA1  BBE3AA1  1 - preventive" after PRA should be 26.0 A
