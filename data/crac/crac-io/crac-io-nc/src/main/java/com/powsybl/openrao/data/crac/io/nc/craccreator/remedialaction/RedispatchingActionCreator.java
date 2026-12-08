@@ -49,10 +49,20 @@ public class RedispatchingActionCreator {
                                                                      NcCrac nativeCrac,
                                                                      List<String> alterations) {
 
-        RedispatchingRangeActionAdder redispatchingRangeActionAdder;
         Map<String, Set<PowerBidSchedule>> linkedPowerBidSchedulesWithRa = NcCracUtils.aggregateOn(nativeCrac.getPowerBidSchedules(), PowerBidSchedule::powerRemedialAction);
         Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule = NcCracUtils.aggregateOn(nativeCrac.getPowerBidScheduleTimePoints(), PowerBidScheduleTimePoint::powerBidSchedule);
         String remedialActionId = redispatchRemedialAction.mrid();
+
+        RedispatchingRangeActionAdder redispatchingRangeActionAdder = crac.newRedispatchingRangeAction().withId(remedialActionId).withName(redispatchRemedialAction.name());
+        redispatchingRangeActionAdder.withInitialSetpoint(0.);
+
+        addCostAndRange(remedialActionId,
+            redispatchingRangeActionAdder,
+            linkedPowerBidSchedulesWithRa.get(remedialActionId),
+            linkedPowerBidScheduleTimePointWithPowerBidSchedule,
+            ncCracCreationParameters.getTimestamp(),
+            alterations);
+
         if (nativeCrac.getVersion().equals(NcVersion.V25)) {
 
             Map<String, Set<PowerShiftKeyStrategy>> linkedPowerShiftKeyStrategiesWithRa = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyStrategies(), PowerShiftKeyStrategy::powerRemedialAction);
@@ -60,94 +70,30 @@ public class RedispatchingActionCreator {
             Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeySchedules(), PowerShiftKeySchedule::mrid);
             Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule = NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::powerShiftKeySchedule);
 
-            redispatchingRangeActionAdder = getRedispatchingActionAdderV25(
-                redispatchRemedialAction,
-                remedialActionId,
+            addNetworkElementAndDistributionKeyV25(remedialActionId,
                 linkedPowerShiftKeyStrategiesWithRa.get(remedialActionId),
                 linkedPskDistributionWithPskStrategies,
                 linkedPowerShiftKeySchedulesWithMrid,
                 linkedParticipationFactorTimePointsWithPskSchedule,
-                linkedPowerBidSchedulesWithRa.get(remedialActionId),
-                linkedPowerBidScheduleTimePointWithPowerBidSchedule,
+                ncCracCreationParameters.getTimestamp(),
+                redispatchingRangeActionAdder,
+                network,
                 alterations);
+
         } else {
 
             Map<String, Set<GlskBidActionDistribution>> glskBidActionDistributionWithPowerBidSchedule = NcCracUtils.aggregateOn(nativeCrac.getGlskBidActionDistributions(), GlskBidActionDistribution::powerBidSchedule);
             Map<String, Set<GlskSchedule>> glskScheduleWithMrid = NcCracUtils.aggregateOn(nativeCrac.getGlskSchedules(), GlskSchedule::mrid);
             Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule = NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::glskSchedule);
-            redispatchingRangeActionAdder = getRedispatchingActionAdderV22(
-                redispatchRemedialAction,
+            addNetworkElementAndDistributionKeyV22(redispatchRemedialAction,
+                redispatchingRangeActionAdder,
                 linkedPowerBidSchedulesWithRa.get(remedialActionId),
-                linkedPowerBidScheduleTimePointWithPowerBidSchedule,
                 glskBidActionDistributionWithPowerBidSchedule,
                 glskScheduleWithMrid,
                 linkedParticipationFactorTimePointsWithGslkSchedule,
-                remedialActionId,
                 network
             );
         }
-
-        return redispatchingRangeActionAdder;
-    }
-
-    public RedispatchingRangeActionAdder getRedispatchingActionAdderV22(RedispatchRemedialAction redispatchRemedialAction,
-                                                                        Set<PowerBidSchedule> powerBidSchedules,
-                                                                        Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
-                                                                        Map<String, Set<GlskBidActionDistribution>> glskBidActionDistributionWithPowerBidSchedule,
-                                                                        Map<String, Set<GlskSchedule>> glskScheduleWithMrid,
-                                                                        Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule,
-                                                                        String remedialActionId,
-                                                                        Network network) {
-
-        RedispatchingRangeActionAdder redispatchingRangeActionAdder = crac.newRedispatchingRangeAction().withId(remedialActionId).withName(redispatchRemedialAction.name());
-        addNetworkElementAndDistributionKeyV22(redispatchRemedialAction,
-            redispatchingRangeActionAdder,
-            powerBidSchedules,
-            glskBidActionDistributionWithPowerBidSchedule,
-            glskScheduleWithMrid,
-            linkedParticipationFactorTimePointsWithGslkSchedule,
-            network
-        );
-        addCostAndRange(remedialActionId,
-            redispatchingRangeActionAdder,
-            powerBidSchedules,
-            linkedPowerBidScheduleTimePointWithPowerBidSchedule,
-            ncCracCreationParameters.getTimestamp());
-
-        redispatchingRangeActionAdder.withInitialSetpoint(0.);
-
-        return redispatchingRangeActionAdder;
-    }
-
-    public RedispatchingRangeActionAdder getRedispatchingActionAdderV25(RedispatchRemedialAction redispatchRemedialAction,
-                                                                     String remedialActionId,
-                                                                     Set<PowerShiftKeyStrategy> linkedPowerShiftKeyStrategies,
-                                                                     Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies,
-                                                                     Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid,
-                                                                     Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule,
-                                                                     Set<PowerBidSchedule> powerBidSchedules,
-                                                                     Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
-                                                                     List<String> alterations) {
-
-        RedispatchingRangeActionAdder redispatchingRangeActionAdder = crac.newRedispatchingRangeAction().withId(remedialActionId).withName(redispatchRemedialAction.name());
-
-        addNetworkElementAndDistributionKeyV25(remedialActionId,
-            linkedPowerShiftKeyStrategies,
-            linkedPskDistributionWithPskStrategies,
-            linkedPowerShiftKeySchedulesWithMrid,
-            linkedParticipationFactorTimePointsWithPskSchedule,
-            ncCracCreationParameters.getTimestamp(),
-            redispatchingRangeActionAdder,
-            network,
-            alterations);
-
-        addCostAndRange(remedialActionId,
-            redispatchingRangeActionAdder,
-            powerBidSchedules,
-            linkedPowerBidScheduleTimePointWithPowerBidSchedule,
-            ncCracCreationParameters.getTimestamp());
-
-        redispatchingRangeActionAdder.withInitialSetpoint(0.);
 
         return redispatchingRangeActionAdder;
     }
@@ -156,7 +102,8 @@ public class RedispatchingActionCreator {
                                         RedispatchingRangeActionAdder redispatchingRangeActionAdder,
                                         Set<PowerBidSchedule> powerBidSchedules,
                                         Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
-                                        OffsetDateTime dateTime) {
+                                        OffsetDateTime dateTime,
+                                        List<String> alterations) {
 
         if (powerBidSchedules == null || powerBidSchedules.isEmpty()) {
             throw new OpenRaoImportException(
@@ -174,9 +121,13 @@ public class RedispatchingActionCreator {
         ) {
             throw new OpenRaoImportException(
                 INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because it has more than one power bid schedule defined",
-                    remedialActionId)
+                String.format("Redispatching action %s will not be imported because it has %d power bid schedule defined",
+                    remedialActionId, powerBidSchedules.size())
             );
+        }
+
+        if (powerBidSchedules.size() == 2 && powerBidSchedulesList.get(0).direction() != powerBidSchedulesList.get(1).direction() && powerBidSchedulesList.get(0).activationCost() == powerBidSchedulesList.get(1).activationCost()) {
+            alterations.add(String.format("Redispatching action %s has an upward and downward bid with same activation cost", remedialActionId));
         }
 
         powerBidSchedules.forEach(powerBidSchedule -> {
@@ -213,27 +164,20 @@ public class RedispatchingActionCreator {
             //TODO: this is a random convention for now, we should find a better way to handle this
             if (powerBidScheduleTimePointAvailableForDatetime == null || powerBidScheduleTimePointAvailableForDatetime.isEmpty()) {
                 powerBidScheduleTimePointAvailableForDatetime = powerBidScheduleTimePointPerOffsetDatetime.get(dateTime.minusMinutes(30));
+                if (powerBidScheduleTimePointAvailableForDatetime != null) {
+                    alterations.add(String.format("Redispatching action %s has no power bid schedule available for datetime %s, using the one available for datetime %s", remedialActionId, dateTime, dateTime.minusMinutes(30)));
+                }
             }
 
             if (powerBidScheduleTimePointAvailableForDatetime == null || powerBidScheduleTimePointAvailableForDatetime.isEmpty()) {
                 powerBidScheduleTimePointAvailableForDatetime = powerBidScheduleTimePointPerOffsetDatetime.get(null);
             }
 
-            if (powerBidScheduleTimePointAvailableForDatetime == null || powerBidScheduleTimePointAvailableForDatetime.isEmpty()) {
-                throw new OpenRaoImportException(
-                    INCONSISTENCY_IN_DATA,
-                    String.format("Redispatching action %s will not be imported because it has no power bid schedule time points", remedialActionId)
-                );
-            }
-
-            if (powerBidScheduleTimePointAvailableForDatetime.size() > 1) {
-                throw new OpenRaoImportException(
-                    INCONSISTENCY_IN_DATA,
-                    String.format("Redispatching action %s will not be imported because it has multiple power bid schedule time points", remedialActionId)
-                );
-            }
-
-            PowerBidScheduleTimePoint powerBidScheduleTimePoint = powerBidScheduleTimePointAvailableForDatetime.iterator().next();
+            PowerBidScheduleTimePoint powerBidScheduleTimePoint = getSingleElement(
+                powerBidScheduleTimePointAvailableForDatetime,
+                String.format("Redispatching action %s will not be imported because it has no power bid schedule time points", remedialActionId),
+                String.format("Redispatching action %s will not be imported because it has multiple power bid schedule time points", remedialActionId)
+            );
 
             // TODO: negative price
             redispatchingRangeActionAdder.withVariationCost(powerBidScheduleTimePoint.price(), variationDirection);
@@ -279,7 +223,7 @@ public class RedispatchingActionCreator {
         powerBidSchedules.forEach(powerBidSchedule -> {
             String powerBidScheduleMrid = powerBidSchedule.mrid();
             Set<GlskBidActionDistribution> glskBidActionDistributions = glskBidActionDistributionWithPowerBidSchedule.get(powerBidScheduleMrid);
-            if (glskBidActionDistributions == null) {
+            if (glskBidActionDistributions == null || glskBidActionDistributions.isEmpty()) {
                 throw new OpenRaoImportException(
                     INCONSISTENCY_IN_DATA,
                     String.format("Redispatching action %s will not be imported because no glskBidActionDistributions were found",
@@ -288,25 +232,47 @@ public class RedispatchingActionCreator {
             }
             Map<String, Double> participationFactorPerGeneratorUnit = new HashMap<>();
             glskBidActionDistributions.forEach(glskBidActionDistribution -> {
-                String gslkScheduleId = glskBidActionDistribution.gslkSchedule();
-                GlskSchedule glskSchedule = glskScheduleWithMrid.get(gslkScheduleId).iterator().next();
-                double participationFactor = getParticipationFactor(redispatchRemedialAction.mrid(), linkedParticipationFactorTimePointsWithGslkSchedule, ncCracCreationParameters.getTimestamp(), glskSchedule.mrid());
-                Set<String> generatorIds = getGeneratorIdsFromGeneratingUnit(redispatchRemedialAction.mrid(), network, glskSchedule.generatingUnit());
-                participationFactorPerGeneratorUnit.put(generatorIds.iterator().next(), participationFactor);
-            });
+                String glskScheduleId = glskBidActionDistribution.gslkSchedule();
 
-            double total = participationFactorPerGeneratorUnit.values().stream().mapToDouble(Double::doubleValue).sum();
-            participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
-                if (Double.isFinite(participationFactor / total) && participationFactor != 0d) {
-                    redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
-                } else {
+                GlskSchedule glskSchedule = getSingleElement(
+                    glskScheduleWithMrid == null ? null : glskScheduleWithMrid.get(glskScheduleId),
+                    String.format("Redispatching action %s will not be imported because no glsk schedule found with id %s",
+                        redispatchRemedialAction.mrid(), glskScheduleId),
+                    String.format("Redispatching action %s will not be imported because more than one glsk schedule found with id %s",
+                        redispatchRemedialAction.mrid(), glskScheduleId)
+                );
+
+                if (!linkedParticipationFactorTimePointsWithGslkSchedule.containsKey(glskScheduleId)) {
                     throw new OpenRaoImportException(
                         INCONSISTENCY_IN_DATA,
-                        String.format("Redispatching action %s will not be imported because distribution key is null",
-                            redispatchRemedialAction.mrid())
+                        String.format("Redispatching action %s will not be imported because no participationFactorTimePoint found for glskSchedule %s",
+                            redispatchRemedialAction.mrid(), glskSchedule.mrid())
                     );
                 }
+
+                double participationFactor = getParticipationFactor(redispatchRemedialAction.mrid(), linkedParticipationFactorTimePointsWithGslkSchedule.get(glskScheduleId), ncCracCreationParameters.getTimestamp(), glskSchedule.mrid());
+                String generatorIds = getGeneratorIdsFromGeneratingUnit(redispatchRemedialAction.mrid(), network, glskSchedule.generatingUnit());
+                participationFactorPerGeneratorUnit.put(generatorIds, participationFactor);
             });
+
+            addDistributionKeys(redispatchRemedialAction.mrid(), participationFactorPerGeneratorUnit, redispatchingRangeActionAdder);
+        });
+    }
+
+    private static void addDistributionKeys(String remedialActionId,
+                                            Map<String, Double> participationFactorPerGeneratorUnit,
+                                            RedispatchingRangeActionAdder redispatchingRangeActionAdder) {
+        double total = participationFactorPerGeneratorUnit.values().stream().mapToDouble(Double::doubleValue).sum();
+        participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
+            if (Double.isFinite(participationFactor / total) && participationFactor != 0d) {
+                redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
+            } else {
+                throw new OpenRaoImportException(
+                    INCONSISTENCY_IN_DATA,
+                    String.format("Redispatching action %s will not be imported because distribution key is null",
+                        remedialActionId)
+                );
+            }
         });
     }
 
@@ -367,25 +333,15 @@ public class RedispatchingActionCreator {
                 // Shift key schedule associated to the power shift key distribution
                 String powerShiftKeyScheduleId = powerShiftKeyDistribution.powerShiftKeySchedule();
 
-                if (linkedPowerShiftKeySchedulesWithMrid == null || !linkedPowerShiftKeySchedulesWithMrid.containsKey(powerShiftKeyScheduleId)) {
-                    throw new OpenRaoImportException(
-                        INCONSISTENCY_IN_DATA,
-                        String.format("Redispatching action %s will not be imported because no power shift key schedule found for power shift key strategy %s",
-                            remedialActionId, powerShiftKeyStrategyId)
-                    );
-                }
-
-                if (linkedPowerShiftKeySchedulesWithMrid.get(powerShiftKeyScheduleId).size() > 1) {
-                    throw new OpenRaoImportException(
-                        INCONSISTENCY_IN_DATA,
-                        String.format("Redispatching action %s will not be imported because more than one power shift key schedule found with id %s",
-                            remedialActionId, powerShiftKeyScheduleId)
-                    );
-                }
-
-                PowerShiftKeySchedule powerShiftKeySchedule = linkedPowerShiftKeySchedulesWithMrid.get(powerShiftKeyScheduleId).iterator().next();
+                PowerShiftKeySchedule powerShiftKeySchedule = getSingleElement(
+                    linkedPowerShiftKeySchedulesWithMrid == null ? null : linkedPowerShiftKeySchedulesWithMrid.get(powerShiftKeyScheduleId),
+                    String.format("Redispatching action %s will not be imported because no power shift key schedule found with id %s",
+                        remedialActionId, powerShiftKeyStrategyId),
+                    String.format("Redispatching action %s will not be imported because more than one power shift key schedule found with id %s",
+                        remedialActionId, powerShiftKeyScheduleId)
+                );
                 String generatingUnitId = powerShiftKeySchedule.generatingUnit();
-                Set<String> generatorIds = getGeneratorIdsFromGeneratingUnit(remedialActionId, network, generatingUnitId);
+                String generatorId = getGeneratorIdsFromGeneratingUnit(remedialActionId, network, generatingUnitId);
 
                 if (!linkedParticipationFactorTimePointsWithPskSchedule.containsKey(powerShiftKeySchedule.mrid())) {
                     throw new OpenRaoImportException(
@@ -395,29 +351,16 @@ public class RedispatchingActionCreator {
                     );
                 }
 
-                double participationFactor = getParticipationFactor(remedialActionId, linkedParticipationFactorTimePointsWithPskSchedule, dateTime, powerShiftKeySchedule.mrid());
-
-                participationFactorPerGeneratorUnit.put(generatorIds.iterator().next(), participationFactor);
+                double participationFactor = getParticipationFactor(remedialActionId, linkedParticipationFactorTimePointsWithPskSchedule.get(powerShiftKeySchedule.mrid()), dateTime, powerShiftKeySchedule.mrid());
+                participationFactorPerGeneratorUnit.put(generatorId, participationFactor);
             }
 
-            double total = participationFactorPerGeneratorUnit.values().stream().mapToDouble(Double::doubleValue).sum();
-            participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
-                if (Double.isFinite(participationFactor / total) && participationFactor != 0d) {
-                    redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
-                } else {
-                    throw new OpenRaoImportException(
-                        INCONSISTENCY_IN_DATA,
-                        String.format("Redispatching action %s will not be imported because distribution key is null",
-                            remedialActionId)
-                    );
-                }
-
-            });
+            addDistributionKeys(remedialActionId, participationFactorPerGeneratorUnit, redispatchingRangeActionAdder);
 
         }
     }
 
-    private static @NonNull Set<String> getGeneratorIdsFromGeneratingUnit(String remedialActionId, Network network, String generatingUnitId) {
+    private static @NonNull String getGeneratorIdsFromGeneratingUnit(String remedialActionId, Network network, String generatingUnitId) {
         Set<String> generatorIds = new HashSet<>();
 
         if (network.getIdentifiable(generatingUnitId) instanceof Generator || network.getIdentifiable(generatingUnitId) instanceof Load) {
@@ -430,18 +373,16 @@ public class RedispatchingActionCreator {
             });
         }
 
-        if (generatorIds.isEmpty()) {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because no generator found for generating unit %s",
-                    remedialActionId, generatingUnitId)
-            );
-        }
-        return generatorIds;
+        return getSingleElement(
+            generatorIds,
+            String.format("Redispatching action %s will not be imported because no generator found for generating unit %s",
+                remedialActionId, generatingUnitId),
+            String.format("Redispatching action %s will not be imported because more than one generator found for generating unit %s",
+                remedialActionId, generatingUnitId)
+        );
     }
 
-    private static double getParticipationFactor(String remedialActionId, Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule, OffsetDateTime dateTime, String id) {
-        Set<ParticipationFactorTimePoint> participationFactorTimePoints = linkedParticipationFactorTimePointsWithPskSchedule.get(id);
+    private static double getParticipationFactor(String remedialActionId, Set<ParticipationFactorTimePoint> participationFactorTimePoints, OffsetDateTime dateTime, String id) {
         //TODO: authorize once we support intertemporal
         // We can have several participationFactorTimePoints for same powerShiftKeySchedule (one per time point)
         Map<OffsetDateTime, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointWithDateTime = NcCracUtils.aggregateOn(participationFactorTimePoints, ParticipationFactorTimePoint::atTime);
@@ -456,26 +397,27 @@ public class RedispatchingActionCreator {
             participationFactorTimePointsSet = linkedParticipationFactorTimePointWithDateTime.get(null);
         }
 
-        if (participationFactorTimePointsSet == null || participationFactorTimePointsSet.isEmpty()) {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule %s at datetime %s",
-                    remedialActionId, id, dateTime)
-            );
-        }
-
-        if (participationFactorTimePointsSet.size() > 1) {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because more than one participationFactorTimePoint found for powerShiftKeySchedule %s at datetime %s",
-                    remedialActionId, id, dateTime)
-            );
-        }
-
-        ParticipationFactorTimePoint participationFactorTimePoint = participationFactorTimePoints.iterator().next();
+        ParticipationFactorTimePoint participationFactorTimePoint = getSingleElement(
+            participationFactorTimePointsSet,
+            String.format("Redispatching action %s will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule/GLSKSchedule %s at datetime %s",
+                remedialActionId, id, dateTime),
+            String.format("Redispatching action %s will not be imported because more than one participationFactorTimePoint found for powerShiftKeySchedule/GLSKSchedule %s at datetime %s",
+                remedialActionId, id, dateTime)
+        );
         double participationFactor = participationFactorTimePoint.participationFactor();
 
         return participationFactor;
+    }
+
+
+    private static <T> T getSingleElement(Set<T> elements, String noElementsErrorMessage, String multipleElementsErrorMessage) {
+        if (elements == null || elements.isEmpty()) {
+            throw new OpenRaoImportException(INCONSISTENCY_IN_DATA, noElementsErrorMessage);
+        }
+        if (elements.size() > 1) {
+            throw new OpenRaoImportException(INCONSISTENCY_IN_DATA, multipleElementsErrorMessage);
+        }
+        return elements.iterator().next();
     }
 
 }
