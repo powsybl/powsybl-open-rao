@@ -145,8 +145,8 @@ public final class NcConstants {
     public static final String POWER_SHIFT_KEY_DISTRIBUTION = "powerShiftKeyDistribution";
     public static final String POWER_SHIFT_KEY_SCHEDULE = "powerShiftKeySchedule";
     public static final String POWER_REMEDIAL_ACTION = "powerRemedialAction";
-    public static final String GLSK_SCHEDULE = "glskSchedule";
-    public static final String GLSK_BID_ACTION_DISTRIBUTION = "glskBidActionDistribution";
+    public static final String GLSK_SCHEDULE = "GLSKSchedule";
+    public static final String GLSK_BID_ACTION_DISTRIBUTION = "GLSKBidActionDistribution";
     public static final String SHARING_METHOD = "sharingMethod";
     public static final String METHOD = "method";
     public static final String POWER_SHIFT_KEY = "powerShiftKey";
