@@ -17,15 +17,16 @@ import java.time.format.DateTimeFormatter;
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public record ParticipationFactorTimePoint(String mrid, String powerShiftKeySchedule, OffsetDateTime atTime,
-                                           Double participationFactor) implements NCObject {
+                                           Double participationFactor, String glskSchedule) implements NCObject {
     public static ParticipationFactorTimePoint fromPropertyBag(PropertyBag propertyBag) {
         String atTime = propertyBag.get(NcConstants.AT_TIME);
         String participationFactor = propertyBag.get(NcConstants.PARTICIPATION_FACTOR);
         return new ParticipationFactorTimePoint(
             propertyBag.getId(NcConstants.PARTICIPATION_FACTOR_TIME_POINT),
-            propertyBag.getId(NcConstants.POWER_SHIFT_KEY_SCHEDULE),
+            propertyBag.getId(NcConstants.POWER_SHIFT_KEY_SCHEDULE), //v2.5
             atTime == null ? null : OffsetDateTime.parse(atTime, DateTimeFormatter.ISO_DATE_TIME),
-            participationFactor == null ? null : Double.parseDouble(participationFactor)
+            participationFactor == null ? null : Double.parseDouble(participationFactor),
+            propertyBag.getId(NcConstants.GLSK_SCHEDULE) //v2.2
         );
     }
 }

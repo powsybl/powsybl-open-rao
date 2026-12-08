@@ -174,10 +174,10 @@ public final class NcCracUtils {
     public record CurrentLimitData(String limitId, String branchId, TwoSides twoSides, int acceptableDuration, double value) {
     }
 
-    public static <T> Map<String, Set<T>> aggregateOn(Set<T> objects, Function<T, String> on) {
-        Map<String, Set<T>> ncObjectsPerAttribute = new HashMap<>();
+    public static <T, K> Map<K, Set<T>> aggregateOn(Set<T> objects, Function<T, K> on) {
+        Map<K, Set<T>> ncObjectsPerAttribute = new HashMap<>();
         for (T ncObject : objects) {
-            String attributeValue = on.apply(ncObject);
+            K attributeValue = on.apply(ncObject);
             ncObjectsPerAttribute.computeIfAbsent(attributeValue, k -> new HashSet<>()).add(ncObject);
         }
         return ncObjectsPerAttribute;

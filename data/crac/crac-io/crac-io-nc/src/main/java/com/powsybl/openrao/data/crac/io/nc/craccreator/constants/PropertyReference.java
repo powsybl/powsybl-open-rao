@@ -24,7 +24,9 @@ public enum PropertyReference {
 
     private final String name;
     private static final String HTTP_URL = "http://energy.referencedata.eu/PropertyReference/";
+    private static final String HTTP_URL_ENTSOE = "http://entsoe.eu/PropertyReference/";
     private static final String HTTPS_URL = "https://energy.referencedata.eu/PropertyReference/";
+    private static final String HTTPS_URL_ENTSOE = "https://entsoe.eu/PropertyReference/";
 
     @Override
     public String toString() {
@@ -32,6 +34,7 @@ public enum PropertyReference {
     }
 
     public boolean matches(String string) {
-        return (HTTP_URL + this.name).equals(string) || (HTTPS_URL + this.name).equals(string);
+        return (HTTP_URL + this.name).equals(string) || (HTTPS_URL + this.name).equals(string) ||
+            (HTTPS_URL_ENTSOE + this.name).equals(string) || (HTTP_URL_ENTSOE + this.name).equals(string);
     }
 }

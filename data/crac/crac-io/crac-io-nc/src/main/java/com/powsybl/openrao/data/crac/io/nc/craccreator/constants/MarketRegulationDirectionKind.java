@@ -21,7 +21,7 @@ public enum MarketRegulationDirectionKind {
     }
 
     private final String name;
-    private static final String URL = NcConstants.ENTSOE_NS_NC_URL + "#MarketRegulationDirectionKind.";
+    private static final String URL = NcConstants.ENTSOE_NS_NC_URL + "#BidDirectionKind.";
     private static final String URL_25 = NcConstants.NC25_NS_NC_URL + "#MarketRegulationDirectionKind.";
 
     @Override

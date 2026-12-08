@@ -13,6 +13,7 @@ import com.powsybl.action.LoadAction;
 import com.powsybl.action.ShuntCompensatorPositionAction;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -67,12 +68,6 @@ public class NcRemedialActionsCreator {
     private final Set<RedispatchRemedialAction> redispatchRemedialActions;
     private final Map<String, Set<AssessedElementWithRemedialAction>> linkedAeWithRa;
     private final Map<String, Set<ContingencyWithRemedialAction>> linkedCoWithRa;
-    private final Map<String, Set<PowerShiftKeyStrategy>> linkedPowerShiftKeyStrategiesWithRa;
-    private final Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies;
-    private final Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid;
-    private final Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule;
-    private final Map<String, Set<PowerBidSchedule>> linkedPowerBidSchedulesWithRa;
-    private final Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule;
     private final Map<String, String> groupPerEquivalentHvdcInjection;
 
     public NcRemedialActionsCreator(Crac crac,
@@ -96,16 +91,10 @@ public class NcRemedialActionsCreator {
 
         this.redispatchingActionCreator = new RedispatchingActionCreator(this.crac, network, ncParameters);
         this.redispatchRemedialActions = nativeCrac.getRedispatchRemedialActions();
-        this.linkedPowerShiftKeyStrategiesWithRa = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyStrategies(), PowerShiftKeyStrategy::powerRemedialAction);
-        this.linkedPskDistributionWithPskStrategies = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyDistributions(), PowerShiftKeyDistribution::powerShiftKeyStrategy);
-        this.linkedPowerShiftKeySchedulesWithMrid = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeySchedules(), PowerShiftKeySchedule::mrid);
-        this.linkedParticipationFactorTimePointsWithPskSchedule = NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::powerShiftKeySchedule);
-        this.linkedPowerBidSchedulesWithRa = NcCracUtils.aggregateOn(nativeCrac.getPowerBidSchedules(), PowerBidSchedule::powerRemedialAction);
-        this.linkedPowerBidScheduleTimePointWithPowerBidSchedule = NcCracUtils.aggregateOn(nativeCrac.getPowerBidScheduleTimePoints(), PowerBidScheduleTimePoint::powerBidSchedule);
 
         this.gridStateAlterationRemedialActions = new HashSet<>(nativeCrac.getGridStateAlterationRemedialActions());
 
-        createRemedialActions(cracCreationContext);
+        createRemedialActions(cracCreationContext, nativeCrac);
 
         // standaloneRaIdsImplicatedIntoAGroup contain ids of Ra's depending on a group whether the group is imported or not
         Set<String> standaloneRaIdsImplicatedIntoAGroup = createRemedialActionGroups();
@@ -114,7 +103,7 @@ public class NcRemedialActionsCreator {
         cracCreationContext.setRemedialActionCreationContexts(new HashSet<>(contextByRaId.values()));
     }
 
-    private void createRemedialActions(NcCracCreationContext cracCreationContext) {
+    private void createRemedialActions(NcCracCreationContext cracCreationContext, NcCrac nativeCrac) {
 
         if (gridStateAlterationRemedialActions != null) {
             gridStateAlterationRemedialActions
@@ -128,7 +117,7 @@ public class NcRemedialActionsCreator {
 
         if (redispatchRemedialActions != null) {
             redispatchRemedialActions
-                    .forEach(redispatchingRangeActionAdder -> addRedispatchRemedialAction(redispatchingRangeActionAdder, cracCreationContext.getCnecCreationContexts()));
+                    .forEach(redispatchingRangeActionAdder -> addRedispatchRemedialAction(redispatchingRangeActionAdder, cracCreationContext.getCnecCreationContexts(), nativeCrac));
         }
 
     }
@@ -204,7 +193,7 @@ public class NcRemedialActionsCreator {
         }
     }
 
-    private void addRedispatchRemedialAction(RedispatchRemedialAction redispatchRemedialAction, Set<ElementaryCreationContext> cnecCreationContexts) {
+    private void addRedispatchRemedialAction(RedispatchRemedialAction redispatchRemedialAction, Set<ElementaryCreationContext> cnecCreationContexts, NcCrac nativeCrac) {
         String raId = redispatchRemedialAction.mrid();
         List<String> alterations = new ArrayList<>();
 
@@ -223,13 +212,7 @@ public class NcRemedialActionsCreator {
             }
             RedispatchingRangeActionAdder redispatchingRangeActionAdder = redispatchingActionCreator.getRedispatchingActionAdder(
                 redispatchRemedialAction,
-                raId,
-                linkedPowerShiftKeyStrategiesWithRa.get(raId),
-                linkedPskDistributionWithPskStrategies,
-                linkedPowerShiftKeySchedulesWithMrid,
-                linkedParticipationFactorTimePointsWithPskSchedule,
-                linkedPowerBidSchedulesWithRa.get(raId),
-                linkedPowerBidScheduleTimePointWithPowerBidSchedule,
+                nativeCrac,
                 alterations);
 
             if (redispatchRemedialAction.name() != null) {
@@ -242,7 +225,13 @@ public class NcRemedialActionsCreator {
 
             addAllUsageRule(redispatchRemedialAction, cnecCreationContexts, redispatchingRangeActionAdder, alterations);
 
-            redispatchingRangeActionAdder.add();
+            try {
+                redispatchingRangeActionAdder.add();
+            } catch (OpenRaoException e) {
+                contextByRaId.put(redispatchRemedialAction.mrid(),
+                    StandardElementaryCreationContext.notImported(redispatchRemedialAction.mrid(), null, ImportStatus.INCOMPLETE_DATA, e.getMessage())
+                );
+            }
             saveImportedContext(redispatchRemedialAction, alterations);
         } catch (OpenRaoImportException e) {
             saveNotImportedContext(redispatchRemedialAction.mrid(), e);

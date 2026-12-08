@@ -13,7 +13,7 @@ import com.powsybl.triplestore.api.PropertyBag;
 /**
  * @author Roxane Chen {@literal <roxane.chen at rte-france.com>}
  */
-public record PowerBidSchedule(String mrid, String powerRemedialAction, String direction, double activationCost) implements NCObject {
+public record PowerBidSchedule(String mrid, String powerRemedialAction, String direction, Double activationCost) implements NCObject {
     public static PowerBidSchedule fromPropertyBag(PropertyBag propertyBag) {
         return new PowerBidSchedule(
             propertyBag.getId(NcConstants.POWER_BID_SCHEDULE),
