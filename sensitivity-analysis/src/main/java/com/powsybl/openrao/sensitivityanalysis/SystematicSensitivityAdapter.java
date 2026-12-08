@@ -67,7 +67,7 @@ final class SystematicSensitivityAdapter {
                                                       ComputationManager computationManager) {
         return runSensitivityWithoutAppliedRemedialActions(network, cnecSensitivityProvider, SimulatedRemedialActions.none(), hvdcLinesState, networkConnectivity,
             sensitivityComputationParameters,
-            sensitivityProvider, outageInstant, computationManager);
+            sensitivityProvider, outageInstant, computationManager, ActionPool.empty());
     }
 
     /**
@@ -83,7 +83,8 @@ final class SystematicSensitivityAdapter {
                                                       SensitivityAnalysisParameters sensitivityComputationParameters,
                                                       String sensitivityProvider,
                                                       Instant outageInstant,
-                                                      ComputationManager computationManager) {
+                                                      ComputationManager computationManager,
+                                                      ActionPool actionPool) {
         cnecSensitivityProvider.setHvdcLinesState(hvdcLinesState);
         cnecSensitivityProvider.setNetworkConnectivity(networkConnectivity);
         if (!baseCaseRemedialActions.isEmpty()) {
@@ -97,8 +98,7 @@ final class SystematicSensitivityAdapter {
                 RunConfig config = configureWithBaseCaseActions(cnecSensitivityProvider.getVariableSets(), sensitivityComputationParameters,
                     cnecSensitivityProvider.getContingencies(network), baseCaseRemedialActions.toPowsyblActions(network), outageInstant, computationManager,
                     hasBaseCaseFactors(allFactors));
-                SensitivityAnalysisResult sensiResult = SensitivityAnalysis.find(sensitivityProvider).run(network,
-                    network.getVariantManager().getWorkingVariantId(), allFactors, config.params());
+                SensitivityAnalysisResult sensiResult = run(sensitivityProvider, network, allFactors, config.params(), actionPool);
                 simulatedResult = new SystematicSensitivityResult().completeData(sensiResult, config.instantOrderByState());
             } catch (PowsyblException | OpenRaoException | CompletionException e) {
                 TECHNICAL_LOGS.error(String.format("Systematic sensitivity analysis failed: %s", e.getMessage()));
@@ -116,12 +116,7 @@ final class SystematicSensitivityAdapter {
                 .setVariableSets(cnecSensitivityProvider.getVariableSets())
                 .setParameters(copy(sensitivityComputationParameters))
                 .setComputationManager(computationManager);
-            result = SensitivityAnalysis.find(sensitivityProvider).run(
-                network,
-                network.getVariantManager().getWorkingVariantId(),
-                allFactors,
-                sensitivityAnalysisRunParameters
-            );
+            result = run(sensitivityProvider, network, allFactors, sensitivityAnalysisRunParameters, actionPool);
         } catch (PowsyblException | OpenRaoException | CompletionException e) {
             TECHNICAL_LOGS.error(String.format("Systematic sensitivity analysis failed: %s", e.getMessage()));
             return new SystematicSensitivityResult(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
@@ -153,9 +148,27 @@ final class SystematicSensitivityAdapter {
                                                       String sensitivityProvider,
                                                       Instant outageInstant,
                                                       ComputationManager computationManager) {
+        return runSensitivity(network, cnecSensitivityProvider, appliedRemedialActions, baseCaseRemedialActions, hvdcLinesState, networkConnectivity,
+            sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager, ActionPool.empty());
+    }
+
+    /**
+     * @param actionPool actions declared to every analysis, in addition to the ones it simulates
+     */
+    static SystematicSensitivityResult runSensitivity(Network network,
+                                                      CnecSensitivityProvider cnecSensitivityProvider,
+                                                      AppliedRemedialActions appliedRemedialActions,
+                                                      SimulatedRemedialActions baseCaseRemedialActions,
+                                                      HvdcLinesState hvdcLinesState,
+                                                      NetworkConnectivity networkConnectivity,
+                                                      SensitivityAnalysisParameters sensitivityComputationParameters,
+                                                      String sensitivityProvider,
+                                                      Instant outageInstant,
+                                                      ComputationManager computationManager,
+                                                      ActionPool actionPool) {
         if (appliedRemedialActions == null || appliedRemedialActions.isEmpty()) {
             return runSensitivityWithoutAppliedRemedialActions(network, cnecSensitivityProvider, baseCaseRemedialActions, hvdcLinesState, networkConnectivity,
-                sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager);
+                sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager, actionPool);
         }
 
         cnecSensitivityProvider.setHvdcLinesState(hvdcLinesState);
@@ -171,7 +184,7 @@ final class SystematicSensitivityAdapter {
 
         TECHNICAL_LOGS.debug("{} state(s) without RA", statesWithoutRa.size());
         SystematicSensitivityResult result = runWithoutRemedialActions(network, cnecSensitivityProvider, baseCaseRemedialActions,
-            sensitivityComputationParameters, sensitivityProvider, outageInstant, statesWithoutRa, computationManager);
+            sensitivityComputationParameters, sensitivityProvider, outageInstant, statesWithoutRa, computationManager, actionPool);
         if (result.getStatus() == SystematicSensitivityResult.SensitivityComputationStatus.FAILURE) {
             return result;
         }
@@ -179,7 +192,7 @@ final class SystematicSensitivityAdapter {
         TECHNICAL_LOGS.debug("{} state(s) with RA", statesWithRa.size());
         cnecSensitivityProvider.disableFactorsForBaseCaseSituation();
         runWithRemedialActions(result, network, cnecSensitivityProvider, baseCaseRemedialActions, hvdcLinesState, networkConnectivity, sensitivityComputationParameters,
-            sensitivityProvider, statesWithRa, appliedRemedialActions, computationManager);
+            sensitivityProvider, statesWithRa, appliedRemedialActions, computationManager, actionPool);
         cnecSensitivityProvider.enableFactorsForBaseCaseSituation();
         cnecSensitivityProvider.setHvdcLinesState(hvdcLinesState);
         cnecSensitivityProvider.setNetworkConnectivity(networkConnectivity);
@@ -195,7 +208,8 @@ final class SystematicSensitivityAdapter {
                                                                          String sensitivityProvider,
                                                                          Instant outageInstant,
                                                                          Set<State> statesWithoutRa,
-                                                                         ComputationManager computationManager) {
+                                                                         ComputationManager computationManager,
+                                                                         ActionPool actionPool) {
         List<Contingency> contingenciesWithoutRa = statesWithoutRa.stream()
             .flatMap(state -> state.getContingency().stream())
             .distinct()
@@ -212,18 +226,16 @@ final class SystematicSensitivityAdapter {
                 RunConfig config = configureWithBaseCaseActions(cnecSensitivityProvider.getVariableSets(), sensitivityComputationParameters,
                     contingenciesWithoutRa, baseCaseRemedialActions.toPowsyblActions(network), outageInstant, computationManager,
                     hasBaseCaseFactors(factors));
-                SensitivityAnalysisResult sensiResult = SensitivityAnalysis.find(sensitivityProvider).run(network,
-                    network.getVariantManager().getWorkingVariantId(), factors, config.params());
+                SensitivityAnalysisResult sensiResult = run(sensitivityProvider, network, factors, config.params(), actionPool);
                 return new SystematicSensitivityResult().completeData(sensiResult, config.instantOrderByState());
             }
-            SensitivityAnalysisResult sensiResult = SensitivityAnalysis.find(sensitivityProvider).run(network,
-                network.getVariantManager().getWorkingVariantId(),
-                factors,
+            SensitivityAnalysisResult sensiResult = run(sensitivityProvider, network, factors,
                 new SensitivityAnalysisRunParameters()
                     .setContingencies(contingenciesWithoutRa)
                     .setVariableSets(cnecSensitivityProvider.getVariableSets())
                     .setParameters(copy(sensitivityComputationParameters))
-                    .setComputationManager(computationManager));
+                    .setComputationManager(computationManager),
+                actionPool);
             return new SystematicSensitivityResult().completeData(sensiResult, outageInstant.getOrder());
         } catch (PowsyblException | OpenRaoException | CompletionException e) {
             TECHNICAL_LOGS.error(String.format("Systematic sensitivity analysis without RA failed: %s", e.getMessage()));
@@ -241,7 +253,8 @@ final class SystematicSensitivityAdapter {
                                                String sensitivityProvider,
                                                Set<State> statesWithRa,
                                                AppliedRemedialActions appliedRemedialActions,
-                                               ComputationManager computationManager) {
+                                               ComputationManager computationManager,
+                                               ActionPool actionPool) {
         // operator strategies of a contingency accumulate the actions of its successive states, so a contingency is
         // simulated with operator strategies only if the actions of all its states with RA are supported
         OperatorStrategySupport.Mode mode = OperatorStrategySupport.Mode.of(sensitivityComputationParameters);
@@ -260,7 +273,7 @@ final class SystematicSensitivityAdapter {
         if (!statesAsOperatorStrategies.isEmpty()) {
             TECHNICAL_LOGS.debug("{} state(s) with RA simulated as operator strategies in a single sensitivity analysis", statesAsOperatorStrategies.size());
             runWithRemedialActionsAsOperatorStrategies(result, network, cnecSensitivityProvider, baseCaseRemedialActions.toPowsyblActions(network),
-                sensitivityComputationParameters, sensitivityProvider, statesAsOperatorStrategies, actionsPerState, computationManager);
+                sensitivityComputationParameters, sensitivityProvider, statesAsOperatorStrategies, actionsPerState, computationManager, actionPool);
         }
         if (!statesWithUnsupportedRemedialActions.isEmpty()) {
             failStatesWithUnsupportedRemedialActions(result, network, cnecSensitivityProvider, sensitivityProvider, statesWithUnsupportedRemedialActions);
@@ -306,13 +319,13 @@ final class SystematicSensitivityAdapter {
                                                                    String sensitivityProvider,
                                                                    Set<State> statesWithRa,
                                                                    Map<State, List<Action>> actionsPerState,
-                                                                   ComputationManager computationManager) {
+                                                                   ComputationManager computationManager,
+                                                                   ActionPool actionPool) {
         RunConfig config = configureWithRemedialActions(cnecSensitivityProvider.getVariableSets(),
             sensitivityComputationParameters, statesWithRa, baseCaseActions, actionsPerState, computationManager);
         List<SensitivityFactor> factors = cnecSensitivityProvider.getContingencyFactors(network, config.params().getContingencies());
         try {
-            SensitivityAnalysisResult sensiResult = SensitivityAnalysis.find(sensitivityProvider).run(network,
-                network.getVariantManager().getWorkingVariantId(), factors, config.params());
+            SensitivityAnalysisResult sensiResult = run(sensitivityProvider, network, factors, config.params(), actionPool);
             result.completeData(sensiResult, config.instantOrderByState());
         } catch (PowsyblException | OpenRaoException | CompletionException e) {
             TECHNICAL_LOGS.error(String.format("Systematic sensitivity analysis with RA failed: %s", e.getMessage()));
@@ -455,6 +468,17 @@ final class SystematicSensitivityAdapter {
                 .setVariableSets(variableSets)
                 .setComputationManager(computationManager),
             instantOrderByState);
+    }
+
+    /**
+     * Runs one analysis: its parameters must be its own (see {@link #copy}).
+     */
+    private static SensitivityAnalysisResult run(String sensitivityProvider, Network network, List<SensitivityFactor> factors,
+                                                 SensitivityAnalysisRunParameters runParameters, ActionPool actionPool) {
+        actionPool.declareIn(runParameters);
+        try (SensitivityRunCustomizer.Run ignored = SensitivityRunCustomizer.findAll().prepare(network, sensitivityProvider, runParameters.getSensitivityAnalysisParameters())) {
+            return SensitivityAnalysis.find(sensitivityProvider).run(network, network.getVariantManager().getWorkingVariantId(), factors, runParameters);
+        }
     }
 
     /**

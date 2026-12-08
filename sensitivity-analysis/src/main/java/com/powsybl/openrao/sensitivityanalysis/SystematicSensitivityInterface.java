@@ -54,6 +54,7 @@ public final class SystematicSensitivityInterface {
     private AppliedRemedialActions appliedRemedialActions;
     private Instant outageInstant;
     private ComputationManager computationManager;
+    private ActionPool actionPool = ActionPool.empty();
 
     /**
      * Builder
@@ -66,6 +67,7 @@ public final class SystematicSensitivityInterface {
         private boolean providerInitialised = false;
         private Instant outageInstant;
         private ComputationManager computationManager;
+        private ActionPool actionPool = ActionPool.empty();
 
         private SystematicSensitivityInterfaceBuilder() {
 
@@ -120,6 +122,14 @@ public final class SystematicSensitivityInterface {
             return this;
         }
 
+        /**
+         * Actions declared to every analysis, in addition to the ones it simulates
+         */
+        public SystematicSensitivityInterfaceBuilder withActionPool(ActionPool actionPool) {
+            this.actionPool = Objects.requireNonNull(actionPool);
+            return this;
+        }
+
         public SystematicSensitivityInterface build() {
             if (Objects.isNull(sensitivityProvider)) {
                 throw new OpenRaoException("Please provide a sensitivity provider implementation name when building a SystematicSensitivityInterface");
@@ -143,6 +153,7 @@ public final class SystematicSensitivityInterface {
             systematicSensitivityInterface.appliedRemedialActions = appliedRemedialActions;
             systematicSensitivityInterface.outageInstant = outageInstant;
             systematicSensitivityInterface.computationManager = computationManager;
+            systematicSensitivityInterface.actionPool = actionPool;
             return systematicSensitivityInterface;
         }
     }
@@ -211,7 +222,7 @@ public final class SystematicSensitivityInterface {
         }
         SystematicSensitivityResult tempSystematicSensitivityAnalysisResult = SystematicSensitivityAdapter
                 .runSensitivity(network, cnecSensitivityProvider, appliedRemedialActions, baseCaseRemedialActions, hvdcLinesState, networkConnectivity,
-                    parameters, sensitivityProvider, outageInstant, computationManager);
+                    parameters, sensitivityProvider, outageInstant, computationManager, actionPool);
 
         if (!tempSystematicSensitivityAnalysisResult.isSuccess()) {
             TECHNICAL_LOGS.error("Sensitivity analysis failed: no output data available.");

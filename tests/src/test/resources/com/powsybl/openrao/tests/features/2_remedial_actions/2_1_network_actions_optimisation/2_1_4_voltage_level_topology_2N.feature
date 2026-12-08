@@ -90,3 +90,24 @@ Feature: 2.1.4: Modify voltage level topology as remedial action (2 nodes case)
     Then the margin on cnec "fr2_fr3_n - FFR2AA1 ->FFR3AA1  - preventive" after PRA should be -397 MW
     Then the margin on cnec "fr1_fr2_n - FFR1AA1 ->FFR2AA1  - preventive" after PRA should be -224 MW
     Then the margin on cnec "fr2_fr3_co1 - FFR2AA1 ->FFR3AA1   - co1_fr2_fr3 - curative" after CRA should be 950 MW
+
+
+  @fast @rao @dc @contingency-scenarios @max-min-margin
+  Scenario: 2.1.4.6.b: bus bar change in RAO, with the network cache of the sensitivity provider
+    Given network file is "2_remedial_actions/2_1_network_actions_optimisation/network_12nodes_for_cse_3nodes.uct"
+    Given crac file is "2_remedial_actions/2_1_network_actions_optimisation/crac_2_1_4_6.xml"
+    Given crac creation parameters file is "2_remedial_actions/2_1_network_actions_optimisation/cse_crac_creation_parameters_2_1_4_6.json"
+    Given configuration file is "common/rao_parameters_max_margin_megawatt_dc_network_cache.json"
+    When I launch rao
+    Then the execution details should be "The RAO only went through first preventive"
+    Then its security status should be "UNSECURED"
+    Then 1 remedial actions are used in preventive
+    Then the remedial action "RA1" is used in preventive
+    Then 2 remedial actions are used after "co1_fr2_fr3" at "curative"
+    Then the remedial action "RA2" is used after "co1_fr2_fr3" at "curative"
+    Then the remedial action "RA3" is used after "co1_fr2_fr3" at "curative"
+    Then the worst margin is -1080 MW
+    Then the margin on cnec "fr1_fr2_co1 - FFR1AA1 ->FFR2AA1   - co1_fr2_fr3 - curative" after CRA should be -1080 MW
+    Then the margin on cnec "fr2_fr3_n - FFR2AA1 ->FFR3AA1  - preventive" after PRA should be -397 MW
+    Then the margin on cnec "fr1_fr2_n - FFR1AA1 ->FFR2AA1  - preventive" after PRA should be -224 MW
+    Then the margin on cnec "fr2_fr3_co1 - FFR2AA1 ->FFR3AA1   - co1_fr2_fr3 - curative" after CRA should be 950 MW
