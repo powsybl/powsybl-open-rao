@@ -27,7 +27,9 @@ import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -39,6 +41,9 @@ public final class SensitivityComputer {
     private SystematicSensitivityResult result;
 
     private NetworkConnectivity networkConnectivity;
+
+    // result of the next computation, when it has been computed with other ones (see computeOnStates)
+    private SystematicSensitivityResult precomputedResult;
 
     private SensitivityComputer() {
         // Should not be used
@@ -76,7 +81,34 @@ public final class SensitivityComputer {
      */
     public void compute(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity, SimulatedRemedialActions simulatedRemedialActions) {
         this.networkConnectivity = networkConnectivity;
+        if (precomputedResult != null) {
+            result = precomputedResult;
+            precomputedResult = null;
+            return;
+        }
         result = systematicSensitivityInterface.run(network, hvdcLinesState, networkConnectivity, simulatedRemedialActions);
+    }
+
+    /**
+     * Runs one sensitivity analysis for several states of the network, which only differ by the remedial actions the
+     * sensitivity provider simulates: much cheaper than one analysis per state when there are few contingencies.
+     *
+     * @return the result of each state, to give to the computer of this state with {@link #setPrecomputedResult};
+     * empty if the states cannot be computed together
+     */
+    public Optional<List<SystematicSensitivityResult>> computeOnStates(Network network, List<LogicalNetworkState> networkStates) {
+        return systematicSensitivityInterface.runOnSituations(network, networkStates.stream()
+            .map(networkState -> new SystematicSensitivityInterface.Situation(networkState.getHvdcLinesState(),
+                networkState.getNetworkConnectivity(network), networkState.getSimulatedRemedialActions()))
+            .toList());
+    }
+
+    /**
+     * The next computation does not run any sensitivity analysis: its result is the given one, which must have been
+     * computed on the same state with {@link #computeOnStates}.
+     */
+    public void setPrecomputedResult(SystematicSensitivityResult precomputedResult) {
+        this.precomputedResult = precomputedResult;
     }
 
     public FlowResult getBranchResult(Network network) {
