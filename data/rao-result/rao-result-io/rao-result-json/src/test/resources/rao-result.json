@@ -78,6 +78,7 @@
     } ],
     "metadata" : {
       "computationStatus" : "default",
+      "terminationReason" : "finished",
       "executionDetails" : "The RAO only went through first preventive and went through voltage monitoring and went through angle monitoring"
     },
     "angle-results" : [ {

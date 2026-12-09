@@ -17,9 +17,14 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.OptimizationStepsExecuted;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
+import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoInterruptedException;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
+import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
@@ -35,15 +40,27 @@ import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
-import com.powsybl.openrao.raoimpl.result.impl.*;
+import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.OptimizationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RaoResultGenerator;
+import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.jspecify.annotations.NonNull;
 
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.*;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.buildSearchTreeParameters;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.injectPreSolveCombination;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.runSearchTree;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.applyRemedialActions;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 
@@ -69,14 +86,22 @@ class CastorFullOptimization {
     private final RaoParameters raoParameters;
     private final java.time.Instant targetEndInstant;
     private final ReportNode reportNode;
+    private final RaoStopCondition raoStopCondition;
+    private RaoInterrupter raoInterrupter;
 
-    CastorFullOptimization(final RaoInput raoInput, final RaoParameters raoParameters, final java.time.Instant targetEndInstant, final ReportNode reportNode) {
+    CastorFullOptimization(final RaoInput raoInput,
+                           final RaoParameters raoParameters,
+                           final java.time.Instant targetEndInstant,
+                           final ReportNode reportNode,
+                           final RaoStopCondition raoStopCondition) {
         this.raoInput = raoInput;
         this.crac = raoInput.getCrac();
         this.network = raoInput.getNetwork();
         this.raoParameters = raoParameters;
         this.targetEndInstant = targetEndInstant;
         this.reportNode = reportNode;
+        this.raoStopCondition = raoStopCondition;
+        this.raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
     }
 
     CompletableFuture<RaoResult> run() {
@@ -85,12 +110,17 @@ class CastorFullOptimization {
         String initialVariantName = network.getVariantManager().getWorkingVariantId();
         Unit flowUnit = RaoUtil.getFlowUnit(raoParameters);
 
+        RaoResult intermediateRaoResult = RaoResultImpl.builder(crac).build();
+        String earlyStoppingStep = "RAO was interrupted before any result could be produced.";
+        TerminationReason terminationReason = TerminationReason.INTERRUPTED_WITHOUT_RESULTS;
+
         try {
             RaoUtil.initData(raoInput, raoParameters, reportNode);
             boolean costOptimization = raoParameters.getObjectiveFunctionParameters().getType().costOptimization();
             RaoRunContext context = createContext();
             if (crac.getFlowCnecs().isEmpty()) {
-                PrePerimeterResult initialResult = new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true)
+                PrePerimeterResult initialResult = new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters,
+                    context.getMainSolve().getToolProvider(), true, raoInterrupter)
                     .runInitialSensitivityAnalysis(network, optimizationReportNode);
                 RaoResult raoResult = RaoResultGenerator.empty(crac, OptimizationStepsExecuted.FIRST_PREVENTIVE_ONLY, initialResult, raoParameters);
                 return CompletableFuture.completedFuture(raoResult);
@@ -106,6 +136,7 @@ class CastorFullOptimization {
             // ----- INITIAL SENSI -----
             // compute initial sensitivity on all CNECs
             // (this is necessary to have initial flows for MNEC and loopflow constraints on CNECs, in preventive and curative perimeters)
+
             runInitialSensitivityAnalysis(context, optimizationReportNode);
             if (context.getMainSolve().getInitialOutput().getSensitivityStatus() == ComputationStatus.FAILURE) {
                 CommonReports.reportInitialSensitivityAnalysisFailed(optimizationReportNode);
@@ -185,6 +216,23 @@ class CastorFullOptimization {
             runCurativePerimeterOptimization(context, postContingencyPerimeterOptimReportNode);
             CastorReports.reportPostContingencyPerimeterOptimizationEnd();
 
+            earlyStoppingStep = "RAO was interrupted after contingency scenarios optimization.";
+            terminationReason = TerminationReason.INTERRUPTED_WITH_RESULTS;
+            intermediateRaoResult = RaoResultGenerator.preventiveAndCurative(
+                crac,
+                terminationReason,
+                earlyStoppingStep,
+                context.getMainSolve().getInitialOutput(),
+                context.getPostPreventiveResult(),
+                context.getPostContingencyResults(),
+                raoParameters,
+                context.getStateTree(),
+                reportNode
+            );
+
+            // results have been produced => RAO can be hard stopped from now on
+            raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP);
+
             // ----- SECOND PREVENTIVE PERIMETER OPTIMIZATION -----
             currentStep = "second preventive optimization";
 
@@ -215,6 +263,8 @@ class CastorFullOptimization {
 
             return postCheckResults(context.getMergedRaoResults(), context.getMainSolve().getInitialOutput(), raoParameters.getObjectiveFunctionParameters(), true,
                     optimizationReportNode, flowUnit, secondPreventiveRan);
+        } catch (RaoInterruptedException interruptedException) {
+            throw RaoUtil.handleRaoInterruptedException(intermediateRaoResult, terminationReason, earlyStoppingStep);
         } catch (Exception e) {
             CastorReports.reportExceptionMessageAndStacktrace(optimizationReportNode, e);
             RaoResult raoResult = RaoResultGenerator.failed(crac, String.format("RAO failed during %s : %s", currentStep, e.getMessage()));
@@ -250,7 +300,7 @@ class CastorFullOptimization {
      */
     private void runInitialSensitivityAnalysis(final RaoRunContext context, final ReportNode optimizationReportNode) {
         PrePerimeterSensitivityAnalysis prePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
-            crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true);
+            crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true, raoInterrupter);
         context.setPrePerimeterSensitivityAnalysis(prePerimeterSensitivityAnalysis);
 
         context.getMainSolve().setInitialOutput(prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, optimizationReportNode));
@@ -258,7 +308,7 @@ class CastorFullOptimization {
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();
             PrePerimeterSensitivityAnalysis preSolvePrePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
-                crac, crac.getFlowCnecs(), crac.getRangeActions(), presolve.getRaoParameters(), presolve.getToolProvider(), true);
+                crac, crac.getFlowCnecs(), crac.getRangeActions(), presolve.getRaoParameters(), presolve.getToolProvider(), true, raoInterrupter);
             PrePerimeterResult preSolveInitialOutput = preSolvePrePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, optimizationReportNode);
             if (preSolveInitialOutput.getSensitivityStatus() == ComputationStatus.FAILURE) {
                 context.setPreSolveEnabled(false);
@@ -307,7 +357,7 @@ class CastorFullOptimization {
         applyRemedialActions(network, preventiveResult, crac.getPreventiveState());
 
         PostPerimeterResult postPreventiveResult = new PostPerimeterSensitivityAnalysis(
-                crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true)
+                crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true, raoInterrupter)
             .runBasedOnInitialPreviousAndOptimizationResults(
                 network, initialOutput, initialOutput, Collections.emptySet(),
                 preventiveResult, null, postPraSensiAnalysisReportNode);
@@ -317,7 +367,7 @@ class CastorFullOptimization {
 
     private void runCurativePerimeterOptimization(final RaoRunContext context, final ReportNode postContingencyPerimeterOptimReportNode) {
         TreeParameters curativeTreeParameters = TreeParameters.buildForCurativePerimeter(raoParameters, context.getPreventiveResult().getCost());
-        CastorContingencyScenarios castorContingencyScenarios = new CastorContingencyScenarios(crac, raoParameters, context, curativeTreeParameters);
+        CastorContingencyScenarios castorContingencyScenarios = new CastorContingencyScenarios(crac, raoParameters, context, curativeTreeParameters, raoInterrupter);
         context.setCastorContingencyScenarios(castorContingencyScenarios);
 
         context.setPostContingencyResults(castorContingencyScenarios.optimizeContingencyScenarios(
@@ -355,7 +405,7 @@ class CastorFullOptimization {
 
         // Run second preventive when necessary
         CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(
-            crac, raoParameters, network, context, targetEndInstant, secondPreventivePerimeterOptimReportNode);
+            crac, raoParameters, network, context, targetEndInstant, secondPreventivePerimeterOptimReportNode, raoInterrupter);
 
         // define variables to set with second preventive results only if it improves first
         PostPerimeterResult finalSecondPreventiveResult = postPreventiveResult;
@@ -499,6 +549,16 @@ class CastorFullOptimization {
             true, optimizationReportNode, flowUnit, false);
     }
 
+    private PostPerimeterResult computePostPreventiveResult(final ToolProvider toolProvider,
+                                                            final PrePerimeterResult initialOutput,
+                                                            final OptimizationResult preventiveResult,
+                                                            final ReportNode reportNode) {
+        PostPerimeterResult postPreventiveResult;
+        postPreventiveResult = new PostPerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter)
+            .runBasedOnInitialPreviousAndOptimizationResults(network, initialOutput, initialOutput, Collections.emptySet(), preventiveResult, null, reportNode);
+        return postPreventiveResult;
+    }
+
     private boolean shouldStopOptimisationIfPreventiveUnsecure(double preventiveOptimalCost) {
         return raoParameters.getObjectiveFunctionParameters().getType().equals(ObjectiveFunctionParameters.ObjectiveFunctionType.SECURE_FLOW)
             && preventiveOptimalCost > 0
@@ -628,7 +688,7 @@ class CastorFullOptimization {
         );
         OptimizationResult optResult = runSearchTree(network, optPerimeter, objectiveFunction,
             initialResult, initialResult, new AppliedRemedialActions(), context.getMainSolve().getToolProvider(), crac.getOutageInstant(), searchTreeParameters,
-            true, preventivePerimeterOptimReportNode);
+            true, preventivePerimeterOptimReportNode, raoInterrupter);
         if (!preSolveCombination.isEmpty()) {
             CastorReports.reportDcPreSolveCombinationRetained(preventivePerimeterOptimReportNode, optResult.getActivatedNetworkActions().containsAll(preSolveCombination));
         }
@@ -667,7 +727,7 @@ class CastorFullOptimization {
 
         OptimizationResult preSolveResult = runSearchTree(network, preSolveOptPerimeter, preSolveObjectiveFunction,
             preSolveInitialOutput, preSolveInitialOutput, new AppliedRemedialActions(), presolve.getToolProvider(), crac.getOutageInstant(),
-            preSolveSearchTreeParameters, false, reportNode);
+            preSolveSearchTreeParameters, false, reportNode, raoInterrupter);
         CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());
         return preSolveResult.getActivatedNetworkActions();
     }

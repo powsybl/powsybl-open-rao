@@ -60,6 +60,7 @@ class PrePerimeterSensitivityAnalysisTest {
     private PrePerimeterSensitivityAnalysis prePerimeterSensitivityAnalysis;
     private OptimizationResult optimizationResult;
     private Map<FlowCnec, Map<TwoSides, Double>> ptdfPerCnec;
+    private RaoInterrupter raoInterrupter;
 
     @BeforeEach
     public void setUp() {
@@ -84,8 +85,10 @@ class PrePerimeterSensitivityAnalysisTest {
         when(absolutePtdfSumsComputation.computeAbsolutePtdfSums(any(), any())).thenReturn(ptdfPerCnec);
         when(toolProvider.getAbsolutePtdfSumsComputation()).thenReturn(absolutePtdfSumsComputation);
 
-        prePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, false);
+        raoInterrupter = new RaoInterrupter(() -> false);
+        prePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, false, raoInterrupter);
         prePerimeterSensitivityAnalysis.setComputationManager(LocalComputationManager.getDefault());
+
     }
 
     private void mockSystematicSensitivityInterface(boolean withPtdf, boolean withLf) {

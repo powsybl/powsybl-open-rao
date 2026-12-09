@@ -35,15 +35,28 @@ import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.reports.LinearOptimizerReports;
-import com.powsybl.openrao.raoimpl.result.api.*;
+import com.powsybl.openrao.raoimpl.result.api.FlowResult;
+import com.powsybl.openrao.raoimpl.result.api.LinearOptimizationResult;
+import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
+import com.powsybl.openrao.raoimpl.result.api.NetworkActionsResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
+import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.LinearProblemResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.apache.commons.lang3.tuple.Pair;
+
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
+
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.getPstModel;
 
@@ -59,7 +72,8 @@ public final class TimeCoupledIteratingLinearOptimizer {
     public static GlobalLinearOptimizationResult optimize(final TimeCoupledIteratingLinearOptimizerInput input,
                                                           final IteratingLinearOptimizerParameters parameters,
                                                           final int parallelism,
-                                                          final ReportNode reportNode) {
+                                                          final ReportNode reportNode,
+                                                          final RaoInterrupter raoInterrupter) {
         // 1. Initialize best result using input data
         GlobalLinearOptimizationResult bestResult = createInitialResult(
             input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::preOptimizationFlowResult),
@@ -76,7 +90,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
         // 2. Initialize linear problem using input data
         TemporalData<List<ProblemFiller>> problemFillers = getProblemFillersPerTimestamp(input, parameters);
         List<ProblemFiller> timeCoupledProblemFillers = getTimeCoupledProblemFillers(input, parameters);
-        LinearProblem linearProblem = buildLinearProblem(problemFillers, timeCoupledProblemFillers, parameters);
+        LinearProblem linearProblem = buildLinearProblem(problemFillers, timeCoupledProblemFillers, parameters, raoInterrupter, reportNode);
         fillLinearProblem(
             linearProblem,
             problemFillers,
@@ -153,10 +167,11 @@ public final class TimeCoupledIteratingLinearOptimizer {
                         rangeActionActivationPerTimestamp.getData(timestamp).orElseThrow(),
                         inputForTimestamp,
                         parameters,
-                        reportNode
+                        reportNode,
+                        raoInterrupter
                     )
                 );
-                MarmotUtils.releaseNetwork(inputForTimestamp.network());
+                MarmotUtils.releaseNetworkWithoutOverwrite(inputForTimestamp.network());
             }
 
             if (newSensitivityComputers.values().stream().anyMatch(sensitivityComputer -> sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE)) {
@@ -193,6 +208,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
             } else {
                 bestResult = mipShouldStop.getLeft();
             }
+
         }
 
         bestResult.setStatus(LinearProblemStatus.MAX_ITERATION_REACHED);
@@ -276,8 +292,14 @@ public final class TimeCoupledIteratingLinearOptimizer {
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    private static LinearProblem buildLinearProblem(TemporalData<List<ProblemFiller>> problemFillers, List<ProblemFiller> timeCoupledProblemFillers, IteratingLinearOptimizerParameters parameters) {
+    private static LinearProblem buildLinearProblem(TemporalData<List<ProblemFiller>> problemFillers,
+                                                    List<ProblemFiller> timeCoupledProblemFillers,
+                                                    IteratingLinearOptimizerParameters parameters,
+                                                    final RaoInterrupter raoInterrupter,
+                                                    final ReportNode reportNode) {
         LinearProblemBuilder linearProblemBuilder = LinearProblem.create()
+            .withRaoInterrupter(raoInterrupter)
+            .withReportNode(reportNode)
             .withSolver(parameters.getSolverParameters().getSolver())
             .withRelativeMipGap(parameters.getSolverParameters().getRelativeMipGap())
             .withSolverSpecificParameters(parameters.getSolverParameters().getSolverSpecificParameters());
@@ -348,7 +370,8 @@ public final class TimeCoupledIteratingLinearOptimizer {
                                                               final RangeActionActivationResult currentRangeActionActivationResult,
                                                               final IteratingLinearOptimizerInput input,
                                                               final IteratingLinearOptimizerParameters parameters,
-                                                              final ReportNode reportNode) {
+                                                              final ReportNode reportNode,
+                                                              final RaoInterrupter raoInterrupter) {
         SensitivityComputer tmpSensitivityComputer = sensitivityComputer;
         // TODO: if we want to force 2P, shoud always be global
         if (input.optimizationPerimeter() instanceof GlobalOptimizationPerimeter) {
@@ -360,7 +383,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
                 tmpSensitivityComputer = createSensitivityComputer(input.preOptimizationAppliedRemedialActions(), input, parameters, reportNode);
             }
         }
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode);
+        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), iteration, reportNode, raoInterrupter);
         return tmpSensitivityComputer;
     }
 
@@ -395,8 +418,9 @@ public final class TimeCoupledIteratingLinearOptimizer {
     private static void runSensitivityAnalysis(final SensitivityComputer sensitivityComputer,
                                                final Network network,
                                                final int iteration,
-                                               final ReportNode reportNode) {
-        sensitivityComputer.compute(network);
+                                               final ReportNode reportNode,
+                                               final RaoInterrupter raoInterrupter) {
+        sensitivityComputer.compute(network, raoInterrupter, reportNode);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }
