@@ -332,7 +332,7 @@ Feature: LinearRAO
     Then the flow on cnec "NNL2AA1  NNL3AA1  1 - preventive" after PRA should be 884.1 MW on side 1
     Then the margin on cnec "NNL2AA1  NNL3AA1  1 - preventive" after PRA should be -34.0 MW
 
-  @fast @rao @preventive-only @multi-curative @max-min-margin @linear @flaky
+  @fast @rao @preventive-only @multi-curative @max-min-margin @linear
   Scenario: 8.1.1.15: Limit elementary actions with PSTs and 3 curative instants
   Duplicate of 2.6.4.4. The LinearRAO optimizes all instants at once so PST is only moved at curative 3.
   CNECs' bounds were updated and preventive and outage CNECs removed.

@@ -46,8 +46,8 @@
       "nominalV" : [ 400.0 ],
       "thresholds" : [ {
         "unit" : "megawatt",
-        "min" : -800.0,
-        "max" : 800.0,
+        "min" : -670.0,
+        "max" : 670.0,
         "side" : "left"
       } ]
     },
@@ -65,8 +65,8 @@
       "nominalV" : [ 400.0 ],
       "thresholds" : [ {
         "unit" : "megawatt",
-        "min" : -650.0,
-        "max" : 650.0,
+        "min" : -620.0,
+        "max" : 620.0,
         "side" : "left"
       } ]
     },
