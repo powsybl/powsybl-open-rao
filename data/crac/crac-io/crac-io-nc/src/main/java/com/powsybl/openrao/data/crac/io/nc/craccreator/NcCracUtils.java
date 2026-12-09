@@ -131,9 +131,14 @@ public final class NcCracUtils {
     }
 
     public static String getEicFromUrl(String url) {
-        Pattern eicPattern = Pattern.compile("http://entsoe.eu/#_(.*)");
-        Matcher matcher = eicPattern.matcher(url);
-        return matcher.find() ? matcher.group(1) : null;
+        Pattern referencedataEicPattern = Pattern.compile("http://energy.referencedata.eu/EIC/([A-Z0-9_+\\-]{16})");
+        Matcher referencedataMatcher = referencedataEicPattern.matcher(url);
+        if (referencedataMatcher.find()) {
+            return referencedataMatcher.group(1);
+        }
+        Pattern entsoeEicPattern = Pattern.compile("http://entsoe.eu/#_(.*)");
+        Matcher entsoeMatcher = entsoeEicPattern.matcher(url);
+        return entsoeMatcher.find() ? entsoeMatcher.group(1) : null;
     }
 
     public static Optional<String> getTsoNameFromUrl(String url) {

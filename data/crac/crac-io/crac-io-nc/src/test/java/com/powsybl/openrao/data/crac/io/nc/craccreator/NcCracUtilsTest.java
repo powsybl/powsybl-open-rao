@@ -114,6 +114,7 @@ class NcCracUtilsTest {
         assertEquals("10XES-REE------E", NcCracUtils.getEicFromUrl("http://energy.referencedata.eu/EIC/10XES-REE------E"));
         assertEquals("10XPT-REN------9", NcCracUtils.getEicFromUrl("http://energy.referencedata.eu/EIC/10XPT-REN------9"));
         assertEquals("10XFR-RTE------Q", NcCracUtils.getEicFromUrl("http://energy.referencedata.eu/EIC/10XFR-RTE------Q"));
+        assertEquals("10XFR-RTE------Q", NcCracUtils.getEicFromUrl("http://entsoe.eu/#_10XFR-RTE------Q"));
         assertNull(NcCracUtils.getEicFromUrl("Hello world!"));
     }
 
