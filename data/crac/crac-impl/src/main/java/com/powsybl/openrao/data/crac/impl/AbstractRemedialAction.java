@@ -46,6 +46,7 @@ public abstract class AbstractRemedialAction<I extends RemedialAction<I>> extend
 
     void addUsageRule(UsageRule usageRule) {
         this.usageRules.add(usageRule);
+        CracImpl.remedialActionsModified();
     }
 
     @Override

@@ -36,9 +36,12 @@ import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
+import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -50,6 +53,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import static java.lang.String.format;
@@ -77,6 +81,10 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
     private final Map<String, InjectionRangeAction> injectionRangeActions = new HashMap<>();
     private final Map<String, CounterTradeRangeAction> counterTradeRangeActions = new HashMap<>();
     private final Map<String, NetworkAction> networkActions = new HashMap<>();
+    // The index of the network actions per state is valid as long as no state, network action or usage rule has been
+    // added or removed: the count is shared by all the CRACs, a usage rule does not know the CRAC of its remedial action
+    private static final AtomicLong REMEDIAL_ACTIONS_MODIFICATION_COUNT = new AtomicLong();
+    private volatile NetworkActionsPerState networkActionsPerState;
     private final Map<Instant, RaUsageLimits> raUsageLimitsPerInstant = new HashMap<>();
     private Instant lastInstantAdded = null;
     private final OffsetDateTime timestamp;
@@ -384,6 +392,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
         } else {
             State state = new PreventiveState(getPreventiveInstant(), timestamp);
             states.put(state.getId(), state);
+            remedialActionsModified();
             return state;
         }
     }
@@ -401,6 +410,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
             }
             State state = new PostContingencyState(getContingency(contingency.getId()), instant, timestamp);
             states.put(state.getId(), state);
+            remedialActionsModified();
             return state;
         }
     }
@@ -416,6 +426,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
         stateIds.stream()
             .filter(stateId -> !referencedStateIds.contains(stateId))
             .forEach(states::remove);
+        remedialActionsModified();
     }
 
     /**
@@ -860,9 +871,65 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
 
     @Override
     public Set<NetworkAction> getNetworkActions(State state) {
-        return networkActions.values().stream()
-            .filter(networkAction -> networkAction.isAvailableForState(state))
-            .collect(Collectors.toSet());
+        State knownState = states.get(state.getId());
+        if (knownState == null || !knownState.equals(state)) {
+            return networkActions.values().stream()
+                .filter(networkAction -> networkAction.isAvailableForState(state))
+                .collect(Collectors.toSet());
+        }
+        NetworkActionsPerState index = networkActionsPerState;
+        long modificationCount = REMEDIAL_ACTIONS_MODIFICATION_COUNT.get();
+        if (index == null || index.modificationCount != modificationCount) {
+            index = new NetworkActionsPerState(modificationCount, indexNetworkActionsPerState());
+            networkActionsPerState = index;
+        }
+        Set<NetworkAction> availableNetworkActions = index.networkActions.get(state);
+        return availableNetworkActions != null ? new HashSet<>(availableNetworkActions) : new HashSet<>();
+    }
+
+    /**
+     * The network actions available for each state of the CRAC, found from their usage rules instead of testing every
+     * network action for every state.
+     */
+    private Map<State, Set<NetworkAction>> indexNetworkActionsPerState() {
+        Map<State, Set<NetworkAction>> index = new HashMap<>();
+        Map<Instant, Set<State>> statesPerInstant = new HashMap<>();
+        for (NetworkAction networkAction : networkActions.values()) {
+            for (UsageRule usageRule : networkAction.getUsageRules()) {
+                for (State candidate : getStatesAUsageRuleMayBeDefinedFor(usageRule, statesPerInstant)) {
+                    if (candidate != null && usageRule.isDefinedForState(candidate)) {
+                        index.computeIfAbsent(candidate, k -> new HashSet<>()).add(networkAction);
+                    }
+                }
+            }
+        }
+        return index;
+    }
+
+    /**
+     * At least all the states of the CRAC for which the usage rule is defined ({@link UsageRule#isDefinedForState})
+     */
+    private Collection<State> getStatesAUsageRuleMayBeDefinedFor(UsageRule usageRule, Map<Instant, Set<State>> statesPerInstant) {
+        if (usageRule instanceof OnContingencyState onContingencyState) {
+            return Collections.singletonList(onContingencyState.getState());
+        }
+        if (usageRule instanceof OnConstraint<?> onConstraint) {
+            if (usageRule.getInstant().isPreventive()) {
+                return Collections.singletonList(getPreventiveState());
+            }
+            Optional<Contingency> contingency = onConstraint.getCnec().getState().getContingency();
+            if (contingency.isPresent()) {
+                return Collections.singletonList(getState(contingency.get(), usageRule.getInstant()));
+            }
+        }
+        return statesPerInstant.computeIfAbsent(usageRule.getInstant(), this::getStates);
+    }
+
+    private record NetworkActionsPerState(long modificationCount, Map<State, Set<NetworkAction>> networkActions) {
+    }
+
+    static void remedialActionsModified() {
+        REMEDIAL_ACTIONS_MODIFICATION_COUNT.incrementAndGet();
     }
 
     @Override
@@ -886,6 +953,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
         Set<String> associatedStatesIds = getAssociatedStates(networkActionToRemove).stream().map(State::getId).collect(Collectors.toSet());
 
         networkActions.remove(id);
+        remedialActionsModified();
 
         safeRemoveNetworkElements(associatedNetworkElementsIds);
         safeRemoveStates(associatedStatesIds);
@@ -893,6 +961,7 @@ public class CracImpl extends AbstractIdentifiable<Crac> implements Crac {
 
     void addNetworkAction(NetworkAction networkAction) {
         networkActions.put(networkAction.getId(), networkAction);
+        remedialActionsModified();
     }
     // endregion
 
