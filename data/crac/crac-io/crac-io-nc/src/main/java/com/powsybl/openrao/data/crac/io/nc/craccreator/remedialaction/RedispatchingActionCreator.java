@@ -113,11 +113,12 @@ public class RedispatchingActionCreator {
         }
 
         List<PowerBidSchedule> powerBidSchedulesList = List.copyOf(powerBidSchedules);
+        boolean hasUpAndDownBidsWithSameActivationCost = hasUpAndDownBidsWithSameActivationCost(powerBidSchedulesList);
 
         // redispatching action -> several bid -> the price is bid wise not redispatching action wise
         // redispatching action with an upward and downward bid is okay
         if (powerBidSchedules.size() > 1 &&
-            !(powerBidSchedules.size() == 2 && powerBidSchedulesList.get(0).direction() != powerBidSchedulesList.get(1).direction() && powerBidSchedulesList.get(0).activationCost() == powerBidSchedulesList.get(1).activationCost())
+            !hasUpAndDownBidsWithSameActivationCost
         ) {
             throw new OpenRaoImportException(
                 INCONSISTENCY_IN_DATA,
@@ -126,9 +127,11 @@ public class RedispatchingActionCreator {
             );
         }
 
-        if (powerBidSchedules.size() == 2 && powerBidSchedulesList.get(0).direction() != powerBidSchedulesList.get(1).direction() && powerBidSchedulesList.get(0).activationCost() == powerBidSchedulesList.get(1).activationCost()) {
+        if (hasUpAndDownBidsWithSameActivationCost) {
             alterations.add(String.format("Redispatching action %s has an upward and downward bid with same activation cost", remedialActionId));
         }
+
+        Map<VariationDirection, PowerBidScheduleTimePoint> variationDirectionParticipationFactorTimePointMap = new HashMap<>();
 
         powerBidSchedules.forEach(powerBidSchedule -> {
             redispatchingRangeActionAdder.withActivationCost(powerBidSchedule.activationCost());
@@ -180,28 +183,52 @@ public class RedispatchingActionCreator {
             );
 
             // TODO: negative price
-            redispatchingRangeActionAdder.withVariationCost(powerBidScheduleTimePoint.price(), variationDirection);
+            variationDirectionParticipationFactorTimePointMap.put(variationDirection, powerBidScheduleTimePoint);
+        });
 
-            Double p = powerBidScheduleTimePoint.p();
-            if (p == null) {
+        Double max = 0.;
+        Double min = 0.;
+        if (variationDirectionParticipationFactorTimePointMap.containsKey(VariationDirection.UP)) {
+            redispatchingRangeActionAdder.withVariationCost(variationDirectionParticipationFactorTimePointMap.get(VariationDirection.UP).price(), VariationDirection.UP);
+            max = variationDirectionParticipationFactorTimePointMap.get(VariationDirection.UP).p();
+            if (max == null) {
                 throw new OpenRaoImportException(
                     INCONSISTENCY_IN_DATA,
                     String.format("Redispatching action %s will not be imported because it has no p limit", remedialActionId)
                 );
             }
+        }
 
-            if (p > 0) {
-                redispatchingRangeActionAdder.newRange()
-                    .withMin(0)
-                    .withMax(p)
-                    .add();
-            } else {
-                redispatchingRangeActionAdder.newRange()
-                    .withMin(p)
-                    .withMax(0)
-                    .add();
+        if (variationDirectionParticipationFactorTimePointMap.containsKey(VariationDirection.DOWN)) {
+            redispatchingRangeActionAdder.withVariationCost(variationDirectionParticipationFactorTimePointMap.get(VariationDirection.DOWN).price(), VariationDirection.DOWN);
+            min = variationDirectionParticipationFactorTimePointMap.get(VariationDirection.DOWN).p();
+            if (min == null) {
+                throw new OpenRaoImportException(
+                    INCONSISTENCY_IN_DATA,
+                    String.format("Redispatching action %s will not be imported because it has no p limit", remedialActionId)
+                );
             }
-        });
+            min = -min;
+        }
+
+        if (min != max) {
+            redispatchingRangeActionAdder.newRange()
+                .withMin(min)
+                .withMax(max)
+                .add();
+        }
+
+    }
+
+    private static boolean areOppositeDirections(PowerBidSchedule first, PowerBidSchedule second) {
+        return MarketRegulationDirectionKind.UP.matches(first.direction()) && MarketRegulationDirectionKind.DOWN.matches(second.direction()) ||
+            MarketRegulationDirectionKind.DOWN.matches(first.direction()) && MarketRegulationDirectionKind.UP.matches(second.direction());
+    }
+
+    private static boolean hasUpAndDownBidsWithSameActivationCost(List<PowerBidSchedule> powerBidSchedules) {
+        return powerBidSchedules.size() == 2 &&
+            areOppositeDirections(powerBidSchedules.get(0), powerBidSchedules.get(1)) &&
+            Objects.equals(powerBidSchedules.get(0).activationCost(), powerBidSchedules.get(1).activationCost());
     }
 
     private static void addNetworkElementAndDistributionKeyV22(RedispatchRemedialAction redispatchRemedialAction,
@@ -215,11 +242,26 @@ public class RedispatchingActionCreator {
         if (powerBidSchedules == null || powerBidSchedules.isEmpty()) {
             throw new OpenRaoImportException(
                 INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because no powerBidSchedules were found",
-                    redispatchRemedialAction.mrid())
+                String.format("Redispatching action %s will not be imported because it has no power bid schedule", redispatchRemedialAction.mrid())
             );
         }
 
+        List<PowerBidSchedule> powerBidSchedulesList = List.copyOf(powerBidSchedules);
+        boolean hasUpAndDownBidsWithSameActivationCost = hasUpAndDownBidsWithSameActivationCost(powerBidSchedulesList);
+
+        // redispatching action -> several bid -> the price is bid wise not redispatching action wise
+        // redispatching action with an upward and downward bid is okay if all the generator/distribution key are the same
+        if (powerBidSchedules.size() > 1 &&
+            !hasUpAndDownBidsWithSameActivationCost
+        ) {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it has %d power bid schedule defined",
+                    redispatchRemedialAction.mrid(), powerBidSchedules.size())
+            );
+        }
+
+        List<Map<String, Double>> participationFactorPerGeneratorUnitList = new ArrayList<>();;
         powerBidSchedules.forEach(powerBidSchedule -> {
             String powerBidScheduleMrid = powerBidSchedule.mrid();
             Set<GlskBidActionDistribution> glskBidActionDistributions = glskBidActionDistributionWithPowerBidSchedule.get(powerBidScheduleMrid);
@@ -254,16 +296,27 @@ public class RedispatchingActionCreator {
                 String generatorIds = getGeneratorIdsFromGeneratingUnit(redispatchRemedialAction.mrid(), network, glskSchedule.generatingUnit());
                 participationFactorPerGeneratorUnit.put(generatorIds, participationFactor);
             });
-
-            addDistributionKeys(redispatchRemedialAction.mrid(), participationFactorPerGeneratorUnit, redispatchingRangeActionAdder);
+            participationFactorPerGeneratorUnitList.add(participationFactorPerGeneratorUnit);
         });
+
+        addDistributionKeys(redispatchRemedialAction.mrid(), participationFactorPerGeneratorUnitList, redispatchingRangeActionAdder);
     }
 
     private static void addDistributionKeys(String remedialActionId,
-                                            Map<String, Double> participationFactorPerGeneratorUnit,
+                                            List<Map<String, Double>> participationFactorPerGeneratorUnitList,
                                             RedispatchingRangeActionAdder redispatchingRangeActionAdder) {
-        double total = participationFactorPerGeneratorUnit.values().stream().mapToDouble(Double::doubleValue).sum();
-        participationFactorPerGeneratorUnit.forEach((generatorId, participationFactor) -> {
+
+        //Check coherence
+        if (new HashSet<>(participationFactorPerGeneratorUnitList).size() != 1) {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because the power bid are not declared on the same generator with the same distribution key",
+                    remedialActionId)
+            );
+        }
+
+        double total = participationFactorPerGeneratorUnitList.get(0).values().stream().mapToDouble(Double::doubleValue).sum();
+        participationFactorPerGeneratorUnitList.get(0).forEach((generatorId, participationFactor) -> {
             if (Double.isFinite(participationFactor / total) && participationFactor != 0d) {
                 redispatchingRangeActionAdder.withNetworkElementAndKey(participationFactor / total, generatorId);
             } else {
@@ -285,79 +338,75 @@ public class RedispatchingActionCreator {
                                                             RedispatchingRangeActionAdder redispatchingRangeActionAdder,
                                                             Network network,
                                                             List<String> alterations) {
-        if (linkedPowerShiftKeyStrategies == null || linkedPowerShiftKeyStrategies.isEmpty()) {
+
+        PowerShiftKeyStrategy powerShiftKeyStrategy = getSingleElement(
+            linkedPowerShiftKeyStrategies,
+            String.format("Redispatching action %s will not be imported because no power shift strategy were found",
+                remedialActionId),
+            String.format("Redispatching action %s will not be imported because more than one power shift strategy were found",
+                remedialActionId)
+        );
+
+        String powerShiftKeyStrategyId = powerShiftKeyStrategy.mrid();
+
+        if (powerShiftKeyStrategy.method() == null) {
+            alterations.add(
+                String.format("Power shift key strategy %s's method was set to shared", powerShiftKeyStrategyId)
+            );
+
+        } else if (!ShiftMethodKind.SHARED.matches(powerShiftKeyStrategy.method())) {
             throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because no power shift strategy were found",
-                    remedialActionId)
+                NOT_YET_HANDLED_BY_OPEN_RAO,
+                String.format("Redispatching action %s's power shift key strategy method %s is not supported",
+                    remedialActionId, powerShiftKeyStrategy.method())
             );
         }
 
-        // For all the power shift key strategy that are linked to the redispatch action
-        for (PowerShiftKeyStrategy powerShiftKeyStrategy : linkedPowerShiftKeyStrategies) {
-
-            String powerShiftKeyStrategyId = powerShiftKeyStrategy.mrid();
-
-            if (powerShiftKeyStrategy.method() == null) {
-                alterations.add(
-                    String.format("Power shift key strategy %s's method was set to shared", powerShiftKeyStrategyId)
-                );
-
-            } else if (!ShiftMethodKind.SHARED.matches(powerShiftKeyStrategy.method())) {
-                throw new OpenRaoImportException(
-                    NOT_YET_HANDLED_BY_OPEN_RAO,
-                    String.format("Power shift key strategy method = %s",
-                        powerShiftKeyStrategy.method())
-                );
-            }
-
-            if (powerShiftKeyStrategy.method() == null) {
-                alterations.add(
-                    String.format("Power shift key strategy %s's kind was set to explicitDistribution", powerShiftKeyStrategyId)
-                );
-            } else if (!PowerShiftKeyKind.EXPLICIT_DISTRIBUTION.matches(powerShiftKeyStrategy.powerShiftKey())) {
-                throw new OpenRaoImportException(
-                    NOT_YET_HANDLED_BY_OPEN_RAO,
-                    String.format("Power shift key strategy kind = %s",
-                        powerShiftKeyStrategy.powerShiftKey())
-                );
-            }
-
-            // Find the associated powerShiftKeyDistribution to the powerShiftKeyStrategy
-            Set<PowerShiftKeyDistribution> powerShiftKeyDistributionSet = linkedPskDistributionWithPskStrategies.get(powerShiftKeyStrategyId);
-            Map<String, Double> participationFactorPerGeneratorUnit = new HashMap<>();
-
-            for (PowerShiftKeyDistribution powerShiftKeyDistribution : powerShiftKeyDistributionSet) {
-                // One power shift key distribution object per generator unit
-
-                // Shift key schedule associated to the power shift key distribution
-                String powerShiftKeyScheduleId = powerShiftKeyDistribution.powerShiftKeySchedule();
-
-                PowerShiftKeySchedule powerShiftKeySchedule = getSingleElement(
-                    linkedPowerShiftKeySchedulesWithMrid == null ? null : linkedPowerShiftKeySchedulesWithMrid.get(powerShiftKeyScheduleId),
-                    String.format("Redispatching action %s will not be imported because no power shift key schedule found with id %s",
-                        remedialActionId, powerShiftKeyStrategyId),
-                    String.format("Redispatching action %s will not be imported because more than one power shift key schedule found with id %s",
-                        remedialActionId, powerShiftKeyScheduleId)
-                );
-                String generatingUnitId = powerShiftKeySchedule.generatingUnit();
-                String generatorId = getGeneratorIdsFromGeneratingUnit(remedialActionId, network, generatingUnitId);
-
-                if (!linkedParticipationFactorTimePointsWithPskSchedule.containsKey(powerShiftKeySchedule.mrid())) {
-                    throw new OpenRaoImportException(
-                        INCONSISTENCY_IN_DATA,
-                        String.format("Redispatching action %s will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule %s",
-                            remedialActionId, powerShiftKeySchedule.mrid())
-                    );
-                }
-
-                double participationFactor = getParticipationFactor(remedialActionId, linkedParticipationFactorTimePointsWithPskSchedule.get(powerShiftKeySchedule.mrid()), dateTime, powerShiftKeySchedule.mrid());
-                participationFactorPerGeneratorUnit.put(generatorId, participationFactor);
-            }
-
-            addDistributionKeys(remedialActionId, participationFactorPerGeneratorUnit, redispatchingRangeActionAdder);
-
+        if (powerShiftKeyStrategy.powerShiftKey() == null) {
+            alterations.add(
+                String.format("Power shift key strategy %s's kind was set to explicitDistribution", powerShiftKeyStrategyId)
+            );
+        } else if (!PowerShiftKeyKind.EXPLICIT_DISTRIBUTION.matches(powerShiftKeyStrategy.powerShiftKey())) {
+            throw new OpenRaoImportException(
+                NOT_YET_HANDLED_BY_OPEN_RAO,
+                String.format("Redispatching action %s's power shift key strategy kind %s is not supported",
+                    remedialActionId, powerShiftKeyStrategy.powerShiftKey())
+            );
         }
+
+        // Find the associated powerShiftKeyDistribution to the powerShiftKeyStrategy
+        Set<PowerShiftKeyDistribution> powerShiftKeyDistributionSet = linkedPskDistributionWithPskStrategies.get(powerShiftKeyStrategyId);
+        Map<String, Double> participationFactorPerGeneratorUnit = new HashMap<>();
+
+        for (PowerShiftKeyDistribution powerShiftKeyDistribution : powerShiftKeyDistributionSet) {
+            // One power shift key distribution object per generator unit
+
+            // Shift key schedule associated to the power shift key distribution
+            String powerShiftKeyScheduleId = powerShiftKeyDistribution.powerShiftKeySchedule();
+
+            PowerShiftKeySchedule powerShiftKeySchedule = getSingleElement(
+                linkedPowerShiftKeySchedulesWithMrid == null ? null : linkedPowerShiftKeySchedulesWithMrid.get(powerShiftKeyScheduleId),
+                String.format("Redispatching action %s will not be imported because no power shift key schedule found with id %s",
+                    remedialActionId, powerShiftKeyStrategyId),
+                String.format("Redispatching action %s will not be imported because more than one power shift key schedule found with id %s",
+                    remedialActionId, powerShiftKeyScheduleId)
+            );
+            String generatingUnitId = powerShiftKeySchedule.generatingUnit();
+            String generatorId = getGeneratorIdsFromGeneratingUnit(remedialActionId, network, generatingUnitId);
+
+            if (!linkedParticipationFactorTimePointsWithPskSchedule.containsKey(powerShiftKeySchedule.mrid())) {
+                throw new OpenRaoImportException(
+                    INCONSISTENCY_IN_DATA,
+                    String.format("Redispatching action %s will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule %s",
+                        remedialActionId, powerShiftKeySchedule.mrid())
+                );
+            }
+
+            double participationFactor = getParticipationFactor(remedialActionId, linkedParticipationFactorTimePointsWithPskSchedule.get(powerShiftKeySchedule.mrid()), dateTime, powerShiftKeySchedule.mrid());
+            participationFactorPerGeneratorUnit.put(generatorId, participationFactor);
+        }
+
+        addDistributionKeys(remedialActionId, List.of(participationFactorPerGeneratorUnit), redispatchingRangeActionAdder);
     }
 
     private static @NonNull String getGeneratorIdsFromGeneratingUnit(String remedialActionId, Network network, String generatingUnitId) {
