@@ -24,6 +24,16 @@ These parameters (JSON sub-object `objective-function` of the `open-rao-search-t
 These parameters (`range-actions-optimization`) tune the [linear optimizer](../algorithms/castor/linear-problem.md) used to optimize range actions.  
 (See [Modeling CNECs and range actions](../algorithms/castor/linear-problem/core-problem-filler.md))
 
+##### separate-preventive-and-curative-optimization
+- **Expected value**: boolean
+- **Default value**: true
+- **Usage**: indicates whether the preventive and curative optimizations should be optimized carried out separately,
+  i.e, whether the preventive RAO is optimized first, and then the curative RAO is optimized using the results of the 
+  preventive RAO instead of optimizing them both at once in a global linear problem. Note that if set to true, this
+  parameter will rely on CASTOR. If set to false, it may rely on the LinearRAO algorithms (if other input conditions are
+  satisfied, see [dedicated page](../algorithms/castor/linear-problem.md)) and solve both preventive and curative
+  optimizations in a single linear optimization problem.
+
 ##### max-mip-iterations
 - **Expected value**: integer
 - **Default value**: 10
@@ -537,6 +547,7 @@ This extension (`marmot-parameters`) is used to configure Marmot specific parame
         "curative-min-obj-improvement" : 0.0
       },
       "range-actions-optimization" : {
+        "separate-preventive-and-curative-optimizations" : true,
         "max-mip-iterations" : 5,
         "pst-sensitivity-threshold" : 0.01,
         "pst-model" : "APPROXIMATED_INTEGERS",
@@ -646,6 +657,7 @@ This extension (`marmot-parameters`) is used to configure Marmot specific parame
 Based on PowSyBl's [configuration mechanism](inv:powsyblcore:std:doc#user/configuration/index).
 ~~~yaml
 search-tree-range-actions-optimization:
+  separate-preventive-and-curative-optimizations: true
   max-mip-iterations: 5
   pst-sensitivity-threshold: 0.01
   pst-model: APPROXIMATED_INTEGERS
