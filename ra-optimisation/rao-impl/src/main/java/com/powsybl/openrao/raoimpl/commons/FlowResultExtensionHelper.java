@@ -20,7 +20,12 @@ import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -53,10 +58,19 @@ public final class FlowResultExtensionHelper {
         Unit flowUnit = RaoUtil.getFlowUnit(raoParameters);
         crac.getFlowCnecs().forEach(flowCnec -> fillResultForInstant(flowResultBuilder, initialResult, flowCnec, null, flowUnit));
         crac.getFlowCnecs().forEach(flowCnec -> fillResultForInstant(flowResultBuilder, preventiveResult, flowCnec, crac.getPreventiveInstant(), flowUnit));
+        // computed once: the same result is usually the one of many states, and the CRAC filters all its states to give
+        // the ones of a contingency
+        Map<OptimizationResult, Boolean> hasNetworkActionsApplied = new IdentityHashMap<>();
+        Map<String, SortedSet<State>> statesPerContingency = new HashMap<>();
+        for (State state : crac.getStates()) {
+            state.getContingency().ifPresent(contingency -> statesPerContingency.computeIfAbsent(contingency.getId(), k -> new TreeSet<>()).add(state));
+        }
         for (State state : postContingencyResults.keySet()) {
-            if (hasRemedialActionsApplied(postContingencyResults.get(state).optimizationResult(), state)) {
+            OptimizationResult optimizationResult = postContingencyResults.get(state).optimizationResult();
+            boolean networkActionsApplied = hasNetworkActionsApplied.computeIfAbsent(optimizationResult, result -> !result.getActivatedNetworkActions().isEmpty());
+            if (networkActionsApplied || !optimizationResult.getActivatedRangeActions(state).isEmpty()) {
                 PrePerimeterResult prePerimeterResult = postContingencyResults.get(state).prePerimeterResultForAllFollowingStates();
-                crac.getStates(state.getContingency().orElseThrow())
+                statesPerContingency.getOrDefault(state.getContingency().orElseThrow().getId(), Collections.emptySortedSet())
                     .stream()
                     .filter(s -> !s.getInstant().comesBefore(state.getInstant()))
                     .forEach(
@@ -67,10 +81,6 @@ public final class FlowResultExtensionHelper {
             }
         }
         return flowResultBuilder.build();
-    }
-
-    private static boolean hasRemedialActionsApplied(OptimizationResult optimizationResult, State state) {
-        return !optimizationResult.getActivatedNetworkActions().isEmpty() || !optimizationResult.getActivatedRangeActions(state).isEmpty();
     }
 
     private static void fillResultForInstant(FlowResult.FlowResultBuilder flowResultBuilder, PrePerimeterResult prePerimeterResult, FlowCnec flowCnec, Instant instant, Unit flowUnit) {
