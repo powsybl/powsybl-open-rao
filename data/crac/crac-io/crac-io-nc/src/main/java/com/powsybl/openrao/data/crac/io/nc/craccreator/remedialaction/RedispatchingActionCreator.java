@@ -91,7 +91,8 @@ public class RedispatchingActionCreator {
                 glskBidActionDistributionWithPowerBidSchedule,
                 glskScheduleWithMrid,
                 linkedParticipationFactorTimePointsWithGslkSchedule,
-                network
+                network,
+                alterations
             );
         }
 
@@ -104,174 +105,35 @@ public class RedispatchingActionCreator {
                                         Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
                                         OffsetDateTime dateTime,
                                         List<String> alterations) {
-
-        if (powerBidSchedules == null || powerBidSchedules.isEmpty()) {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because it has no power bid schedule", remedialActionId)
-            );
-        }
-
-        List<PowerBidSchedule> powerBidSchedulesList = List.copyOf(powerBidSchedules);
-        boolean hasUpAndDownBidsWithSameActivationCost = hasUpAndDownBidsWithSameActivationCost(powerBidSchedulesList);
-
-        // redispatching action -> several bid -> the price is bid wise not redispatching action wise
-        // redispatching action with an upward and downward bid is okay
-        if (powerBidSchedules.size() > 1 &&
-            !hasUpAndDownBidsWithSameActivationCost
-        ) {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because it has %d power bid schedule defined",
-                    remedialActionId, powerBidSchedules.size())
-            );
-        }
-
-        if (hasUpAndDownBidsWithSameActivationCost) {
-            alterations.add(String.format("Redispatching action %s has an upward and downward bid with same activation cost", remedialActionId));
-        }
-
-        Map<VariationDirection, PowerBidScheduleTimePoint> variationDirectionParticipationFactorTimePointMap = new HashMap<>();
-
-        powerBidSchedules.forEach(powerBidSchedule -> {
-            redispatchingRangeActionAdder.withActivationCost(powerBidSchedule.activationCost());
-
-            VariationDirection variationDirection;
-            if (MarketRegulationDirectionKind.UP.matches(powerBidSchedule.direction())) {
-                variationDirection = VariationDirection.UP;
-            } else if (MarketRegulationDirectionKind.DOWN.matches(powerBidSchedule.direction())) {
-                variationDirection = VariationDirection.DOWN;
-            } else {
-                throw new OpenRaoImportException(
-                    INCONSISTENCY_IN_DATA,
-                    String.format("Redispatching action %s will not be imported because its market regulation direction %s is not supported",
-                        remedialActionId, powerBidSchedule.direction() == null ? null: powerBidSchedule.direction().toString())
-                );
-            }
-
+        List<PowerBidSchedule> bidSchedules = validatePowerBidSchedules(remedialActionId, powerBidSchedules, alterations);
+        Map<VariationDirection, PowerBidScheduleTimePoint> timePointsByDirection = new HashMap<>();
+        for (PowerBidSchedule bidSchedule : bidSchedules) {
+            redispatchingRangeActionAdder.withActivationCost(bidSchedule.activationCost());
             // TODO: check that currency is euros ? convert if not the case ? check that all the actions' cost are given in same currency ?
-
-            if (linkedPowerBidScheduleTimePointWithPowerBidSchedule == null || !linkedPowerBidScheduleTimePointWithPowerBidSchedule.containsKey(powerBidSchedule.mrid())) {
-                throw new OpenRaoImportException(
-                    INCONSISTENCY_IN_DATA,
-                    String.format("Redispatching action %s will not be imported because it has no power bid schedule time point", remedialActionId)
-                );
-            }
-
-            Map<OffsetDateTime, Set<PowerBidScheduleTimePoint>> powerBidScheduleTimePointPerOffsetDatetime = NcCracUtils.aggregateOn(
-                linkedPowerBidScheduleTimePointWithPowerBidSchedule.get(powerBidSchedule.mrid()),
-                PowerBidScheduleTimePoint::atTime
-            );
-            Set<PowerBidScheduleTimePoint> powerBidScheduleTimePointAvailableForDatetime = powerBidScheduleTimePointPerOffsetDatetime.get(dateTime);
-
-            //TODO: this is a random convention for now, we should find a better way to handle this
-            if (powerBidScheduleTimePointAvailableForDatetime == null || powerBidScheduleTimePointAvailableForDatetime.isEmpty()) {
-                powerBidScheduleTimePointAvailableForDatetime = powerBidScheduleTimePointPerOffsetDatetime.get(dateTime.minusMinutes(30));
-                if (powerBidScheduleTimePointAvailableForDatetime != null) {
-                    alterations.add(String.format("Redispatching action %s has no power bid schedule available for datetime %s, using the one available for datetime %s", remedialActionId, dateTime, dateTime.minusMinutes(30)));
-                }
-            }
-
-            if (powerBidScheduleTimePointAvailableForDatetime == null || powerBidScheduleTimePointAvailableForDatetime.isEmpty()) {
-                powerBidScheduleTimePointAvailableForDatetime = powerBidScheduleTimePointPerOffsetDatetime.get(null);
-            }
-
-            PowerBidScheduleTimePoint powerBidScheduleTimePoint = getSingleElement(
-                powerBidScheduleTimePointAvailableForDatetime,
-                String.format("Redispatching action %s will not be imported because it has no power bid schedule time points", remedialActionId),
-                String.format("Redispatching action %s will not be imported because it has multiple power bid schedule time points", remedialActionId)
-            );
-
-            // TODO: negative price
-            variationDirectionParticipationFactorTimePointMap.put(variationDirection, powerBidScheduleTimePoint);
-        });
-
-        Double max = 0.;
-        Double min = 0.;
-        if (variationDirectionParticipationFactorTimePointMap.containsKey(VariationDirection.UP)) {
-            redispatchingRangeActionAdder.withVariationCost(variationDirectionParticipationFactorTimePointMap.get(VariationDirection.UP).price(), VariationDirection.UP);
-            max = variationDirectionParticipationFactorTimePointMap.get(VariationDirection.UP).p();
-            if (max == null) {
-                throw new OpenRaoImportException(
-                    INCONSISTENCY_IN_DATA,
-                    String.format("Redispatching action %s will not be imported because it has no p limit", remedialActionId)
-                );
-            }
+            VariationDirection direction = getVariationDirection(remedialActionId, bidSchedule);
+            PowerBidScheduleTimePoint timePoint = getPowerBidScheduleTimePoint(
+                remedialActionId, bidSchedule, linkedPowerBidScheduleTimePointWithPowerBidSchedule, dateTime, alterations);
+            timePointsByDirection.put(direction, timePoint);
         }
 
-        if (variationDirectionParticipationFactorTimePointMap.containsKey(VariationDirection.DOWN)) {
-            redispatchingRangeActionAdder.withVariationCost(variationDirectionParticipationFactorTimePointMap.get(VariationDirection.DOWN).price(), VariationDirection.DOWN);
-            min = variationDirectionParticipationFactorTimePointMap.get(VariationDirection.DOWN).p();
-            if (min == null) {
-                throw new OpenRaoImportException(
-                    INCONSISTENCY_IN_DATA,
-                    String.format("Redispatching action %s will not be imported because it has no p limit", remedialActionId)
-                );
-            }
-
-            //TODO: this is ugly, we should impose a convention at the NCP creation
-            if (min > 0) {
-                min = -min;
-            }
-        }
-
-        if (min < max) {
-            redispatchingRangeActionAdder.newRange()
-                .withMin(min)
-                .withMax(max)
-                .add();
-        } else {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because it min %f and max %f are equal", remedialActionId, min, max)
-            );
-        }
-
+        addRange(remedialActionId, redispatchingRangeActionAdder, timePointsByDirection);
     }
 
-    private static boolean areOppositeDirections(PowerBidSchedule first, PowerBidSchedule second) {
-        return MarketRegulationDirectionKind.UP.matches(first.direction()) && MarketRegulationDirectionKind.DOWN.matches(second.direction()) ||
-            MarketRegulationDirectionKind.DOWN.matches(first.direction()) && MarketRegulationDirectionKind.UP.matches(second.direction());
-    }
-
-    private static boolean hasUpAndDownBidsWithSameActivationCost(List<PowerBidSchedule> powerBidSchedules) {
-        return powerBidSchedules.size() == 2 &&
-            areOppositeDirections(powerBidSchedules.get(0), powerBidSchedules.get(1)) &&
-            Objects.equals(powerBidSchedules.get(0).activationCost(), powerBidSchedules.get(1).activationCost());
-    }
-
+    // TODO: addNetworkElementAndDistributionKeyV22 and addNetworkElementAndDistributionKeyV25 are actually really similar
+    // try later to find a cleaner way to handle this
     private static void addNetworkElementAndDistributionKeyV22(RedispatchRemedialAction redispatchRemedialAction,
                                                                RedispatchingRangeActionAdder redispatchingRangeActionAdder,
                                                                Set<PowerBidSchedule> powerBidSchedules,
                                                                Map<String, Set<GlskBidActionDistribution>> glskBidActionDistributionWithPowerBidSchedule,
                                                                Map<String, Set<GlskSchedule>> glskScheduleWithMrid,
                                                                Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule,
-                                                               Network network) {
+                                                               Network network,
+                                                               List<String> alterations) {
 
-        if (powerBidSchedules == null || powerBidSchedules.isEmpty()) {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because it has no power bid schedule", redispatchRemedialAction.mrid())
-            );
-        }
-
-        List<PowerBidSchedule> powerBidSchedulesList = List.copyOf(powerBidSchedules);
-        boolean hasUpAndDownBidsWithSameActivationCost = hasUpAndDownBidsWithSameActivationCost(powerBidSchedulesList);
-
-        // redispatching action -> several bid -> the price is bid wise not redispatching action wise
-        // redispatching action with an upward and downward bid is okay if all the generator/distribution key are the same
-        if (powerBidSchedules.size() > 1 &&
-            !hasUpAndDownBidsWithSameActivationCost
-        ) {
-            throw new OpenRaoImportException(
-                INCONSISTENCY_IN_DATA,
-                String.format("Redispatching action %s will not be imported because it has %d power bid schedule defined",
-                    redispatchRemedialAction.mrid(), powerBidSchedules.size())
-            );
-        }
+        List<PowerBidSchedule> powerBidSchedulesList = validatePowerBidSchedules(redispatchRemedialAction.mrid(), powerBidSchedules, alterations);
 
         List<Map<String, Double>> participationFactorPerGeneratorUnitList = new ArrayList<>();;
-        powerBidSchedules.forEach(powerBidSchedule -> {
+        powerBidSchedulesList.forEach(powerBidSchedule -> {
             String powerBidScheduleMrid = powerBidSchedule.mrid();
             Set<GlskBidActionDistribution> glskBidActionDistributions = glskBidActionDistributionWithPowerBidSchedule.get(powerBidScheduleMrid);
             if (glskBidActionDistributions == null || glskBidActionDistributions.isEmpty()) {
@@ -477,5 +339,131 @@ public class RedispatchingActionCreator {
         }
         return elements.iterator().next();
     }
+
+    private static List<PowerBidSchedule> validatePowerBidSchedules(String remedialActionId,
+                                                                    Set<PowerBidSchedule> powerBidSchedules,
+                                                                    List<String> alterations) {
+        if (powerBidSchedules == null || powerBidSchedules.isEmpty()) {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it has no power bid schedule", remedialActionId)
+            );
+        }
+
+        List<PowerBidSchedule> bidSchedules = List.copyOf(powerBidSchedules);
+        boolean hasUpAndDownBidsWithSameActivationCost = hasUpAndDownBidsWithSameActivationCost(bidSchedules);
+        if (bidSchedules.size() > 1 && !hasUpAndDownBidsWithSameActivationCost) {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it has %d power bid schedule defined",
+                    remedialActionId, bidSchedules.size())
+            );
+        }
+
+        if (hasUpAndDownBidsWithSameActivationCost) {
+            alterations.add(String.format("Redispatching action %s has an upward and downward bid with same activation cost", remedialActionId));
+        }
+        return bidSchedules;
+    }
+
+    private static VariationDirection getVariationDirection(String remedialActionId, PowerBidSchedule powerBidSchedule) {
+        if (MarketRegulationDirectionKind.UP.matches(powerBidSchedule.direction())) {
+            return VariationDirection.UP;
+        }
+        if (MarketRegulationDirectionKind.DOWN.matches(powerBidSchedule.direction())) {
+            return VariationDirection.DOWN;
+        }
+        throw new OpenRaoImportException(
+            INCONSISTENCY_IN_DATA,
+            String.format("Redispatching action %s will not be imported because its market regulation direction %s is not supported",
+                remedialActionId, powerBidSchedule.direction() == null ? null : powerBidSchedule.direction().toString())
+        );
+    }
+
+    private static PowerBidScheduleTimePoint getPowerBidScheduleTimePoint(String remedialActionId,
+                                                                          PowerBidSchedule powerBidSchedule,
+                                                                          Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule,
+                                                                          OffsetDateTime dateTime,
+                                                                          List<String> alterations) {
+        if (linkedPowerBidScheduleTimePointWithPowerBidSchedule == null ||
+            !linkedPowerBidScheduleTimePointWithPowerBidSchedule.containsKey(powerBidSchedule.mrid())) {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it has no power bid schedule time point", remedialActionId)
+            );
+        }
+
+        Map<OffsetDateTime, Set<PowerBidScheduleTimePoint>> timePointsByDateTime = NcCracUtils.aggregateOn(
+            linkedPowerBidScheduleTimePointWithPowerBidSchedule.get(powerBidSchedule.mrid()), PowerBidScheduleTimePoint::atTime);
+        Set<PowerBidScheduleTimePoint> availableTimePoints = timePointsByDateTime.get(dateTime);
+        if (availableTimePoints == null || availableTimePoints.isEmpty()) {
+            OffsetDateTime previousDateTime = dateTime.minusMinutes(30);
+            availableTimePoints = timePointsByDateTime.get(previousDateTime);
+            if (availableTimePoints != null) {
+                alterations.add(String.format("Redispatching action %s has no power bid schedule available for datetime %s, using the one available for datetime %s",
+                    remedialActionId, dateTime, previousDateTime));
+            }
+        }
+        if (availableTimePoints == null || availableTimePoints.isEmpty()) {
+            availableTimePoints = timePointsByDateTime.get(null);
+        }
+
+        // TODO: negative price
+        return getSingleElement(
+            availableTimePoints,
+            String.format("Redispatching action %s will not be imported because it has no power bid schedule time points", remedialActionId),
+            String.format("Redispatching action %s will not be imported because it has multiple power bid schedule time points", remedialActionId)
+        );
+    }
+
+    private static void addRange(String remedialActionId,
+                                 RedispatchingRangeActionAdder redispatchingRangeActionAdder,
+                                 Map<VariationDirection, PowerBidScheduleTimePoint> timePointsByDirection) {
+        double max = getLimit(remedialActionId, redispatchingRangeActionAdder, timePointsByDirection.get(VariationDirection.UP), VariationDirection.UP);
+        double min = getLimit(remedialActionId, redispatchingRangeActionAdder, timePointsByDirection.get(VariationDirection.DOWN), VariationDirection.DOWN);
+        if (timePointsByDirection.containsKey(VariationDirection.DOWN) && min > 0) {
+            //TODO: this is ugly, we should impose a convention at the NCP creation
+            min = -min;
+        }
+
+        if (min < max) {
+            redispatchingRangeActionAdder.newRange().withMin(min).withMax(max).add();
+        } else {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it min %f and max %f are equal", remedialActionId, min, max)
+            );
+        }
+    }
+
+    private static double getLimit(String remedialActionId,
+                                   RedispatchingRangeActionAdder redispatchingRangeActionAdder,
+                                   PowerBidScheduleTimePoint timePoint,
+                                   VariationDirection direction) {
+        if (timePoint == null) {
+            return 0.;
+        }
+        redispatchingRangeActionAdder.withVariationCost(timePoint.price(), direction);
+        Double limit = timePoint.p();
+        if (limit == null) {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it has no p limit", remedialActionId)
+            );
+        }
+        return limit;
+    }
+
+    private static boolean areOppositeDirections(PowerBidSchedule first, PowerBidSchedule second) {
+        return MarketRegulationDirectionKind.UP.matches(first.direction()) && MarketRegulationDirectionKind.DOWN.matches(second.direction()) ||
+            MarketRegulationDirectionKind.DOWN.matches(first.direction()) && MarketRegulationDirectionKind.UP.matches(second.direction());
+    }
+
+    private static boolean hasUpAndDownBidsWithSameActivationCost(List<PowerBidSchedule> powerBidSchedules) {
+        return powerBidSchedules.size() == 2 &&
+            areOppositeDirections(powerBidSchedules.get(0), powerBidSchedules.get(1)) &&
+            Objects.equals(powerBidSchedules.get(0).activationCost(), powerBidSchedules.get(1).activationCost());
+    }
+
 
 }
