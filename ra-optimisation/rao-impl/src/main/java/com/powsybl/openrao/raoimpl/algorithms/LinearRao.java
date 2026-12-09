@@ -163,7 +163,7 @@ public class LinearRao {
             return CompletableFuture.completedFuture(raoResult);
         }
 
-        // TODO: log range actions variations
+        LinearRaoReports.reportRangeActionsVariations(reportNode, optimizationResult, optimizationPerimeters.flatMap(OptimizationPerimeter::getMonitoredStates));
         LinearRaoReports.reportInitialLinearRaoResults(initialOptimizationResult, 10, raoParameters, reportNode);
         LinearRaoReports.reportFinalLinearRaoResults(optimizationResult, 10, raoParameters, reportNode);
 

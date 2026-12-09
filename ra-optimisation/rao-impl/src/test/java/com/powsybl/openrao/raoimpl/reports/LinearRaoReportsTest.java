@@ -11,15 +11,20 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.report.TypedValue;
 import com.powsybl.openrao.commons.Unit;
+import com.powsybl.openrao.data.crac.api.State;
+import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.result.api.LinearOptimizationResult;
+import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -136,5 +141,48 @@ class LinearRaoReportsTest {
             assertEquals("[INFO] [LinearRAO] Unoptimized RAO results: cost = 7.0 (functional: 4.0, virtual: 3.0 {test2=2.0, test1=1.0})", businessLogs.getFirst().toString());
             mostLimitingElementsReportsMockedStatic.verify(() -> MostLimitingElementsReports.reportBusinessMostLimitingElements(any(), any(), any(), any(), any(), anyInt()), times(1));
         }
+    }
+
+    @Test
+    void testReportRangeActionsVariationsNoRangeActionsActivated() {
+        final RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
+        final State state = Mockito.mock(State.class);
+        when(rangeActionActivationResult.getActivatedRangeActions(state)).thenReturn(Set.of());
+
+        final List<ILoggingEvent> technicalLogs = ReportsTestUtils.getTechnicalLogs().list;
+        LinearRaoReports.reportRangeActionsVariations(reportNode, rangeActionActivationResult, Set.of(state));
+
+        final List<ReportNode> traceReports = ReportsTestUtils.getReportsWithSeverity(reportNode, TypedValue.TRACE_SEVERITY);
+        assertEquals("[LinearRAO] No range actions activated", traceReports.getFirst().getMessage());
+        assertEquals("[INFO] [LinearRAO] No range actions activated", technicalLogs.getFirst().toString());
+    }
+
+    @Test
+    void testReportRangeActionsVariationsRangeActionsActivated() {
+        final RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
+        final State state1 = Mockito.mock(State.class);
+        final State state2 = Mockito.mock(State.class);
+        when(state1.getId()).thenReturn("state1");
+        when(state2.getId()).thenReturn("state2");
+
+        final RangeAction<?> rangeAction = Mockito.mock(RangeAction.class);
+        final PstRangeAction pstRangeAction = Mockito.mock(PstRangeAction.class);
+        when(rangeAction.getName()).thenReturn("ra1");
+        when(pstRangeAction.getName()).thenReturn("pst1");
+
+        when(rangeActionActivationResult.getActivatedRangeActions(state1)).thenReturn(Set.of(rangeAction));
+        when(rangeActionActivationResult.getActivatedRangeActions(state2)).thenReturn(Set.of(pstRangeAction));
+        when(rangeActionActivationResult.getOptimizedSetpoint(rangeAction, state1)).thenReturn(100.);
+        when(rangeActionActivationResult.getSetPointVariation(rangeAction, state1)).thenReturn(20.);
+        when(rangeActionActivationResult.getOptimizedTap(pstRangeAction, state2)).thenReturn(5);
+        when(rangeActionActivationResult.getTapVariation(pstRangeAction, state2)).thenReturn(2);
+
+        final Set<State> states = new LinkedHashSet<>(List.of(state1, state2));
+        final List<ILoggingEvent> technicalLogs = ReportsTestUtils.getTechnicalLogs().list;
+        LinearRaoReports.reportRangeActionsVariations(reportNode, rangeActionActivationResult, states);
+
+        final List<ReportNode> traceReports = ReportsTestUtils.getReportsWithSeverity(reportNode, TypedValue.TRACE_SEVERITY);
+        assertEquals("[LinearRAO] Range action(s) variation(s): ra1@state1: 100 (var: 20), pst1@state2: 5 (var: 2)", traceReports.getFirst().getMessage());
+        assertEquals("[INFO] [LinearRAO] Range action(s) variation(s): ra1@state1: 100 (var: 20), pst1@state2: 5 (var: 2)", technicalLogs.getFirst().toString());
     }
 }
