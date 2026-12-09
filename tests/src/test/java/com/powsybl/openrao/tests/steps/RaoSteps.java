@@ -1130,12 +1130,17 @@ public class RaoSteps {
         icsGskPath = getResourcesPath().concat("ics/gsk/").concat(path);
     }
 
-    @Given("time-coupled constraints are in file {string} and rao inputs are:")
-    public static void timeCoupledRaoInputsAre(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
-        loadDataForTimeCoupledRao(timeCoupledConstraintsPath, arg1);
+    @Given("time-coupled constraints are in file {string} and rao inputs with LazyNetworks are:")
+    public static void timeCoupledRaoInputsWithLazyNetworksAre(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
+        loadDataForTimeCoupledRao(timeCoupledConstraintsPath, arg1, true);
     }
 
-    public static void loadDataForTimeCoupledRao(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
+    @Given("time-coupled constraints are in file {string} and rao inputs without LazyNetworks are:")
+    public static void timeCoupledRaoInputsWithoutLazyNetworksAre(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
+        loadDataForTimeCoupledRao(timeCoupledConstraintsPath, arg1, false);
+    }
+
+    public static void loadDataForTimeCoupledRao(String timeCoupledConstraintsPath, DataTable arg1, boolean withLazyNetworks) throws IOException {
         raoParameters = buildConfig(getFile(raoParametersPath));
 
         String timeCoupledConstraintsFolderPath = getResourcesPath().concat("timeCoupledConstraints/");
@@ -1144,10 +1149,17 @@ public class RaoSteps {
         List<Map<String, String>> inputs = arg1.asMaps(String.class, String.class);
         for (Map<String, String> tsInput : inputs) {
             OffsetDateTime offsetDateTime = getOffsetDateTimeFromBrusselsTimestamp(tsInput.get("Timestamp"));
-            LazyNetwork lazyNetwork = new LazyNetwork(importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), false));
-            Crac crac = importCrac(getFile(cracFolderPath.concat(tsInput.get("CRAC"))), lazyNetwork, null).getLeft();
-            raoInputs.put(offsetDateTime, RaoInput.build(lazyNetwork, crac).build());
-            lazyNetwork.release();
+            Network network;
+            if (withLazyNetworks) {
+                network = new LazyNetwork(importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), false));
+            } else {
+                network = importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), false);
+            }
+            Crac crac = importCrac(getFile(cracFolderPath.concat(tsInput.get("CRAC"))), network, null).getLeft();
+            raoInputs.put(offsetDateTime, RaoInput.build(network, crac).build());
+            if (withLazyNetworks) {
+                ((LazyNetwork) network).release();
+            }
         }
 
         TimeCoupledConstraints timeCoupledConstraints = JsonTimeCoupledConstraints.read(new FileInputStream(timeCoupledConstraintsFolderPath.concat(timeCoupledConstraintsPath)));
@@ -1187,13 +1199,13 @@ public class RaoSteps {
             // Crac
             Pair<Crac, CracCreationContext> cracImportResult;
             if (useIndividualCracs && cracPath == null) { // only works with json
-                cracImportResult = importCrac(getFile(cracFolderPath.concat(tsInput.get("Crac"))), lazyNetwork, null);
+                cracImportResult = importCrac(getFile(cracFolderPath.concat(tsInput.get("Crac"))), network, null);
             } else {
                 cracCreationParameters.getExtension(FbConstraintCracCreationParameters.class).setTimestamp(offsetDateTime);
-                cracImportResult = importCrac(cracFile, lazyNetwork, cracCreationParameters);
+                cracImportResult = importCrac(cracFile, network, cracCreationParameters);
             }
             RaoInput raoInput = RaoInput
-                .build(lazyNetwork, cracImportResult.getLeft())
+                .build(network, cracImportResult.getLeft())
                 .build();
             raoInputs.put(offsetDateTime, raoInput);
             cracCreationContexts.put(offsetDateTime, cracImportResult.getRight());

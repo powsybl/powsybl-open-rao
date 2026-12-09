@@ -11,6 +11,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VariantManager;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
+import com.powsybl.openrao.raoapi.LazyNetwork;
 
 import java.time.OffsetDateTime;
 import java.util.HashSet;
@@ -21,6 +22,8 @@ import java.util.Set;
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 public class MultiNetworkVariantManager {
+    public static final String POST_TOPO_VARIANT_SAVE = "post-topo-variant-save";
+    public static final String POST_TOPO_VARIANT = "post-topo-variant";
 
     private final TemporalData<Network> networks;
     private final List<OffsetDateTime> timestamps;
@@ -59,6 +62,27 @@ public class MultiNetworkVariantManager {
                 .forEach(variantsToRemove::add);
             variantsToRemove.forEach(variantManager::removeVariant);
             variantManager.setWorkingVariant(initialVariants.getData(timestamp).orElseThrow());
+        }
+    }
+
+    public void savePostTopoVariant() {
+        for (OffsetDateTime timestamp : timestamps) {
+            Network network = networks.getData(timestamp).orElseThrow();
+            if (!(network instanceof LazyNetwork)) {
+                VariantManager variantManager = network.getVariantManager();
+                variantManager.cloneVariant(variantManager.getWorkingVariantId(), POST_TOPO_VARIANT_SAVE);
+            }
+        }
+    }
+
+    public void cloneAndSwapToPostTopoVariant() {
+        for (OffsetDateTime timestamp : timestamps) {
+            Network network = networks.getData(timestamp).orElseThrow();
+            if (!(network instanceof LazyNetwork)) {
+                VariantManager variantManager = network.getVariantManager();
+                variantManager.cloneVariant(POST_TOPO_VARIANT_SAVE, POST_TOPO_VARIANT, true);
+                variantManager.setWorkingVariant(POST_TOPO_VARIANT);
+            }
         }
     }
 }
