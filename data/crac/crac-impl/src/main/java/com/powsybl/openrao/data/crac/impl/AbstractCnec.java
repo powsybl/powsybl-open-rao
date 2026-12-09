@@ -24,6 +24,9 @@ public abstract class AbstractCnec<I extends Cnec<I>> extends AbstractIdentifiab
     protected final String operator;
     protected final String border;
     protected double reliabilityMargin = 0;
+    // computed once (see hashCode); racy single-check: the value is deterministic
+    private int hashCode;
+    private boolean hashCodeComputed;
 
     protected AbstractCnec(String id,
                            String name,
@@ -110,10 +113,15 @@ public abstract class AbstractCnec<I extends Cnec<I>> extends AbstractIdentifiab
 
     @Override
     public int hashCode() {
-        int result = super.hashCode();
-        result = 31 * result + getNetworkElementsIds().hashCode();
-        result = 31 * result + state.hashCode();
-        result = 31 * result + Double.hashCode(reliabilityMargin);
-        return result;
+        // computed once: CNECs are keys of many maps, and what their hash code depends on does not change
+        if (!hashCodeComputed) {
+            int result = super.hashCode();
+            result = 31 * result + getNetworkElementsIds().hashCode();
+            result = 31 * result + state.hashCode();
+            result = 31 * result + Double.hashCode(reliabilityMargin);
+            hashCode = result;
+            hashCodeComputed = true;
+        }
+        return hashCode;
     }
 }

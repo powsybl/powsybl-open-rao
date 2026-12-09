@@ -14,6 +14,7 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 
 import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -28,6 +29,10 @@ public class PostContingencyState implements State {
     private Contingency contingency;
     private Instant instant;
     private OffsetDateTime timestamp;
+    // computed once (see getContingencyElementIds and hashCode); racy single-check: the values are deterministic
+    private Set<String> contingencyElementIds;
+    private int hashCode;
+    private boolean hashCodeComputed;
 
     public PostContingencyState(Contingency contingency, Instant instant, OffsetDateTime timestamp) {
         if (instant.isPreventive()) {
@@ -73,29 +78,38 @@ public class PostContingencyState implements State {
         if (o == null || getClass() != o.getClass()) {
             return false;
         }
-        State state = (State) o;
-        Optional<Contingency> oContingency = state.getContingency();
-        if (oContingency.isEmpty()) {
-            return false;
-        }
+        // the class is the same: the other state is a post-contingency state too
+        PostContingencyState state = (PostContingencyState) o;
         // Check for contingency ID & elements IDs equality, because two same contingencies can have
         // different implementations (e.g. LineContingency & BranchContingency)
-        Set<String> oContingencyElementIds = oContingency.get().getElements().stream()
-            .map(ContingencyElement::getId)
-            .collect(Collectors.toSet());
-        Set<String> contingencyElementIds = contingency.getElements().stream()
-            .map(ContingencyElement::getId)
-            .collect(Collectors.toSet());
+        return state.instant.equals(instant)
+            && state.contingency.getId().equals(contingency.getId())
+            && Objects.equals(state.timestamp, timestamp)
+            && (state.contingency == contingency || state.getContingencyElementIds().equals(getContingencyElementIds()));
+    }
 
-        return state.getInstant().equals(instant)
-            && oContingency.get().getId().equals(contingency.getId())
-            && oContingencyElementIds.equals(contingencyElementIds)
-            && state.getTimestamp().equals(Optional.ofNullable(timestamp));
+    /**
+     * The ids of the elements of the contingency, computed once: states are compared and hashed a lot (they are part of
+     * the identity of the CNECs), and the contingency of a state does not change.
+     */
+    private Set<String> getContingencyElementIds() {
+        Set<String> elementIds = contingencyElementIds;
+        if (elementIds == null) {
+            elementIds = contingency.getElements().stream()
+                .map(ContingencyElement::getId)
+                .collect(Collectors.toUnmodifiableSet());
+            contingencyElementIds = elementIds;
+        }
+        return elementIds;
     }
 
     @Override
     public int hashCode() {
-        return contingency.hashCode() * 19 + instant.hashCode();
+        if (!hashCodeComputed) {
+            hashCode = contingency.hashCode() * 19 + instant.hashCode();
+            hashCodeComputed = true;
+        }
+        return hashCode;
     }
 
     @Override

@@ -166,6 +166,10 @@ public final class MarmotUtils {
                                      TemporalData<AppliedRemedialActions> curativeNetworkActions,
                                      RaoParameters raoParameters,
                                      final ReportNode reportNode) {
+        if (!cracs.getTimestamps().isEmpty()) {
+            // the security status is the one of all the timestamps together: it is computed once
+            fillSecurityStatus(cracs, globalLinearOptimizationResult, raoResultBuilder, raoParameters);
+        }
         for (OffsetDateTime timestamp : cracs.getTimestamps()) {
             Crac crac = cracs.getData(timestamp).orElseThrow();
             PrePerimeterResult initialResult = initialResults.getData(timestamp).orElseThrow();
@@ -175,7 +179,6 @@ public final class MarmotUtils {
             // merge preventive and curative network actions into one networkActionsResult before entering the postOptimizationResult constructor
             NetworkActionsResult networkActionsResult = getNetworkActionsResult(crac, preventiveActions, curativeActions);
             fillWithActivatedRemedialActions(globalLinearOptimizationResult, networkActionsResult, raoResultBuilder, crac);
-            fillSecurityStatus(cracs, globalLinearOptimizationResult, raoResultBuilder, raoParameters);
             CostResult individualCostResult = computeCastorCostResultsExtension(
                 crac,
                 initialResult,
