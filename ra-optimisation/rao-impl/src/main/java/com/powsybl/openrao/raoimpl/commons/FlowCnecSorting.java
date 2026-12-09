@@ -8,15 +8,14 @@
 package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.openrao.commons.Unit;
-import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.raoimpl.commons.marginevaluator.MarginEvaluator;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -28,23 +27,36 @@ public final class FlowCnecSorting {
     }
 
     public static List<FlowCnec> sortByMargin(Set<FlowCnec> flowCnecs, Unit unit, MarginEvaluator marginEvaluator, FlowResult flowResult) {
-        Map<FlowCnec, Double> margins = new LinkedHashMap<>();
-        flowCnecs.stream().filter(Cnec::isOptimized).forEach(flowCnec -> margins.put(flowCnec, marginEvaluator.getMargin(flowResult, flowCnec, unit)));
-        return margins.keySet().stream()
-            .sorted(Comparator.comparingDouble(margins::get))
-            .toList();
+        return sortByMargin(flowCnecs, unit, marginEvaluator, flowResult, false);
     }
 
     public static List<FlowCnec> sortByNegativeMargin(Set<FlowCnec> flowCnecs, Unit unit, MarginEvaluator marginEvaluator, FlowResult flowResult) {
-        Map<FlowCnec, Double> margins = new LinkedHashMap<>();
-        flowCnecs.stream().filter(Cnec::isOptimized).forEach(flowCnec -> {
-            double margin = marginEvaluator.getMargin(flowResult, flowCnec, unit);
-            if (margin < 0) {
-                margins.put(flowCnec, margin);
+        return sortByMargin(flowCnecs, unit, marginEvaluator, flowResult, true);
+    }
+
+    private record FlowCnecMargin(FlowCnec flowCnec, double margin) {
+    }
+
+    /**
+     * The margin of each CNEC is computed once and sorted with it: looking it up in a map for each comparison costs a
+     * comparison of CNECs each time.
+     */
+    private static List<FlowCnec> sortByMargin(Set<FlowCnec> flowCnecs, Unit unit, MarginEvaluator marginEvaluator, FlowResult flowResult, boolean onlyNegativeMargins) {
+        List<FlowCnecMargin> margins = new ArrayList<>();
+        for (FlowCnec flowCnec : flowCnecs) {
+            if (flowCnec.isOptimized()) {
+                double margin = marginEvaluator.getMargin(flowResult, flowCnec, unit);
+                if (!onlyNegativeMargins || margin < 0) {
+                    margins.add(new FlowCnecMargin(flowCnec, margin));
+                }
             }
-        });
-        return margins.keySet().stream()
-            .sorted(Comparator.comparingDouble(margins::get))
-            .toList();
+        }
+        // stable sort: CNECs with the same margin stay in the order of the set
+        margins.sort(Comparator.comparingDouble(FlowCnecMargin::margin));
+        List<FlowCnec> sortedFlowCnecs = new ArrayList<>(margins.size());
+        for (FlowCnecMargin flowCnecMargin : margins) {
+            sortedFlowCnecs.add(flowCnecMargin.flowCnec());
+        }
+        return Collections.unmodifiableList(sortedFlowCnecs);
     }
 }
