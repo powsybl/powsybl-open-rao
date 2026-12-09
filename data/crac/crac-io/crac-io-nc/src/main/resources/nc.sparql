@@ -916,6 +916,10 @@ SELECT *
         OPTIONAL {
             ?powerBidSchedule nc:PowerBidSchedule.direction ?direction .
         }
+
+        OPTIONAL {
+            ?powerBidSchedule nc:PowerBidSchedule.activationCost ?activationCost .
+        }
     }
 }
 
