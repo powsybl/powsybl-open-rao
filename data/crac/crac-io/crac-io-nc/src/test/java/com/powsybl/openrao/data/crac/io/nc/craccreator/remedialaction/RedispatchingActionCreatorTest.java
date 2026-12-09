@@ -49,6 +49,25 @@ class RedispatchingActionCreatorTest {
     }
 
     @Test
+    void createsAndAddsWithNegativeOrPositiveMinValue() {
+        RedispatchingRangeAction action = createRedispatchingRangeAction(NcVersion.V24, (nativeCrac, network) -> {
+            Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
+                powerBid("power-bid", MarketRegulationDirectionKind.DOWN.toString(), 5d)));
+            Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
+                new PowerBidScheduleTimePoint("power-bid-time-point-down", TIMESTAMP, "power-bid", -20d, 40d)));
+        });
+        assertEquals(-20d, action.getMinAdmissibleSetpoint(0));
+
+        action = createRedispatchingRangeAction(NcVersion.V24, (nativeCrac, network) -> {
+            Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
+                powerBid("power-bid", MarketRegulationDirectionKind.DOWN.toString(), 5d)));
+            Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
+                new PowerBidScheduleTimePoint("power-bid-time-point-down", TIMESTAMP, "power-bid", 20d, 40d)));
+        });
+        assertEquals(-20d, action.getMinAdmissibleSetpoint(0));
+    }
+
+    @Test
     void rejectRedispatchingRangeActionWithUpAndDownBidsButOnDifferentGenerator() {
         // for one redispatchRemedialAction -> two powerBidSchedule are declared -> one up bid and one down bid with the same activation cost
         // The generator/distributioKey map are not the same in the two bids -> the redispatching action should NOT be created

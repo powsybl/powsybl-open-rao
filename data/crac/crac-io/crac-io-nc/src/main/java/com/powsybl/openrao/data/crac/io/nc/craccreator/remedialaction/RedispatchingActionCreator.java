@@ -208,14 +208,23 @@ public class RedispatchingActionCreator {
                     String.format("Redispatching action %s will not be imported because it has no p limit", remedialActionId)
                 );
             }
-            min = -min;
+
+            //TODO: this is ugly, we should impose a convention at the NCP creation
+            if (min > 0) {
+                min = -min;
+            }
         }
 
-        if (min != max) {
+        if (min < max) {
             redispatchingRangeActionAdder.newRange()
                 .withMin(min)
                 .withMax(max)
                 .add();
+        } else {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it min %f and max %f are equal", remedialActionId, min, max)
+            );
         }
 
     }
