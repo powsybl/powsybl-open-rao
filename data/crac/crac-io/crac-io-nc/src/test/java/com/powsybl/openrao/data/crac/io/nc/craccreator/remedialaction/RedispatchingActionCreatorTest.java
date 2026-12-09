@@ -72,27 +72,27 @@ class RedispatchingActionCreatorTest {
         // for one redispatchRemedialAction -> two powerBidSchedule are declared -> one up bid and one down bid with the same activation cost
         // The generator/distributioKey map are not the same in the two bids -> the redispatching action should NOT be created
 
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because the power bid are not declared on the same generator with the same distribution key", (nativeCrac, network) -> {
-            Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
-                powerBid("power-bid-up", MarketRegulationDirectionKind.UP.toString(), 5.),
-                powerBid("power-bid-down", MarketRegulationDirectionKind.DOWN.toString(), 5.)));
-            Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
-                new PowerBidScheduleTimePoint("power-bid-time-point-up", TIMESTAMP, "power-bid-up", 10d, 20d),
-                new PowerBidScheduleTimePoint("power-bid-time-point-down", TIMESTAMP, "power-bid-down", 10d, 40d)));
-            Mockito.when(nativeCrac.getGlskBidActionDistributions()).thenReturn(Set.of(
-                new GlskBidActionDistribution("distribution", "glsk-schedule-up", "power-bid-up", null),
-                new GlskBidActionDistribution("distribution", "glsk-schedule-down", "power-bid-down", null)
-            ));
-            Mockito.when(nativeCrac.getGlskSchedules()).thenReturn(Set.of(
-                new GlskSchedule("glsk-schedule-up", null, GENERATOR_ID),
-                new GlskSchedule("glsk-schedule-down", null, "generator2")
-            ));
-            Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
-                new ParticipationFactorTimePoint("participation-factor-up", null, TIMESTAMP, 1d, "glsk-schedule-up"),
-                new ParticipationFactorTimePoint("participation-factor-down", null, TIMESTAMP, 1d, "glsk-schedule-down")
-            ));
-            Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable("generator2");
-        });
+        assertImportFailure(NcVersion.V24,
+            "Redispatching action redispatch will not be imported because the power bid are not declared on the same generator with the same distribution key",
+            (nativeCrac, network) -> {
+                Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
+                    powerBid("power-bid-up", MarketRegulationDirectionKind.UP.toString(), 5.),
+                    powerBid("power-bid-down", MarketRegulationDirectionKind.DOWN.toString(), 5.)));
+                Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
+                    new PowerBidScheduleTimePoint("power-bid-time-point-up", TIMESTAMP, "power-bid-up", 10d, 20d),
+                    new PowerBidScheduleTimePoint("power-bid-time-point-down", TIMESTAMP, "power-bid-down", 10d, 40d)));
+                Mockito.when(nativeCrac.getGlskBidActionDistributions()).thenReturn(Set.of(
+                    new GlskBidActionDistribution("distribution", "glsk-schedule-up", "power-bid-up", null),
+                    new GlskBidActionDistribution("distribution", "glsk-schedule-down", "power-bid-down", null)));
+                Mockito.when(nativeCrac.getGlskSchedules()).thenReturn(Set.of(
+                    new GlskSchedule("glsk-schedule-up", null, GENERATOR_ID),
+                    new GlskSchedule("glsk-schedule-down", null, "generator2")));
+                Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
+                    new ParticipationFactorTimePoint("participation-factor-up", null, TIMESTAMP, 1d, "glsk-schedule-up"),
+                    new ParticipationFactorTimePoint("participation-factor-down", null, TIMESTAMP, 1d, "glsk-schedule-down")));
+                Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable("generator2");
+            }
+        );
     }
 
     @Test
@@ -263,6 +263,7 @@ class RedispatchingActionCreatorTest {
                     "wrongMethod", PowerShiftKeyKind.EXPLICIT_DISTRIBUTION.toString())
             )));
     }
+
     @Test
     void rejectsPowerShiftKeyStrategyWithWrongKind() {
         assertImportFailure(NcVersion.V25, "Redispatching action redispatch's power shift key strategy kind wrongKind is not supported",
@@ -296,7 +297,9 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsMissingParticipationFactorAtTimestamp() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule/GLSKSchedule power-shift-key-schedule at datetime 2025-01-01T00:00Z",
+        assertImportFailure(NcVersion.V25,
+            "Redispatching action redispatch will not be imported because no participationFactorTimePoint" +
+                " found for powerShiftKeySchedule/GLSKSchedule power-shift-key-schedule at datetime 2025-01-01T00:00Z",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
                 new ParticipationFactorTimePoint("participation-factor", "power-shift-key-schedule", TIMESTAMP.plusHours(1), 1d, null))));
     }
@@ -307,7 +310,6 @@ class RedispatchingActionCreatorTest {
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
                 new ParticipationFactorTimePoint("participation-factor", "power-shift-key-schedule", TIMESTAMP, 0d, null))));
     }
-
 
     private static RedispatchingRangeAction createRedispatchingRangeAction(NcVersion version) {
         return createRedispatchingRangeAction(version, (nativeCrac, network) -> { });

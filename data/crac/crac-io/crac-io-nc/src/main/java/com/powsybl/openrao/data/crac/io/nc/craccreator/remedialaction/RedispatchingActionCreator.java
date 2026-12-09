@@ -50,7 +50,8 @@ public class RedispatchingActionCreator {
                                                                      List<String> alterations) {
 
         Map<String, Set<PowerBidSchedule>> linkedPowerBidSchedulesWithRa = NcCracUtils.aggregateOn(nativeCrac.getPowerBidSchedules(), PowerBidSchedule::powerRemedialAction);
-        Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule = NcCracUtils.aggregateOn(nativeCrac.getPowerBidScheduleTimePoints(), PowerBidScheduleTimePoint::powerBidSchedule);
+        Map<String, Set<PowerBidScheduleTimePoint>> linkedPowerBidScheduleTimePointWithPowerBidSchedule =
+            NcCracUtils.aggregateOn(nativeCrac.getPowerBidScheduleTimePoints(), PowerBidScheduleTimePoint::powerBidSchedule);
         String remedialActionId = redispatchRemedialAction.mrid();
 
         RedispatchingRangeActionAdder redispatchingRangeActionAdder = crac.newRedispatchingRangeAction().withId(remedialActionId).withName(redispatchRemedialAction.name());
@@ -65,10 +66,14 @@ public class RedispatchingActionCreator {
 
         if (nativeCrac.getVersion().equals(NcVersion.V25)) {
 
-            Map<String, Set<PowerShiftKeyStrategy>> linkedPowerShiftKeyStrategiesWithRa = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyStrategies(), PowerShiftKeyStrategy::powerRemedialAction);
-            Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyDistributions(), PowerShiftKeyDistribution::powerShiftKeyStrategy);
-            Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid = NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeySchedules(), PowerShiftKeySchedule::mrid);
-            Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule = NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::powerShiftKeySchedule);
+            Map<String, Set<PowerShiftKeyStrategy>> linkedPowerShiftKeyStrategiesWithRa =
+                NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyStrategies(), PowerShiftKeyStrategy::powerRemedialAction);
+            Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies =
+                NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyDistributions(), PowerShiftKeyDistribution::powerShiftKeyStrategy);
+            Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid =
+                NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeySchedules(), PowerShiftKeySchedule::mrid);
+            Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule =
+                NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::powerShiftKeySchedule);
 
             addNetworkElementAndDistributionKeyV25(remedialActionId,
                 linkedPowerShiftKeyStrategiesWithRa.get(remedialActionId),
@@ -82,9 +87,11 @@ public class RedispatchingActionCreator {
 
         } else {
 
-            Map<String, Set<GlskBidActionDistribution>> glskBidActionDistributionWithPowerBidSchedule = NcCracUtils.aggregateOn(nativeCrac.getGlskBidActionDistributions(), GlskBidActionDistribution::powerBidSchedule);
+            Map<String, Set<GlskBidActionDistribution>> glskBidActionDistributionWithPowerBidSchedule =
+                NcCracUtils.aggregateOn(nativeCrac.getGlskBidActionDistributions(), GlskBidActionDistribution::powerBidSchedule);
             Map<String, Set<GlskSchedule>> glskScheduleWithMrid = NcCracUtils.aggregateOn(nativeCrac.getGlskSchedules(), GlskSchedule::mrid);
-            Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule = NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::glskSchedule);
+            Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule =
+                NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::glskSchedule);
             addNetworkElementAndDistributionKeyV22(redispatchRemedialAction,
                 redispatchingRangeActionAdder,
                 linkedPowerBidSchedulesWithRa.get(remedialActionId),
@@ -132,8 +139,8 @@ public class RedispatchingActionCreator {
 
         List<PowerBidSchedule> powerBidSchedulesList = validatePowerBidSchedules(redispatchRemedialAction.mrid(), powerBidSchedules, alterations);
 
-        List<Map<String, Double>> participationFactorPerGeneratorUnitList = new ArrayList<>();;
-        powerBidSchedulesList.forEach(powerBidSchedule -> {
+        List<Map<String, Double>> participationFactorPerGeneratorUnitList = new ArrayList<>();
+        for (PowerBidSchedule powerBidSchedule : powerBidSchedulesList) {
             String powerBidScheduleMrid = powerBidSchedule.mrid();
             Set<GlskBidActionDistribution> glskBidActionDistributions = glskBidActionDistributionWithPowerBidSchedule.get(powerBidScheduleMrid);
             if (glskBidActionDistributions == null || glskBidActionDistributions.isEmpty()) {
@@ -144,7 +151,7 @@ public class RedispatchingActionCreator {
                 );
             }
             Map<String, Double> participationFactorPerGeneratorUnit = new HashMap<>();
-            glskBidActionDistributions.forEach(glskBidActionDistribution -> {
+            for (GlskBidActionDistribution glskBidActionDistribution : glskBidActionDistributions) {
                 String glskScheduleId = glskBidActionDistribution.gslkSchedule();
 
                 GlskSchedule glskSchedule = getSingleElement(
@@ -163,12 +170,17 @@ public class RedispatchingActionCreator {
                     );
                 }
 
-                double participationFactor = getParticipationFactor(redispatchRemedialAction.mrid(), linkedParticipationFactorTimePointsWithGslkSchedule.get(glskScheduleId), ncCracCreationParameters.getTimestamp(), glskSchedule.mrid());
+                double participationFactor = getParticipationFactor(
+                    redispatchRemedialAction.mrid(),
+                    linkedParticipationFactorTimePointsWithGslkSchedule.get(glskScheduleId),
+                    ncCracCreationParameters.getTimestamp(),
+                    glskSchedule.mrid()
+                );
                 String generatorIds = getGeneratorIdsFromGeneratingUnit(redispatchRemedialAction.mrid(), network, glskSchedule.generatingUnit());
                 participationFactorPerGeneratorUnit.put(generatorIds, participationFactor);
-            });
+            }
             participationFactorPerGeneratorUnitList.add(participationFactorPerGeneratorUnit);
-        });
+        }
 
         addDistributionKeys(redispatchRemedialAction.mrid(), participationFactorPerGeneratorUnitList, redispatchingRangeActionAdder);
     }
@@ -273,7 +285,12 @@ public class RedispatchingActionCreator {
                 );
             }
 
-            double participationFactor = getParticipationFactor(remedialActionId, linkedParticipationFactorTimePointsWithPskSchedule.get(powerShiftKeySchedule.mrid()), dateTime, powerShiftKeySchedule.mrid());
+            double participationFactor = getParticipationFactor(
+                remedialActionId,
+                linkedParticipationFactorTimePointsWithPskSchedule.get(powerShiftKeySchedule.mrid()),
+                dateTime,
+                powerShiftKeySchedule.mrid()
+            );
             participationFactorPerGeneratorUnit.put(generatorId, participationFactor);
         }
 
@@ -305,7 +322,8 @@ public class RedispatchingActionCreator {
     private static double getParticipationFactor(String remedialActionId, Set<ParticipationFactorTimePoint> participationFactorTimePoints, OffsetDateTime dateTime, String id) {
         //TODO: authorize once we support intertemporal
         // We can have several participationFactorTimePoints for same powerShiftKeySchedule (one per time point)
-        Map<OffsetDateTime, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointWithDateTime = NcCracUtils.aggregateOn(participationFactorTimePoints, ParticipationFactorTimePoint::atTime);
+        Map<OffsetDateTime, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointWithDateTime =
+            NcCracUtils.aggregateOn(participationFactorTimePoints, ParticipationFactorTimePoint::atTime);
 
         Set<ParticipationFactorTimePoint> participationFactorTimePointsSet = linkedParticipationFactorTimePointWithDateTime.get(dateTime);
 
@@ -328,7 +346,6 @@ public class RedispatchingActionCreator {
 
         return participationFactor;
     }
-
 
     private static <T> T getSingleElement(Set<T> elements, String noElementsErrorMessage, String multipleElementsErrorMessage) {
         if (elements == null || elements.isEmpty()) {
@@ -464,6 +481,4 @@ public class RedispatchingActionCreator {
             areOppositeDirections(powerBidSchedules.get(0), powerBidSchedules.get(1)) &&
             Objects.equals(powerBidSchedules.get(0).activationCost(), powerBidSchedules.get(1).activationCost());
     }
-
-
 }
