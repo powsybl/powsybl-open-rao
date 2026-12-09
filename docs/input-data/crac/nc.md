@@ -13,18 +13,13 @@ parameter must be set to `"rdfID"` for the NC importer to work properly.
 
 ## Header overview
 
-The OpenRAO importer only supports NC version `2.4` (see
-[ENTSO-E website](https://eepublicdownloads.entsoe.eu/clean-documents/CIM_documents/Grid_Model_CIM/MetadataDatasetDistributionSpecification_v2-4-0.pdf)).
+The OpenRAO importer supports NC profile versions `2.4` and `2.5` (see the
+[NCP v2.4 metadata document](https://eepublicdownloads.entsoe.eu/clean-documents/CIM_documents/Grid_Model_CIM/MetadataDatasetDistributionSpecification_v2-4-0.pdf)).
 
-> Note: NC profiles in version `2.2` and `2.3` are expected to be imported correctly thanks to backward compatibility,
-> but this has not been thoroughly tested.
+> NC profiles in versions `2.2` and `2.3` are expected to import through backward compatibility, but have not been
+> thoroughly tested.
 
-> ⚠️ **NCP v2.5 is NOT supported.** The v2.5 application profiles publish their vocabulary under new
-> namespaces (`nc` = `https://cim4.eu/ns/nc#`, `cim` = `https://cim.ucaiug.io/ns#`) while the importer
-> only queries the v2.4 namespaces (`nc` = `http://entsoe.eu/ns/nc#`, `cim` = `http://iec.ch/TC57/CIM100#`).
-> The importer detects these v2.5 namespaces while reading the zip: as soon as one of them is found, the
-> import **fails with an explicit error** (`NCP version 2.5 is not supported by the NC CRAC importer`, status
-> `NOT_YET_HANDLED_BY_OPEN_RAO`) listing the offending file (s), instead of silently creating an empty CRAC.
+NCP v2.5 profiles use new vocabulary namespaces, which the importer detects and reads with the v2.5 schema.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -595,6 +590,139 @@ definition of the remedial action. The field of the `StaticPropertyRange` are:
   the network element or relatively (`incremental`)
 - `direction` which bears the logic of whether the `normalValue` is an extreme value, an increase / decrease or just a
   standalone value
+
+### Redispatching Range Action
+
+A `RedispatchRemedialAction` and its `PowerBidSchedule` objects are imported as a `RedispatchingRangeAction` with an
+initial setpoint of 0.
+
+> Officially, several `PowerBidSchedule` objects may be defined for a `RedispatchRemedialAction`; OpenRAO NC importer supports at
+> most two: one upward and/or one downward bid, using the same generator/distribution-key map.
+
+> Same for `PowerShiftKeyStrategy`, we support at most one `PowerShiftKeyStrategy` per `RedispatchRemedialAction`. This is a convention for now.
+
+The applicable `PowerBidScheduleTimePoint` provides the `p` limit and `price` variation cost.
+Participation factors selected for the import timestamp are normalized into the action's distribution keys.
+
+The v2.2-style model, also used for v2.4, uses `GLSKBidActionDistribution` and `GLSKSchedule` to link each bid to a
+generating unit. The v2.5 model uses a `PowerShiftKeyStrategy`, `PowerShiftKeyDistribution` and
+`PowerShiftKeySchedule`.
+
+:::::{tabs}
+::::{group-tab} Class diagram
+**NCP v2.2 model**
+
+![NCP v2.2 redispatch remedial action model](../../_static/img/redispatchingRemedialAction_v2.2.png)
+
+**NCP v2.5 model**
+
+![NCP v2.5 redispatch remedial action model](../../_static/img/redispatchingRemedialAction_v2.5.png)
+::::
+::::{group-tab} XML
+Example upward bids and their distributions in NCP v2.2and v2.5 RA profiles:
+
+**NCP v2.2**
+
+```xml
+<!-- RA Profile -->
+<rdf:RDF>
+    ...
+    <nc:RedispatchRemedialAction rdf:ID="_redispatch">
+        <cim:IdentifiedObject.mRID>redispatch</cim:IdentifiedObject.mRID>
+        <cim:IdentifiedObject.name>Redispatch</cim:IdentifiedObject.name>
+        <nc:RemedialAction.normalAvailable>true</nc:RemedialAction.normalAvailable>
+        <nc:RemedialAction.kind rdf:resource="http://entsoe.eu/ns/nc#RemedialActionKind.preventive"/>
+    </nc:RedispatchRemedialAction>
+    <nc:PowerBidSchedule rdf:ID="_up-bid">
+        <cim:IdentifiedObject.mRID>up-bid</cim:IdentifiedObject.mRID>
+        <nc:PowerBidSchedule.PowerRemedialAction rdf:resource="#_redispatch"/>
+        <nc:PowerBidSchedule.direction
+                rdf:resource="http://entsoe.eu/ns/nc#BidDirectionKind.up"/>
+        <nc:PowerBidSchedule.activationCost>10.0</nc:PowerBidSchedule.activationCost>
+    </nc:PowerBidSchedule>
+    <nc:PowerBidScheduleTimePoint rdf:ID="_up-bid-point">
+        <nc:PowerBidScheduleTimePoint.PowerBidSchedule rdf:resource="#_up-bid"/>
+        <nc:PowerBidScheduleTimePoint.atTime>2025-01-01T00:00:00Z</nc:PowerBidScheduleTimePoint.atTime>
+        <nc:PowerBidScheduleTimePoint.p>20.0</nc:PowerBidScheduleTimePoint.p>
+        <nc:PowerBidScheduleTimePoint.price>5.0</nc:PowerBidScheduleTimePoint.price>
+    </nc:PowerBidScheduleTimePoint>
+    <nc:GLSKBidActionDistribution rdf:ID="_distribution">
+        <cim:IdentifiedObject.mRID>distribution</cim:IdentifiedObject.mRID>
+        <nc:GLSKBidActionDistribution.PowerBidSchedule rdf:resource="#_up-bid"/>
+        <nc:GLSKBidActionDistribution.GLSKSchedule rdf:resource="#_glsk"/>
+    </nc:GLSKBidActionDistribution>
+    <nc:GLSKSchedule rdf:ID="_glsk">
+        <cim:IdentifiedObject.mRID>glsk</cim:IdentifiedObject.mRID>
+        <nc:BaseTimeSeries.interpolationKind
+                rdf:resource="http://entsoe.eu/ns/nc#TimeSeriesInterpolationKind.next"/>
+        <nc:GLSKSchedule.GeneratingUnit rdf:resource="#_generating-unit"/>
+    </nc:GLSKSchedule>
+    <nc:ParticipationFactorTimePoint rdf:ID="_participation-factor">
+        <nc:ParticipationFactorTimePoint.GLSKSchedule rdf:resource="#_glsk"/>
+        <nc:ParticipationFactorTimePoint.atTime>2025-01-01T00:00:00Z</nc:ParticipationFactorTimePoint.atTime>
+        <nc:ParticipationFactorTimePoint.participationFactor>1.0</nc:ParticipationFactorTimePoint.participationFactor>
+    </nc:ParticipationFactorTimePoint>
+    ...
+</rdf:RDF>
+```
+
+**NCP v2.5**
+
+```xml
+<!-- RA Profile, NCP v2.5 -->
+<rdf:RDF
+        xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        xmlns:cim="https://cim.ucaiug.io/ns#"
+        xmlns:nc="https://cim4.eu/ns/nc#">
+    ...
+    <nc:RedispatchRemedialAction rdf:ID="_redispatch">
+        <cim:IdentifiedObject.mRID>redispatch</cim:IdentifiedObject.mRID>
+        <cim:IdentifiedObject.name>Redispatch</cim:IdentifiedObject.name>
+        <nc:RemedialAction.normalAvailable>true</nc:RemedialAction.normalAvailable>
+        <nc:RemedialAction.kind rdf:resource="https://cim4.eu/ns/nc#RemedialActionKind.preventive"/>
+    </nc:RedispatchRemedialAction>
+    <nc:PowerBidSchedule rdf:ID="_up-bid">
+        <cim:IdentifiedObject.mRID>up-bid</cim:IdentifiedObject.mRID>
+        <nc:PowerBidSchedule.PowerRemedialAction rdf:resource="#_redispatch"/>
+        <nc:PowerBidSchedule.direction
+                rdf:resource="https://cim4.eu/ns/nc#MarketRegulationDirectionKind.up"/>
+        <nc:PowerBidSchedule.activationCost>10.0</nc:PowerBidSchedule.activationCost>
+    </nc:PowerBidSchedule>
+    <nc:PowerBidScheduleTimePoint rdf:ID="_up-bid-point">
+        <nc:PowerBidScheduleTimePoint.PowerBidSchedule rdf:resource="#_up-bid"/>
+        <nc:PowerBidScheduleTimePoint.atTime>2025-01-01T00:00:00Z</nc:PowerBidScheduleTimePoint.atTime>
+        <nc:PowerBidScheduleTimePoint.p>20.0</nc:PowerBidScheduleTimePoint.p>
+        <nc:PowerBidScheduleTimePoint.price>5.0</nc:PowerBidScheduleTimePoint.price>
+    </nc:PowerBidScheduleTimePoint>
+    <nc:PowerShiftKeyStrategy rdf:ID="_strategy">
+        <cim:IdentifiedObject.mRID>strategy</cim:IdentifiedObject.mRID>
+        <nc:PowerShiftKeyStrategy.PowerRemedialAction rdf:resource="#_redispatch"/>
+        <nc:PowerShiftKeyStrategy.method
+                rdf:resource="https://cim4.eu/ns/nc#ShiftMethodKind.shared"/>
+        <nc:PowerShiftKeyStrategy.powerShiftKey
+                rdf:resource="https://cim4.eu/ns/nc#PowerShiftKeyKind.explicit_distribution"/>
+    </nc:PowerShiftKeyStrategy>
+    <nc:PowerShiftKeyDistribution rdf:ID="_distribution">
+        <cim:IdentifiedObject.mRID>distribution</cim:IdentifiedObject.mRID>
+        <nc:PowerShiftKeyDistribution.PowerShiftKeySchedule rdf:resource="#_power-shift-key-schedule"/>
+        <nc:PowerShiftKeyDistribution.PowerShiftKeyStrategy rdf:resource="#_strategy"/>
+    </nc:PowerShiftKeyDistribution>
+    <nc:PowerShiftKeySchedule rdf:ID="_power-shift-key-schedule">
+        <cim:IdentifiedObject.mRID>power-shift-key-schedule</cim:IdentifiedObject.mRID>
+        <nc:BaseTimeSeries.interpolationKind
+                rdf:resource="https://cim4.eu/ns/nc#TimeSeriesInterpolationKind.next"/>
+        <nc:PowerShiftKeySchedule.GeneratingUnit rdf:resource="#_generating-unit"/>
+    </nc:PowerShiftKeySchedule>
+    <nc:ParticipationFactorTimePoint rdf:ID="_participation-factor">
+        <nc:ParticipationFactorTimePoint.PowerShiftKeySchedule rdf:resource="#_power-shift-key-schedule"/>
+        <nc:ParticipationFactorTimePoint.atTime>2025-01-01T00:00:00Z</nc:ParticipationFactorTimePoint.atTime>
+        <nc:ParticipationFactorTimePoint.participationFactor>1.0</nc:ParticipationFactorTimePoint.participationFactor>
+    </nc:ParticipationFactorTimePoint>
+    ...
+</rdf:RDF>
+```
+::::
+:::::
 
 ### PST Range Action
 
@@ -1276,8 +1404,8 @@ All the other SSI attributes (margins, probabilities, `inService`, `participatio
 
 ### Import robustness
 
-- Importing a file that uses the NCP 2.5 vocabulary **fails with an explicit error** (the v2.5 namespaces
-  are detected while reading the zip), never with a silent empty CRAC (see the note in the presentation).
+- The importer detects NCP 2.5 vocabulary namespaces and reads the package as v2.5; if both v2.4 and v2.5 version signals
+  are present, v2.5 takes precedence.
 - The zip must contain at most 200 file entries and each entry at most 1 GB (hard limits in the importer);
   entries beyond those limits are silently skipped.
 - A file whose `dcat:keyword` is not one of the supported keywords is treated as a CGMES file (see above).
