@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -36,6 +37,12 @@ public class TemporalDataImpl<T> implements TemporalData<T> {
 
     public Map<OffsetDateTime, T> getDataPerTimestamp() {
         return new ConcurrentHashMap<>(dataPerTimestamp);
+    }
+
+    @Override
+    public Optional<T> getData(OffsetDateTime timestamp) {
+        // no copy of the map for a single look-up
+        return Optional.ofNullable(dataPerTimestamp.get(timestamp));
     }
 
     public void put(OffsetDateTime timestamp, T data) {

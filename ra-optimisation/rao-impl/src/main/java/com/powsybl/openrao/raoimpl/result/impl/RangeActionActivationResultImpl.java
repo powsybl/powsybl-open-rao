@@ -7,6 +7,7 @@
 
 package com.powsybl.openrao.raoimpl.result.impl;
 
+import com.powsybl.contingency.Contingency;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
@@ -19,10 +20,12 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static java.lang.String.format;
 
@@ -37,6 +40,8 @@ public class RangeActionActivationResultImpl implements RangeActionActivationRes
 
     private Map<String, Map<State, Double>> setpointPerStatePerPstId;
     private Map<State, Optional<State>> memoizedPreviousState = new HashMap<>();
+    // states with an activation, by contingency: built at the first search of a previous state
+    private Map<Optional<Contingency>, Set<State>> statesWithActivationPerContingency;
 
     private static final class ElementaryResult {
         private final double refSetpoint;
@@ -89,6 +94,7 @@ public class RangeActionActivationResultImpl implements RangeActionActivationRes
         shouldRecomputeSetpointsPerState = true;
         elementaryResultMap.computeIfAbsent(rangeAction, k -> new ElementaryResult(getInitialSetPoint(rangeAction))).put(state, setpoint);
         memoizedPreviousState = new HashMap<>();
+        statesWithActivationPerContingency = null;
     }
 
     private static double getInitialSetPoint(RangeAction<?> rangeAction) {
@@ -237,12 +243,30 @@ public class RangeActionActivationResultImpl implements RangeActionActivationRes
         if (memoizedPreviousState.containsKey(state)) {
             return memoizedPreviousState.get(state);
         }
-        Optional<State> previousState = elementaryResultMap.values().stream()
-            .flatMap(eR -> eR.getAllStatesWithActivation().stream())
-            .filter(s -> s.getContingency().equals(state.getContingency()) || s.getContingency().isEmpty())
+        // only the states of the same contingency and the ones without contingency can be previous states
+        Map<Optional<Contingency>, Set<State>> statesPerContingency = getStatesWithActivationPerContingency();
+        Stream<State> candidates = statesPerContingency.getOrDefault(state.getContingency(), Set.of()).stream();
+        if (state.getContingency().isPresent()) {
+            candidates = Stream.concat(candidates, statesPerContingency.getOrDefault(Optional.<Contingency>empty(), Set.of()).stream());
+        }
+        Optional<State> previousState = candidates
             .filter(s -> s.getInstant().comesBefore(state.getInstant()))
             .max(Comparator.comparingInt(s -> s.getInstant().getOrder()));
         memoizedPreviousState.put(state, previousState);
         return previousState;
+    }
+
+    private Map<Optional<Contingency>, Set<State>> getStatesWithActivationPerContingency() {
+        Map<Optional<Contingency>, Set<State>> statesPerContingency = statesWithActivationPerContingency;
+        if (statesPerContingency == null) {
+            statesPerContingency = new HashMap<>();
+            for (ElementaryResult elementaryResult : elementaryResultMap.values()) {
+                for (State s : elementaryResult.getAllStatesWithActivation()) {
+                    statesPerContingency.computeIfAbsent(s.getContingency(), k -> new LinkedHashSet<>()).add(s);
+                }
+            }
+            statesWithActivationPerContingency = statesPerContingency;
+        }
+        return statesPerContingency;
     }
 }
