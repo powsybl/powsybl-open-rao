@@ -141,7 +141,6 @@ public class Leaf implements OptimizationResult {
         // The state of the network of the leaf is built at the same time: the network actions of the leaf are applied
         // one after the other on the pre-perimeter state. It tells whether each network action can be applied,
         // without reading the network.
-        checkMainConnectedComponentIsKept(prePerimeterNetworkState, appliedNetworkActionsInPrimaryState);
         LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
             Boolean canBeApplied = leafNetworkState.tracksNetworkElements() ? leafNetworkState.canBeApplied(na) : null;
@@ -175,6 +174,8 @@ public class Leaf implements OptimizationResult {
                 throw new OpenRaoException(String.format("%s will not be evaluated because it creates an island", na.getId()));
             }
         }
+        // checked on the state of the leaf itself: its topology is computed once, for this check and for its evaluation
+        checkMainConnectedComponentIsKept(prePerimeterNetworkState, leafNetworkState, appliedNetworkActionsInPrimaryState);
         this.networkState = leafNetworkState;
 
         this.status = Status.CREATED;
@@ -203,12 +204,12 @@ public class Leaf implements OptimizationResult {
      * its slack bus, whereas the main connected component of the network would be recomputed if the actions were
      * applied on it: when the split is that large, both may not be the same part of the network.
      */
-    private static void checkMainConnectedComponentIsKept(LogicalNetworkState prePerimeterNetworkState, Set<NetworkAction> networkActions) {
+    private static void checkMainConnectedComponentIsKept(LogicalNetworkState prePerimeterNetworkState, LogicalNetworkState leafNetworkState, Set<NetworkAction> networkActions) {
         if (networkActions.isEmpty() || !prePerimeterNetworkState.knowsTopology()) {
             return;
         }
         int sizeBefore = prePerimeterNetworkState.getMainConnectedComponentSize();
-        int sizeAfter = prePerimeterNetworkState.withNetworkActions(networkActions).getMainConnectedComponentSize();
+        int sizeAfter = leafNetworkState.getMainConnectedComponentSize();
         if (2 * sizeAfter <= sizeBefore) {
             throw new OpenRaoException(String.format("%s will not be evaluated because it splits the network: its main connected component would only keep %d of its %d buses",
                 networkActions.stream().map(NetworkAction::getId).sorted().collect(Collectors.joining(", ")), sizeAfter, sizeBefore));
