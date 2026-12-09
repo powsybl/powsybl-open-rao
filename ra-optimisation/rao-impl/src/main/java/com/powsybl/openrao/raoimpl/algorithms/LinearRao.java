@@ -77,7 +77,6 @@ public class LinearRao {
     CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
 
-        List<OffsetDateTime> timestamps = raoInput.getRaoInputs().getTimestamps();
         TemporalData<Network> networks = raoInput.getRaoInputs().map(RaoInput::getNetwork);
         MultiNetworkVariantManager variantManager = new MultiNetworkVariantManager(networks, LINEAR_OPTIMIZATION_VARIANT);
 
@@ -87,6 +86,7 @@ public class LinearRao {
 
         // run initial sensitivity analysis
         TemporalData<ToolProvider> toolProviders = raoInput.getRaoInputs().map(r -> ToolProvider.buildFromRaoInputAndParameters(r, raoParameters));
+        // TODO: speed up initial sensi with multi-threading
         TemporalData<PrePerimeterResult> initialFlowResults = TemporalData.map(
             networks, cracs, toolProviders,
             (network, crac, toolProvider) -> LinearRaoUtils.runInitialSensitivityAnalysis(network, crac, toolProvider, raoParameters, reportNode, raoInterrupter)
