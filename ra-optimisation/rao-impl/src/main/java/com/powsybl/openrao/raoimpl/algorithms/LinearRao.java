@@ -267,7 +267,7 @@ public class LinearRao {
     }
 
     private static boolean hasNoAcEmulationHvdcRangeActions(Crac crac, Network network) {
-        return crac.getHvdcRangeActions().stream().allMatch(hvdcRangeAction -> hvdcRangeAction.isAngleDroopActivePowerControlEnabled(network));
+        return crac.getHvdcRangeActions().stream().noneMatch(hvdcRangeAction -> hvdcRangeAction.isAngleDroopActivePowerControlEnabled(network));
     }
 
     private static boolean hasNoAutomatons(Crac crac) {

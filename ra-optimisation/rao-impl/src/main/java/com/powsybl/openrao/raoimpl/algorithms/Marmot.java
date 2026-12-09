@@ -759,7 +759,7 @@ class Marmot {
                         .map(Identifiable::getId).forEach(postTopoOverloadedCnecs::add);
                 }
             }
-            topologicalOptimizationResults = null;
+            topologicalOptimizationResults = new TemporalDataImpl<>();
 
             // Update initialResults to add RangeActionSetpointResult -> make sure that the initial setpoint field appear
             // for all range actions in the final raoResult

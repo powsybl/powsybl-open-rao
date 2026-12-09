@@ -303,13 +303,13 @@ class LinearRaoTest {
         HvdcRangeAction hvdcRangeActionWithoutAngleDroop = mock(HvdcRangeAction.class);
         when(hvdcRangeActionWithoutAngleDroop.isAngleDroopActivePowerControlEnabled(network)).thenReturn(false);
 
-        // HVDC with angle droop enabled is supported
-        when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithAngleDroop));
-        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
-
         // HVDC requiring AC emulation (angle droop disabled) is not supported
-        when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithoutAngleDroop));
+        when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithAngleDroop));
         assertFalse(LinearRao.supportsCase(raoInput, raoParameters));
+
+        // HVDC without angle droop enabled is supported
+        when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithoutAngleDroop));
+        assertTrue(LinearRao.supportsCase(raoInput, raoParameters));
 
         // Both HVDCs present -> false
         when(crac.getHvdcRangeActions()).thenReturn(Set.of(hvdcRangeActionWithAngleDroop, hvdcRangeActionWithoutAngleDroop));
