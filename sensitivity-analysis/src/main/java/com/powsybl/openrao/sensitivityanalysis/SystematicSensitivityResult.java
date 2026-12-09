@@ -31,6 +31,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -109,6 +111,17 @@ public class SystematicSensitivityResult {
     }
 
     public SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Map<SensitivityState, Integer> instantOrderByState) {
+        return completeData(results, instantOrderByState, UnaryOperator.identity(), factor -> true);
+    }
+
+    /**
+     * Completes the data with a part of the results of an analysis which has been run for several situations at once.
+     *
+     * @param toResultState the state of the results which holds the values of a state of {@code instantOrderByState}
+     * @param isFactorKept  the factors of the results which are the ones of the situation
+     */
+    SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Map<SensitivityState, Integer> instantOrderByState,
+                                             UnaryOperator<SensitivityState> toResultState, Predicate<SensitivityFactor> isFactorKept) {
         // if a failing perimeter was already run, then the status would be set to PARTIAL_FAILURE
         // This boolean will be reused to set the global status to PARITAL_FAILURE if required
         boolean anyContingencyFailure = this.status == SensitivityComputationStatus.PARTIAL_FAILURE;
@@ -124,10 +137,14 @@ public class SystematicSensitivityResult {
 
         for (var e : instantOrderByState.entrySet()) {
             SensitivityState sensiState = e.getKey();
+            SensitivityState resultState = toResultState.apply(sensiState);
             Integer instantOrder = e.getValue();
+            List<SensitivityValue> values = results.getValues(resultState).stream()
+                .filter(sensitivityValue -> isFactorKept.test(results.getFactors().get(sensitivityValue.getFactorIndex())))
+                .toList();
             if (sensiState.contingencyId() == null) {
                 // the provider writes no status for the pre-contingency state
-                results.getValues(sensiState).forEach(sensitivityValue -> fillIndividualValue(
+                values.forEach(sensitivityValue -> fillIndividualValue(
                         sensitivityValue,
                         nStateResult,
                         results.getFactors(),
@@ -135,7 +152,7 @@ public class SystematicSensitivityResult {
                 ));
             } else {
                 // the provider may write no status for an operator strategy state
-                SensitivityAnalysisResult.Status stateStatus = getStateStatusOrFallback(statusByState, sensiState);
+                SensitivityAnalysisResult.Status stateStatus = getStateStatusOrFallback(statusByState, resultState);
                 if (stateStatus == SensitivityAnalysisResult.Status.FAILURE) {
                     anyContingencyFailure = true;
                 }
@@ -145,7 +162,7 @@ public class SystematicSensitivityResult {
                 if (stateResult.status.equals(SensitivityComputationStatus.SUCCESS)) {
                     this.status = SensitivityComputationStatus.SUCCESS;
                 }
-                results.getValues(sensiState).forEach(sensitivityValue ->
+                values.forEach(sensitivityValue ->
                         fillIndividualValue(sensitivityValue, stateResult, results.getFactors(), stateStatus)
                 );
                 postContingencyResults.computeIfAbsent(instantOrder, k -> new HashMap<>())

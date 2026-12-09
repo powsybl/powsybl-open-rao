@@ -251,8 +251,7 @@ public class Leaf implements OptimizationResult {
         // the situation of the leaf: the range action set-points inherited from the parent leaf on the main
         // optimization state, and the network actions of the leaf. The sensitivity analysis simulates the ones which
         // are not applied on the network.
-        sensitivityComputer.computeOnState(network, networkState
-            .withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState())));
+        sensitivityComputer.computeOnState(network, getEvaluationNetworkState());
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;
@@ -262,6 +261,14 @@ public class Leaf implements OptimizationResult {
         preOptimFlowResult = sensitivityComputer.getBranchResult(network);
         preOptimObjectiveFunctionResult = objectiveFunction.evaluate(preOptimFlowResult, remedialActionActivationResult, reportNode);
         status = Status.EVALUATED;
+    }
+
+    /**
+     * The situation the leaf is evaluated on: the range action set-points inherited from the parent leaf on the main
+     * optimization state, and the network actions of the leaf.
+     */
+    LogicalNetworkState getEvaluationNetworkState() {
+        return networkState.withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState()));
     }
 
     /**

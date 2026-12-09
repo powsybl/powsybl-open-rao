@@ -19,7 +19,9 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
@@ -208,6 +210,30 @@ public final class SystematicSensitivityInterface {
             BUSINESS_WARNS.warn("Sensitivity analysis failed.");
         }
         return result;
+    }
+
+    /**
+     * A situation on which the analysis is run: see {@link #run(Network, HvdcLinesState, NetworkConnectivity, SimulatedRemedialActions)}
+     */
+    public record Situation(HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity, SimulatedRemedialActions simulatedRemedialActions) {
+    }
+
+    /**
+     * Runs one sensitivity analysis for several situations of the network, which only differ by the remedial actions the
+     * sensitivity provider simulates: the provider prepares its model, the factors and the contingencies only once.
+     *
+     * @return the result of each situation, the one {@link #run(Network, HvdcLinesState, NetworkConnectivity, SimulatedRemedialActions)}
+     * gives for it alone; empty if the situations cannot be run together (they have then to be run one by one)
+     */
+    public Optional<List<SystematicSensitivityResult>> runOnSituations(Network network, List<Situation> situations) {
+        if (situations.size() < 2 || cnecSensitivityProvider.getFlowCnecs().isEmpty() || appliedRemedialActions != null && !appliedRemedialActions.isEmpty()) {
+            return Optional.empty();
+        }
+        List<SystematicSensitivityAdapter.Situation> adapterSituations = situations.stream()
+            .map(situation -> new SystematicSensitivityAdapter.Situation(situation.hvdcLinesState(), situation.networkConnectivity(), situation.simulatedRemedialActions()))
+            .toList();
+        return Optional.ofNullable(SystematicSensitivityAdapter.runSensitivityOnSituations(network, cnecSensitivityProvider, adapterSituations,
+            parameters, sensitivityProvider, outageInstant, computationManager, actionPool));
     }
 
     /**
