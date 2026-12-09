@@ -246,8 +246,8 @@ Feature: 4.1: Time-coupled generator constraints with MARMOT with ICS files
     Given configuration file is "4_time_coupled/rao_parameters_min_cost_megawatt_dc_1_MIP_iteration.json"
     Given time-coupled constraints are in file "4_time_coupled/4_1_generator_constraints/time-coupled-constraints-4_1_1_5bis.json" and rao inputs without LazyNetworks are:
       | Timestamp        | Network            | CRAC           |
-      | 2019-01-08 00:30 | 12Nodes_0030.biidm | crac_0030.json |
-      | 2019-01-08 01:30 | 12Nodes_0130.biidm | crac_0130.json |
+      | 2019-01-08 00:30 | 12Nodes_0030.xiidm | crac_0030.json |
+      | 2019-01-08 01:30 | 12Nodes_0130.xiidm | crac_0130.json |
     When I launch rao
     Then the CNEC "NNL2AA1  BBE3AA1  1 - preventive" is overloaded before time-coupled optimization
     And the CNEC "BBE1AA1  BBE3AA1  1 - preventive" is overloaded before time-coupled optimization
