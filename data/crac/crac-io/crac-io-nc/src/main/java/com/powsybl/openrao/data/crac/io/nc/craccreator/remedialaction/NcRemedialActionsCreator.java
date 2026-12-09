@@ -13,6 +13,7 @@ import com.powsybl.action.LoadAction;
 import com.powsybl.action.ShuntCompensatorPositionAction;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -22,6 +23,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeActionAdder;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
@@ -35,15 +37,7 @@ import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationContext;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.RemedialActionDependencyKind;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.RemedialActionKind;
-import com.powsybl.openrao.data.crac.io.nc.objects.AssessedElementWithRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.ContingencyWithRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.CountertradeRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.EquivalentInjectionAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.GridStateAlterationRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.NativeRemedialAction;
-import com.powsybl.openrao.data.crac.io.nc.objects.RemedialActionDependency;
-import com.powsybl.openrao.data.crac.io.nc.objects.RemedialActionGroup;
-import com.powsybl.openrao.data.crac.io.nc.objects.TapPositionAction;
+import com.powsybl.openrao.data.crac.io.nc.objects.*;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
 
 import java.util.ArrayList;
@@ -68,8 +62,10 @@ public class NcRemedialActionsCreator {
     private final PstRangeActionCreator pstRangeActionCreator;
     private final EquivalentHvdcRangeActionCreator equivalentHvdcRangeActionCreator;
     private final CounterTradingRangeActionCreator counterTradingRangeActionCreator;
+    private final RedispatchingActionCreator redispatchingActionCreator;
     private final Set<GridStateAlterationRemedialAction> gridStateAlterationRemedialActions;
     private final Set<CountertradeRemedialAction> countertradeRemedialActions;
+    private final Set<RedispatchRemedialAction> redispatchRemedialActions;
     private final Map<String, Set<AssessedElementWithRemedialAction>> linkedAeWithRa;
     private final Map<String, Set<ContingencyWithRemedialAction>> linkedCoWithRa;
     private final Map<String, String> groupPerEquivalentHvdcInjection;
@@ -93,8 +89,13 @@ public class NcRemedialActionsCreator {
         this.counterTradingRangeActionCreator = new CounterTradingRangeActionCreator(this.crac, network, ncParameters);
         this.countertradeRemedialActions = new HashSet<>(nativeCrac.getCountertradeRemedialActions());
 
+        this.redispatchingActionCreator = new RedispatchingActionCreator(this.crac, network, ncParameters);
+        this.redispatchRemedialActions = nativeCrac.getRedispatchRemedialActions();
+
         this.gridStateAlterationRemedialActions = new HashSet<>(nativeCrac.getGridStateAlterationRemedialActions());
-        createRemedialActions(cracCreationContext);
+
+        createRemedialActions(cracCreationContext, nativeCrac);
+
         // standaloneRaIdsImplicatedIntoAGroup contain ids of Ra's depending on a group whether the group is imported or not
         Set<String> standaloneRaIdsImplicatedIntoAGroup = createRemedialActionGroups();
         standaloneRaIdsImplicatedIntoAGroup.forEach(crac::removeRemedialAction);
@@ -102,7 +103,7 @@ public class NcRemedialActionsCreator {
         cracCreationContext.setRemedialActionCreationContexts(new HashSet<>(contextByRaId.values()));
     }
 
-    private void createRemedialActions(NcCracCreationContext cracCreationContext) {
+    private void createRemedialActions(NcCracCreationContext cracCreationContext, NcCrac nativeCrac) {
 
         if (gridStateAlterationRemedialActions != null) {
             gridStateAlterationRemedialActions
@@ -112,6 +113,11 @@ public class NcRemedialActionsCreator {
         if (countertradeRemedialActions != null) {
             countertradeRemedialActions
                 .forEach(this::addCountertradeRangeAction);
+        }
+
+        if (redispatchRemedialActions != null) {
+            redispatchRemedialActions
+                    .forEach(redispatchingRangeActionAdder -> addRedispatchRemedialAction(redispatchingRangeActionAdder, cracCreationContext.getCnecCreationContexts(), nativeCrac));
         }
 
     }
@@ -185,6 +191,65 @@ public class NcRemedialActionsCreator {
         } catch (OpenRaoImportException e) {
             saveNotImportedContext(countertradeRemedialAction.mrid(), e);
         }
+    }
+
+    private void addRedispatchRemedialAction(RedispatchRemedialAction redispatchRemedialAction, Set<ElementaryCreationContext> cnecCreationContexts, NcCrac nativeCrac) {
+        String raId = redispatchRemedialAction.mrid();
+        List<String> alterations = new ArrayList<>();
+
+        try {
+            if (raId == null) {
+                throw new OpenRaoImportException(ImportStatus.INCOMPLETE_DATA,
+                    String.format("Redispatching action %s will not be imported because its mRID is missing",
+                        redispatchRemedialAction.name()
+                    ));
+            }
+            if (!redispatchRemedialAction.isManual()) {
+                throw new OpenRaoImportException(ImportStatus.NOT_FOR_RAO,
+                    String.format("Redispatching action %s will not be imported because it cannot be automatic.",
+                        raId)
+                );
+            }
+            RedispatchingRangeActionAdder redispatchingRangeActionAdder = redispatchingActionCreator.getRedispatchingActionAdder(
+                redispatchRemedialAction,
+                nativeCrac,
+                alterations);
+
+            if (redispatchRemedialAction.name() != null) {
+                redispatchingRangeActionAdder.withName(redispatchRemedialAction.name());
+            }
+
+            if (redispatchRemedialAction.operator() != null) {
+                redispatchingRangeActionAdder.withOperator(NcCracUtils.safeGetOperator(redispatchRemedialAction.operator()));
+            }
+
+            addAllUsageRule(redispatchRemedialAction, cnecCreationContexts, redispatchingRangeActionAdder, alterations);
+
+            try {
+                redispatchingRangeActionAdder.add();
+            } catch (OpenRaoException e) {
+                contextByRaId.put(redispatchRemedialAction.mrid(),
+                    StandardElementaryCreationContext.notImported(redispatchRemedialAction.mrid(), null, ImportStatus.INCOMPLETE_DATA, e.getMessage())
+                );
+            }
+            saveImportedContext(redispatchRemedialAction, alterations);
+        } catch (OpenRaoImportException e) {
+            saveNotImportedContext(redispatchRemedialAction.mrid(), e);
+        }
+    }
+
+    private void addAllUsageRule(NativeRemedialAction remedialAction, Set<ElementaryCreationContext> cnecCreationContexts, RemedialActionAdder<?> remedialActionAdder, List<String> alterations) {
+        InstantKind instantKind = getInstantKind(remedialAction);
+        Set<Instant> instants = crac.getInstants(instantKind);
+        instants.forEach(instant -> addUsageRules(
+            remedialAction.mrid(),
+            linkedAeWithRa.getOrDefault(remedialAction.mrid(), Set.of()),
+            linkedCoWithRa.getOrDefault(remedialAction.mrid(), Set.of()),
+            cnecCreationContexts,
+            remedialActionAdder,
+            alterations,
+            instant
+        ));
     }
 
     private void addGridStateRemedialAction(GridStateAlterationRemedialAction gridStateAlterationRemedialAction,
@@ -327,17 +392,7 @@ public class NcRemedialActionsCreator {
                     gridStateAlterationRemedialAction.mrid())
             );
         }
-        InstantKind instantKind = getInstantKind(gridStateAlterationRemedialAction);
-        Set<Instant> instants = crac.getInstants(instantKind);
-        instants.forEach(instant -> addUsageRules(
-            gridStateAlterationRemedialAction.mrid(),
-            linkedAeWithRa.getOrDefault(gridStateAlterationRemedialAction.mrid(), Set.of()),
-            linkedCoWithRa.getOrDefault(gridStateAlterationRemedialAction.mrid(), Set.of()),
-            cnecCreationContexts,
-            remedialActionAdder,
-            alterations,
-            instant
-        ));
+        addAllUsageRule(gridStateAlterationRemedialAction, cnecCreationContexts, remedialActionAdder, alterations);
         remedialActionAdder.add();
         saveImportedContext(gridStateAlterationRemedialAction, alterations);
 

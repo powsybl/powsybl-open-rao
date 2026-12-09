@@ -7,12 +7,7 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
-import com.powsybl.iidm.network.Branch;
-import com.powsybl.iidm.network.CurrentLimits;
-import com.powsybl.iidm.network.LoadingLimits;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.OperationalLimitsGroup;
-import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -20,18 +15,17 @@ import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
-import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -43,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class ReliCapGridDatasetTest {
     private static final String NETWORK_PATH = "/networks/ReliCapGrid.zip";
     private static final String NC_PATH = "/profiles/ReliCapGrid_CGMES_NC.zip";
-    private static final OffsetDateTime TIMESTAMP = OffsetDateTime.parse("2022-06-15T22:30:00Z");
+    private static final OffsetDateTime TIMESTAMP = OffsetDateTime.parse("2022-06-15T10:30:00Z");
 
     private final CracCreationParameters cracCreationParameters = new CracCreationParameters();
     private final NcCracCreationParameters ncCracCreationParameters = new NcCracCreationParameters();
@@ -65,42 +59,54 @@ public class ReliCapGridDatasetTest {
         Crac crac = cracCreationContext.getCrac();
         assertNotNull(crac);
 
-        Map<String, Pair<String, TwoSides>> branchPerLimit = new HashMap<>();
-        for (Branch<?> branch : network.getBranches()) {
-            for (TwoSides twoSides : TwoSides.values()) {
-                for (String operationalLimitGroupId : branch.getAllSelectedOperationalLimitsGroupIds(twoSides)) {
-                    OperationalLimitsGroup group = twoSides == TwoSides.ONE
-                        ? branch.getOperationalLimitsGroup1(operationalLimitGroupId).orElseThrow()
-                        : branch.getOperationalLimitsGroup2(operationalLimitGroupId).orElseThrow();
-                    Optional<CurrentLimits> currentLimits = group.getCurrentLimits();
-                    if (currentLimits.isPresent()) {
-                        String patlId = group.getProperty("CGMES.OperationalLimit_CurrentLimit_patl", null);
-                        if (patlId != null) {
-                            branchPerLimit.put(patlId, Pair.of(branch.getId(), twoSides));
-                        }
-                        for (LoadingLimits.TemporaryLimit tatl : currentLimits.get().getTemporaryLimits()) {
-                            String tatlId = tatl.getProperty("CGMES.OperationalLimit_CurrentLimit_tatl_" + tatl.getAcceptableDuration(), null);
-                            if (tatlId != null) {
-                                branchPerLimit.put(tatlId, Pair.of(branch.getId(), twoSides));
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        checkInstants(crac);
+        assertEquals(16, crac.getContingencies().size()); // as expected
+        // TODO: allow curative CT + FIXME why 0? -> assertEquals(8, crac.getCounterTradeRangeActions().size());
 
-        // check base CRAC data
+        checkPstRangeActions(crac);
+        checkRedispatchingActions(crac);
+    }
+
+    private static void checkInstants(Crac crac) {
         List<Instant> instants = crac.getSortedInstants();
         assertEquals(3, instants.size());
         assertInstant(instants.getFirst(), InstantKind.PREVENTIVE, "preventive");
         assertInstant(instants.get(1), InstantKind.OUTAGE, "outage");
         assertInstant(instants.getLast(), InstantKind.CURATIVE, "curative");
+    }
 
-        assertEquals(16, crac.getContingencies().size()); // as expected
-        assertEquals(12, crac.getPstRangeActions().size()); // as expected
-        // TODO: implement and check -> assertEquals(32, crac.getInjectionRangeActions().size());
-        // TODO: allow curative CT + FIXME why 0? -> assertEquals(8, crac.getCounterTradeRangeActions().size());
+    private void checkRedispatchingActions(Crac crac) {
+        List<RedispatchingRangeAction> redispatchingRangeActions = crac.getRedispatchingRangeActions().stream()
+            .sorted(Comparator.comparing(RedispatchingRangeAction::getId)).toList();
+        assertEquals(32, redispatchingRangeActions.size());
+        // Check for one redispatching actions: 54ef35bc-a07a-518d-8ca4-4417c90917a8
+        RedispatchingRangeAction redispatchingRangeAction = crac.getRedispatchingRangeAction("54ef35bc-a07a-518d-8ca4-4417c90917a8");
+        assertEquals(Map.of("2844585c-0d35-488d-a449-685bcd57afbf", 1.), redispatchingRangeAction.getInjectionDistributionKeysIds());
+        assertEquals(0., redispatchingRangeAction.getInitialSetpoint());
+        assertEquals(0., redispatchingRangeAction.getActivationCost().get());
+        assertEquals(92, redispatchingRangeAction.getVariationCost(VariationDirection.UP).get());
+        assertTrue(redispatchingRangeAction.getVariationCost(VariationDirection.DOWN).isEmpty());
+        assertEquals(40., redispatchingRangeAction.getMaxAdmissibleSetpoint(0.));
+        assertEquals(0., redispatchingRangeAction.getMinAdmissibleSetpoint(0.));
+        assetHasOnInstantUsageRule(redispatchingRangeAction, "preventive");
+        assertEquals("4d4166a4-c0dc-4c77-9b67-a04a7e68ddf2", redispatchingRangeAction.getOperator());
+        assertEquals("PRA_RD_GA_G2_UP", redispatchingRangeAction.getName());
+        // Same redispatching action on the same generator but downward
+        redispatchingRangeAction = crac.getRedispatchingRangeAction("045f8477-02c0-5d65-b21d-061942cec319");
+        assertEquals(Map.of("2844585c-0d35-488d-a449-685bcd57afbf", 1.), redispatchingRangeAction.getInjectionDistributionKeysIds());
+        assertEquals(0., redispatchingRangeAction.getInitialSetpoint());
+        assertEquals(0., redispatchingRangeAction.getActivationCost().get());
+        assertEquals(92, redispatchingRangeAction.getVariationCost(VariationDirection.DOWN).get());
+        assertTrue(redispatchingRangeAction.getVariationCost(VariationDirection.UP).isEmpty());
+        assertEquals(0., redispatchingRangeAction.getMaxAdmissibleSetpoint(0.));
+        assertEquals(-40., redispatchingRangeAction.getMinAdmissibleSetpoint(0.));
+        assetHasOnInstantUsageRule(redispatchingRangeAction, "preventive");
+        assertEquals("4d4166a4-c0dc-4c77-9b67-a04a7e68ddf2", redispatchingRangeAction.getOperator());
+        assertEquals("PRA_RD_GA_G2_DOWN", redispatchingRangeAction.getName());
 
+    }
+
+    private static void checkPstRangeActions(Crac crac) {
         // check PST range actions
         List<PstRangeAction> pstRangeActions = crac.getPstRangeActions().stream().sorted(Comparator.comparing(PstRangeAction::getId)).toList();
         assertEquals(12, pstRangeActions.size());

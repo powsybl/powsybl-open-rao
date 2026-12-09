@@ -7,6 +7,7 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator.contingency;
 
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.contingency.ContingencyElementFactory;
 import com.powsybl.contingency.ContingencyElementType;
 import com.powsybl.iidm.network.Identifiable;
@@ -105,8 +106,16 @@ public class NcContingencyCreator {
                 if (networkElement == null) {
                     missingNetworkElements.add(nativeContingencyEquipment.equipment());
                 } else {
-                    ContingencyElementType contingencyElementType = ContingencyElementFactory.create(networkElement).getType();
-                    contingencyAdder.withContingencyElement(networkElement.getId(), contingencyElementType);
+                    try {
+                        ContingencyElementType contingencyElementType = ContingencyElementFactory.create(networkElement).getType();
+                        contingencyAdder.withContingencyElement(networkElement.getId(), contingencyElementType);
+                    } catch (PowsyblException e) {
+                        throw new OpenRaoImportException(
+                            ImportStatus.OTHER,
+                            e.getMessage()
+                        );
+                    }
+
                 }
             }
         }
