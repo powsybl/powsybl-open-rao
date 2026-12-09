@@ -8,6 +8,7 @@
 package com.powsybl.openrao.data.crac.io.network;
 
 import com.powsybl.contingency.Contingency;
+import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.iidm.network.*;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
@@ -23,6 +24,7 @@ import com.powsybl.openrao.data.crac.io.network.parameters.NetworkCracCreationPa
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @author Peter Mitri {@literal <peter.mitri at rte-france.com>}
@@ -43,30 +45,38 @@ class CnecCreator {
     }
 
     void addCnecs() {
+        // computed once: the loop below goes through every (branch, contingency) pair
+        Map<Contingency, Set<String>> elementIdsByContingency = new LinkedHashMap<>();
+        for (Contingency contingency : crac.getContingencies()) {
+            elementIdsByContingency.put(contingency, contingency.getElements().stream().map(ContingencyElement::getId).collect(Collectors.toSet()));
+        }
+        Instant outageInstant = crac.getOutageInstant();
+        List<Instant> curativeInstants = specificParameters.getInstants().get(InstantKind.CURATIVE).stream().map(crac::getInstant).toList();
         for (Branch<?> branch : network.getBranches()) {
             if (branchShouldBeConsidered(branch)) {
                 try {
                     CriticalElements.OptimizedMonitored optimizedMonitoredInPreventive = isOptimizedMonitored(branch, null);
                     addPreventiveCnec(branch, optimizedMonitoredInPreventive.optimized(), optimizedMonitoredInPreventive.monitored());
-                    for (Contingency contingency : crac.getContingencies()) {
-                        if (contingency.getElements().stream().anyMatch(e -> e.getId().equals(branch.getId()))) {
+                    for (Map.Entry<Contingency, Set<String>> contingencyAndElementIds : elementIdsByContingency.entrySet()) {
+                        if (contingencyAndElementIds.getValue().contains(branch.getId())) {
                             continue;
                         }
+                        Contingency contingency = contingencyAndElementIds.getKey();
                         CriticalElements.OptimizedMonitored optimizedMonitoredAfterContingency = isOptimizedMonitored(branch, contingency);
                         addPostContingencyCnec(
                             branch,
                             contingency,
                             optimizedMonitoredAfterContingency.optimized(),
                             optimizedMonitoredAfterContingency.monitored(),
-                            crac.getOutageInstant()
+                            outageInstant
                         );
-                        for (String curativeInstantId : specificParameters.getInstants().get(InstantKind.CURATIVE)) {
+                        for (Instant curativeInstant : curativeInstants) {
                             addPostContingencyCnec(
                                 branch,
                                 contingency,
                                 optimizedMonitoredAfterContingency.optimized(),
                                 optimizedMonitoredAfterContingency.monitored(),
-                                crac.getInstant(curativeInstantId)
+                                curativeInstant
                             );
                         }
                     }
