@@ -206,15 +206,48 @@ Feature: 4.1: Time-coupled generator constraints with MARMOT with ICS files
   Nevertheless these redispatching actions have gradient constraints; upon entering global optimization, topological optimization
   solution is no longer viable. First MIP iteration creates constraints on MNEC at 00:30.
   Since MNEC was only previously limiting at 01:30, it was not yet considered in MIP's considered cnecs, and MIP performs 2 iterations.
+  Using a special conf file with only one iteration of MIP allowed per Marmot iteration to test variants behaviour is
+  correct with non LazyNetworks (see bis test).
     Given network files are in folder "4_time_coupled/4_1_generator_constraints/4_1_1_5"
     Given crac file is "4_time_coupled/4_1_generator_constraints/cbcora_4_1_1_5.xml"
     Given ics static file is "4_time_coupled/4_1_generator_constraints/static_4_1_1_5.csv"
     Given ics series file is "4_time_coupled/4_1_generator_constraints/series_4_1_1_5.csv"
-    Given configuration file is "common/rao_parameters_min_cost_megawatt_dc.json"
+    Given configuration file is "4_time_coupled/rao_parameters_min_cost_megawatt_dc_1_MIP_iteration.json"
     Given time-coupled rao inputs for CORE are:
       | Timestamp        | Network          |
       | 2019-01-08 00:30 | 12Nodes_0030.uct |
       | 2019-01-08 01:30 | 12Nodes_0130.uct |
+    When I launch rao
+    Then the CNEC "NNL2AA1  BBE3AA1  1 - preventive" is overloaded before time-coupled optimization
+    And the CNEC "BBE1AA1  BBE3AA1  1 - preventive" is overloaded before time-coupled optimization
+    # Timestamp 00:30: 0 (activation) + 10 * 94 MW * 2 (BBE1 and DDE1) (variation) = 1880
+    Then the functional cost for timestamp "2019-01-08 00:30" is 1880
+    Then the total cost for timestamp "2019-01-08 00:30" is 1880
+    Then the preventive power of generator "RO_RA_00001_BBE1AA1_GENERATOR" at timestamp "2019-01-08 00:30" is 344.0 MW
+    Then the preventive power of generator "RO_RA_00002_DDE1AA1_GENERATOR" at timestamp "2019-01-08 00:30" is 156.0 MW
+    Then the optimized margin on "NNL2AA1  BBE3AA1  1 - preventive" for timestamp "2019-01-08 00:30" is 166.91 MW
+    # Timestamp 01:30: 0 (activation) + 10 * 104 MW * 2 (BBE1 and DDE1) (variation) = 2080
+    Then the functional cost for timestamp "2019-01-08 01:30" is 2080
+    # + 22.93 MW * 1000 (overload of 22.93 MW, shifted violation penalty of 1000)
+    Then the total cost for timestamp "2019-01-08 01:30" is 25010.25
+    Then the preventive power of generator "RO_RA_00001_BBE1AA1_GENERATOR" at timestamp "2019-01-08 01:30" is 354.0 MW
+    Then the preventive power of generator "RO_RA_00002_DDE1AA1_GENERATOR" at timestamp "2019-01-08 01:30" is 146.0 MW
+    Then the remedial action "Close Line NL2 BE3 2" is used at timestamp "2019-01-08 01:30" in preventive
+    Then the optimized margin on "NNL2AA1  BBE3AA1  1 - preventive" for timestamp "2019-01-08 01:30" is -22.93 MW
+    Then the functional cost for all timestamps is 3960
+    Then the total cost for all timestamps is 26890.25
+    Then the time-coupled security status should be "UNSECURED"
+
+  @fast @rao @dc @redispatching @marmot @costly
+  Scenario: 4.1.1.5.bis: 2 iterations of MARMOT via MNEC overloads with nonLazyNetworks
+  Same test as above but without using LazyNetworks. This test is here to check variant management is correct with nonLazyNetworks
+    Given network files are in folder "4_time_coupled/4_1_generator_constraints/4_1_1_5bis"
+    Given crac files are in folder "4_time_coupled/4_1_generator_constraints/4_1_1_5bis"
+    Given configuration file is "4_time_coupled/rao_parameters_min_cost_megawatt_dc_1_MIP_iteration.json"
+    Given time-coupled constraints are in file "4_time_coupled/4_1_generator_constraints/time-coupled-constraints-4_1_1_5bis.json" and rao inputs without LazyNetworks are:
+      | Timestamp        | Network            | CRAC           |
+      | 2019-01-08 00:30 | 12Nodes_0030.xiidm | crac_0030.json |
+      | 2019-01-08 01:30 | 12Nodes_0130.xiidm | crac_0130.json |
     When I launch rao
     Then the CNEC "NNL2AA1  BBE3AA1  1 - preventive" is overloaded before time-coupled optimization
     And the CNEC "BBE1AA1  BBE3AA1  1 - preventive" is overloaded before time-coupled optimization

@@ -33,15 +33,27 @@ import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.reports.MarmotReports;
-import com.powsybl.openrao.raoimpl.result.api.*;
+import com.powsybl.openrao.raoimpl.result.api.FlowResult;
+import com.powsybl.openrao.raoimpl.result.api.NetworkActionsResult;
+import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.api.RemedialActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -68,12 +80,15 @@ public final class MarmotUtils {
         }
     }
 
-    public static PrePerimeterResult runInitialSensitivityAnalysis(final RaoInput raoInput, final RaoParameters raoParameters, final ReportNode reportNode) {
+    public static PrePerimeterResult runInitialSensitivityAnalysis(final RaoInput raoInput,
+                                                                   final RaoParameters raoParameters,
+                                                                   final ReportNode reportNode,
+                                                                   final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         // do not use range actions for speed purposes
-        return new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), new HashSet<>(), raoParameters, toolProvider, false)
+        return new PrePerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), new HashSet<>(), raoParameters, toolProvider, false, raoInterrupter)
             .runInitialSensitivityAnalysis(network, reportNode);
     }
 
@@ -81,7 +96,8 @@ public final class MarmotUtils {
                                                                                                   final AppliedRemedialActions curativeRemedialActions,
                                                                                                   final PrePerimeterResult initialResult,
                                                                                                   final RaoParameters raoParameters,
-                                                                                                  final ReportNode reportNode) {
+                                                                                                  final ReportNode reportNode,
+                                                                                                  final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         return new PrePerimeterSensitivityAnalysis(
@@ -90,7 +106,8 @@ public final class MarmotUtils {
             new HashSet<>(), // with no range actions for faster computations, only flow values are required
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
-            false
+            false,
+            raoInterrupter
         ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions, reportNode);
     }
 
@@ -121,12 +138,13 @@ public final class MarmotUtils {
                                                                                 final FlowResult initialFlowResult,
                                                                                 final RaoParameters raoParameters,
                                                                                 final Set<FlowCnec> consideredCnecs,
-                                                                                final ReportNode reportNode) {
+                                                                                final ReportNode reportNode,
+                                                                                final RaoInterrupter raoInterrupter) {
         Crac crac = raoInput.getCrac();
         Network network = raoInput.getNetwork();
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
-        return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
+        return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false, raoInterrupter)
             .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions, reportNode);
     }
 
@@ -268,7 +286,6 @@ public final class MarmotUtils {
                                                       final ReportNode reportNode) {
         Network network = raoInput.getNetwork();
         Crac crac = raoInput.getCrac();
-        network.getVariantManager().setWorkingVariant("InitialState");
         State preventiveState = crac.getPreventiveState();
         Set<NetworkAction> networkActionsToBeApplied = networkActionsResult.getActivatedNetworkActionsPerState().get(preventiveState);
         if (networkActionsToBeApplied.isEmpty()) {
@@ -278,25 +295,6 @@ public final class MarmotUtils {
             networkActionsToBeApplied.forEach(networkAction -> networkAction.apply(network));
             MarmotUtils.releaseNetwork(raoInput.getNetwork());
         }
-    }
-
-    // Use releaseNetwork : we don't want to delete networks.
-    public static TemporalData<LazyNetwork> cloneNetworks(TemporalData<Network> networks) {
-        TemporalData<LazyNetwork> lazyNetworks = new TemporalDataImpl<>();
-        networks.getDataPerTimestamp().forEach((timestamp, network) -> {
-            lazyNetworks.put(timestamp, new LazyNetwork(network));
-            MarmotUtils.releaseNetworkWithoutOverwrite(network);
-        });
-        return lazyNetworks;
-    }
-
-    public static TemporalData<RaoInput> merge(TemporalData<LazyNetwork> networks, TemporalData<Crac> cracs) {
-        Map<OffsetDateTime, RaoInput> raoInputs = new HashMap<>();
-        for (OffsetDateTime timestamp : networks.getTimestamps()) {
-            raoInputs.put(timestamp, RaoInput.build(networks.getData(timestamp).orElseThrow(), cracs.getData(timestamp).orElseThrow()).build());
-            MarmotUtils.releaseNetworkWithoutOverwrite(networks.getData(timestamp).orElseThrow());
-        }
-        return new TemporalDataImpl<>(raoInputs);
     }
 
     public static <N extends Network> void releaseAllWithoutOverwrite(TemporalData<N> networks) {

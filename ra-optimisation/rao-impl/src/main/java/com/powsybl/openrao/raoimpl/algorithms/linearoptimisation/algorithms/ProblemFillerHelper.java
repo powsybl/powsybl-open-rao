@@ -164,7 +164,14 @@ public final class ProblemFillerHelper {
             );
 
             if (HYBRID.equals(pstModel)) {
-                HybridPstProblemFiller hybridPstProblemFiller = new HybridPstProblemFiller(new ContinuousRangeActionGroupFiller(pstRangeActions), discretePstTapFiller, discretePstGroupFiller);
+                HybridPstProblemFiller hybridPstProblemFiller = new HybridPstProblemFiller(
+                    input.optimizationPerimeter(),
+                    parameters.getRangeActionParameters(),
+                    parameters.getObjectiveFunction().costOptimization(),
+                    new ContinuousRangeActionGroupFiller(pstRangeActions),
+                    discretePstTapFiller,
+                    discretePstGroupFiller
+                );
                 problemFillers.add(hybridPstProblemFiller);
             } else {
                 problemFillers.add(discretePstTapFiller);
