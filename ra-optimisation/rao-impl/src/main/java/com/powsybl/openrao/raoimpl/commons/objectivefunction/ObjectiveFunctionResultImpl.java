@@ -11,6 +11,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.raoimpl.commons.costevaluatorresult.CostEvaluatorResult;
 import com.powsybl.openrao.raoimpl.result.api.ObjectiveFunctionResult;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,9 @@ public class ObjectiveFunctionResultImpl implements ObjectiveFunctionResult {
     private final List<FlowCnec> flowCnecsByMargin;
     private Set<String> excludedContingencies;
     private Set<String> excludedCnecs;
+    // the cost evaluator results do not change: the costs are computed once for given exclusions
+    private Double functionalCost;
+    private final Map<String, Double> virtualCosts = new HashMap<>();
 
     public ObjectiveFunctionResultImpl(CostEvaluatorResult functionalCostResult, Map<String, CostEvaluatorResult> virtualCostResults, List<FlowCnec> flowCnecsByMargin) {
         this.functionalCostResult = functionalCostResult;
@@ -36,7 +40,12 @@ public class ObjectiveFunctionResultImpl implements ObjectiveFunctionResult {
 
     @Override
     public double getFunctionalCost() {
-        return functionalCostResult.getCost(excludedContingencies, excludedCnecs);
+        Double cost = functionalCost;
+        if (cost == null) {
+            cost = functionalCostResult.getCost(excludedContingencies, excludedCnecs);
+            functionalCost = cost;
+        }
+        return cost;
     }
 
     @Override
@@ -50,7 +59,7 @@ public class ObjectiveFunctionResultImpl implements ObjectiveFunctionResult {
 
     @Override
     public double getVirtualCost() {
-        return virtualCostResults.values().stream().mapToDouble(result -> result.getCost(excludedContingencies, excludedCnecs)).sum();
+        return virtualCostResults.keySet().stream().mapToDouble(this::getVirtualCost).sum();
     }
 
     @Override
@@ -60,7 +69,13 @@ public class ObjectiveFunctionResultImpl implements ObjectiveFunctionResult {
 
     @Override
     public double getVirtualCost(String virtualCostName) {
-        return virtualCostResults.containsKey(virtualCostName) ? virtualCostResults.get(virtualCostName).getCost(excludedContingencies, excludedCnecs) : Double.NaN;
+        CostEvaluatorResult virtualCostResult = virtualCostResults.get(virtualCostName);
+        if (virtualCostResult == null) {
+            return Double.NaN;
+        }
+        synchronized (virtualCosts) {
+            return virtualCosts.computeIfAbsent(virtualCostName, name -> virtualCostResult.getCost(excludedContingencies, excludedCnecs));
+        }
     }
 
     @Override
@@ -72,10 +87,19 @@ public class ObjectiveFunctionResultImpl implements ObjectiveFunctionResult {
     @Override
     public void excludeContingencies(Set<String> contingenciesToExclude) {
         this.excludedContingencies = new HashSet<>(contingenciesToExclude);
+        resetCosts();
     }
 
     @Override
     public void excludeCnecs(Set<String> cnecsToExclude) {
         this.excludedCnecs = new HashSet<>(cnecsToExclude);
+        resetCosts();
+    }
+
+    private void resetCosts() {
+        functionalCost = null;
+        synchronized (virtualCosts) {
+            virtualCosts.clear();
+        }
     }
 }
