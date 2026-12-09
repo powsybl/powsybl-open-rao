@@ -127,7 +127,7 @@ Feature: LinearRAO
     Given configuration file is "8_linear_rao/rao_parameters_min_cost_megawatt_dc_0_shift_penalty_100_linear.json"
     Given crac files are in folder "4_time_coupled/4_1_generator_constraints/4_1_2_6"
     Given network files are in folder "4_time_coupled"
-    Given time-coupled constraints are in file "4_time_coupled/4_1_generator_constraints/time-coupled-constraints-4_1_6_4.json" and rao inputs are:
+    Given time-coupled constraints are in file "4_time_coupled/4_1_generator_constraints/time-coupled-constraints-4_1_6_4.json" and rao inputs without LazyNetworks are:
       | Timestamp        | Network               | CRAC                   |
       | 2025-11-04 00:30 | 6Nodes_Pmin1000.xiidm | crac_202511040030.json |
       | 2025-11-04 01:30 | 6Nodes_Pmin1000.xiidm | crac_202511040130.json |
