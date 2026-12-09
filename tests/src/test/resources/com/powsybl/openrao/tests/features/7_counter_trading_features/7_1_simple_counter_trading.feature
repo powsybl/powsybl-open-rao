@@ -1,7 +1,7 @@
 Feature: 7.1: Simple CT Actions
   This features covers preventive CT Actions defined per area (proportional GLSK).
   7.1.1 to 7.1.9: nominal cases on 2 and 3 areas, with and without generator saturation.
-  7.1.10 to 7.1.25: robustness and edge cases (multi-area, generators, GLSK, CRAC definition, other remedial actions).
+  7.1.10 to 7.1.26: robustness and edge cases (multi-area, generators, GLSK, CRAC definition, other remedial actions).
   Reading the expected values:
   - a positive CT setpoint means the area produces more, a negative one that it produces less;
   - CT cost = activation cost + variation cost (up or down) x |setpoint|;
@@ -414,3 +414,21 @@ Feature: 7.1: Simple CT Actions
     When I launch rao at "2021-04-30 22:30"
     Then the calculation fails
     Then the execution details should be "RAO failed during data initialization : Counter trading action counterTradingActionFR is available at instant curative: only preventive counter trading actions are supported"
+
+  @rao @counter-trading
+  Scenario: 7.1.26: Saturation on both sides of the border, downward in FR and upward in BE
+    Covers: the downward saturation of 7.1.21 in FR together with an upward saturation in BE, in the same run.
+    Situation: FR must produce 400 MW less and BE 400 MW more. BE1_b (weight 1/3) can only go up by 10 MW, so BE1_a takes the rest after 30 MW of CT.
+    Given network file is "counter-trading/2Nodes_FR3Generators_down_BE2Generators_up.xiidm"
+    Given crac file is "counter-trading/crac-2-nodes.json"
+    Given configuration file is "counter-trading/rao-parameters-ct.json"
+    When I launch rao at "2021-04-30 22:30"
+    Then the worst margin is 0 MW
+    Then the generator "FR1_a" should have a targetP of 340 MW after PRA
+    Then the generator "FR1_b" should have a targetP of 170 MW after PRA
+    Then the generator "FR1_c" should have a targetP of 90 MW after PRA
+    Then the generator "BE1_a" should have a targetP of 790 MW after PRA
+    Then the generator "BE1_b" should have a targetP of 210 MW after PRA
+    Then the setpoint of RangeAction "counterTradingActionFR" should be -400 MW in preventive
+    Then the setpoint of RangeAction "counterTradingActionBE" should be 400 MW in preventive
+    Then the value of the objective function after PRA should be 20010.0
