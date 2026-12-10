@@ -81,7 +81,9 @@ final class SystematicSensitivityAdapter {
             return new SystematicSensitivityResult(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
         }
         TECHNICAL_LOGS.debug(String.format("Systematic sensitivity analysis (%s) [end]", sensitivityComputationParameters.getLoadFlowParameters().isDc() ? "DC" : "AC"));
-        return new SystematicSensitivityResult().completeData(result, outageInstant.getOrder()).postTreatIntensities().postTreatHvdcs(network, cnecSensitivityProvider.getHvdcs());
+        TECHNICAL_LOGS.debug("Systematic sensitivity analysis [end]");
+        return new SystematicSensitivityResult().completeData(result, outageInstant.getOrder())
+            .postTreatIntensities().postTreatHvdcs(network, cnecSensitivityProvider.getHvdcs());
     }
 
     static SystematicSensitivityResult runSensitivity(Network network,
@@ -229,16 +231,7 @@ final class SystematicSensitivityAdapter {
             result.completeData(sensiResult, config.instantOrderByState());
         } catch (PowsyblException | OpenRaoException | CompletionException e) {
             TECHNICAL_LOGS.error(String.format("Systematic sensitivity analysis with RA failed: %s", e.getMessage()));
-            SensitivityAnalysisResult failedResult = new SensitivityAnalysisResult(
-                factors,
-                config.instantOrderByState().keySet().stream()
-                    .map(state -> new SensitivityAnalysisResult.SensitivityStateStatus(state, SensitivityAnalysisResult.Status.FAILURE))
-                    .toList(),
-                config.params().getContingencies().stream().map(Contingency::getId).toList(),
-                config.params().getOperatorStrategies().stream().map(OperatorStrategy::getId).toList(),
-                List.of()
-            );
-            result.completeData(failedResult, config.instantOrderByState());
+            result.recordFailedPostContingencyStates(config.instantOrderByState());
         }
     }
 
@@ -278,14 +271,7 @@ final class SystematicSensitivityAdapter {
                     result.completeData(sensiResult, state.getInstant().getOrder());
                 } catch (PowsyblException | OpenRaoException | CompletionException e) {
                     TECHNICAL_LOGS.error(String.format("Systematic sensitivity analysis failed for state %s : %s", state.getId(), e.getMessage()));
-                    SensitivityAnalysisResult failedResult = new SensitivityAnalysisResult(
-                        factors,
-                        List.of(new SensitivityAnalysisResult.SensitivityStateStatus(SensitivityState.postContingency(contingency.getId()), SensitivityAnalysisResult.Status.FAILURE)),
-                        contingencyList.stream().map(Contingency::getId).toList(),
-                        List.of(),
-                        List.of()
-                    );
-                    result.completeData(failedResult, state.getInstant().getOrder());
+                    result.recordFailedContingency(state.getContingency().orElseThrow().getId(), state.getInstant().getOrder());
                 }
                 counterForLogs++;
             }
