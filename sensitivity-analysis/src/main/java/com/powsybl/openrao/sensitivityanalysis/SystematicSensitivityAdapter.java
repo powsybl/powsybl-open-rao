@@ -166,11 +166,10 @@ final class SystematicSensitivityAdapter {
                                                ComputationManager computationManager) {
         // operator strategies of a contingency accumulate the actions of its successive states, so a contingency is
         // simulated with operator strategies only if the actions of all its states with RA are supported
-        OperatorStrategySupport.Mode mode = OperatorStrategySupport.Mode.of(sensitivityComputationParameters);
         Map<State, List<Action>> actionsPerState = new HashMap<>();
         Set<Optional<Contingency>> unsupportedContingencies = new HashSet<>();
         for (State state : statesWithRa) {
-            convertToOperatorStrategyActions(state, appliedRemedialActions, network, mode).ifPresentOrElse(
+            convertToOperatorStrategyActions(state, appliedRemedialActions, network).ifPresentOrElse(
                 actions -> actionsPerState.put(state, actions),
                 () -> unsupportedContingencies.add(state.getContingency()));
         }
@@ -196,8 +195,7 @@ final class SystematicSensitivityAdapter {
      */
     static Optional<List<Action>> convertToOperatorStrategyActions(State state,
                                                                    AppliedRemedialActions appliedRemedialActions,
-                                                                   Network network,
-                                                                   OperatorStrategySupport.Mode mode) {
+                                                                   Network network) {
         List<Action> actions;
         try {
             actions = appliedRemedialActions.toActions(state, network);
@@ -205,10 +203,10 @@ final class SystematicSensitivityAdapter {
             TECHNICAL_LOGS.debug("Remedial actions applied on state {} cannot be converted to actions: {}", state.getId(), e.getMessage());
             return Optional.empty();
         }
-        Optional<Action> unsupportedAction = actions.stream().filter(action -> !OperatorStrategySupport.isSupported(action, network, mode)).findFirst();
+        Optional<Action> unsupportedAction = actions.stream().filter(action -> !OperatorStrategySupport.isSupported(action, network)).findFirst();
         if (unsupportedAction.isPresent()) {
-            TECHNICAL_LOGS.debug("Action {} of type {} applied on state {} is not supported by operator strategies in {} mode",
-                unsupportedAction.get().getId(), unsupportedAction.get().getType(), state.getId(), mode);
+            TECHNICAL_LOGS.debug("Action {} of type {} applied on state {} is not supported by operator strategies",
+                unsupportedAction.get().getId(), unsupportedAction.get().getType(), state.getId());
             return Optional.empty();
         }
         return Optional.of(actions);

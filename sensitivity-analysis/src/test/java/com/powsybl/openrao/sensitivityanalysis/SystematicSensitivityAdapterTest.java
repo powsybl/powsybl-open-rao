@@ -337,40 +337,34 @@ class SystematicSensitivityAdapterTest {
         Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
         State curativeState = crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID));
 
-        // PST range action: supported in DC and AC
+        // PST range action: supported
         AppliedRemedialActions pstApplied = new AppliedRemedialActions();
         pstApplied.addAppliedRangeAction(curativeState, crac.getPstRangeAction("pst"), -3.1);
-        OperatorStrategySupport.Mode dc = new OperatorStrategySupport.Mode(true, false);
-        OperatorStrategySupport.Mode ac = new OperatorStrategySupport.Mode(false, false);
-        Optional<List<Action>> converted = SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network, dc);
+        Optional<List<Action>> converted = SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network);
         assertTrue(converted.isPresent());
         assertEquals(1, converted.get().size());
         assertTrue(converted.get().get(0) instanceof PhaseTapChangerTapPositionAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network, ac).isPresent());
 
-        // network action with a ratio tap changer elementary action: not supported, even in AC
+        // network action with a ratio tap changer elementary action: not supported
         NetworkAction rtcNetworkAction = Mockito.mock(NetworkAction.class);
         when(rtcNetworkAction.getElementaryActions()).thenReturn(Set.of(new RatioTapChangerTapPositionAction("rtc", "BBE2AA1  BBE3AA1  1", false, 1)));
         AppliedRemedialActions rtcApplied = new AppliedRemedialActions();
         rtcApplied.addAppliedNetworkAction(curativeState, rtcNetworkAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network, dc).isEmpty());
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network, ac).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network).isEmpty());
 
         // network action on an element OpenLoadFlow cannot find: never supported
         NetworkAction unknownElementAction = Mockito.mock(NetworkAction.class);
         when(unknownElementAction.getElementaryActions()).thenReturn(Set.of(new TerminalsConnectionAction("unknown", "unknown", true)));
         AppliedRemedialActions unknownElementApplied = new AppliedRemedialActions();
         unknownElementApplied.addAppliedNetworkAction(curativeState, unknownElementAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network, dc).isEmpty());
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network, ac).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network).isEmpty());
 
         // range action that cannot be converted: never supported
         RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
         when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
         AppliedRemedialActions unsupportedApplied = new AppliedRemedialActions();
         unsupportedApplied.addAppliedRangeAction(curativeState, unsupportedRangeAction, 10.);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network, dc).isEmpty());
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network, ac).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network).isEmpty());
     }
 
     @Test

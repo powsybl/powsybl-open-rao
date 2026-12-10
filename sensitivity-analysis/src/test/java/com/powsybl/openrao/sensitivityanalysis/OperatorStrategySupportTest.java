@@ -20,12 +20,10 @@ import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
-import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,20 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
 class OperatorStrategySupportTest {
-
-    private static final OperatorStrategySupport.Mode DC = new OperatorStrategySupport.Mode(true, false);
-    private static final OperatorStrategySupport.Mode DC_DISTRIBUTED_SLACK = new OperatorStrategySupport.Mode(true, true);
-    private static final OperatorStrategySupport.Mode AC = new OperatorStrategySupport.Mode(false, true);
-
-    @Test
-    void testMode() {
-        SensitivityAnalysisParameters parameters = new SensitivityAnalysisParameters();
-        parameters.getLoadFlowParameters().setDc(true).setDistributedSlack(true);
-        assertEquals(DC_DISTRIBUTED_SLACK, OperatorStrategySupport.Mode.of(parameters));
-        assertEquals("DC with distributed slack", DC_DISTRIBUTED_SLACK.toString());
-        assertEquals("AC with distributed slack", AC.toString());
-        assertEquals("DC", DC.toString());
-    }
 
     @Test
     void testIsSupported() {
@@ -64,22 +48,12 @@ class OperatorStrategySupportTest {
         Action hvdcNoEffect = new HvdcActionBuilder().withId("hvdc4").withHvdcId("hvdc").withDroop(100.).build();
         Action svc = new StaticVarCompensatorActionBuilder().withId("svc").withStaticVarCompensatorId("svc").withVoltageSetpoint(400.).build();
 
-        // always supported
-        for (Action action : List.of(pstTap, terminals, switchAction)) {
-            for (OperatorStrategySupport.Mode mode : List.of(DC, DC_DISTRIBUTED_SLACK, AC)) {
-                assertTrue(OperatorStrategySupport.isSupported(action, mode), action.getId());
-            }
-        }
-        // injections: not in DC with distributed slack
-        for (Action action : List.of(generator, load)) {
-            assertTrue(OperatorStrategySupport.isSupported(action, DC), action.getId());
-            assertFalse(OperatorStrategySupport.isSupported(action, DC_DISTRIBUTED_SLACK), action.getId());
-            assertTrue(OperatorStrategySupport.isSupported(action, AC), action.getId());
+        for (Action action : List.of(pstTap, terminals, switchAction, generator, load)) {
+            assertTrue(OperatorStrategySupport.isSupported(action), action.getId());
         }
         // never supported: OpenLoadFlow sensitivity analysis rejects them even in AC
         for (Action action : List.of(ratioTap, shunt, area, hvdcSetpoint, hvdcDisableAcEmulation, hvdcEnableAcEmulation, hvdcNoEffect, svc)) {
-            assertFalse(OperatorStrategySupport.isSupported(action, DC), action.getId());
-            assertFalse(OperatorStrategySupport.isSupported(action, AC), action.getId());
+            assertFalse(OperatorStrategySupport.isSupported(action), action.getId());
         }
     }
 
@@ -112,8 +86,8 @@ class OperatorStrategySupportTest {
             new StaticVarCompensatorActionBuilder().withId("a").withStaticVarCompensatorId("unknown").withVoltageSetpoint(400.).build())) {
             assertFalse(OperatorStrategySupport.existsInNetwork(unknown, network), unknown.getId());
         }
-        assertFalse(OperatorStrategySupport.isSupported(new TerminalsConnectionAction("a", "unknown", true), network, DC));
-        assertTrue(OperatorStrategySupport.isSupported(new TerminalsConnectionAction("a", line, true), network, DC));
+        assertFalse(OperatorStrategySupport.isSupported(new TerminalsConnectionAction("a", "unknown", true), network));
+        assertTrue(OperatorStrategySupport.isSupported(new TerminalsConnectionAction("a", line, true), network));
 
         // tap changer actions need the matching tap changer
         assertFalse(OperatorStrategySupport.existsInNetwork(new RatioTapChangerTapPositionAction("a", pst, false, 1), network));

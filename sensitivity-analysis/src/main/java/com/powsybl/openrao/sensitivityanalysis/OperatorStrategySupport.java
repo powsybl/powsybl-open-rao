@@ -20,7 +20,6 @@ import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
-import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 
 /**
  * Actions OpenLoadFlow can simulate in the operator strategies of a sensitivity analysis.
@@ -32,30 +31,15 @@ public final class OperatorStrategySupport {
     private OperatorStrategySupport() {
     }
 
-    public record Mode(boolean dc, boolean distributedSlack) {
-
-        public static Mode of(SensitivityAnalysisParameters parameters) {
-            return new Mode(parameters.getLoadFlowParameters().isDc(), parameters.getLoadFlowParameters().isDistributedSlack());
-        }
-
-        @Override
-        public String toString() {
-            return (dc ? "DC" : "AC") + (distributedSlack ? " with distributed slack" : "");
-        }
-    }
-
     /**
-     * OpenLoadFlow (2.4.0) only accepts the Woodbury (fast DC) actions, even in AC. Generator and load actions are
-     * excluded in DC with distributed slack, as Woodbury does not redistribute the slack.
+     * OpenLoadFlow only accepts the Woodbury (fast DC) actions, even in AC.
      */
-    public static boolean isSupported(Action action, Mode mode) {
-        if (action instanceof PhaseTapChangerTapPositionAction || action instanceof TerminalsConnectionAction || action instanceof SwitchAction) {
-            return true;
-        }
-        if (action instanceof GeneratorAction || action instanceof LoadAction) {
-            return !(mode.dc() && mode.distributedSlack());
-        }
-        return false;
+    public static boolean isSupported(Action action) {
+        return action instanceof PhaseTapChangerTapPositionAction
+            || action instanceof TerminalsConnectionAction
+            || action instanceof SwitchAction
+            || action instanceof GeneratorAction
+            || action instanceof LoadAction;
     }
 
     /**
@@ -120,7 +104,7 @@ public final class OperatorStrategySupport {
             .orElseGet(() -> threeWindingsTransformer.getLegStream().anyMatch(ThreeWindingsTransformer.Leg::hasRatioTapChanger));
     }
 
-    public static boolean isSupported(Action action, Network network, Mode mode) {
-        return isSupported(action, mode) && existsInNetwork(action, network);
+    public static boolean isSupported(Action action, Network network) {
+        return isSupported(action) && existsInNetwork(action, network);
     }
 }
