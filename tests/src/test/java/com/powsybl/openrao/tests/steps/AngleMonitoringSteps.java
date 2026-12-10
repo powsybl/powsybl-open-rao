@@ -101,7 +101,7 @@ public class AngleMonitoringSteps {
 
             AngleCnec angleCnec = CommonTestData.getCrac().getAngleCnec(cnecId);
 
-            Double angle = CommonTestData.getRaoResult().getAngle(instant, angleCnec, Unit.DEGREE);
+            Double angle = CommonTestData.getRaoResult().getExtension(AngleResult.class).getAngle(instant, angleCnec, Unit.DEGREE);
 
             assertEquals(expectedAngle, angle, DOUBLE_TOLERANCE);
 
