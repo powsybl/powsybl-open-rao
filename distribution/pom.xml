@@ -139,11 +139,6 @@
         </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
-            <artifactId>open-rao-search-tree-rao</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>${project.groupId}</groupId>
             <artifactId>open-rao-sensitivity-analysis</artifactId>
             <version>${project.version}</version>
         </dependency>
