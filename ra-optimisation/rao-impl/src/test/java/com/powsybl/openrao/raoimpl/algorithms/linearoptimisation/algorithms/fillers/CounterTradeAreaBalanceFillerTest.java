@@ -21,6 +21,7 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeAction
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPVariable;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
@@ -106,6 +107,20 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         assertEquals(20., linearProblem.getCounterTradeGeneratorDispatchVariable("gA1", "A", state, UPWARD).solutionValue(), DOUBLE_TOLERANCE);
         assertEquals(10., linearProblem.getCounterTradeGeneratorDispatchVariable("gA2", "A", state, UPWARD).solutionValue(), DOUBLE_TOLERANCE);
         assertEquals(30., linearProblem.getCounterTradeGeneratorDispatchVariable("gB1", "B", state, DOWNWARD).solutionValue(), DOUBLE_TOLERANCE);
+    }
+
+    // Check the border bounds account for CT actions
+    @Test
+    void borderVariableIsBoundedByBothAreas() {
+        LinearProblem linearProblem = new LinearProblemBuilder().withSolver(SearchTreeRaoRangeActionsOptimizationParameters.Solver.SCIP).build();
+        linearProblem.addRangeActionSetpointVariable(-100., 100., ctA, state);
+        linearProblem.addRangeActionSetpointVariable(-100., 100., ctB, state);
+
+        buildFiller(Set.of(), Set.of(ctA, ctB)).fill(linearProblem, flowResult, sensitivityResult, null);
+
+        OpenRaoMPVariable border = linearProblem.getCounterTradeBorderExchangeVariable("A", "B", state);
+        assertEquals(-40., border.lb(), DOUBLE_TOLERANCE);
+        assertEquals(70., border.ub(), DOUBLE_TOLERANCE);
     }
 
     // Check the flow coefficients: sigma_0 = 0.5 * 2 + 0.5 * 4 = 3 and sigma_1 = 4 upward in A, 5 with opposite sign downward in B,
