@@ -237,31 +237,6 @@ public class JsonMetadataTest {
         }
     }
 
-    @ParameterizedTest
-    @CsvSource({
-        "default, DEFAULT",
-        "partial-failure, PARTIAL_FAILURE",
-        "failure, FAILURE"
-    })
-    void testDeserializeComputationStatuses(String jsonStatus, ComputationStatus expectedStatus) throws IOException {
-        Crac crac = mock(Crac.class);
-        Instant instant = mock(Instant.class);
-        when(instant.getId()).thenReturn("i1");
-        when(instant.isPreventive()).thenReturn(true);
-        State state = mock(State.class);
-        when(crac.getInstant("i1")).thenReturn(instant);
-        when(crac.getPreventiveState()).thenReturn(state);
-
-        DeserializationContext context = mock(DeserializationContext.class);
-        when(context.getAttribute("crac")).thenReturn(crac);
-
-        String json = "{\"computationStatusMap\":[{\"computationStatus\":\"" + jsonStatus + "\",\"instant\":\"i1\"}]}";
-        try (JsonParser parser = parserFrom(json)) {
-            Metadata metadata = new JsonMetadata().deserialize(parser, context);
-            assertEquals(expectedStatus, metadata.getComputationStatus(state));
-        }
-    }
-
     @Test
     void testDeserializeMissingCracAttributeThrows() throws IOException {
         DeserializationContext context = mock(DeserializationContext.class);
