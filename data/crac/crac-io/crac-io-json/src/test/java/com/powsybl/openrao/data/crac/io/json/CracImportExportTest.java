@@ -90,6 +90,43 @@ class CracImportExportTest {
     }
 
     @Test
+    void testExportOfAPartOfTheFlowCnecsAndOfTheNetworkActions() {
+        Network network = NetworkImportsUtil.createNetworkForJsonRetrocompatibilityTest(0.0);
+        Crac crac = ExhaustiveCracCreation.create();
+        String keptFlowCnecId = crac.getFlowCnecs().stream().map(FlowCnec::getId).sorted().findFirst().orElseThrow();
+        // the flow CNECs the usage rules of the exported remedial actions refer to have to be exported too
+        Set<String> exportedFlowCnecIds = crac.getRemedialActions().stream()
+            .flatMap(remedialAction -> remedialAction.getUsageRules().stream())
+            .filter(OnConstraint.class::isInstance)
+            .map(usageRule -> ((OnConstraint<?>) usageRule).getCnec().getId())
+            .collect(Collectors.toSet());
+        exportedFlowCnecIds.add(keptFlowCnecId);
+
+        ByteArrayOutputStream allNetworkActions = new ByteArrayOutputStream();
+        new JsonExport().exportData(crac, allNetworkActions, flowCnec -> exportedFlowCnecIds.contains(flowCnec.getId()), networkAction -> true);
+        Crac importedCrac = new JsonImport().importData(new ByteArrayInputStream(allNetworkActions.toByteArray()), new CracCreationParameters(), network).getCrac();
+        assertEquals(exportedFlowCnecIds.stream().filter(id -> crac.getFlowCnec(id) != null).collect(Collectors.toSet()),
+            importedCrac.getFlowCnecs().stream().map(FlowCnec::getId).collect(Collectors.toSet()));
+        assertEquals(crac.getNetworkActions().size(), importedCrac.getNetworkActions().size());
+        assertEquals(crac.getRangeActions().size(), importedCrac.getRangeActions().size());
+
+        // without network action: only the flow CNECs of the usage rules of the range actions are needed
+        Set<String> flowCnecIdsOfRangeActions = crac.getRangeActions().stream()
+            .flatMap(rangeAction -> rangeAction.getUsageRules().stream())
+            .filter(OnConstraint.class::isInstance)
+            .map(usageRule -> ((OnConstraint<?>) usageRule).getCnec().getId())
+            .collect(Collectors.toSet());
+        flowCnecIdsOfRangeActions.add(keptFlowCnecId);
+        ByteArrayOutputStream noNetworkAction = new ByteArrayOutputStream();
+        new JsonExport().exportData(crac, noNetworkAction, flowCnec -> flowCnecIdsOfRangeActions.contains(flowCnec.getId()), networkAction -> false);
+        importedCrac = new JsonImport().importData(new ByteArrayInputStream(noNetworkAction.toByteArray()), new CracCreationParameters(), network).getCrac();
+        assertTrue(importedCrac.getNetworkActions().isEmpty());
+        assertEquals(crac.getRangeActions().size(), importedCrac.getRangeActions().size());
+        assertTrue(importedCrac.getFlowCnecs().stream().anyMatch(flowCnec -> flowCnec.getId().equals(keptFlowCnecId)));
+        assertTrue(importedCrac.getFlowCnecs().size() < crac.getFlowCnecs().size());
+    }
+
+    @Test
     void testImportCracWithUnknownVersion() {
         OpenRaoException exception = assertThrows(OpenRaoException.class, () -> new JsonImport().exists("crac-v100.0.json", getClass().getResourceAsStream("/crac-v100.0.json")));
         assertEquals("v100.0 is not a valid JSON CRAC version.", exception.getMessage());

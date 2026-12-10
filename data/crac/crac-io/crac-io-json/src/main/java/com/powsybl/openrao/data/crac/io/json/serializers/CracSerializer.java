@@ -33,11 +33,25 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * @author Alexandre Montigny {@literal <alexandre.montigny at rte-france.com>}
  */
 public class CracSerializer extends AbstractJsonSerializer<Crac> {
+
+    /**
+     * Attributes of the serialization (see {@code ObjectWriter#withAttribute}): predicates telling whether a flow CNEC
+     * and a network action are serialized. Everything is serialized without them.
+     */
+    public static final String FLOW_CNEC_FILTER_ATTRIBUTE = "open-rao.crac.flow-cnec-filter";
+    public static final String NETWORK_ACTION_FILTER_ATTRIBUTE = "open-rao.crac.network-action-filter";
+
+    @SuppressWarnings("unchecked")
+    private static <T> Predicate<T> getFilter(SerializerProvider serializers, String attribute) {
+        Object filter = serializers.getAttribute(attribute);
+        return filter != null ? (Predicate<T>) filter : element -> true;
+    }
 
     @Override
     public void serialize(Crac crac, JsonGenerator gen, SerializerProvider serializers) throws IOException {
@@ -53,14 +67,14 @@ public class CracSerializer extends AbstractJsonSerializer<Crac> {
         serializeInstants(crac, gen);
         serializeRaUsageLimits(crac, gen);
         serializeContingencies(crac, gen);
-        serializeFlowCnecs(crac, gen);
+        serializeFlowCnecs(crac, gen, getFilter(serializers, FLOW_CNEC_FILTER_ATTRIBUTE));
         serializeAngleCnecs(crac, gen);
         serializeVoltageCnecs(crac, gen);
         serializePstRangeActions(crac, gen);
         serializeHvdcRangeActions(crac, gen);
         serializeInjectionRangeActions(crac, gen);
         serializeCounterTradeRangeActions(crac, gen);
-        serializeNetworkActions(crac, gen);
+        serializeNetworkActions(crac, gen, getFilter(serializers, NETWORK_ACTION_FILTER_ATTRIBUTE));
 
         JsonUtil.writeExtensions(crac, gen, serializers, ExtensionsHandler.getExtensionsSerializers());
 
@@ -102,9 +116,10 @@ public class CracSerializer extends AbstractJsonSerializer<Crac> {
         gen.writeEndArray();
     }
 
-    private void serializeFlowCnecs(Crac crac, JsonGenerator gen) throws IOException {
+    private void serializeFlowCnecs(Crac crac, JsonGenerator gen, Predicate<FlowCnec> filter) throws IOException {
         gen.writeArrayFieldStart(JsonSerializationConstants.FLOW_CNECS);
         List<FlowCnec> sortedListOfCnecs = crac.getFlowCnecs().stream()
+                .filter(filter)
                 .sorted(Comparator.comparing(FlowCnec::getId))
                 .toList();
         for (FlowCnec flowCnec : sortedListOfCnecs) {
@@ -179,9 +194,10 @@ public class CracSerializer extends AbstractJsonSerializer<Crac> {
         gen.writeEndArray();
     }
 
-    private void serializeNetworkActions(Crac crac, JsonGenerator gen) throws IOException {
+    private void serializeNetworkActions(Crac crac, JsonGenerator gen, Predicate<NetworkAction> filter) throws IOException {
         gen.writeArrayFieldStart(JsonSerializationConstants.NETWORK_ACTIONS);
         List<NetworkAction> sortedList = crac.getNetworkActions().stream()
+                .filter(filter)
                 .sorted(Comparator.comparing(NetworkAction::getId))
                 .toList();
         for (NetworkAction networkAction : sortedList) {
