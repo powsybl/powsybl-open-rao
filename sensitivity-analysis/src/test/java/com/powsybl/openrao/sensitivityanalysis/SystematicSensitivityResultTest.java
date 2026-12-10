@@ -613,4 +613,27 @@ class SystematicSensitivityResultTest {
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus(crac.getPreventiveState()));
     }
 
+    @Test
+    void testCompleteDataWithMissingOperatorStrategyState() {
+        setUpWith12Nodes();
+        List<SensitivityFactor> factors = rangeActionSensitivityProvider.getAllFactors(network);
+        // the provider reports the contingency "Contingency FR1 FR3" but none of the two operator strategy states
+        SensitivityAnalysisResult sensitivityAnalysisResult = new SensitivityAnalysisResult(
+            factors,
+            List.of(new SensitivityStateStatus(SensitivityState.postContingency("Contingency FR1 FR3"),
+                                               List.of(new SensitivityStateStatus.ComponentStatus(0, 0, LoadFlowResult.ComponentResult.Status.CONVERGED, "")))),
+            List.of("Contingency FR1 FR3", "Contingency FR1 FR2"),
+            List.of("os1", "os2"),
+            List.of(),
+            true);
+        Map<SensitivityState, Integer> instantOrderByState = Map.of(
+            new SensitivityState("Contingency FR1 FR3", "os1"), outageInstantOrder,
+            new SensitivityState("Contingency FR1 FR2", "os2"), outageInstantOrder);
+
+        SystematicSensitivityResult result = new SystematicSensitivityResult().completeData(sensitivityAnalysisResult, instantOrderByState);
+
+        // fallback on the contingency status, or FAILURE when there is none
+        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus(crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID))));
+        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(crac.getState("Contingency FR1 FR2", crac.getInstant(CURATIVE_INSTANT_ID))));
+    }
 }

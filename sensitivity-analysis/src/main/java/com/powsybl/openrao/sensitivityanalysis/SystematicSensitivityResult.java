@@ -22,6 +22,7 @@ import com.powsybl.openrao.sensitivityanalysis.rasensihandler.RangeActionSensiHa
 import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
+import com.powsybl.sensitivity.SensitivityState;
 import com.powsybl.sensitivity.SensitivityStateStatus;
 import com.powsybl.sensitivity.SensitivityValue;
 import com.powsybl.sensitivity.SensitivityVariableSet;
@@ -34,6 +35,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -94,44 +96,62 @@ public class SystematicSensitivityResult {
     }
 
     public SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Integer instantOrder) {
-        postContingencyResults.putIfAbsent(instantOrder, new HashMap<>());
+        Map<SensitivityState, Integer> instantOrderByState = new HashMap<>();
+        instantOrderByState.put(SensitivityState.PRE_CONTINGENCY, instantOrder);
+        for (String contingencyId : results.getContingencyIds()) {
+            instantOrderByState.put(SensitivityState.postContingency(contingencyId), instantOrder);
+        }
+        return completeData(results, instantOrderByState);
+    }
+
+    public SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Map<SensitivityState, Integer> instantOrderByState) {
         // Preserve previously recorded failures even if no base-case data was available at the time.
         boolean anyContingencyFailure = this.status == SensitivityComputationStatus.PARTIAL_FAILURE
             || postContingencyResults.values().stream().flatMap(states -> states.values().stream())
-                .anyMatch(state -> state.status == SensitivityComputationStatus.FAILURE);
+            .anyMatch(state -> state.status == SensitivityComputationStatus.FAILURE);
         // status set to failure initially, and set to success if we find at least one non NaN value, or at least one contingencyStatus is SUCCESS
         this.status = SensitivityComputationStatus.FAILURE;
         if (results == null || !results.isComputationComplete()) {
             return this;
         }
 
+        Map<SensitivityState, SensitivityStateStatus> statusByState = results.getStateStatuses().stream()
+            .collect(Collectors.toMap(SensitivityStateStatus::getState,
+                                      Function.identity(), (first, second) -> first));
+
         boolean baseCaseFailure = results.getStateStatuses().stream()
             .filter(stateStatus -> stateStatus.getState().contingencyId() == null)
-            .anyMatch(SystematicSensitivityResult::isFailure);
-        results.getPreContingencyValues().forEach(sensitivityValue -> fillIndividualValue(
-            sensitivityValue,
-            nStateResult,
-            results.getFactors(),
-            baseCaseFailure
-        ));
-        for (SensitivityStateStatus contingencyStatus : results.getStateStatuses()) {
-            if (contingencyStatus.getState().contingencyId() == null) {
-                continue;
+            .anyMatch(stateStatus -> isFailure(statusByState, stateStatus.getState()));
+
+        for (var e : instantOrderByState.entrySet()) {
+            SensitivityState sensiState = e.getKey();
+            Integer instantOrder = e.getValue();
+            if (sensiState.contingencyId() == null) {
+                // the provider writes no status for the pre-contingency state
+                results.getValues(sensiState).forEach(sensitivityValue -> fillIndividualValue(
+                        sensitivityValue,
+                        nStateResult,
+                        results.getFactors(),
+                        baseCaseFailure
+                ));
+            } else {
+                // the provider may write no status for an operator strategy state
+                boolean failure = isFailure(statusByState, sensiState);
+                if (failure) {
+                    anyContingencyFailure = true;
+                }
+                StateResult stateResult = new StateResult();
+                stateResult.status = failure ?
+                        SensitivityComputationStatus.FAILURE : SensitivityComputationStatus.SUCCESS;
+                if (stateResult.status.equals(SensitivityComputationStatus.SUCCESS)) {
+                    this.status = SensitivityComputationStatus.SUCCESS;
+                }
+                results.getValues(sensiState).forEach(sensitivityValue ->
+                        fillIndividualValue(sensitivityValue, stateResult, results.getFactors(), failure)
+                );
+                postContingencyResults.computeIfAbsent(instantOrder, k -> new HashMap<>())
+                        .put(sensiState.contingencyId(), stateResult);
             }
-            boolean failure = isFailure(contingencyStatus);
-            if (failure) {
-                anyContingencyFailure = true;
-            }
-            StateResult contingencyStateResult = new StateResult();
-            contingencyStateResult.status = failure ?
-                SensitivityComputationStatus.FAILURE : SensitivityComputationStatus.SUCCESS;
-            if (contingencyStateResult.status.equals(SensitivityComputationStatus.SUCCESS)) {
-                this.status = SensitivityComputationStatus.SUCCESS;
-            }
-            results.getValues(contingencyStatus.getState()).forEach(sensitivityValue ->
-                fillIndividualValue(sensitivityValue, contingencyStateResult, results.getFactors(), failure)
-            );
-            postContingencyResults.get(instantOrder).put(contingencyStatus.getState().contingencyId(), contingencyStateResult);
         }
         if (baseCaseFailure) {
             nStateResult.status = SensitivityComputationStatus.FAILURE;
@@ -145,6 +165,12 @@ public class SystematicSensitivityResult {
         return this;
     }
 
+    void recordFailedPostContingencyStates(Map<SensitivityState, Integer> instantOrderPerState) {
+        for (Map.Entry<SensitivityState, Integer> entry : instantOrderPerState.entrySet()) {
+            recordFailedContingency(entry.getKey().contingencyId(), entry.getValue());
+        }
+    }
+
     void recordFailedContingency(String contingencyId, int instantOrder) {
         StateResult failedState = new StateResult();
         failedState.status = SensitivityComputationStatus.FAILURE;
@@ -153,7 +179,16 @@ public class SystematicSensitivityResult {
             ? SensitivityComputationStatus.PARTIAL_FAILURE : SensitivityComputationStatus.FAILURE;
     }
 
-    private static boolean isFailure(SensitivityStateStatus stateStatus) {
+    private static boolean isFailure(Map<SensitivityState, SensitivityStateStatus> statusByState,
+                                     SensitivityState sensiState) {
+        SensitivityStateStatus stateStatus = statusByState.get(sensiState);
+        if (stateStatus == null && sensiState.operatorStrategyId() != null) {
+            stateStatus = statusByState.get(SensitivityState.postContingency(sensiState.contingencyId()));
+        }
+        if (stateStatus == null) {
+            return true;
+        }
+
         List<SensitivityStateStatus.ComponentStatus> components = stateStatus.getComponentsLoadFlowStatusList();
         // A contingency with only NO_CALCULATION statuses is treated as having no impact. Sensitivity provider can
         // return NO_CALCULATION with valid values when a remedial action has already opened the contingency line.
