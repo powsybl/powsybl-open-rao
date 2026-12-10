@@ -467,6 +467,10 @@ class FastRao {
             appliedRemedialActions = createAppliedRemedialActions(crac, raoResult, instantKind);
         }
 
+        // After the preventive instant, the analyses are run on the state of the network after PRA: when no remedial
+        // action has been applied since the previous analysis (no ARA, or no CRA), its results are the same
+        boolean sameSituationAsPreviousResults = !instantKind.equals(InstantKind.PREVENTIVE) && appliedRemedialActions.isEmpty();
+
         // Build sensitivity analysis
         PostPerimeterSensitivityAnalysis perimeterSensiAnalysis = new PostPerimeterSensitivityAnalysis(
             crac,
@@ -485,6 +489,7 @@ class FastRao {
             remedialActionActivationResult,
             appliedRemedialActions,
             postPraNetworkState,
+            sameSituationAsPreviousResults,
             reportNode
         );
     }

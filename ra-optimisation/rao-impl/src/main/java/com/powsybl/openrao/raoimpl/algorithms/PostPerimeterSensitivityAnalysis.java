@@ -142,6 +142,25 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
                                                                                                final LogicalNetworkState networkState,
                                                                                                final ReportNode reportNode) {
+        return runAsyncBasedOnInitialPreviousAndActivatedRa(network, initialFlowResult, previousResultsFuture, operatorsNotSharingCras,
+            remedialActionActivationResult, appliedCurativeRemedialActions, networkState, false, reportNode);
+    }
+
+    /**
+     * @param sameSituationAsPreviousResults true if the analysis would be run on the very situation the previous
+     *                                       results have been computed on (same state of the network, no remedial
+     *                                       action applied since): the flows and the sensitivities are then the
+     *                                       previous ones, no sensitivity analysis is run
+     */
+    public CompletableFuture<PostPerimeterResult> runAsyncBasedOnInitialPreviousAndActivatedRa(final Network network,
+                                                                                               final FlowResult initialFlowResult,
+                                                                                               final CompletableFuture<PrePerimeterResult> previousResultsFuture,
+                                                                                               final Set<String> operatorsNotSharingCras,
+                                                                                               final RemedialActionActivationResult remedialActionActivationResult,
+                                                                                               final AppliedRemedialActions appliedCurativeRemedialActions,
+                                                                                               final LogicalNetworkState networkState,
+                                                                                               final boolean sameSituationAsPreviousResults,
+                                                                                               final ReportNode reportNode) {
         return CompletableFuture.supplyAsync(() -> computePostPerimeterResult(
             network,
             initialFlowResult,
@@ -150,6 +169,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             remedialActionActivationResult,
             appliedCurativeRemedialActions,
             networkState,
+            sameSituationAsPreviousResults,
             reportNode
         ));
     }
@@ -161,6 +181,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                            final RemedialActionActivationResult remedialActionActivationResult,
                                                            final AppliedRemedialActions appliedCurativeRemedialActions,
                                                            final LogicalNetworkState networkState,
+                                                           final boolean sameSituationAsPreviousResults,
                                                            final ReportNode reportNode) {
         AtomicReference<FlowResult> flowResult = new AtomicReference<>();
         AtomicReference<SensitivityResult> sensitivityResult = new AtomicReference<>();
@@ -168,7 +189,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             remedialActionActivationResult.getActivatedNetworkActions(),
             remedialActionActivationResult.getActivatedRangeActionsPerState()
         );
-        if (actionWasTaken) {
+        if (actionWasTaken && !sameSituationAsPreviousResults) {
             SensitivityComputer sensitivityComputer = PostPerimeterSensitivityAnalysis.this.buildSensitivityComputer(
                 initialFlowResult,
                 appliedCurativeRemedialActions,
