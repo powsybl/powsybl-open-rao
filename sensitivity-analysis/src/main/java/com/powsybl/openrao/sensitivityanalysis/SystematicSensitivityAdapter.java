@@ -7,7 +7,6 @@
 
 package com.powsybl.openrao.sensitivityanalysis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.action.Action;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.computation.ComputationManager;
@@ -22,12 +21,7 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.sensitivity.*;
-import com.powsybl.sensitivity.json.JsonSensitivityAnalysisParameters;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -68,7 +62,7 @@ final class SystematicSensitivityAdapter {
             final SensitivityAnalysisRunParameters sensitivityAnalysisRunParameters = new SensitivityAnalysisRunParameters()
                 .setContingencies(cnecSensitivityProvider.getContingencies(network))
                 .setVariableSets(cnecSensitivityProvider.getVariableSets())
-                .setParameters(copy(sensitivityComputationParameters))
+                .setParameters(sensitivityComputationParameters.copy())
                 .setComputationManager(computationManager);
             result = SensitivityAnalysis.find(sensitivityProvider).run(
                 network,
@@ -147,7 +141,7 @@ final class SystematicSensitivityAdapter {
                 new SensitivityAnalysisRunParameters()
                     .setContingencies(contingenciesWithoutRa)
                     .setVariableSets(cnecSensitivityProvider.getVariableSets())
-                    .setParameters(copy(sensitivityComputationParameters))
+                    .setParameters(sensitivityComputationParameters.copy())
                     .setComputationManager(computationManager));
             return new SystematicSensitivityResult().completeData(sensiResult, outageInstant.getOrder());
         } catch (PowsyblException | OpenRaoException | CompletionException e) {
@@ -264,7 +258,7 @@ final class SystematicSensitivityAdapter {
                         new SensitivityAnalysisRunParameters()
                             .setContingencies(contingencyList)
                             .setVariableSets(cnecSensitivityProvider.getVariableSets())
-                            .setParameters(copy(sensitivityComputationParameters))
+                            .setParameters(sensitivityComputationParameters.copy())
                             .setComputationManager(computationManager));
                     result.completeData(sensiResult, state.getInstant().getOrder());
                 } catch (PowsyblException | OpenRaoException | CompletionException e) {
@@ -320,7 +314,8 @@ final class SystematicSensitivityAdapter {
             }
         }
 
-        SensitivityAnalysisParameters runParameters = copy(sensitivityComputationParameters)
+        // the parameters are shared by concurrent analyses, so the calculation mode is set on a copy
+        SensitivityAnalysisParameters runParameters = sensitivityComputationParameters.copy()
             .setOperatorStrategiesCalculationMode(SensitivityOperatorStrategiesCalculationMode.ONLY_OPERATOR_STRATEGIES);
 
         return new RunConfig(
@@ -332,21 +327,5 @@ final class SystematicSensitivityAdapter {
                 .setVariableSets(variableSets)
                 .setComputationManager(computationManager),
             instantOrderByState);
-    }
-
-    /**
-     * Deep copy (extensions included): the parameters are shared by concurrent analyses, each one setting its own
-     * operator strategies calculation mode.
-     */
-    static SensitivityAnalysisParameters copy(SensitivityAnalysisParameters parameters) {
-        ObjectMapper objectMapper = JsonSensitivityAnalysisParameters.createObjectMapper();
-        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-            objectMapper.writeValue(outputStream, parameters);
-            try (ByteArrayInputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray())) {
-                return JsonSensitivityAnalysisParameters.read(inputStream);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

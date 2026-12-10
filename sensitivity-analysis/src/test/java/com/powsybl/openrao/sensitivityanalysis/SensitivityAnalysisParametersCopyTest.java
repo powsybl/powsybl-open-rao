@@ -9,7 +9,6 @@ package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.computation.local.LocalComputationManager;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
@@ -23,9 +22,6 @@ import java.util.Set;
 import static com.powsybl.iidm.network.TwoSides.ONE;
 import static com.powsybl.iidm.network.TwoSides.TWO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The {@link SensitivityAnalysisParameters} shared between analyses (e.g. MARMOT timestamps) must never be modified.
@@ -33,24 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
 class SensitivityAnalysisParametersCopyTest {
-
-    @Test
-    void testCopyIsDeepAndIndependent() {
-        SensitivityAnalysisParameters parameters = new SensitivityAnalysisParameters();
-        parameters.getLoadFlowParameters().setDc(true).setDistributedSlack(false);
-
-        SensitivityAnalysisParameters copy = SystematicSensitivityAdapter.copy(parameters);
-
-        assertNotSame(parameters, copy);
-        assertNotSame(parameters.getLoadFlowParameters(), copy.getLoadFlowParameters());
-        assertTrue(copy.getLoadFlowParameters().isDc());
-        assertFalse(copy.getLoadFlowParameters().isDistributedSlack());
-
-        copy.setOperatorStrategiesCalculationMode(SensitivityOperatorStrategiesCalculationMode.ONLY_OPERATOR_STRATEGIES);
-        copy.getLoadFlowParameters().setBalanceType(LoadFlowParameters.BalanceType.PROPORTIONAL_TO_LOAD);
-        assertEquals(SensitivityOperatorStrategiesCalculationMode.NONE, parameters.getOperatorStrategiesCalculationMode());
-        assertEquals(LoadFlowParameters.BalanceType.PROPORTIONAL_TO_GENERATION_P_MAX, parameters.getLoadFlowParameters().getBalanceType());
-    }
 
     @Test
     void testAnalysisWithAppliedRaDoesNotMutateTheSharedParameters() {
