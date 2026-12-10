@@ -28,7 +28,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2Nodes.uct"
     Given crac file is "counter-trading/crac-2-nodes.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -43,7 +43,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/3Nodes.uct"
     Given crac file is "counter-trading/crac-3-nodes.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_3nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_3nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -61,7 +61,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -78,7 +78,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be_equalProportions.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be_equalProportions.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -92,11 +92,11 @@ Feature: 7.1: Simple CT Actions
   @rao @counter-trading
   Scenario: 7.1.6: Preventive search tree RAO with 2 areas and 2 generators in an area with different proportions
     Covers: same as 7.1.4, with the GLSK weights taken from the generators' initial targetP (different sizes).
-    Situation: FFR1 is larger than FFR2, so it must carry a larger share of the FR setpoint.
+    Situation: FFR1's weight is larger than FFR2's, so it must carry a larger share of the FR setpoint.
     Given network file is "counter-trading/2NodesFR1NodeBE_differentProportions.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -113,7 +113,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE_saturationFR2.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -131,7 +131,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE_saturationFR2_0.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -148,7 +148,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2Nodes.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-only.json"
     Given configuration file is "counter-trading/rao-parameters-ct-1-iteration.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the remedial action "counterTradingActionFR" is not used in preventive
     Then its security status should be "UNSECURED"
@@ -160,7 +160,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/3Nodes.uct"
     Given crac file is "counter-trading/crac-3-nodes-no-ct-fr.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_3nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_3nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the remedial action "counterTradingAction_BE" is not used in preventive
     Then the remedial action "counterTradingAction_ES" is not used in preventive
@@ -173,7 +173,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/3Nodes.uct"
     Given crac file is "counter-trading/crac-3-nodes-no-ct-es.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_3nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_3nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
     Then the generator "FFR1AA1 _generator" should have a targetP of -1400 MW after PRA
@@ -190,7 +190,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/3Nodes.uct"
     Given crac file is "counter-trading/crac-3-nodes-es-cheap-limited.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_3nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_3nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
     Then the generator "FFR1AA1 _generator" should have a targetP of -1500 MW after PRA
@@ -208,7 +208,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/3Nodes_ESPmax850.uct"
     Given crac file is "counter-trading/crac-3-nodes-es-cheap-limited.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_3nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_3nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
     Then the generator "FFR1AA1 _generator" should have a targetP of -1450 MW after PRA
@@ -226,7 +226,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/3Nodes_triangle.uct"
     Given crac file is "counter-trading/crac-3-nodes.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_3nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_3nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the worst margin is 0 MW
     Then the generator "FFR1AA1 _generator" should have a targetP of -1200 MW after PRA
@@ -261,7 +261,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be_unknownNode.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be_unknownNode.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
     Then the generator "FFR1AA1 _generator" should have a targetP of approximately 220 MW after PRA
@@ -275,7 +275,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2Nodes.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-range-too-small.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "UNSECURED"
     Then the worst margin is -200 MW
@@ -291,7 +291,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2Nodes.uct"
     Given crac file is "counter-trading/crac-2-nodes-relative-range.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "UNSECURED"
     Then the worst margin is -100 MW
@@ -308,7 +308,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2Nodes_openLine3.uct"
     Given crac file is "counter-trading/crac-2-nodes-ct-and-topo.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
     Then the remedial action "closeLine3" is used in preventive
@@ -325,7 +325,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2Nodes.uct"
     Given crac file is "counter-trading/crac-2-nodes.json"
     Given configuration file is "counter-trading/rao-parameters-ct-max-min-margin.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
     Then the generator "FFR1AA1 _generator" should have a targetP of 0 MW after PRA
@@ -392,7 +392,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/3Nodes_mirror_ESPmin750.uct"
     Given crac file is "counter-trading/crac-3-nodes-es-cheap-limited.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_3nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_3nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the worst margin is 0 MW
     Then the generator "FFR1AA1 _generator" should have a targetP of 1450 MW after PRA
@@ -410,7 +410,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2Nodes.uct"
     Given crac file is "counter-trading/crac-2-nodes-curative-ct.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the calculation fails
     Then the execution details should be "RAO failed during data initialization : Counter trading action counterTradingActionFR is available at instant curative: only preventive counter trading actions are supported"
