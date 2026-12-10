@@ -110,7 +110,7 @@ class RaoUtilTest {
                 .withInitialSetpoint(0d)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput);
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
         assertNotNull(ra.getGlsk().get(ra.getAreaId()));
         assertNotNull(ra.getGeneratorOrdering());
     }

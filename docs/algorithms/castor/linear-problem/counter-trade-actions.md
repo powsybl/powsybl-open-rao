@@ -110,6 +110,8 @@ In the layered model below, $A(i)$ is not a decision variable: it is a linear ex
 The GLSK consists of a list of proportional coefficients $\lambda_i$ for the generators of the zone, such that $\sum_i \lambda_i = 1$.
 Generators with $\lambda_i = 0$ receive no CT volume and are removed from $\mathcal{G}(z)$ beforehand, so that $\lambda_i > 0$ for all $i \in \mathcal{G}(z)$.
 
+The GLSK is read from the GLSK provider of the RAO input. When none is given, a default proportional GLSK is built for each counter-trading area and a warning is logged: it covers the generators of the area's country that are connected to the main synchronous component, with $\lambda_i = \max(10^{-5}, |P_i^0|) / \sum_j \max(10^{-5}, |P_j^0|)$, where $P_i^0$ is the initial targetP of generator $i$.
+
 The generators are sorted by ascending $v_i/\lambda_i$, and layer $k$ is associated with generator $k$: with this ordering, generator $k$ cannot be saturated unless generator $k-1$ is saturated as well.
 The first layer corresponds to the quantity that can be assigned proportionally to all generators, without saturating any of them. Each successive layer $k$ corresponds to the additional quantity of CT that can be assigned to generators $k, \dots, n$, given that all generators $1, \dots, k-1$ are saturated with the previous layers.
 

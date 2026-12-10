@@ -80,14 +80,14 @@ public final class RaoUtil {
         updateHvdcRangeActionInitialSetpoint(raoInput.getCrac(), raoInput.getNetwork(), raoParameters, reportNode);
         addNetworkActionAssociatedWithHvdcRangeAction(raoInput.getCrac(), raoInput.getNetwork());
         checkCurativeRaUsageLimit(raoInput.getCrac());
-        initCounterTrading(raoInput);
+        initCounterTrading(raoInput, reportNode);
     }
 
-    public static void initCounterTrading(RaoInput raoInput) {
+    public static void initCounterTrading(RaoInput raoInput, ReportNode reportNode) {
         checkCounterTradingPreconditions(raoInput);
         Network network = raoInput.getNetwork();
         for (CounterTradeRangeAction ra : raoInput.getCrac().getCounterTradeRangeActions()) {
-            initCounterTradeRangeAction(ra, network, raoInput);
+            initCounterTradeRangeAction(ra, network, raoInput, reportNode);
         }
         checkCounterTradingInjectionOverlap(raoInput.getCrac());
     }
@@ -97,9 +97,10 @@ public final class RaoUtil {
      * Depending on the glsk provider provided in input.
      * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables will be available
      */
-    static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput) {
+    static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
         // set glsks
         if (raoInput.getGlskProvider() == null) {
+            CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
             ra.setGlsk(computeProportionalShares(ra.getAreaId(), network));
         } else {
             ra.setGlsk(raoInput.getGlskProvider());
