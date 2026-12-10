@@ -255,7 +255,7 @@ final class SystematicSensitivityAdapter {
                 List<SensitivityFactor> situationFactors = cnecSensitivityProvider.getAllFactors(network);
                 RunConfig config = configureWithBaseCaseActions(cnecSensitivityProvider.getVariableSets(), sensitivityComputationParameters,
                     cnecSensitivityProvider.getContingencies(network), situation.simulatedRemedialActions().toPowsyblActions(network), outageInstant,
-                    computationManager, hasBaseCaseFactors(situationFactors), false);
+                    computationManager, hasBaseCaseFactors(situationFactors));
 
                 Set<FactorKey> situationFactorKeys = new HashSet<>();
                 for (SensitivityFactor factor : situationFactors) {
@@ -499,23 +499,6 @@ final class SystematicSensitivityAdapter {
                                                           Instant outageInstant,
                                                           ComputationManager computationManager,
                                                           boolean withBaseCase) {
-        return configureWithBaseCaseActions(variableSets, sensitivityComputationParameters, contingencies, baseCaseActions, outageInstant, computationManager,
-            withBaseCase, true);
-    }
-
-    /**
-     * @param forItsOwnRun false if the configuration is not run as it is but merged with others (the situations of
-     *                     {@link #runSensitivityOnSituations}): it does not get its own copy of the parameters, which
-     *                     must not be read from it
-     */
-    private static RunConfig configureWithBaseCaseActions(List<SensitivityVariableSet> variableSets,
-                                                          SensitivityAnalysisParameters sensitivityComputationParameters,
-                                                          List<Contingency> contingencies,
-                                                          List<Action> baseCaseActions,
-                                                          Instant outageInstant,
-                                                          ComputationManager computationManager,
-                                                          boolean withBaseCase,
-                                                          boolean forItsOwnRun) {
         Map<String, Action> actionsById = new LinkedHashMap<>();
         baseCaseActions.forEach(action -> actionsById.putIfAbsent(action.getId(), action));
         List<String> actionIds = new ArrayList<>(actionsById.keySet());
@@ -530,13 +513,11 @@ final class SystematicSensitivityAdapter {
             operatorStrategies.add(new OperatorStrategy(operatorStrategyId, ContingencyContext.specificContingency(contingency.getId()), new TrueCondition(), actionIds));
             instantOrderByState.put(new SensitivityState(contingency.getId(), operatorStrategyId), outageInstant.getOrder());
         }
-        SensitivityAnalysisRunParameters runParameters = new SensitivityAnalysisRunParameters();
-        if (forItsOwnRun) {
-            runParameters.setParameters(copy(sensitivityComputationParameters)
-                .setOperatorStrategiesCalculationMode(SensitivityOperatorStrategiesCalculationMode.ONLY_OPERATOR_STRATEGIES));
-        }
+        SensitivityAnalysisParameters runParameters = copy(sensitivityComputationParameters)
+            .setOperatorStrategiesCalculationMode(SensitivityOperatorStrategiesCalculationMode.ONLY_OPERATOR_STRATEGIES);
         return new RunConfig(
-            runParameters
+            new SensitivityAnalysisRunParameters()
+                .setParameters(runParameters)
                 .setContingencies(contingencies)
                 .setOperatorStrategies(operatorStrategies)
                 .setActions(new ArrayList<>(actionsById.values()))
