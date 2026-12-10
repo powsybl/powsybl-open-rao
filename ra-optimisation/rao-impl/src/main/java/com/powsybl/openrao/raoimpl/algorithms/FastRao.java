@@ -15,11 +15,15 @@ import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Identifiable;
 import com.powsybl.openrao.data.crac.api.InstantKind;
+import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
+import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
+import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.openrao.data.crac.io.json.JsonExport;
 import com.powsybl.openrao.data.crac.io.json.JsonImport;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
@@ -217,7 +221,7 @@ class FastRao {
         Crac crac = raoInput.getCrac();
 
         // Filter CRAC to only keep flowCnecsToKeep
-        Crac filteredCrac = copyCrac(crac, raoInput.getNetwork());
+        Crac filteredCrac = copyCrac(crac, raoInput.getNetwork(), flowCnecsToKeep);
         removeFlowCnecsFromCrac(filteredCrac, flowCnecsToKeep);
 
         final ReportNode filteredRaoReportNode = FastRaoReports.reportFastRaoIterationRunFilteredRao(reportNode, counter, flowCnecsToKeep.size(), crac.getFlowCnecs().size());
@@ -524,9 +528,65 @@ class FastRao {
             .build();
     }
 
-    private static Crac copyCrac(Crac crac, Network network) {
+    /**
+     * Copies the CRAC without what the removal of the flow CNECs which are not kept makes useless, instead of copying
+     * everything and removing it afterwards:
+     * <ul>
+     *     <li>the network actions which are not available for any of the states the filtered CRAC keeps (its
+     *     preventive state, the states of the kept flow CNECs and the ones on-contingency-state usage rules refer to):
+     *     they could not be used;</li>
+     *     <li>the flow CNECs which are neither kept nor referred to by a usage rule of a copied remedial action. The
+     *     latter are copied for the usage rules to be, and removed afterwards as they have always been.</li>
+     * </ul>
+     */
+    private static Crac copyCrac(Crac crac, Network network, Collection<FlowCnec> flowCnecsToKeep) {
+        // states of the filtered CRAC
+        Set<State> keptStates = new HashSet<>();
+        if (crac.getPreventiveState() != null) {
+            keptStates.add(crac.getPreventiveState());
+        }
+        Set<String> flowCnecIdsToCopy = new HashSet<>();
+        for (FlowCnec flowCnec : crac.getFlowCnecs()) {
+            if (flowCnecsToKeep.contains(flowCnec)) {
+                flowCnecIdsToCopy.add(flowCnec.getId());
+                keptStates.add(flowCnec.getState());
+            }
+        }
+        crac.getAngleCnecs().forEach(cnec -> keptStates.add(cnec.getState()));
+        crac.getVoltageCnecs().forEach(cnec -> keptStates.add(cnec.getState()));
+        for (RemedialAction<?> remedialAction : crac.getRemedialActions()) {
+            for (UsageRule usageRule : remedialAction.getUsageRules()) {
+                if (usageRule instanceof OnContingencyState onContingencyState) {
+                    keptStates.add(onContingencyState.getState());
+                }
+            }
+        }
+        // the range actions are all copied, with the flow CNECs their usage rules refer to
+        for (RangeAction<?> rangeAction : crac.getRangeActions()) {
+            for (UsageRule usageRule : rangeAction.getUsageRules()) {
+                if (usageRule instanceof OnConstraint<?> onConstraint && onConstraint.getCnec() instanceof FlowCnec flowCnec) {
+                    flowCnecIdsToCopy.add(flowCnec.getId());
+                }
+            }
+        }
+        // network actions available for one of the states, and the flow CNECs their usage rules refer to
+        Set<String> networkActionIdsToCopy = new HashSet<>();
+        for (State state : keptStates) {
+            for (NetworkAction networkAction : crac.getNetworkActions(state)) {
+                if (networkActionIdsToCopy.add(networkAction.getId())) {
+                    for (UsageRule usageRule : networkAction.getUsageRules()) {
+                        if (usageRule instanceof OnConstraint<?> onConstraint && onConstraint.getCnec() instanceof FlowCnec flowCnec) {
+                            flowCnecIdsToCopy.add(flowCnec.getId());
+                        }
+                    }
+                }
+            }
+        }
+
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        new JsonExport().exportData(crac, outputStream);
+        new JsonExport().exportData(crac, outputStream,
+            flowCnec -> flowCnecIdsToCopy.contains(flowCnec.getId()),
+            networkAction -> networkActionIdsToCopy.contains(networkAction.getId()));
         ByteArrayInputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray());
         return new JsonImport().importData(inputStream, new CracCreationParameters(), network).getCrac();
     }
