@@ -100,7 +100,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
             String neighbour = connected.getAreaId();
             CounterTradeRangeAction neighbourRa = counterTradeActionsByArea.get(neighbour);
             if (neighbourRa == null) {
-                    continue; // no CT on the other side: border fixed to 0, no variable
+                continue; // no CT on the other side: border fixed to 0, no variable
             }
             OpenRaoMPVariable borderVar = getOrCreateBorderVariable(linearProblem, ra, neighbourRa, state, alreadyCreatedBorders);
             balance.setCoefficient(borderVar, borderSign(area, neighbour));
