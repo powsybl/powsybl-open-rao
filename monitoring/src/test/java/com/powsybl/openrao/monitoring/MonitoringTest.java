@@ -49,7 +49,7 @@ class MonitoringTest {
         Crac crac = Crac.read("voltage_monitoring_with_multicurative_cnec.json", getClass().getResourceAsStream("/voltage_monitoring_with_multicurative_cnec.json"), network);
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/monitoring_parameters.json"), ReportNode.NO_OP);
 
-        RaoResult raoResult = new OpenRao().run(RaoInput.build(network, crac).build(), raoParameters, null, ReportNode.NO_OP).join();
+        RaoResult raoResult = new OpenRao().run(RaoInput.build(network, crac).build(), raoParameters, ReportNode.NO_OP).join();
 
         MonitoringInput monitoringInput = new MonitoringInput.MonitoringInputBuilder()
             .withCrac(crac)

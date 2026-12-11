@@ -173,14 +173,14 @@ class CastorSecondPreventiveTest {
         when(postOptimizationResult2.optimizationResult()).thenReturn(optimizationResult2);
 
         Collection<PostPerimeterResult> curativeResults = Set.of(postOptimizationResult1, postOptimizationResult2);
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)), null, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)), ReportNode.NO_OP, raoInterrupter);
 
         // No SearchTreeRaoParameters extension
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 0));
+        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null));
 
         // Deactivated in parameters
         searchTreeParameters.getSecondPreventiveRaoParameters().setExecutionCondition(SecondPreventiveRaoParameters.ExecutionCondition.DISABLED);
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 0));
+        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null));
 
         // PreventiveStopCriterion.SECURE, secure case
         searchTreeParameters.getSecondPreventiveRaoParameters().setExecutionCondition(SecondPreventiveRaoParameters.ExecutionCondition.POSSIBLE_CURATIVE_IMPROVEMENT);
@@ -189,17 +189,17 @@ class CastorSecondPreventiveTest {
         doReturn(-10.).when(optimizationResult2).getFunctionalCost();
         doReturn(0.).when(optimizationResult1).getVirtualCost();
         doReturn(0.).when(optimizationResult2).getVirtualCost();
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 0));
+        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null));
         // CurativeStopCriterion.SECURE, unsecure case 1
         doReturn(0.).when(optimizationResult1).getFunctionalCost();
-        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 0));
+        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null));
         // CurativeStopCriterion.SECURE, unsecure case 2
         doReturn(5.).when(optimizationResult1).getFunctionalCost();
-        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 0));
+        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null));
         // CurativeStopCriterion.SECURE, unsecure case 3
         doReturn(-10.).when(optimizationResult1).getFunctionalCost();
         doReturn(9.).when(optimizationResult1).getVirtualCost();
-        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 0));
+        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null));
     }
 
     private void setCost(OptimizationResult optimizationResultMock, double cost) {
@@ -231,7 +231,7 @@ class CastorSecondPreventiveTest {
         searchTreeParameters.getObjectiveFunctionParameters().setCurativeMinObjImprovement(10., ReportNode.NO_OP);
         parameters.getObjectiveFunctionParameters().setType(ObjectiveFunctionParameters.ObjectiveFunctionType.SECURE_FLOW);
         when(preventiveResult.getCost()).thenReturn(-500.);
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)), null, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)), ReportNode.NO_OP, raoInterrupter);
 
         CostResult costResult = CostResult.builder()
             .addFunctionalCostResult(null, -100.0)
@@ -246,52 +246,19 @@ class CastorSecondPreventiveTest {
             .addFunctionalCostResult(curativeInstant, -200.0)
             .build();
         when(postFirstPreventiveRaoResult.getExtension(CostResult.class)).thenReturn(costResult);
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstPreventiveRaoResult, 0));
+        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstPreventiveRaoResult));
         // case 2 : final cost = preventive cost - minObjImprovement
         costResult = CostResult.builder()
             .addFunctionalCostResult(curativeInstant, -110.0)
             .build();
         when(postFirstPreventiveRaoResult.getExtension(CostResult.class)).thenReturn(costResult);
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstPreventiveRaoResult, 0));
+        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstPreventiveRaoResult));
         // case 3 : final cost > preventive cost - minObjImprovement
         costResult = CostResult.builder()
             .addFunctionalCostResult(curativeInstant, -109.0)
             .build();
         when(postFirstPreventiveRaoResult.getExtension(CostResult.class)).thenReturn(costResult);
-        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstPreventiveRaoResult, 0));
-    }
-
-    @Test
-    void testShouldRunSecondPreventiveRaoTime() {
-        RaoParameters parameters = new RaoParameters(ReportNode.NO_OP);
-        parameters.addExtension(OpenRaoSearchTreeParameters.class, new OpenRaoSearchTreeParameters(ReportNode.NO_OP));
-        OpenRaoSearchTreeParameters searchTreeParameters = parameters.getExtension(OpenRaoSearchTreeParameters.class);
-
-        OptimizationResult preventiveResult = Mockito.mock(OptimizationResult.class);
-        PostPerimeterResult postPreventiveResult = Mockito.mock(PostPerimeterResult.class);
-        when(postPreventiveResult.optimizationResult()).thenReturn(preventiveResult);
-        OptimizationResult optimizationResult1 = Mockito.mock(OptimizationResult.class);
-        PostPerimeterResult postOptimizationResult1 = Mockito.mock(PostPerimeterResult.class);
-        when(postOptimizationResult1.optimizationResult()).thenReturn(optimizationResult1);
-        OptimizationResult optimizationResult2 = Mockito.mock(OptimizationResult.class);
-        PostPerimeterResult postOptimizationResult2 = Mockito.mock(PostPerimeterResult.class);
-        when(postOptimizationResult2.optimizationResult()).thenReturn(optimizationResult2);
-
-        Collection<PostPerimeterResult> curativeResults = Set.of(postOptimizationResult1, postOptimizationResult2);
-
-        searchTreeParameters.getSecondPreventiveRaoParameters().setExecutionCondition(SecondPreventiveRaoParameters.ExecutionCondition.POSSIBLE_CURATIVE_IMPROVEMENT);
-        // Default objective function parameters are enough for SecondPreventiveRaoParameters to be true if there is enough time
-        java.time.Instant targetEndInstant = java.time.Instant.now().plusSeconds(200);
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)),
-            targetEndInstant, ReportNode.NO_OP, raoInterrupter);
-
-        // Enough time
-        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 100));
-        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 199));
-
-        // Not enough time
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 201));
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, null, 400));
+        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstPreventiveRaoResult));
     }
 
     @Test
@@ -323,17 +290,17 @@ class CastorSecondPreventiveTest {
             .addFunctionalCostResult(curativeInstant, -120.0);
         when(postFirstRaoResult.getExtension(CostResult.class)).thenReturn(costResultBuilder.build());
 
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)), null, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, parameters, network, buildContext(Mockito.mock(StateTree.class)), ReportNode.NO_OP, raoInterrupter);
 
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstRaoResult, 0));
+        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstRaoResult));
 
         costResultBuilder.addFunctionalCostResult(curativeInstant, -100.0);
         when(postFirstRaoResult.getExtension(CostResult.class)).thenReturn(costResultBuilder.build());
-        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstRaoResult, 0));
+        assertFalse(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstRaoResult));
 
         costResultBuilder.addFunctionalCostResult(curativeInstant, -95.0);
         when(postFirstRaoResult.getExtension(CostResult.class)).thenReturn(costResultBuilder.build());
-        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstRaoResult, 0));
+        assertTrue(castorSecondPreventive.shouldRunSecondPreventiveRao(preventiveResult, curativeResults, postFirstRaoResult));
     }
 
     @Test
@@ -361,7 +328,7 @@ class CastorSecondPreventiveTest {
         when(postOptimizationResult2.optimizationResult()).thenReturn(optimResult2);
 
         Map<State, PostPerimeterResult> curativeResults = Map.of(state1, postOptimizationResult1, state2, postOptimizationResult2);
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, null, network, buildContext(Mockito.mock(StateTree.class)), null, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, null, network, buildContext(Mockito.mock(StateTree.class)), ReportNode.NO_OP, raoInterrupter);
 
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         castorSecondPreventive.addAppliedNetworkActionsPostContingency(Set.of(autoInstant), appliedRemedialActions, curativeResults);
@@ -427,7 +394,7 @@ class CastorSecondPreventiveTest {
 
         Map<State, PostPerimeterResult> postContingencyResults = Map.of(state11, postOptimizationResult11, state12, postOptimizationResult12,
             state21, postOptimizationResult21, state22, postOptimizationResult22);
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, null, network, buildContext(Mockito.mock(StateTree.class)), null, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, null, network, buildContext(Mockito.mock(StateTree.class)), ReportNode.NO_OP, raoInterrupter);
 
         castorSecondPreventive.addAppliedNetworkActionsPostContingency(Set.of(), appliedRemedialActions, postContingencyResults);
 
@@ -485,7 +452,7 @@ class CastorSecondPreventiveTest {
 
         Map<State, PostPerimeterResult> postContingencyResults = Map.of(state11, postOptimizationResult11, state12, postOptimizationResult12,
             state21, postOptimizationResult21, state22, postOptimizationResult22);
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, null, network, buildContext(Mockito.mock(StateTree.class)), null, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, null, network, buildContext(Mockito.mock(StateTree.class)), ReportNode.NO_OP, raoInterrupter);
 
         castorSecondPreventive.addAppliedRangeActionsPostContingency(Set.of(), appliedRemedialActions, postContingencyResults);
 
@@ -530,7 +497,7 @@ class CastorSecondPreventiveTest {
         PrePerimeterResult prePerimeterResult = Mockito.mock(PrePerimeterResult.class);
         OptimizationResult firstPreventiveResult = Mockito.mock(OptimizationResult.class);
 
-        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, raoParameters, network, buildContext(stateTree), null, ReportNode.NO_OP, raoInterrupter);
+        CastorSecondPreventive castorSecondPreventive = new CastorSecondPreventive(crac, raoParameters, network, buildContext(stateTree), ReportNode.NO_OP, raoInterrupter);
 
         // Prepare Mock SearchTree behavior
         OptimizationResult mockResult = Mockito.mock(OptimizationResult.class);
