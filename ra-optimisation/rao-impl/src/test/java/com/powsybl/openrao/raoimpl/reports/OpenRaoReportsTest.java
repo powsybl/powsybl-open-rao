@@ -77,8 +77,8 @@ class OpenRaoReportsTest {
         OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
 
         final List<ReportNode> traceReports = ReportsTestUtils.getReportsWithSeverity(reportNode, TypedValue.INFO_SEVERITY);
-        assertEquals("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine", traceReports.getFirst().getMessage());
-        assertEquals("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine", technicalLogs.getFirst().getFormattedMessage());
+        assertEquals("Linear-only situation detected; using LinearRAO algorithm as the computation engine to solve all perimeters at once", traceReports.getFirst().getMessage());
+        assertEquals("Linear-only situation detected; using LinearRAO algorithm as the computation engine to solve all perimeters at once", technicalLogs.getFirst().getFormattedMessage());
     }
 
     @Test

@@ -38,6 +38,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.MarmotParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
 import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils.LoggingAddedCnecs;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
@@ -49,6 +50,7 @@ import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimiza
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
 import com.powsybl.openrao.raoimpl.reports.MarmotReports;
+import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.LinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
@@ -567,8 +569,8 @@ class Marmot {
     }
 
     private static CostResult createCastorCostResultExtension(ObjectiveFunctionResult initialOptimizationResult,
-                                                             ObjectiveFunctionResult finalLinearOptimizationResult,
-                                                             List<Instant> instants) {
+                                                              ObjectiveFunctionResult finalLinearOptimizationResult,
+                                                              List<Instant> instants) {
         CostResult.CostResultBuilder costResultBuilder = CostResult.builder();
         addCostsForInstant(costResultBuilder, initialOptimizationResult, null);
         instants.stream()
@@ -590,9 +592,9 @@ class Marmot {
     }
 
     private static com.powsybl.openrao.data.raoresult.api.extension.FlowResult createFlowResultExtension(TemporalData<PrePerimeterResult> initialResults,
-                                                                                                        FlowResult finalFlowResult,
-                                                                                                        TemporalData<Crac> cracs,
-                                                                                                        Unit flowUnit) {
+                                                                                                         FlowResult finalFlowResult,
+                                                                                                         TemporalData<Crac> cracs,
+                                                                                                         Unit flowUnit) {
         // operators not sharing CRAs currently not supported in MARMOT
         com.powsybl.openrao.data.raoresult.api.extension.FlowResult.FlowResultBuilder flowResultBuilder = com.powsybl.openrao.data.raoresult.api.extension.FlowResult.builder();
         cracs.getDataPerTimestamp().values().forEach(
@@ -682,6 +684,14 @@ class Marmot {
                                      final RaoParameters raoParameters,
                                      final ReportNode reportNode,
                                      final RaoStopCondition raoStopCondition) {
+
+        // if situation is linear-only, run the linear RAO engine directly, otherwise fallback to MARMOT workflow
+        if (!SearchTreeRaoRangeActionsOptimizationParameters.getSeparatePreventiveAndCurativeOptimizations(raoParameters)
+            && timeCoupledRaoInput.getRaoInputs().getDataPerTimestamp().values().stream().allMatch(r -> LinearRao.supportsCase(r, raoParameters))) {
+            OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
+            return new LinearRao().run(timeCoupledRaoInput, raoParameters, reportNode, raoStopCondition);
+        }
+
         if (!raoParameters.hasExtension(MarmotParameters.class)) {
             MarmotReports.reportMissingMarmotParametersExtension(reportNode);
             raoParameters.addExtension(MarmotParameters.class, new MarmotParameters());

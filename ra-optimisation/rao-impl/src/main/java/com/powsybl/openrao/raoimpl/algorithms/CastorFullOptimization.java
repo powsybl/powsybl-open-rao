@@ -29,6 +29,7 @@ import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
@@ -38,6 +39,7 @@ import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
 import com.powsybl.openrao.raoimpl.reports.CastorReports;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
+import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
@@ -105,6 +107,14 @@ class CastorFullOptimization {
     }
 
     CompletableFuture<RaoResult> run() {
+
+        // if situation is linear-only, run the linear RAO engine directly, otherwise fallback to CASTOR workflow
+        if (!SearchTreeRaoRangeActionsOptimizationParameters.getSeparatePreventiveAndCurativeOptimizations(raoParameters)
+            && LinearRao.supportsCase(raoInput, raoParameters)) {
+            OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
+            return new LinearRao().run(raoInput, raoParameters, reportNode, raoStopCondition);
+        }
+
         final ReportNode optimizationReportNode = CastorReports.reportCastorFullOptimization(reportNode);
         String currentStep = "data initialization";
         String initialVariantName = network.getVariantManager().getWorkingVariantId();

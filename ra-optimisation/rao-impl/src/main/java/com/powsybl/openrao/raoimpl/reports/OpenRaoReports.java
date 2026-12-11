@@ -41,7 +41,7 @@ public final class OpenRaoReports {
             .withSeverity(INFO_SEVERITY)
             .add();
 
-        TECHNICAL_LOGS.info("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine");
+        TECHNICAL_LOGS.info("Linear-only situation detected; using LinearRAO algorithm as the computation engine to solve all perimeters at once");
     }
 
     public static void reportMultiCurativeSituationDetected(final ReportNode parentNode) {

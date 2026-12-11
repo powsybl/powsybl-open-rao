@@ -131,17 +131,31 @@ class OpenRaoTest {
     }
 
     @Test
-    void testFullyLinearUsesLinearRao() {
+    void testFullyLinearUsesCastor() {
         RaoParameters raoParameters = generateRaoParametersForLinearRao();
         try (MockedStatic<RaoUtil> raoUtil = mockStatic(RaoUtil.class);
-             MockedConstruction<LinearRao> linearRao = mockConstruction(LinearRao.class,
-                 (m, context) -> when(m.run(any(RaoInput.class), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
+             MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class,
+                 (m, context) -> when(m.run()).thenReturn(CompletableFuture.completedFuture(raoResult)));
+             MockedConstruction<LinearRao> linearRao = mockConstruction(LinearRao.class)) {
+            assertSame(raoResult, new OpenRao().run(mockRaoInput(1, false), raoParameters, ReportNode.NO_OP).join());
+            assertEquals(1, castor.constructed().size());
+            assertEquals(0, linearRao.constructed().size());
+        }
+        assertLastLog("Using CASTOR (search-tree RAO) algorithm as the computation engine");
+    }
+
+    @Test
+    void testFullyLinearWithFastRaoExtensionUsesFastRao() {
+        RaoParameters raoParameters = generateRaoParametersForLinearRao();
+        raoParameters.addExtension(FastRaoParameters.class, new FastRaoParameters());
+        try (MockedConstruction<FastRao> fastRao = mockConstruction(FastRao.class,
+            (m, context) -> when(m.run(any(RaoInput.class), any(), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(raoResult)));
              MockedConstruction<CastorFullOptimization> castor = mockConstruction(CastorFullOptimization.class)) {
             assertSame(raoResult, new OpenRao().run(mockRaoInput(1, false), raoParameters, ReportNode.NO_OP).join());
-            assertEquals(1, linearRao.constructed().size());
+            assertEquals(1, fastRao.constructed().size());
             assertEquals(0, castor.constructed().size());
         }
-        assertLastLog("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine");
+        assertLastLog("FastRAO parameters extension found; using FastRAO algorithm as the computation engine");
     }
 
     private static RaoParameters generateRaoParametersForLinearRao() {
@@ -164,7 +178,7 @@ class OpenRaoTest {
             assertEquals(1, linearRao.constructed().size());
             assertEquals(0, castor.constructed().size());
         }
-        assertLastLog("No network actions, HVDC range actions nor automatons detected; using LinearRAO algorithm as the computation engine");
+        assertLastLog("Linear-only situation detected; using LinearRAO algorithm as the computation engine to solve all perimeters at once");
     }
 
     @Test
