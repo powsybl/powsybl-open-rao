@@ -253,7 +253,8 @@ expenses for the remedial actions among all timestamps.
   "range-actions-optimization": {
     "pst-ra-min-impact-threshold": 0.01,
     "hvdc-ra-min-impact-threshold": 0.001,
-    "injection-ra-min-impact-threshold": 0.001
+    "injection-ra-min-impact-threshold": 0.001,
+    "counter-trade-ra-min-impact-threshold": 0.001
   },
   "topological-actions-optimization": {
     "relative-minimum-impact-threshold": 0.0,
@@ -273,6 +274,7 @@ expenses for the remedial actions among all timestamps.
         "pst-model": "APPROXIMATED_INTEGERS",
         "hvdc-sensitivity-threshold": 1.0E-6,
         "injection-ra-sensitivity-threshold": 1.0E-6,
+        "counter-trade-ra-sensitivity-threshold": 1.0E-6,
         "linear-optimization-solver": {
           "solver": "CBC",
           "relative-mip-gap": 0.001,
