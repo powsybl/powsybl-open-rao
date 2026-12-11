@@ -11,6 +11,7 @@ import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
+import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
@@ -21,6 +22,8 @@ import com.powsybl.openrao.sensitivityanalysis.rasensihandler.RangeActionSensiHa
 import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
+import com.powsybl.sensitivity.SensitivityState;
+import com.powsybl.sensitivity.SensitivityStateStatus;
 import com.powsybl.sensitivity.SensitivityValue;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
@@ -32,6 +35,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -92,44 +96,108 @@ public class SystematicSensitivityResult {
     }
 
     public SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Integer instantOrder) {
-        postContingencyResults.putIfAbsent(instantOrder, new HashMap<>());
-        // if a failing perimeter was already run, then the status would be set to PARTIAL_FAILURE
-        // This boolean will be reused to set the global status to PARITAL_FAILURE if required
-        boolean anyContingencyFailure = this.status == SensitivityComputationStatus.PARTIAL_FAILURE;
+        Map<SensitivityState, Integer> instantOrderByState = new HashMap<>();
+        instantOrderByState.put(SensitivityState.PRE_CONTINGENCY, instantOrder);
+        for (String contingencyId : results.getContingencyIds()) {
+            instantOrderByState.put(SensitivityState.postContingency(contingencyId), instantOrder);
+        }
+        return completeData(results, instantOrderByState);
+    }
+
+    public SystematicSensitivityResult completeData(SensitivityAnalysisResult results, Map<SensitivityState, Integer> instantOrderByState) {
+        // Preserve previously recorded failures even if no base-case data was available at the time.
+        boolean anyContingencyFailure = this.status == SensitivityComputationStatus.PARTIAL_FAILURE
+            || postContingencyResults.values().stream().flatMap(states -> states.values().stream())
+            .anyMatch(state -> state.status == SensitivityComputationStatus.FAILURE);
         // status set to failure initially, and set to success if we find at least one non NaN value, or at least one contingencyStatus is SUCCESS
         this.status = SensitivityComputationStatus.FAILURE;
-        if (results == null) {
+        if (results == null || !results.isComputationComplete()) {
             return this;
         }
 
-        results.getPreContingencyValues().forEach(sensitivityValue -> fillIndividualValue(
-            sensitivityValue,
-            nStateResult,
-            results.getFactors(),
-            SensitivityAnalysisResult.Status.SUCCESS
-        ));
-        for (SensitivityAnalysisResult.SensitivityStateStatus contingencyStatus : results.getStateStatuses()) {
-            if (contingencyStatus.getStatus() == SensitivityAnalysisResult.Status.FAILURE) {
-                anyContingencyFailure = true;
+        Map<SensitivityState, SensitivityStateStatus> statusByState = results.getStateStatuses().stream()
+            .collect(Collectors.toMap(SensitivityStateStatus::getState,
+                                      Function.identity(), (first, second) -> first));
+
+        boolean baseCaseFailure = results.getStateStatuses().stream()
+            .filter(stateStatus -> stateStatus.getState().contingencyId() == null)
+            .anyMatch(stateStatus -> isFailure(statusByState, stateStatus.getState()));
+
+        for (var e : instantOrderByState.entrySet()) {
+            SensitivityState sensiState = e.getKey();
+            Integer instantOrder = e.getValue();
+            if (sensiState.contingencyId() == null) {
+                // the provider writes no status for the pre-contingency state
+                results.getValues(sensiState).forEach(sensitivityValue -> fillIndividualValue(
+                        sensitivityValue,
+                        nStateResult,
+                        results.getFactors(),
+                        baseCaseFailure
+                ));
+            } else {
+                // the provider may write no status for an operator strategy state
+                boolean failure = isFailure(statusByState, sensiState);
+                if (failure) {
+                    anyContingencyFailure = true;
+                }
+                StateResult stateResult = new StateResult();
+                stateResult.status = failure ?
+                        SensitivityComputationStatus.FAILURE : SensitivityComputationStatus.SUCCESS;
+                if (stateResult.status.equals(SensitivityComputationStatus.SUCCESS)) {
+                    this.status = SensitivityComputationStatus.SUCCESS;
+                }
+                results.getValues(sensiState).forEach(sensitivityValue ->
+                        fillIndividualValue(sensitivityValue, stateResult, results.getFactors(), failure)
+                );
+                postContingencyResults.computeIfAbsent(instantOrder, k -> new HashMap<>())
+                        .put(sensiState.contingencyId(), stateResult);
             }
-            StateResult contingencyStateResult = new StateResult();
-            contingencyStateResult.status = contingencyStatus.getStatus().equals(SensitivityAnalysisResult.Status.FAILURE) ?
-                SensitivityComputationStatus.FAILURE : SensitivityComputationStatus.SUCCESS;
-            if (contingencyStateResult.status.equals(SensitivityComputationStatus.SUCCESS)) {
-                this.status = SensitivityComputationStatus.SUCCESS;
-            }
-            results.getValues(contingencyStatus.getState()).forEach(sensitivityValue ->
-                fillIndividualValue(sensitivityValue, contingencyStateResult, results.getFactors(), contingencyStatus.getStatus())
-            );
-            postContingencyResults.get(instantOrder).put(contingencyStatus.getState().contingencyId(), contingencyStateResult);
         }
-        if (!results.getPreContingencyValues().isEmpty()) {
+        if (baseCaseFailure) {
+            nStateResult.status = SensitivityComputationStatus.FAILURE;
+            this.status = SensitivityComputationStatus.FAILURE;
+        } else if (!results.getPreContingencyValues().isEmpty()) {
             nStateResult.status = this.status;
         }
         if (nStateResult.status != SensitivityComputationStatus.FAILURE && anyContingencyFailure && !nStateResult.isEmpty()) {
             this.status = SensitivityComputationStatus.PARTIAL_FAILURE;
         }
         return this;
+    }
+
+    void recordFailedPostContingencyStates(Map<SensitivityState, Integer> instantOrderPerState) {
+        for (Map.Entry<SensitivityState, Integer> entry : instantOrderPerState.entrySet()) {
+            recordFailedContingency(entry.getKey().contingencyId(), entry.getValue());
+        }
+    }
+
+    void recordFailedContingency(String contingencyId, int instantOrder) {
+        StateResult failedState = new StateResult();
+        failedState.status = SensitivityComputationStatus.FAILURE;
+        postContingencyResults.computeIfAbsent(instantOrder, ignored -> new HashMap<>()).put(contingencyId, failedState);
+        status = nStateResult.status != SensitivityComputationStatus.FAILURE && !nStateResult.isEmpty()
+            ? SensitivityComputationStatus.PARTIAL_FAILURE : SensitivityComputationStatus.FAILURE;
+    }
+
+    private static boolean isFailure(Map<SensitivityState, SensitivityStateStatus> statusByState,
+                                     SensitivityState sensiState) {
+        SensitivityStateStatus stateStatus = statusByState.get(sensiState);
+        if (stateStatus == null && sensiState.operatorStrategyId() != null) {
+            stateStatus = statusByState.get(SensitivityState.postContingency(sensiState.contingencyId()));
+        }
+        if (stateStatus == null) {
+            return true;
+        }
+
+        List<SensitivityStateStatus.ComponentStatus> components = stateStatus.getComponentsLoadFlowStatusList();
+        // A contingency with only NO_CALCULATION statuses is treated as having no impact. Sensitivity provider can
+        // return NO_CALCULATION with valid values when a remedial action has already opened the contingency line.
+        if (stateStatus.getState().contingencyId() != null && !components.isEmpty()
+            && components.stream().allMatch(component -> component.status() == LoadFlowResult.ComponentResult.Status.NO_CALCULATION)) {
+            return false;
+        }
+        // Empty lists succeed by default. A mixed status, a divergence, or NO_CALCULATION in the base case fails.
+        return components.stream().anyMatch(component -> component.status() != LoadFlowResult.ComponentResult.Status.CONVERGED);
     }
 
     public SystematicSensitivityResult postTreatIntensities() {
@@ -195,15 +263,15 @@ public class SystematicSensitivityResult {
         return invertedMap;
     }
 
-    private void fillIndividualValue(SensitivityValue value, StateResult stateResult, List<SensitivityFactor> factors, SensitivityAnalysisResult.Status status) {
-        double reference = status.equals(SensitivityAnalysisResult.Status.FAILURE) ? Double.NaN : value.getFunctionReference();
-        double sensitivity = status.equals(SensitivityAnalysisResult.Status.FAILURE) ? Double.NaN : value.getValue();
+    private void fillIndividualValue(SensitivityValue value, StateResult stateResult, List<SensitivityFactor> factors, boolean failure) {
+        double reference = failure ? Double.NaN : value.getFunctionReference();
+        double sensitivity = failure ? Double.NaN : value.getValue();
         SensitivityFactor factor = factors.get(value.getFactorIndex());
 
         if (!Double.isNaN(reference) && !Double.isNaN(sensitivity)) {
             this.status = SensitivityComputationStatus.SUCCESS;
         }
-        if (Double.isNaN(reference) && status != SensitivityAnalysisResult.Status.FAILURE) {
+        if (Double.isNaN(reference) && !failure) {
             reference = 0;
             sensitivity = 0;
         }
