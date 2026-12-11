@@ -48,6 +48,7 @@ public final class RaoParametersCommons {
     public static final String RANGE_ACTIONS_OPTIMIZATION_SECTION = "rao-range-actions-optimization";
     public static final String ST_RANGE_ACTIONS_OPTIMIZATION_SECTION = "search-tree-range-actions-optimization";
 
+    public static final String SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS = "separate-preventive-and-curative-optimizations";
     public static final String MAX_MIP_ITERATIONS = "max-mip-iterations";
     public static final String PST_RA_MIN_IMPACT_THRESHOLD = "pst-ra-min-impact-threshold";
     public static final String PST_SENSITIVITY_THRESHOLD = "pst-sensitivity-threshold";

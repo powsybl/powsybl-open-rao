@@ -24,6 +24,7 @@ import static com.powsybl.openrao.raoapi.RaoParametersCommons.PST_SENSITIVITY_TH
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.RANGE_ACTIONS_OPTIMIZATION;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.RA_RANGE_SHRINKING;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.RELATIVE_MIP_GAP;
+import static com.powsybl.openrao.raoapi.RaoParametersCommons.SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.SOLVER;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.SOLVER_SPECIFIC_PARAMETERS;
 
@@ -38,6 +39,7 @@ final class JsonRangeActionsOptimizationParameters {
 
     static void serialize(OpenRaoSearchTreeParameters parameters, JsonGenerator jsonGenerator) throws IOException {
         jsonGenerator.writeObjectFieldStart(RANGE_ACTIONS_OPTIMIZATION);
+        jsonGenerator.writeBooleanField(SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS, parameters.getRangeActionsOptimizationParameters().getSeparatePreventiveAndCurativeOptimizations());
         jsonGenerator.writeNumberField(MAX_MIP_ITERATIONS, parameters.getRangeActionsOptimizationParameters().getMaxMipIterations());
         jsonGenerator.writeNumberField(PST_SENSITIVITY_THRESHOLD, parameters.getRangeActionsOptimizationParameters().getPstSensitivityThreshold());
         jsonGenerator.writeObjectField(PST_MODEL, parameters.getRangeActionsOptimizationParameters().getPstModel());
@@ -55,6 +57,10 @@ final class JsonRangeActionsOptimizationParameters {
     static void deserialize(JsonParser jsonParser, OpenRaoSearchTreeParameters searchTreeParameters) throws IOException {
         while (!jsonParser.nextToken().isStructEnd()) {
             switch (jsonParser.currentName()) {
+                case SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS -> {
+                    jsonParser.nextToken();
+                    searchTreeParameters.getRangeActionsOptimizationParameters().setSeparatePreventiveAndCurativeOptimizations(jsonParser.getBooleanValue());
+                }
                 case MAX_MIP_ITERATIONS -> {
                     jsonParser.nextToken();
                     searchTreeParameters.getRangeActionsOptimizationParameters().setMaxMipIterations(jsonParser.getIntValue());

@@ -29,6 +29,7 @@
         "curative-min-obj-improvement" : 3.0
       },
       "range-actions-optimization" : {
+        "separate-preventive-and-curative-optimizations" : false,
         "max-mip-iterations" : 10,
         "pst-sensitivity-threshold" : 0.2,
         "pst-model" : "APPROXIMATED_INTEGERS",

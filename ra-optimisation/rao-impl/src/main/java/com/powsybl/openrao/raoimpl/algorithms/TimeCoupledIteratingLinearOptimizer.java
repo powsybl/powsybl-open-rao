@@ -30,6 +30,7 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
@@ -71,9 +72,9 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
     public static GlobalLinearOptimizationResult optimize(final TimeCoupledIteratingLinearOptimizerInput input,
                                                           final IteratingLinearOptimizerParameters parameters,
-                                                          final int parallelism,
                                                           final ReportNode reportNode,
-                                                          final RaoInterrupter raoInterrupter) {
+                                                          final RaoInterrupter raoInterrupter,
+                                                          final int parallelism) {
         // 1. Initialize best result using input data
         GlobalLinearOptimizationResult bestResult = createInitialResult(
             input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::preOptimizationFlowResult),
@@ -241,7 +242,9 @@ public final class TimeCoupledIteratingLinearOptimizer {
         if (!isPreventiveMip && !isCurativeMip) {
             throw new OpenRaoException("Main optimization state must be either preventive or curative.");
         }
-        if (isPreventiveMip && !input.synchronizeCurativeRangeActions() && !input.timeCoupledConstraints().getGeneratorConstraints().isEmpty()) {
+        if (input.iteratingLinearOptimizerInputs().getTimestamps().size() > 1
+            && isPreventiveMip && !input.synchronizeCurativeRangeActions()
+            && !input.timeCoupledConstraints().getGeneratorConstraints().isEmpty()) {
             TemporalData<Set<InjectionRangeAction>> preventiveInjectionRangeActions = input.iteratingLinearOptimizerInputs()
                 .map(linearOptimizerInput -> filterPreventiveRangeAction(linearOptimizerInput.optimizationPerimeter().getRangeActions(), InjectionRangeAction.class));
             problemFillers.add(new GeneratorConstraintsFiller(
@@ -497,10 +500,10 @@ public final class TimeCoupledIteratingLinearOptimizer {
                     input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::optimizationPerimeter)
                 );
 
-                return MarmotUtils.smartMap(
+                return RaoUtil.smartMap(
                     input.iteratingLinearOptimizerInputs(),
                     i -> {
-                        OffsetDateTime timestamp = i.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElseThrow();
+                        OffsetDateTime timestamp = i.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElse(OffsetDateTime.MIN);
                         return roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, i, parameters, iteration);
                     },
                     parallelism
