@@ -23,7 +23,6 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
 import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 
-import java.time.Instant;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -55,35 +54,18 @@ public class OpenRao implements RaoProvider {
 
     @Override
     public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
-        return run(raoInput, parameters, null, reportNode, raoStopCondition);
-    }
-
-    /**
-     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-     */
-    @Deprecated(since = "7.6.0")
-    @Override
-    public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant, ReportNode reportNode) {
-        return run(raoInput, parameters, targetEndInstant, reportNode, RaoStopCondition.NO_OP);
-    }
-
-    /**
-     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-     */
-    @Deprecated(since = "7.6.0")
-    public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         Crac crac = raoInput.getCrac();
         FastRaoParameters fastRaoParameters = parameters.getExtension(FastRaoParameters.class);
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(crac).build();
         if (raoInput.getCrac().getInstants(InstantKind.CURATIVE).size() > 1) {
             OpenRaoReports.reportMultiCurativeSituationDetected(reportNode);
-            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new CastorFullOptimization(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition).run());
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new CastorFullOptimization(raoInput, parameters, reportNode, raoStopCondition).run());
         } else if (fastRaoParameters == null) {
             OpenRaoReports.reportCastorAlgorithmSelected(reportNode);
-            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new CastorFullOptimization(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition).run());
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new CastorFullOptimization(raoInput, parameters, reportNode, raoStopCondition).run());
         } else {
             OpenRaoReports.reportFastRaoAlgorithmSelected(reportNode);
-            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new FastRao().run(raoInput, parameters, targetEndInstant, reportNode, raoStopCondition));
+            return wrapEngineWithInterruptionCheck(defaultRaoResultSupplier, () -> new FastRao().run(raoInput, parameters, reportNode, raoStopCondition));
         }
     }
 

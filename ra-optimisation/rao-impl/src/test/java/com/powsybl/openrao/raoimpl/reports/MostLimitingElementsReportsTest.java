@@ -660,7 +660,7 @@ class MostLimitingElementsReportsTest {
         Crac crac = Crac.read("crac-3-curatives-no-cra.json", getClass().getResourceAsStream("/crac/crac-3-curatives-no-C3RA.json"), network);
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/parameters/RaoParameters_approximated_integers.json"), reportNode);
 
-        new OpenRao().run(RaoInput.build(network, crac).build(), raoParameters, null, reportNode).join();
+        new OpenRao().run(RaoInput.build(network, crac).build(), raoParameters, reportNode).join();
 
         assertEquals("Multi-curative situation detected; using CASTOR algorithm as the computation engine", reportNode.getChildren().get(0).getMessage());
 

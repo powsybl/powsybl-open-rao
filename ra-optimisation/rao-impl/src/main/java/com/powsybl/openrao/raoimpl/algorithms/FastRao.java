@@ -61,7 +61,6 @@ import org.jgrapht.alg.util.Pair;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -95,7 +94,6 @@ class FastRao {
 
     static RaoResult launchFastRaoOptimization(final RaoInput raoInput,
                                                final RaoParameters parameters,
-                                               final Instant targetEndInstant,
                                                final Set<FlowCnec> consideredCnecs,
                                                final ReportNode reportNode,
                                                final RaoStopCondition raoStopCondition) {
@@ -179,7 +177,6 @@ class FastRao {
                 Pair<RaoResultImpl, PrePerimeterResult> filteredRaoResults = runFilteredRao(
                     raoInput,
                     parameters,
-                    targetEndInstant,
                     consideredCnecs,
                     toolProvider,
                     initialResult,
@@ -269,7 +266,6 @@ class FastRao {
 
     private static Pair<RaoResultImpl, PrePerimeterResult> runFilteredRao(final RaoInput raoInput,
                                                                           final RaoParameters parameters,
-                                                                          final Instant targetEndInstant,
                                                                           final Set<FlowCnec> flowCnecsToKeep,
                                                                           final ToolProvider toolProvider,
                                                                           final PrePerimeterResult initialResult,
@@ -290,7 +286,7 @@ class FastRao {
         RaoInput filteredRaoInput = createFilteredRaoInput(raoInput, filteredCrac);
         RaoResult raoResult;
         try {
-            raoResult = new CastorFullOptimization(filteredRaoInput, parameters, targetEndInstant, filteredRaoReportNode, raoStopCondition).run().get();
+            raoResult = new CastorFullOptimization(filteredRaoInput, parameters, filteredRaoReportNode, raoStopCondition).run().get();
         } catch (RaoInterruptedException raoInterruptedException) {
             raoResult = raoInterruptedException.getRaoResult().orElseThrow(() -> raoInterruptedException);
         } catch (InterruptedException e) {
@@ -631,7 +627,6 @@ class FastRao {
 
     CompletableFuture<RaoResult> run(final RaoInput raoInput,
                                      final RaoParameters parameters,
-                                     final Instant targetEndInstant,
                                      final ReportNode reportNode,
                                      final RaoStopCondition raoStopCondition) {
         try {
@@ -644,6 +639,6 @@ class FastRao {
             return CompletableFuture.completedFuture(raoResult);
         }
 
-        return CompletableFuture.completedFuture(launchFastRaoOptimization(raoInput, parameters, targetEndInstant, new HashSet<>(), reportNode, raoStopCondition));
+        return CompletableFuture.completedFuture(launchFastRaoOptimization(raoInput, parameters, new HashSet<>(), reportNode, raoStopCondition));
     }
 }

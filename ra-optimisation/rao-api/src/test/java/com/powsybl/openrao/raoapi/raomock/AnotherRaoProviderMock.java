@@ -9,16 +9,13 @@ package com.powsybl.openrao.raoapi.raomock;
 
 import com.google.auto.service.AutoService;
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.RaoProvider;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
-import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 
-import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -37,21 +34,8 @@ public class AnotherRaoProviderMock implements RaoProvider {
     }
 
     @Override
-    public CompletableFuture<RaoResult> run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant, ReportNode reportNode) {
-        RaoResultImpl raoResult = RaoResultImpl.builder(raoInput.getCrac()).build();
-        return CompletableFuture.completedFuture(raoResult);
-    }
-
-    @Override
     public String getName() {
         return "GlobalRAOptimizer";
     }
 
-    @Override
-    public CompletableFuture<RaoResult> run(final TimeCoupledRaoInput raoInput,
-                                            final RaoParameters parameters,
-                                            final ReportNode reportNode,
-                                            final RaoStopCondition raoStopCondition) {
-        throw new OpenRaoException("Time-coupled optimization is not supported");
-    }
 }
