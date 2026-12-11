@@ -8,6 +8,7 @@
 package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms;
 
 import com.powsybl.openrao.data.crac.api.State;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
@@ -183,6 +184,31 @@ public final class ProblemFillerHelper {
         } else if (SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS.equals(pstModel)) {
             ContinuousRangeActionGroupFiller continuousRangeActionGroupFiller = new ContinuousRangeActionGroupFiller(input.optimizationPerimeter().getRangeActionsPerState());
             problemFillers.add(continuousRangeActionGroupFiller);
+        }
+
+        // Counter-trade area balance filler
+        Map<State, Set<CounterTradeRangeAction>> counterTradeRangeActionsPerState =
+                input.optimizationPerimeter().getRangeActionsPerState().entrySet().stream()
+                        .collect(Collectors.toMap(
+                                Map.Entry::getKey,
+                                entry -> entry.getValue().stream()
+                                        .filter(CounterTradeRangeAction.class::isInstance)
+                                        .map(CounterTradeRangeAction.class::cast)
+                                        .collect(Collectors.toSet())))
+                        .entrySet().stream()
+                        .filter(entry -> !entry.getValue().isEmpty())
+                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        if (!counterTradeRangeActionsPerState.isEmpty()) {
+
+            CounterTradeAreaBalanceFiller counterTradeAreaBalanceFiller =
+                    new CounterTradeAreaBalanceFiller(
+                            input.optimizationPerimeter(),
+                            counterTradeRangeActionsPerState,
+                            parameters.getRangeActionParametersExtension(),
+                            parameters.getFlowUnit(),
+                            timestamp);
+            problemFillers.add(counterTradeAreaBalanceFiller);
         }
 
         // RA limitation

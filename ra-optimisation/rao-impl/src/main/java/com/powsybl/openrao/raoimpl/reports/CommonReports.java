@@ -239,6 +239,17 @@ public final class CommonReports {
         BUSINESS_LOGS.error("Loopflow computation cannot be performed on CRAC {} because it lacks a ReferenceProgram or a GlskProvider", cracId);
     }
 
+    public static void reportCounterTradeDefaultGlsk(final ReportNode parentNode, final String raId, final String areaId) {
+        parentNode.newReportNode()
+            .withMessageTemplate("openrao.searchtreerao.reportCounterTradeDefaultGlsk")
+            .withUntypedValue("raId", raId)
+            .withUntypedValue("areaId", areaId)
+            .withSeverity(WARN_SEVERITY)
+            .add();
+
+        BUSINESS_WARNS.warn("No GLSK provided for counter trading action {}: area {} uses the default GLSK (connected generators weighted by |targetP|)", raId, areaId);
+    }
+
     public static void reportHvdcAcEmulationDisabledButNetworkContainsAcHvdcLines(final ReportNode parentNode) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportHvdcAcEmulationDisabledButNetworkContainsAcHvdcLines")
