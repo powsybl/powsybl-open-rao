@@ -38,6 +38,7 @@ import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
@@ -99,20 +100,26 @@ class LinearRao {
 
     CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters raoParameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
         RaoInterrupter raoInterrupter = new RaoInterrupter(() -> raoStopCondition.getInterruptionKind() == RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
+        int parallelism = Math.min(MultithreadingParameters.getAvailableCPUs(raoParameters), raoInput.getRaoInputs().getTimestamps().size());
 
         TemporalData<Network> networks = raoInput.getRaoInputs().map(RaoInput::getNetwork);
         MultiNetworkVariantManager variantManager = new MultiNetworkVariantManager(networks, LINEAR_OPTIMIZATION_VARIANT);
 
         raoInput.getRaoInputs().getDataPerTimestamp().forEach((timestamp, r) -> initData(r, raoParameters, reportNode));
         TemporalData<Crac> cracs = raoInput.getRaoInputs().map(RaoInput::getCrac);
-        // TODO: int parallelism = Math.min(MultithreadingParameters.getAvailableCPUs(raoParameters), timestamps.size());
 
         // run initial sensitivity analysis
         TemporalData<ToolProvider> toolProviders = raoInput.getRaoInputs().map(r -> ToolProvider.buildFromRaoInputAndParameters(r, raoParameters));
-        // TODO: speed up initial sensi with multi-threading
-        TemporalData<PrePerimeterResult> initialFlowResults = TemporalData.map(
-            networks, cracs, toolProviders,
-            (network, crac, toolProvider) -> runInitialSensitivityAnalysis(network, crac, toolProvider, raoParameters, reportNode, raoInterrupter)
+        TemporalData<InitialSensitivityAnalysisInput> initialSensitivityAnalysisInputs = TemporalData.map(networks, cracs, toolProviders, InitialSensitivityAnalysisInput::new);
+        TemporalData<PrePerimeterResult> initialFlowResults = RaoUtil.smartMap(
+            initialSensitivityAnalysisInputs,
+            initialSensitivityAnalysisInput -> runInitialSensitivityAnalysis(
+                initialSensitivityAnalysisInput,
+                raoParameters,
+                reportNode,
+                raoInterrupter
+            ),
+            parallelism
         );
 
         // exit if any sensitivity analysis failed
@@ -168,7 +175,7 @@ class LinearRao {
         IteratingLinearOptimizerParameters linearOptimizerParameters = buildOptimizerParameters(raoParameters, optimizationPerimeters, cracs, reportNode);
 
         // run optimizer
-        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, reportNode, raoInterrupter);
+        GlobalLinearOptimizationResult optimizationResult = TimeCoupledIteratingLinearOptimizer.optimize(optimizerInputs, linearOptimizerParameters, reportNode, raoInterrupter, parallelism);
 
         // handle infeasible situations
         if (optimizationResult.getStatus() == LinearProblemStatus.INFEASIBLE) {
@@ -312,22 +319,21 @@ class LinearRao {
             );
     }
 
-    private static PrePerimeterResult runInitialSensitivityAnalysis(final Network network,
-                                                                   final Crac crac,
-                                                                   final ToolProvider toolProvider,
-                                                                   final RaoParameters raoParameters,
-                                                                   final ReportNode reportNode,
-                                                                   final RaoInterrupter raoInterrupter) {
+    private static PrePerimeterResult runInitialSensitivityAnalysis(final InitialSensitivityAnalysisInput initialSensitivityAnalysisInput,
+                                                                    final RaoParameters raoParameters,
+                                                                    final ReportNode reportNode,
+                                                                    final RaoInterrupter raoInterrupter) {
+        Crac crac = initialSensitivityAnalysisInput.crac();
         return new PrePerimeterSensitivityAnalysis(
-            crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter
-        ).runInitialSensitivityAnalysis(network, reportNode);
+            crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, initialSensitivityAnalysisInput.toolProvider(), true, raoInterrupter
+        ).runInitialSensitivityAnalysis(initialSensitivityAnalysisInput.network(), reportNode);
     }
 
     private static IteratingLinearOptimizerInput buildOptimizerInput(final RaoInput raoInput,
-                                                                    final OptimizationPerimeter optimizationPerimeter,
-                                                                    final PrePerimeterResult initialFlowResult,
-                                                                    final ToolProvider toolProvider,
-                                                                    final ObjectiveFunction globalObjectiveFunction) {
+                                                                     final OptimizationPerimeter optimizationPerimeter,
+                                                                     final PrePerimeterResult initialFlowResult,
+                                                                     final ToolProvider toolProvider,
+                                                                     final ObjectiveFunction globalObjectiveFunction) {
         PrePerimeterResult prePerimeterResult = initialFlowResult; // TODO: use remedial actions from previous state
         PrePerimeterResult preOptimizationResult = initialFlowResult; // TODO: use remedial actions from previous state and current state
         return IteratingLinearOptimizerInput.create()
@@ -362,11 +368,11 @@ class LinearRao {
      * @param states : the set of states to be optimized / monitored by the RAO
      */
     private static OptimizationPerimeter getOptimizationPerimeter(final Set<State> states,
-                                                                 final Crac crac,
-                                                                 final Network network,
-                                                                 final PrePerimeterResult initialFlowResult,
-                                                                 final RaoParameters raoParameters,
-                                                                 final ReportNode reportNode) {
+                                                                  final Crac crac,
+                                                                  final Network network,
+                                                                  final PrePerimeterResult initialFlowResult,
+                                                                  final RaoParameters raoParameters,
+                                                                  final ReportNode reportNode) {
         Set<State> allStates = states == null || states.isEmpty() ? crac.getStates() : states;
         State mainOptimizationState = getMainOptimizationState(allStates, crac);
         Set<FlowCnec> flowCnecs = allStates.stream().map(crac::getFlowCnecs).flatMap(Set::stream).collect(Collectors.toSet());
@@ -413,11 +419,11 @@ class LinearRao {
     // TODO: iteratively compute results to get post PRA and post each curative instant results (will fix 3.3.1.x)
     // QUESTION: does the previous actually makes sense since we want to optimize everything at once?
     private static RaoResult mergeLinearOptimizationResults(final TemporalData<Crac> cracs,
-                                                           final TemporalData<PrePerimeterResult> initialResults,
-                                                           final ObjectiveFunctionResult initialLinearOptimizationResult,
-                                                           final GlobalLinearOptimizationResult globalLinearOptimizationResult,
-                                                           final RaoParameters raoParameters,
-                                                           final ReportNode reportNode) {
+                                                            final TemporalData<PrePerimeterResult> initialResults,
+                                                            final ObjectiveFunctionResult initialLinearOptimizationResult,
+                                                            final GlobalLinearOptimizationResult globalLinearOptimizationResult,
+                                                            final RaoParameters raoParameters,
+                                                            final ReportNode reportNode) {
         RaoResultImpl.RaoResultImplBuilder raoResultBuilder = RaoResultImpl.builder(cracs);
         TimeCoupledCostResult.TimeCoupledCostResultBuilder costResultBuilder = TimeCoupledCostResult.builder();
         fillRaoResult(
@@ -626,5 +632,8 @@ class LinearRao {
         RaoUtil.checkParameters(raoParameters, raoInput, reportNode);
         RaoUtil.checkCnecsThresholdsUnit(raoParameters, raoInput, reportNode);
         RaoUtil.checkCurativeRaUsageLimit(raoInput.getCrac());
+    }
+
+    private record InitialSensitivityAnalysisInput(Network network, Crac crac, ToolProvider toolProvider) {
     }
 }

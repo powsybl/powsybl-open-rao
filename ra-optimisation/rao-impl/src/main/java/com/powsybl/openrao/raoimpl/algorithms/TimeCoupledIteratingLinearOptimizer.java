@@ -30,6 +30,7 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
@@ -72,7 +73,8 @@ public final class TimeCoupledIteratingLinearOptimizer {
     public static GlobalLinearOptimizationResult optimize(final TimeCoupledIteratingLinearOptimizerInput input,
                                                           final IteratingLinearOptimizerParameters parameters,
                                                           final ReportNode reportNode,
-                                                          final RaoInterrupter raoInterrupter) {
+                                                          final RaoInterrupter raoInterrupter,
+                                                          final int parallelism) {
         // 1. Initialize best result using input data
         GlobalLinearOptimizationResult bestResult = createInitialResult(
             input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::preOptimizationFlowResult),
@@ -143,7 +145,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
             rangeActionActivationPerTimestamp = new TemporalDataImpl<>(roundedResults);
             rangeActionActivationPerTimestamp = reSolveIfApproximatedIntegerOrHybridPstModel(
-                bestResult, linearProblem, iteration, rangeActionActivationPerTimestamp, input, parameters, problemFillers);
+                bestResult, linearProblem, iteration, rangeActionActivationPerTimestamp, input, parameters, problemFillers, parallelism);
 
             // d. Check if set-points have changed; if no, return the best result
             if (!hasAnyRangeActionChanged(
@@ -469,7 +471,8 @@ public final class TimeCoupledIteratingLinearOptimizer {
                                                                                                   TemporalData<RangeActionActivationResult> currentRangeActionActivationResults,
                                                                                                   TimeCoupledIteratingLinearOptimizerInput input,
                                                                                                   IteratingLinearOptimizerParameters parameters,
-                                                                                                  TemporalData<List<ProblemFiller>> problemFillers) {
+                                                                                                  TemporalData<List<ProblemFiller>> problemFillers,
+                                                                                                  int parallelism) {
         SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel = getPstModel(parameters.getRangeActionParametersExtension());
 
         boolean hasPstInOptimizationPerimeter = input.iteratingLinearOptimizerInputs().getDataPerTimestamp().values().stream()
@@ -497,10 +500,14 @@ public final class TimeCoupledIteratingLinearOptimizer {
                     input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::optimizationPerimeter)
                 );
 
-                TemporalData<RangeActionActivationResult> roundedResults = new TemporalDataImpl<>();
-                input.iteratingLinearOptimizerInputs().getDataPerTimestamp().forEach(
-                    (timestamp, iteratingLinearOptimizerInput) -> roundedResults.put(
-                        timestamp, roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, iteratingLinearOptimizerInput, parameters, iteration)));
+                return RaoUtil.smartMap(
+                    input.iteratingLinearOptimizerInputs(),
+                    i -> {
+                        OffsetDateTime timestamp = i.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElseThrow();
+                        return roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, i, parameters, iteration);
+                    },
+                    parallelism
+                );
             }
             TECHNICAL_LOGS.debug("Re-solve of the linear problem failed with status {}", solveStatus);
         }

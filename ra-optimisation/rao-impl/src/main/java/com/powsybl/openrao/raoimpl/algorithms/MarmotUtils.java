@@ -343,17 +343,6 @@ public final class MarmotUtils {
         return raoInput.getCrac().getTimestamp().orElseThrow();
     }
 
-    /**
-     * Select the best TemporalData mapping strategy based on the number of threads.
-     * Necessary not to create a pool for only one thread.
-     */
-    public static <A, B> TemporalData<B> smartMap(TemporalData<A> temporalData, Function<A, B> function, int threads) {
-        if (threads == 1) {
-            return temporalData.map(function);
-        }
-        return temporalData.mapMultiThreading(function, threads);
-    }
-
     public static double getInitialSetPoint(RangeAction<?> rangeAction) {
         if (rangeAction instanceof PstRangeAction pstRangeAction) {
             return pstRangeAction.convertTapToAngle(pstRangeAction.getInitialTap());
