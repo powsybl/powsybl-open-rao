@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -56,6 +57,153 @@ class CostResultExtensionHelperTest {
         when(preventiveInstant.comesBefore(autoInstant)).thenReturn(true);
         when(preventiveInstant.comesBefore(curativeInstant)).thenReturn(true);
         when(autoInstant.comesBefore(curativeInstant)).thenReturn(true);
+        when(preventiveInstant.getOrder()).thenReturn(0);
+        when(autoInstant.getOrder()).thenReturn(1);
+        when(curativeInstant.getOrder()).thenReturn(2);
+    }
+
+    @Test
+    void retainInitialSensitivityFailureCost() {
+        String failureCost = "sensitivity-failure-cost";
+        CostResult original = CostResult.builder()
+            .addFunctionalCostResult(null, 100)
+            .addVirtualCostResult(null, failureCost, 10000)
+            .addFunctionalCostResult(preventiveInstant, 80)
+            .addVirtualCostResult(preventiveInstant, failureCost, 0)
+            .addVirtualCostResult(preventiveInstant, "other", 5)
+            .addFunctionalCostResult(autoInstant, 60)
+            .addVirtualCostResult(autoInstant, failureCost, 10000)
+            .build();
+
+        CostResult result = CostResultExtensionHelper.retainInitialSensitivityFailureCost(original, crac);
+
+        assertEquals(0, original.getVirtualCost(preventiveInstant, failureCost));
+        assertEquals(10000, result.getVirtualCost(null, failureCost));
+        assertEquals(10000, result.getVirtualCost(preventiveInstant, failureCost));
+        assertEquals(80, result.getFunctionalCost(preventiveInstant));
+        assertEquals(5, result.getVirtualCost(preventiveInstant, "other"));
+        assertEquals(10000, result.getVirtualCost(autoInstant, failureCost));
+        assertEquals(60, result.getFunctionalCost(autoInstant));
+        assertSame(result, CostResultExtensionHelper.retainInitialSensitivityFailureCost(result, crac));
+    }
+
+    @Test
+    void retainInitialSensitivityFailureCostDoesNotInventPenalty() {
+        CostResult noPenalty = CostResult.builder().addFunctionalCostResult(preventiveInstant, 1).build();
+        assertSame(noPenalty, CostResultExtensionHelper.retainInitialSensitivityFailureCost(noPenalty, crac));
+
+        CostResult initialOnly = CostResult.builder().addVirtualCostResult(null, "sensitivity-failure-cost", 10000).build();
+        assertSame(initialOnly, CostResultExtensionHelper.retainInitialSensitivityFailureCost(initialOnly, crac));
+
+        CostResult largerPreventiveCost = CostResult.builder()
+            .addVirtualCostResult(null, "sensitivity-failure-cost", 10000)
+            .addVirtualCostResult(preventiveInstant, "sensitivity-failure-cost", 20000)
+            .build();
+        assertSame(largerPreventiveCost, CostResultExtensionHelper.retainInitialSensitivityFailureCost(largerPreventiveCost, crac));
+    }
+
+    @Test
+    void retainInitialSensitivityFailureCostForMissingOrSmallerPreventivePenalty() {
+        String failureCost = "sensitivity-failure-cost";
+        CostResult missingPreventivePenalty = CostResult.builder()
+            .addVirtualCostResult(null, failureCost, 10000)
+            .addFunctionalCostResult(preventiveInstant, 80)
+            .addVirtualCostResult(preventiveInstant, "other", 5)
+            .build();
+
+        CostResult result = CostResultExtensionHelper.retainInitialSensitivityFailureCost(missingPreventivePenalty, crac);
+        assertEquals(10000, result.getVirtualCost(preventiveInstant, failureCost));
+        assertEquals(10085, result.getCost(preventiveInstant));
+        assertEquals(Double.NaN, missingPreventivePenalty.getVirtualCost(preventiveInstant, failureCost));
+
+        CostResult smallerPreventivePenalty = CostResult.builder(missingPreventivePenalty)
+            .addVirtualCostResult(preventiveInstant, failureCost, 5000)
+            .build();
+        result = CostResultExtensionHelper.retainInitialSensitivityFailureCost(smallerPreventivePenalty, crac);
+        assertEquals(10000, result.getVirtualCost(preventiveInstant, failureCost));
+        assertEquals(5000, smallerPreventivePenalty.getVirtualCost(preventiveInstant, failureCost));
+    }
+
+    @Test
+    void retainInitialSensitivityFailureCostLeavesNonPositiveAndEqualPenaltiesUnchanged() {
+        String failureCost = "sensitivity-failure-cost";
+        for (double initialCost : List.of(0.0, -1.0)) {
+            CostResult original = CostResult.builder()
+                .addVirtualCostResult(null, failureCost, initialCost)
+                .addFunctionalCostResult(preventiveInstant, 80)
+                .build();
+            assertSame(original, CostResultExtensionHelper.retainInitialSensitivityFailureCost(original, crac));
+        }
+
+        CostResult equalPenalty = CostResult.builder()
+            .addVirtualCostResult(null, failureCost, 10000)
+            .addVirtualCostResult(preventiveInstant, failureCost, 10000)
+            .build();
+        assertSame(equalPenalty, CostResultExtensionHelper.retainInitialSensitivityFailureCost(equalPenalty, crac));
+    }
+
+    @Test
+    void retainInitialSensitivityFailureCostAtLaterInstants() {
+        String failureCost = "sensitivity-failure-cost";
+        CostResult original = CostResult.builder()
+            .addVirtualCostResult(null, failureCost, 10000)
+            .addFunctionalCostResult(preventiveInstant, 80)
+            .addVirtualCostResult(preventiveInstant, failureCost, 10000)
+            .addFunctionalCostResult(autoInstant, 60)
+            .addVirtualCostResult(autoInstant, failureCost, 0)
+            .addVirtualCostResult(autoInstant, "other", 5)
+            .addFunctionalCostResult(curativeInstant, 40)
+            .addVirtualCostResult(curativeInstant, failureCost, 5000)
+            .build();
+
+        CostResult result = CostResultExtensionHelper.retainInitialSensitivityFailureCost(original, crac);
+
+        assertEquals(10000, result.getVirtualCost(autoInstant, failureCost));
+        assertEquals(10000, result.getVirtualCost(curativeInstant, failureCost));
+        assertEquals(60, result.getFunctionalCost(autoInstant));
+        assertEquals(5, result.getVirtualCost(autoInstant, "other"));
+        assertEquals(0, original.getVirtualCost(autoInstant, failureCost));
+    }
+
+    @Test
+    void retainInitialSensitivityFailureCostPreservesFallbackAndHigherCosts() {
+        String failureCost = "sensitivity-failure-cost";
+        CostResult original = CostResult.builder()
+            .addVirtualCostResult(null, failureCost, 10000)
+            .addFunctionalCostResult(preventiveInstant, 80)
+            .addVirtualCostResult(preventiveInstant, failureCost, 0)
+            .addVirtualCostResult(preventiveInstant, "other", 5)
+            .addFunctionalCostResult(curativeInstant, 40)
+            .addVirtualCostResult(curativeInstant, failureCost, 20000)
+            .addVirtualCostResult(curativeInstant, "later", 7)
+            .build();
+
+        CostResult result = CostResultExtensionHelper.retainInitialSensitivityFailureCost(original, crac);
+
+        assertEquals(10000, result.getVirtualCost(autoInstant, failureCost));
+        assertEquals(80, result.getFunctionalCost(autoInstant));
+        assertEquals(5, result.getVirtualCost(autoInstant, "other"));
+        assertEquals(Double.NaN, result.getVirtualCost(autoInstant, "later"));
+        assertEquals(10085, result.getCost(autoInstant));
+        assertEquals(20000, result.getVirtualCost(curativeInstant, failureCost));
+        assertEquals(20047, result.getCost(curativeInstant));
+        assertSame(result, CostResultExtensionHelper.retainInitialSensitivityFailureCost(result, crac));
+    }
+
+    @Test
+    void retainInitialSensitivityFailureCostPreservesExplicitNaNInFallback() {
+        String failureCost = "sensitivity-failure-cost";
+        CostResult original = CostResult.builder()
+            .addVirtualCostResult(null, failureCost, 10000)
+            .addFunctionalCostResult(preventiveInstant, 80)
+            .addVirtualCostResult(preventiveInstant, "undefined", Double.NaN)
+            .build();
+
+        CostResult result = CostResultExtensionHelper.retainInitialSensitivityFailureCost(original, crac);
+
+        assertEquals(10000, result.getVirtualCost(autoInstant, failureCost));
+        assertEquals(Double.NaN, result.getVirtualCost(autoInstant));
+        assertEquals(80, result.getFunctionalCost(autoInstant));
     }
 
     @Test
