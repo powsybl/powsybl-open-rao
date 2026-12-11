@@ -503,7 +503,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
                 return RaoUtil.smartMap(
                     input.iteratingLinearOptimizerInputs(),
                     i -> {
-                        OffsetDateTime timestamp = i.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElseThrow();
+                        OffsetDateTime timestamp = i.optimizationPerimeter().getMainOptimizationState().getTimestamp().orElse(OffsetDateTime.MIN);
                         return roundResult(updatedLinearProblemResults.getData(timestamp).orElseThrow(), bestResult, i, parameters, iteration);
                     },
                     parallelism
