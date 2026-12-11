@@ -337,22 +337,9 @@ public class RaoSteps {
 
     @Then("PST {string} in network file with PRA is on tap {int}")
     public void pstTapInNetworkWithPra(String pst, int tap) {
-        preProcessNetworkWithPras();
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
         assertEquals(tap, network.getTwoWindingsTransformer(pst).getPhaseTapChanger().getTapPosition());
         CommonTestData.getNetwork().getVariantManager().setWorkingVariant("InitialState");
-    }
-
-    private void preProcessNetworkWithPras() {
-        if (!CommonTestData.getNetwork().getVariantManager().getVariantIds().contains("PreventiveScenario")) {
-            CommonTestData.getNetwork().getVariantManager().cloneVariant("InitialState", "PreventiveScenario");
-            CommonTestData.getNetwork().getVariantManager().setWorkingVariant("PreventiveScenario");
-            CommonTestData.getRaoResult().getActivatedNetworkActionsDuringState(CommonTestData.getCrac().getPreventiveState())
-                .forEach(networkAction -> networkAction.apply(CommonTestData.getNetwork()));
-            CommonTestData.getRaoResult().getActivatedRangeActionsDuringState(CommonTestData.getCrac().getPreventiveState())
-                .forEach(rangeAction -> rangeAction.apply(CommonTestData.getNetwork(),
-                    CommonTestData.getRaoResult().getOptimizedSetPointOnState(CommonTestData.getCrac().getPreventiveState(), rangeAction)));
-        }
     }
 
     @Then("the remedial action {string} is not used in preventive")

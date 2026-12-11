@@ -198,7 +198,7 @@ class LinearRao {
         LinearRaoReports.reportFinalLinearRaoResults(optimizationResult, NUMBER_OF_LOGGED_ELEMENTS, raoParameters, reportNode);
 
         RaoResult raoResult = mergeLinearOptimizationResults(cracs, initialFlowResults, initialOptimizationResult, optimizationResult, raoParameters, reportNode);
-        variantManager.reset();
+        postProcessNetworks(variantManager, cracs.map(Crac::getPreventiveState), networks, raoResult);
         return CompletableFuture.completedFuture(raoResult);
     }
 
@@ -632,6 +632,24 @@ class LinearRao {
         RaoUtil.checkParameters(raoParameters, raoInput, reportNode);
         RaoUtil.checkCnecsThresholdsUnit(raoParameters, raoInput, reportNode);
         RaoUtil.checkCurativeRaUsageLimit(raoInput.getCrac());
+    }
+
+    /**
+     * Post-process the networks after the linear optimization by removing intermediate variants and creating preventive
+     * variants - each called {@code PreventiveScenario} - on which selected preventive range actions are applied.
+     */
+    private static void postProcessNetworks(final MultiNetworkVariantManager variantManager,
+                                            final TemporalData<State> preventiveStates,
+                                            final TemporalData<Network> networks,
+                                            final RaoResult raoResult) {
+        variantManager.reset();
+        variantManager.cloneAndSwapToPreventiveScenarioVariant();
+        for (OffsetDateTime timestamp : networks.getTimestamps()) {
+            State preventiveState = preventiveStates.getData(timestamp).orElseThrow();
+            Network network = networks.getData(timestamp).orElseThrow();
+            raoResult.getActivatedRangeActionsDuringState(preventiveState)
+                .forEach(rangeAction -> rangeAction.apply(network, raoResult.getOptimizedSetPointOnState(preventiveState, rangeAction)));
+        }
     }
 
     private record InitialSensitivityAnalysisInput(Network network, Crac crac, ToolProvider toolProvider) {

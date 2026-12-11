@@ -24,6 +24,7 @@ import java.util.Set;
 public class MultiNetworkVariantManager {
     public static final String POST_TOPO_VARIANT_SAVE = "post-topo-variant-save";
     public static final String POST_TOPO_VARIANT = "post-topo-variant";
+    public static final String PREVENTIVE_SCENARIO_VARIANT = "PreventiveScenario";
 
     private final TemporalData<Network> networks;
     private final List<OffsetDateTime> timestamps;
@@ -82,6 +83,17 @@ public class MultiNetworkVariantManager {
                 VariantManager variantManager = network.getVariantManager();
                 variantManager.cloneVariant(POST_TOPO_VARIANT_SAVE, POST_TOPO_VARIANT, true);
                 variantManager.setWorkingVariant(POST_TOPO_VARIANT);
+            }
+        }
+    }
+
+    public void cloneAndSwapToPreventiveScenarioVariant() {
+        for (OffsetDateTime timestamp : timestamps) {
+            Network network = networks.getData(timestamp).orElseThrow();
+            if (!(network instanceof LazyNetwork)) {
+                VariantManager variantManager = network.getVariantManager();
+                variantManager.cloneVariant(variantManager.getWorkingVariantId(), PREVENTIVE_SCENARIO_VARIANT, true);
+                variantManager.setWorkingVariant(PREVENTIVE_SCENARIO_VARIANT);
             }
         }
     }
