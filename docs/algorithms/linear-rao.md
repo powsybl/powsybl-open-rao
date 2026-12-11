@@ -1,7 +1,7 @@
 # Linear RAO
 
 **LinearRAO** is a lightweight optimization engine in PowSyBl OpenRAO dedicated to optimizing purely linear
-remedial actions without exploring topological combinations. Currently, only two types of remedial actions are
+remedial actions without exploring topological combinations. Currently, only three types of remedial actions are
 considered purely linear: [PST range actions](../input-data/crac/json.md#pst-range-action),
 [injection range actions / redispatching](../input-data/crac/json.md#injection-range-action) and
 [HVDC range actions](../input-data/crac/json.md#hvdc-range-action) that do not initally rely on AC emulation.
@@ -31,9 +31,9 @@ these conditions for Linear RAO to be triggered:
    grid topology modifications (line openings, busbar switching) that cannot be linearized and require search-tree
    exploration.
 
-2. **No HVDC range actions**:
-   The CRAC must contain no HVDC range actions (`crac.getHvdcRangeActions().isEmpty()`). HVDC range actions can trigger
-   AC emulation, which is modeled as a network action.
+2. **No HVDC range actions initially relying on AC emulation**:
+   The CRAC must contain no HVDC range actions (`crac.getHvdcRangeActions().isEmpty()`) that initially rely on AC
+   emulation. These HVDC range actions can trigger AC emulation, which is modeled as a network action.
 
 3. **No automatons (automatic remedial actions)**:
    The CRAC must not contain range actions associated with automatic states (`InstantKind.AUTO`). Automatons require an

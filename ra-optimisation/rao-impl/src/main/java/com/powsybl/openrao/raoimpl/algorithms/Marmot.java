@@ -760,7 +760,7 @@ class Marmot {
                         .map(Identifiable::getId).forEach(postTopoOverloadedCnecs::add);
                 }
             }
-            topologicalOptimizationResults = new TemporalDataImpl<>();
+            topologicalOptimizationResults = null;
 
             // Update initialResults to add RangeActionSetpointResult -> make sure that the initial setpoint field appear
             // for all range actions in the final raoResult
@@ -868,7 +868,7 @@ class Marmot {
                 );
                 MarmotReports.reportMarmotNextIterationOfMip(globalRangeActionsOptimizationReportNode, fullResults, raoParameters, 10);
 
-                intermediateRaoResult = generatePostMipIterationRaoResult(cracs, topologicalOptimizationResults, preventiveTopologicalActions, curativeTopologicalActions, fullResults);
+                intermediateRaoResult = generatePostMipIterationRaoResult(cracs, preventiveTopologicalActions, curativeTopologicalActions, fullResults);
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
                 terminationReason = TerminationReason.INTERRUPTED_WITH_RESULTS;
                 counter++;
@@ -935,12 +935,11 @@ class Marmot {
     }
 
     private static @NonNull RaoResult generatePostMipIterationRaoResult(TemporalData<Crac> cracs,
-                                                                        TemporalData<RaoResult> topologicalOptimizationResults,
                                                                         TemporalData<NetworkActionsResult> preventiveTopologicalActions,
                                                                         TemporalData<AppliedRemedialActions> curativeTopologicalActions,
                                                                         GlobalLinearOptimizationResult fullResults) {
         RaoResultImpl.RaoResultImplBuilder postMipRaoResultBuilder = RaoResultImpl.builder(cracs);
-        for (OffsetDateTime timestamp : topologicalOptimizationResults.getTimestamps()) {
+        for (OffsetDateTime timestamp : cracs.getTimestamps()) {
             Crac crac = cracs.getData(timestamp).orElseThrow();
             NetworkActionsResult topologicalPras = preventiveTopologicalActions.getData(timestamp).orElseThrow();
             AppliedRemedialActions topologicalCras = curativeTopologicalActions.getData(timestamp).orElseThrow();

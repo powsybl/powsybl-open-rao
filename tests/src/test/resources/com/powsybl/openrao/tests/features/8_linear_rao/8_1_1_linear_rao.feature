@@ -253,8 +253,8 @@ Feature: LinearRAO
     Then the preventive power of load "FFR1AA1 _load" at timestamp "2025-11-04 23:30" is 3000.0 MW
     Then the total cost for all timestamps is 2005169.0
 
-  @fast @rao @ac @preventive-only @loopflow @max-min-margin
-  Scenario: 8.1.1.1à: MIP range action optimization respects loopflows
+  @fast @rao @ac @preventive-only @loopflow @max-min-margin @linear
+  Scenario: 8.1.1.10: MIP range action optimization respects loopflows
   Duplicate of 2.2.1.8.2.
     Given network file is "common/network_12nodes.uct"
     Given crac file is "common/crac_2_2_1_8_1.json"
@@ -352,7 +352,7 @@ Feature: LinearRAO
     Then the remedial action "pst_be" is used after "co1_fr1_fr3_1" at "curative3"
     Then the tap of PstRangeAction "pst_be" should be -7 after "co1_fr1_fr3_1" at "curative3"
 
-  @fast @rao @dc @preventive-only @hvdc @max-min-margin
+  @fast @rao @dc @preventive-only @hvdc @max-min-margin @linear
   Scenario: 8.1.1.16: HVDC range action with one preventive CNEC
   Duplicate of 2.2.2.1.1.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -365,7 +365,7 @@ Feature: LinearRAO
     Then the worst margin is 400 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 400 MW
 
-  @fast @rao @dc @preventive-only @hvdc @max-min-margin
+  @fast @rao @dc @preventive-only @hvdc @max-min-margin @linear
   Scenario: 8.1.1.17: HVDC range action with two preventive CNECs
   Duplicate of 2.2.2.1.2.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -379,7 +379,7 @@ Feature: LinearRAO
     Then the margin on cnec "be1_be2_n - BBE1AA11->BBE2AA11 - preventive" after PRA should be 191 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 191 MW
 
-  @fast @rao @dc @preventive-only @hvdc @max-min-margin
+  @fast @rao @dc @preventive-only @hvdc @max-min-margin @linear
   Scenario: 8.1.1.18: HVDC range action with PST range action and two preventive CNECs
   Duplicate of 2.2.2.1.3.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -394,7 +394,7 @@ Feature: LinearRAO
     Then the margin on cnec "be1_be2_n - BBE1AA11->BBE2AA11 - preventive" after PRA should be 186 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 201 MW
 
-  @fast @rao @dc @preventive-only @hvdc @max-min-margin
+  @fast @rao @dc @preventive-only @hvdc @max-min-margin @linear
   Scenario: 8.1.1.19: HVDC range action with outage CNEC
   Duplicate of 2.2.2.1.4.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -411,7 +411,7 @@ Feature: LinearRAO
     Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 201 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 237 MW
 
-  @fast @rao @dc @contingency-scenarios @hvdc @max-min-margin
+  @fast @rao @dc @contingency-scenarios @hvdc @max-min-margin @linear
   Scenario: 8.1.1.20: HVDC range action with one curative perimeter
   Duplicate of 2.2.2.1.5. Curative set-point went from 1385 to 1236 because limiting element is preventive.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -429,7 +429,7 @@ Feature: LinearRAO
     Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 200.3 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 346 MW
 
-  @fast @rao @dc @contingency-scenarios @hvdc @max-min-margin
+  @fast @rao @dc @contingency-scenarios @hvdc @max-min-margin @linear
   Scenario: 8.1.1.21: HVDC range action with two curative perimeters and negative initial flow
   Duplicate of 2.2.2.1.6. Limiting element is outage so set-point after co2_be1fr5_be4fr5 went from 2000 to 1954.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -450,7 +450,7 @@ Feature: LinearRAO
     Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 141.8 MW
     Then the margin on cnec "be1_fr5_n - BBE1AA11->FFR5AA11 - preventive" after PRA should be 314 MW
 
-  @fast @rao @dc @preventive-only @hvdc @max-min-margin
+  @fast @rao @dc @preventive-only @hvdc @max-min-margin @linear
   Scenario: 8.1.1.22: HVDC with a negative optimal setpoint
   Duplicate of 2.2.2.1.7.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -463,7 +463,7 @@ Feature: LinearRAO
     Then the worst margin is 50 MW
     Then the margin on cnec "de2_de3_n - DDE2AA11->DDE3AA11 - preventive" after PRA should be 50 MW
 
-  @fast @rao @dc @contingency-scenarios @hvdc @max-min-margin
+  @fast @rao @dc @contingency-scenarios @hvdc @max-min-margin @linear
   Scenario: 8.1.1.23: HVDC and PST filtering
   Duplicate of 2.2.2.1.8.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC
@@ -476,7 +476,7 @@ Feature: LinearRAO
     Then the worst margin is 300 MW
     Then the margin on cnec "be4_fr5_co1 - BBE4AA11->FFR5AA11  - co1_be1_fr5 - curative" after CRA should be 300 MW
 
-  @fast @rao @dc @preventive-only @hvdc @max-min-margin
+  @fast @rao @dc @preventive-only @hvdc @max-min-margin @linear
   Scenario: 8.1.1.24: HVDC inverted in CRAC file
   Duplicate of 2.2.2.1.9.
     Given network file is "2_remedial_actions/2_2_range_actions_optimisation/2_2_2_hvdc_range_actions/network_16nodes_with_hvdc.xiidm" for CORE CC

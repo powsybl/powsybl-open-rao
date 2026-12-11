@@ -24,7 +24,7 @@ These parameters (JSON sub-object `objective-function` of the `open-rao-search-t
 These parameters (`range-actions-optimization`) tune the [linear optimizer](../algorithms/castor/linear-problem.md) used to optimize range actions.  
 (See [Modeling CNECs and range actions](../algorithms/castor/linear-problem/core-problem-filler.md))
 
-##### separate-preventive-and-curative-optimization
+##### separate-preventive-and-curative-optimizations
 - **Expected value**: boolean
 - **Default value**: true
 - **Usage**: indicates whether the preventive and curative optimizations should be optimized carried out separately,
