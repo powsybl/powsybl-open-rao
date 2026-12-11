@@ -21,8 +21,9 @@ linear model does not support.
 
 ## Decision
 
-The `OpenRao` provider automatically routes execution to `LinearRao` if and only if all timestamps satisfy the
-`LinearRao::supportsCase` predicate, which enforces five strict triggering conditions:
+If all timestamps satisfy the `LinearRao::supportsCase` predicate, which enforces five strict triggering conditions,
+CASTOR and MARMOT can rely on a single global linear optimization problem to solve both preventive and curative
+optimizations in a single linear optimization problem. The conditions checked by the predicate are:
 
 1. **No topological actions** (`crac.getNetworkActions().isEmpty()`): Topological network actions (e.g., line openings,
    busbar switching) cannot be linearized and require discrete search-tree exploration.
@@ -36,8 +37,9 @@ The `OpenRao` provider automatically routes execution to `LinearRao` if and only
    based on flow thresholds may require refreshing remedial action availability dynamically after preventive actions,
    which cannot be represented in a single-stage linear solve.
 
-If any timestamp violates at least one condition, `OpenRao` falls back to CASTOR / FastRAO (single timestamp) or MARMOT
-(time-coupled).
+If any timestamp violates at least one condition, `OpenRao` falls back to the classical CASTOR (single timestamp) or
+MARMOT (time-coupled) workflows. If the FastRAO parameters extension is also provided, FastRAO will be used instead for
+single-timestamp situations, though the internal call to CASTOR may rely on the `LinearRAO` itself.
 
 Besides, to maintain the existing behavior relying on CASTOR or MARMOT, a new parameter
 `separate-preventive-and-curative-optimizations` was introduced in `SearchTreeRaoRangeActionsOptimizationParameters` to

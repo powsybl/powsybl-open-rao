@@ -29,10 +29,12 @@ These parameters (`range-actions-optimization`) tune the [linear optimizer](../a
 - **Default value**: true
 - **Usage**: indicates whether the preventive and curative optimizations should be optimized carried out separately,
   i.e, whether the preventive RAO is optimized first, and then the curative RAO is optimized using the results of the 
-  preventive RAO instead of optimizing them both at once in a global linear problem. Note that if set to true, this
-  parameter will rely on CASTOR. If set to false, it may rely on the LinearRAO algorithms (if other input conditions are
-  satisfied, see [dedicated page](../algorithms/castor/linear-problem.md)) and solve both preventive and curative
-  optimizations in a single linear optimization problem.
+  preventive RAO instead of optimizing them both at once in a global linear problem.
+  Note that if set to `true`, this parameter will rely on CASTOR for single-timestamps situations and MARMOT for
+  multi-timestamps situations. If the FastRAO parameters extension is also provided, FastRAO will be used instead.
+  If set to `false`, it may rely on the LinearRAO algorithms (if other input conditions are satisfied, see
+  [dedicated page](../algorithms/castor/linear-problem.md)) and solve both preventive and curative optimizations in a
+  single linear optimization problem.
 
 ##### max-mip-iterations
 - **Expected value**: integer
