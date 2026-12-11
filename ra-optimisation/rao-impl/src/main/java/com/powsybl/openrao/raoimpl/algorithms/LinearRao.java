@@ -115,7 +115,7 @@ class LinearRao {
             initialSensitivityAnalysisInputs,
             initialSensitivityAnalysisInput -> runInitialSensitivityAnalysis(
                 initialSensitivityAnalysisInput,
-                raoParameters,
+                raoParameters.copy(), // copy required because thread count is updated concurrently (may crash in DEBUG mode)
                 reportNode,
                 raoInterrupter
             ),
