@@ -49,7 +49,7 @@ class FastRaoTest {
         fastRaoParameters.setNumberOfCnecsToAdd(1);
         fastRaoParameters.setAddUnsecureCnecs(true);
         raoParameters.addExtension(FastRaoParameters.class, fastRaoParameters);
-        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, null, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
 
         CostResult costResult = raoResult.getExtension(CostResult.class);
         assertNotNull(costResult);
@@ -68,7 +68,7 @@ class FastRaoTest {
         fastRaoParameters.setNumberOfCnecsToAdd(1);
         fastRaoParameters.setAddUnsecureCnecs(true);
         raoParameters.addExtension(FastRaoParameters.class, fastRaoParameters);
-        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, null, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
 
         CostResult costResult = raoResult.getExtension(CostResult.class);
         assertNotNull(costResult);
@@ -85,7 +85,7 @@ class FastRaoTest {
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/parameters/RaoParameters_secure.json"), ReportNode.NO_OP);
         FastRaoParameters fastRaoParameters = new FastRaoParameters();
         raoParameters.addExtension(FastRaoParameters.class, fastRaoParameters);
-        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, null, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
 
         CostResult costResult = raoResult.getExtension(CostResult.class);
         assertNotNull(costResult);
@@ -109,7 +109,7 @@ class FastRaoTest {
         RaoInput individualRaoInput = RaoInput.build(network, crac).build();
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/parameters/RaoParameters_dc_minObjective.json"), ReportNode.NO_OP);
         raoParameters.addExtension(FastRaoParameters.class, new FastRaoParameters());
-        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, null, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
 
         // The RAO activates the least costly combination of network actions to secure the network
         assertEquals(Set.of(crac.getNetworkAction("closeBeFr4")), raoResult.getActivatedNetworkActionsDuringState(crac.getPreventiveState()));
@@ -134,7 +134,7 @@ class FastRaoTest {
         FastRaoParameters fastRaoParameters = new FastRaoParameters();
         fastRaoParameters.setNumberOfCnecsToAdd(1);
         raoParameters.addExtension(FastRaoParameters.class, fastRaoParameters);
-        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, null, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
 
         Metadata metadata = raoResult.getExtension(Metadata.class);
         assertNotNull(metadata);
@@ -163,7 +163,7 @@ class FastRaoTest {
         curativeInstants.add(instant2);
         Mockito.when(crac.getStates()).thenReturn(Set.of(preventiveState));
         Mockito.when(crac.getInstants(InstantKind.CURATIVE)).thenReturn(curativeInstants);
-        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, null, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
+        RaoResult raoResult = FastRao.launchFastRaoOptimization(individualRaoInput, raoParameters, new HashSet<>(), ReportNode.NO_OP, RaoStopCondition.NO_OP);
 
         Metadata metadata = raoResult.getExtension(Metadata.class);
         assertNotNull(metadata);
@@ -184,7 +184,7 @@ class FastRaoTest {
         RaoParameters raoParameters = Mockito.mock(RaoParameters.class);
         when(raoParameters.getObjectiveFunctionParameters()).thenThrow(new OpenRaoException("This exception should be caught"));
         // Run RAO
-        RaoResult raoResult = new FastRao().run(raoInput, raoParameters, null, ReportNode.NO_OP, RaoStopCondition.NO_OP).get();
+        RaoResult raoResult = new FastRao().run(raoInput, raoParameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).get();
 
         Metadata metadata = raoResult.getExtension(Metadata.class);
         assertNotNull(metadata);

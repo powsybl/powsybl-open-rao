@@ -541,7 +541,7 @@ class VoltageMonitoringTest {
         crac = Crac.read("voltage_monitoring_with_preventive_crac.json", getClass().getResourceAsStream("/voltage_monitoring_with_preventive_crac.json"), network);
         RaoParameters raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/monitoring_parameters.json"), ReportNode.NO_OP);
 
-        raoResult = new OpenRao().run(RaoInput.build(network, crac).build(), raoParameters, null, ReportNode.NO_OP).join();
+        raoResult = new OpenRao().run(RaoInput.build(network, crac).build(), raoParameters, ReportNode.NO_OP).join();
         assertTrue(raoResult.isSecure(PhysicalParameter.FLOW));
 
         MonitoringInput monitoringInput = MonitoringInput.buildWithVoltage(network, crac, raoResult).build();

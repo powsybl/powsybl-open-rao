@@ -18,7 +18,6 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.reports.RaoApiReports;
 import com.powsybl.tools.Version;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.ServiceLoader;
@@ -51,27 +50,6 @@ public final class Rao {
             this.provider = Objects.requireNonNull(provider);
         }
 
-        /**
-         * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-         */
-        @Deprecated(since = "7.6.0")
-        public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput,
-                                                     final RaoParameters parameters,
-                                                     final Instant targetEndInstant,
-                                                     final ReportNode reportNode) {
-            Objects.requireNonNull(raoInput, "RAO input should not be null");
-            Objects.requireNonNull(parameters, "parameters should not be null");
-
-            Version openRaoVersion = ServiceLoader.load(Version.class).stream()
-                .map(ServiceLoader.Provider::get)
-                .filter(version -> version.getRepositoryName().equals("open-rao"))
-                .findFirst().orElseThrow();
-
-            RaoApiReports.reportRaoVersionAndGitCommit(reportNode, openRaoVersion.getMavenProjectVersion(), openRaoVersion.getGitVersion());
-
-            return provider.run(raoInput, parameters, targetEndInstant, reportNode);
-        }
-
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput,
                                                      final RaoParameters parameters,
                                                      final ReportNode reportNode,
@@ -90,44 +68,20 @@ public final class Rao {
             return provider.run(raoInput, parameters, reportNode, raoStopCondition);
         }
 
-        /**
-         * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-         */
-        @Deprecated(since = "7.6.0")
-        public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final RaoParameters parameters, final Instant targetEndInstant) {
-            return runAsync(raoInput, parameters, targetEndInstant, ReportNode.NO_OP);
-        }
-
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final RaoParameters parameters, final ReportNode reportNode) {
-            return runAsync(raoInput, parameters, null, reportNode);
+            return runAsync(raoInput, parameters, reportNode, RaoStopCondition.NO_OP);
         }
 
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final RaoParameters parameters) {
-            return runAsync(raoInput, parameters, null, ReportNode.NO_OP);
+            return runAsync(raoInput, parameters, ReportNode.NO_OP);
         }
 
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final ReportNode reportNode) {
-            return runAsync(raoInput, (Instant) null, reportNode);
+            return runAsync(raoInput, RaoParameters.load(reportNode), reportNode, RaoStopCondition.NO_OP);
         }
 
         public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput) {
-            return runAsync(raoInput, (Instant) null, ReportNode.NO_OP);
-        }
-
-        /**
-         * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-         */
-        @Deprecated(since = "7.6.0")
-        public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final Instant targetEndInstant, final ReportNode reportNode) {
-            return runAsync(raoInput, RaoParameters.load(reportNode), targetEndInstant, reportNode);
-        }
-
-        /**
-         * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-         */
-        @Deprecated(since = "7.6.0")
-        public CompletableFuture<RaoResult> runAsync(final RaoInput raoInput, final Instant targetEndInstant) {
-            return runAsync(raoInput, RaoParameters.load(ReportNode.NO_OP), targetEndInstant, ReportNode.NO_OP);
+            return runAsync(raoInput, ReportNode.NO_OP);
         }
 
         public CompletableFuture<RaoResult> runAsync(final TimeCoupledRaoInput raoInput,
@@ -158,28 +112,6 @@ public final class Rao {
             return runAsync(raoInput, ReportNode.NO_OP);
         }
 
-        /**
-         * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-         */
-        @Deprecated(since = "7.6.0")
-        public RaoResult run(final RaoInput raoInput,
-                             final RaoParameters parameters,
-                             final Instant targetEndInstant,
-                             final ReportNode reportNode) {
-            Objects.requireNonNull(raoInput, "RAO input should not be null");
-            Objects.requireNonNull(parameters, "parameters should not be null");
-            Objects.requireNonNull(reportNode, "ReportNode should not be null");
-
-            Version openRaoVersion = ServiceLoader.load(Version.class).stream()
-                .map(ServiceLoader.Provider::get)
-                .filter(version -> version.getRepositoryName().equals("open-rao"))
-                .findFirst().orElseThrow();
-
-            RaoApiReports.reportRaoVersionAndGitCommit(reportNode, openRaoVersion.getMavenProjectVersion(), openRaoVersion.getGitVersion());
-
-            return provider.run(raoInput, parameters, targetEndInstant, reportNode).join();
-        }
-
         public RaoResult run(final RaoInput raoInput,
                              final RaoParameters parameters,
                              final ReportNode reportNode,
@@ -197,10 +129,6 @@ public final class Rao {
             RaoApiReports.reportRaoVersionAndGitCommit(reportNode, openRaoVersion.getMavenProjectVersion(), openRaoVersion.getGitVersion());
 
             return provider.run(raoInput, parameters, reportNode, raoStopCondition).join();
-        }
-
-        public RaoResult run(final RaoInput raoInput, final RaoParameters parameters, final Instant targetEndInstant) {
-            return run(raoInput, parameters, targetEndInstant, ReportNode.NO_OP);
         }
 
         public RaoResult run(final RaoInput raoInput, final RaoParameters parameters, final ReportNode reportNode) {
@@ -317,30 +245,6 @@ public final class Rao {
         }
 
         return new Runner(provider);
-    }
-
-    /**
-     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-     */
-    @Deprecated(since = "7.6.0")
-    public static CompletableFuture<RaoResult> runAsync(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant) {
-        return find().runAsync(raoInput, parameters, targetEndInstant);
-    }
-
-    /**
-     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-     */
-    @Deprecated(since = "7.6.0")
-    public static CompletableFuture<RaoResult> runAsync(RaoInput raoInput, Instant targetEndInstant) {
-        return find().runAsync(raoInput, targetEndInstant);
-    }
-
-    /**
-     * @deprecated since 7.6.0. Use {@link RaoStopCondition} instead.
-     */
-    @Deprecated(since = "7.6.0")
-    public static RaoResult run(RaoInput raoInput, RaoParameters parameters, Instant targetEndInstant) {
-        return find().run(raoInput, parameters, targetEndInstant);
     }
 
     public static RaoResult run(RaoInput raoInput, RaoParameters parameters) {

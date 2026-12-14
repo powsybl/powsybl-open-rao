@@ -46,7 +46,6 @@ import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImp
 import com.powsybl.openrao.raoimpl.result.impl.SkippedOptimizationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 
-import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -61,7 +60,9 @@ import static com.powsybl.openrao.data.raoresult.api.ComputationStatus.FAILURE;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoObjectiveFunctionParameters.getCurativeMinObjImprovement;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters.getSecondPreventiveExecutionCondition;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters.getSecondPreventiveHintFromFirstPreventiveRao;
-import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.*;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.buildSearchTreeParameters;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.injectPreSolveCombination;
+import static com.powsybl.openrao.raoimpl.algorithms.CastorSearchTreeHelper.runSearchTree;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
 
 /**
@@ -80,7 +81,6 @@ public class CastorSecondPreventive {
     private final Network network;
     private final StateTree stateTree;
     private final ToolProvider toolProvider;
-    private final java.time.Instant targetEndInstant;
     private final ReportNode secondPreventiveReportNode;
     private final RaoInterrupter raoInterrupter;
 
@@ -90,7 +90,6 @@ public class CastorSecondPreventive {
                                   final RaoParameters raoParameters,
                                   final Network network,
                                   final RaoRunContext context,
-                                  final java.time.Instant targetEndInstant,
                                   final ReportNode secondPreventiveReportNode,
                                   final RaoInterrupter raoInterrupter) {
         this.crac = crac;
@@ -98,7 +97,6 @@ public class CastorSecondPreventive {
         this.network = network;
         this.stateTree = context.getStateTree();
         this.toolProvider = context.getMainSolve().getToolProvider();
-        this.targetEndInstant = targetEndInstant;
         this.secondPreventiveReportNode = secondPreventiveReportNode;
         this.presolve = context.isPreSolveEnabled() ? context.getPresolve() : null;
         this.raoInterrupter = raoInterrupter;
@@ -124,17 +122,12 @@ public class CastorSecondPreventive {
      */
     boolean shouldRunSecondPreventiveRao(OptimizationResult firstPreventiveResult,
                                          Collection<PostPerimeterResult> curativeRaoResults,
-                                         RaoResult postFirstRaoResult,
-                                         long estimatedPreventiveRaoTimeInSeconds) {
+                                         RaoResult postFirstRaoResult) {
         if (Objects.isNull(crac.getPreventiveState())) {
             return false;
         }
         Instant lastCurativeInstant = crac.getLastInstant();
         if (getSecondPreventiveExecutionCondition(raoParameters).equals(SecondPreventiveRaoParameters.ExecutionCondition.DISABLED)) {
-            return false;
-        }
-        if (!Objects.isNull(targetEndInstant) && ChronoUnit.SECONDS.between(java.time.Instant.now(), targetEndInstant) < estimatedPreventiveRaoTimeInSeconds) {
-            CastorReports.reportNotEnoughTimeToRunSecondPreventiveRao(secondPreventiveReportNode, targetEndInstant, estimatedPreventiveRaoTimeInSeconds);
             return false;
         }
         if (getSecondPreventiveExecutionCondition(raoParameters).equals(SecondPreventiveRaoParameters.ExecutionCondition.COST_INCREASE)

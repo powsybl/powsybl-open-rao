@@ -152,23 +152,17 @@ class RaoTest {
         RaoParameters parameters = new RaoParameters(ReportNode.NO_OP);
         Instant targetEndInstant = Instant.now().plusSeconds(3600);
 
-        assertNotNull(runner.run(raoInput, parameters, targetEndInstant, ReportNode.NO_OP));
-        assertNotNull(runner.run(raoInput, parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP));
-        assertNotNull(runner.run(raoInput, parameters, targetEndInstant));
         assertNotNull(runner.run(raoInput, parameters, ReportNode.NO_OP));
+        assertNotNull(runner.run(raoInput, parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP));
         assertNotNull(runner.run(raoInput, parameters));
         assertNotNull(runner.run(raoInput, RaoStopCondition.NO_OP));
         assertNotNull(runner.run(raoInput, ReportNode.NO_OP));
         assertNotNull(runner.run(raoInput));
-        assertNotNull(runner.runAsync(raoInput, parameters, targetEndInstant, ReportNode.NO_OP).join());
-        assertNotNull(runner.runAsync(raoInput, parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join());
-        assertNotNull(runner.runAsync(raoInput, parameters, targetEndInstant).join());
         assertNotNull(runner.runAsync(raoInput, parameters, ReportNode.NO_OP).join());
+        assertNotNull(runner.runAsync(raoInput, parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP).join());
         assertNotNull(runner.runAsync(raoInput, parameters).join());
         assertNotNull(runner.runAsync(raoInput, ReportNode.NO_OP).join());
         assertNotNull(runner.runAsync(raoInput).join());
-        assertNotNull(runner.runAsync(raoInput, targetEndInstant, ReportNode.NO_OP).join());
-        assertNotNull(runner.runAsync(raoInput, targetEndInstant).join());
     }
 
     @Test
@@ -179,9 +173,9 @@ class RaoTest {
         assertEquals("RAO input should not be null", exception.getMessage());
         exception = assertThrows(NullPointerException.class, () -> runner.run(raoInput, (RaoParameters) null));
         assertEquals("parameters should not be null", exception.getMessage());
-        exception = assertThrows(NullPointerException.class, () -> runner.run(raoInput, parameters, (Instant) null, null));
+        exception = assertThrows(NullPointerException.class, () -> runner.run(raoInput, parameters, null));
         assertEquals("ReportNode should not be null", exception.getMessage());
-        exception = assertThrows(NullPointerException.class, () -> runner.run(raoInput, parameters, null, (RaoStopCondition) null));
+        exception = assertThrows(NullPointerException.class, () -> runner.run(raoInput, parameters, null, null));
         assertEquals("ReportNode should not be null", exception.getMessage());
         exception = assertThrows(NullPointerException.class, () -> runner.run(raoInput, parameters, ReportNode.NO_OP, null));
         assertEquals("RAO stop condition should not be null", exception.getMessage());
