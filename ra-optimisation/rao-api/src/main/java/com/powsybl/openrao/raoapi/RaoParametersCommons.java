@@ -27,9 +27,10 @@ public final class RaoParametersCommons {
         3.4: add marmot-parameters
         3.5: add curative remedial actions synchronization parameters in marmot parameters && add allow-electrical-island-creation, remove pst-regulation-parameters
         3.6: add optional pre-solve-parameters block (max-preventive-search-tree-depth, max-curative-search-tree-depth, preventive-solution-usage, curative-solution-usage)
+        3.7: add separate-preventive-and-curative-optimizations
     */
 
-    public static final String RAO_PARAMETERS_VERSION = "3.6";
+    public static final String RAO_PARAMETERS_VERSION = "3.7";
 
     // header
     public static final String VERSION = "version";
