@@ -2,6 +2,7 @@ Feature: 7.1: Simple CT Actions
   This features covers preventive CT Actions defined per area (proportional GLSK).
   7.1.1 to 7.1.9: nominal cases on 2 and 3 areas, with and without generator saturation.
   7.1.10 to 7.1.26: robustness and edge cases (multi-area, generators, GLSK, CRAC definition, other remedial actions).
+  7.1.27 to 7.1.30: CT combined with a PST, an HVDC and an injection range action, and with a second preventive RAO.
   Reading the expected values:
   - a positive CT setpoint means the area produces more, a negative one that it produces less;
   - CT cost = activation cost + variation cost (up or down) x |setpoint|;
@@ -442,3 +443,79 @@ Feature: 7.1: Simple CT Actions
     Then the setpoint of RangeAction "counterTradingActionFR" should be -400 MW in preventive
     Then the setpoint of RangeAction "counterTradingActionBE" should be 400 MW in preventive
     Then the value of the objective function after PRA should be 20010.0
+
+  @rao @counter-trading @default-glsk
+  Scenario: 7.1.27: CT combined with a PST
+    Covers: combined PST and CT
+    GLSK: generated automatically (no GLSK file).
+    Situation: after an N-1 the remaining line carries 3/4 of the exchange; the PST at its last tap moves 75 MW onto the third path, so CT only needs 100 MW.
+    Given network file is "counter-trading/2Nodes_pst.xiidm"
+    Given crac file is "counter-trading/crac-2-nodes-ct-and-pst.json"
+    Given configuration file is "counter-trading/rao-parameters-ct.json"
+    When I launch rao at "2021-04-30 22:30"
+    Then the execution details should be "The RAO only went through first preventive"
+    Then its security status should be "SECURED"
+    Then the worst margin is 0 MW
+    Then the remedial action "pstFR" is used in preventive
+    Then the setpoint of RangeAction "counterTradingActionFR" should be -110 MW in preventive
+    Then the setpoint of RangeAction "counterTradingActionBE" should be 110 MW in preventive
+
+  @rao @counter-trading @default-glsk
+  Scenario: 7.1.28: CT combined with an HVDC
+    Covers: an HVDC FR-BE in parallel to the AC lines, combined with CT.
+    GLSK: generated automatically (no GLSK file).
+    Situation: the HVDC is cheaper than CT and takes 150 MW off the AC lines, CT does the remaining 250 MW.
+    Given network file is "counter-trading/2Nodes_hvdc.xiidm"
+    Given crac file is "counter-trading/crac-2-nodes-ct-and-hvdc.json"
+    Given configuration file is "counter-trading/rao-parameters-ct.json"
+    When I launch rao at "2021-04-30 22:30"
+    Then the execution details should be "The RAO only went through first preventive"
+    Then its security status should be "SECURED"
+    Then the worst margin is 0 MW
+    Then the setpoint of RangeAction "hvdcFRBE" should be 150 MW in preventive
+    Then the setpoint of RangeAction "counterTradingActionFR" should be -250 MW in preventive
+    Then the setpoint of RangeAction "counterTradingActionBE" should be 250 MW in preventive
+    Then the generator "FFR1AA1 _generator" should have a targetP of 750 MW after PRA
+    Then the generator "BBE1AA1 _generator" should have a targetP of -750 MW after PRA
+    Then the value of the objective function after PRA should be 14010.0
+
+  @rao @counter-trading @glsk-file
+  Scenario: 7.1.29: CT combined with an injection range action on other generators
+    Covers: a redispatching action (cost 10 + 10/MW, range +/-100 MW) on FFR2 and BBE2, combined with CT on FFR1 and BBE1.
+    GLSK: file listing only FFR1 and BBE1, so the redispatching generators are outside the CT GLSK (a generator in both is rejected).
+    Situation: the 400 MW of 7.1.2; FFR2 and BBE2 are radial behind FFR1 and BBE1, redispatching is cheaper than CT and gives its 100 MW, CT does the remaining 300 MW.
+    Given network file is "counter-trading/4Nodes_redispatchGenerators.uct"
+    Given crac file is "counter-trading/crac-2-nodes-ct-and-injection.json"
+    Given configuration file is "counter-trading/rao-parameters-ct.json"
+    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    When I launch rao at "2021-04-30 22:30"
+    Then the execution details should be "The RAO only went through first preventive"
+    Then its security status should be "SECURED"
+    Then the worst margin is 0 MW
+    Then the setpoint of RangeAction "redispatchingAction" should be -100 MW in preventive
+    Then the setpoint of RangeAction "counterTradingActionFR" should be -300 MW in preventive
+    Then the setpoint of RangeAction "counterTradingActionBE" should be 300 MW in preventive
+    Then the generator "FFR1AA1 _generator" should have a targetP of 700 MW after PRA
+    Then the generator "FFR2AA1 _generator" should have a targetP of -100 MW after PRA
+    Then the generator "BBE1AA1 _generator" should have a targetP of -700 MW after PRA
+    Then the generator "BBE2AA1 _generator" should have a targetP of 100 MW after PRA
+    Then the value of the objective function after PRA should be 16020.0
+
+  @rao @counter-trading @default-glsk
+  Scenario: 7.1.30: Second preventive uses more CT than first preventive
+    Covers: a second preventive RAO increasing the preventive CT chosen by the first preventive RAO.
+    GLSK: generated automatically (no GLSK file).
+    Situation: preventive limit 450 MW per line (CT 100 MW in 1P), outage limit 1100 MW, curative limit 600 MW.
+    Given network file is "counter-trading/2Nodes_openLine3.uct"
+    Given crac file is "counter-trading/crac-2-nodes-ct-2p.json"
+    Given configuration file is "counter-trading/rao-parameters-ct-2p.json"
+    When I launch rao at "2021-04-30 22:30"
+    Then the execution details should be "Second preventive improved first preventive results"
+    Then its security status should be "SECURED"
+    Then the worst margin is 0 MW
+    Then the generator "FFR1AA1 _generator" should have a targetP of 900 MW after PRA
+    Then the generator "BBE1AA1 _generator" should have a targetP of -900 MW after PRA
+    Then the remedial action "closeLine3" is used after "line2" at "curative"
+    Then the remedial action "closeLine3" is used after "line1" at "curative"
+    Then the setpoint of RangeAction "counterTradingActionFR" should be -200 MW in preventive
+    Then the setpoint of RangeAction "counterTradingActionBE" should be 200 MW in preventive
