@@ -63,10 +63,10 @@ class JsonRaoParametersTest extends AbstractSerDeTest {
     void roundTripDefault() throws IOException {
         RaoParameters parameters = new RaoParameters(ReportNode.NO_OP);
         roundTripTest(
-                parameters,
-                (params, path) -> JsonRaoParameters.write(params, path, ReportNode.NO_OP),
-                path -> JsonRaoParameters.read(path, ReportNode.NO_OP),
-                "/RaoParameters_v2.json");
+            parameters,
+            (params, path) -> JsonRaoParameters.write(params, path, ReportNode.NO_OP),
+            path -> JsonRaoParameters.read(path, ReportNode.NO_OP),
+            "/RaoParameters_v2.json");
     }
 
     @Test
@@ -168,10 +168,10 @@ class JsonRaoParametersTest extends AbstractSerDeTest {
         marmotParameters.setCurativeTopologicalActionsSynchronization(true);
 
         roundTripTest(
-                parameters,
-                (params, path) -> JsonRaoParameters.write(params, path, ReportNode.NO_OP),
-                path -> JsonRaoParameters.read(path, ReportNode.NO_OP),
-                "/RaoParametersSet_v2.json");
+            parameters,
+            (params, path) -> JsonRaoParameters.write(params, path, ReportNode.NO_OP),
+            path -> JsonRaoParameters.read(path, ReportNode.NO_OP),
+            "/RaoParametersSet_v2.json");
     }
 
     @Test
@@ -204,18 +204,18 @@ class JsonRaoParametersTest extends AbstractSerDeTest {
 
     @Test
     void readUnknownSolver() {
-        String json = """
-                {
-                  "version": "%s",
-                  "extensions": {
-                    "open-rao-search-tree-parameters": {
-                      "range-actions-optimization": {
-                        "linear-optimization-solver": { "solver": "GUROB" }
-                      }
-                    }
+        String json = String.format("""
+            {
+              "version": "%s",
+              "extensions": {
+                "open-rao-search-tree-parameters": {
+                  "range-actions-optimization": {
+                    "linear-optimization-solver": { "solver": "GUROB" }
                   }
                 }
-                """.formatted(RAO_PARAMETERS_VERSION);
+              }
+            }
+            """, RAO_PARAMETERS_VERSION);
         InputStream inputStream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
         OpenRaoException e = assertThrows(OpenRaoException.class, () -> JsonRaoParameters.read(inputStream, ReportNode.NO_OP));
         assertEquals("Unknown solver: GUROB", e.getMessage());
@@ -223,18 +223,18 @@ class JsonRaoParametersTest extends AbstractSerDeTest {
 
     @Test
     void readUnknownSolutionUsage() {
-        String json = """
-                {
-                  "version": "%s",
-                  "extensions": {
-                    "open-rao-search-tree-parameters": {
-                      "pre-solve-parameters": {
-                        "preventive-solution-usage": "FORCE"
-                      }
-                    }
+        String json = String.format("""
+            {
+              "version": "%s",
+              "extensions": {
+                "open-rao-search-tree-parameters": {
+                  "pre-solve-parameters": {
+                    "preventive-solution-usage": "FORCE"
                   }
                 }
-                """.formatted(RAO_PARAMETERS_VERSION);
+              }
+            }
+            """, RAO_PARAMETERS_VERSION);
         InputStream inputStream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
         OpenRaoException e = assertThrows(OpenRaoException.class, () -> JsonRaoParameters.read(inputStream, ReportNode.NO_OP));
         assertEquals("Unknown solution usage: FORCE", e.getMessage());
@@ -272,10 +272,10 @@ class JsonRaoParametersTest extends AbstractSerDeTest {
         RaoParameters parameters = new RaoParameters(ReportNode.NO_OP);
         parameters.addExtension(DummyExtension.class, new DummyExtension());
         writeTest(
-                parameters,
-                (params, path) -> JsonRaoParameters.write(params, path, ReportNode.NO_OP),
-                ComparisonUtils::assertTxtEquals,
-                "/RaoParametersWithExtension_v2.json");
+            parameters,
+            (params, path) -> JsonRaoParameters.write(params, path, ReportNode.NO_OP),
+            ComparisonUtils::assertTxtEquals,
+            "/RaoParametersWithExtension_v2.json");
     }
 
     @Test

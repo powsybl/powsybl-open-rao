@@ -478,7 +478,7 @@ public final class JsonSerializationConstants {
         } else if (JsonSerializationConstants.DOWN.equals(variationDirection)) {
             return VariationDirection.DOWN;
         } else {
-            throw new OpenRaoException("Unexpected variation direction '%s'.".formatted(variationDirection));
+            throw new OpenRaoException(String.format("Unexpected variation direction '%s'.", variationDirection));
         }
     }
 
@@ -502,7 +502,7 @@ public final class JsonSerializationConstants {
             LOGGER.warn(message);
             jsonParser.readValueAs(parseClass);
         } else {
-            throw new OpenRaoException("From version %s.%s onward, %s is no longer read in the CRAC.".formatted(major, minor, jsonParser.currentName()));
+            throw new OpenRaoException(String.format("From version %s.%s onward, %s is no longer read in the CRAC.", major, minor, jsonParser.currentName()));
         }
     }
 

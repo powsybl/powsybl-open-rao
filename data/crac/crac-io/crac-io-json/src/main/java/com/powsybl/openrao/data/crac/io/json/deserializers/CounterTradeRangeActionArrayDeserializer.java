@@ -65,7 +65,7 @@ public final class CounterTradeRangeActionArrayDeserializer {
 
     private static void checkFieldRemovedInV2Point12(JsonParser jsonParser, String version) throws IOException {
         if (!isBeforeV2Point12(version)) {
-            throw new OpenRaoException("%s field is no longer used since CRAC version 2.12, it is replaced by area and connectedAreas".formatted(jsonParser.currentName()));
+            throw new OpenRaoException(String.format("%s field is no longer used since CRAC version 2.12, it is replaced by area and connectedAreas", jsonParser.currentName()));
         }
     }
 

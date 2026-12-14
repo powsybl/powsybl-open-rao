@@ -61,7 +61,7 @@ public class JsonImport implements Importer {
                 if (validationError.isEmpty()) {
                     return true;
                 }
-                throw new OpenRaoException("JSON file is not a valid CRAC v%s.%s. Reasons: %s".formatted(cracVersion.major(), cracVersion.minor(), String.join("; ", validationError)));
+                throw new OpenRaoException(String.format("JSON file is not a valid CRAC v%s.%s. Reasons: %s", cracVersion.major(), cracVersion.minor(), String.join("; ", validationError)));
             }
             return false;
         } catch (IOException e) {

@@ -68,7 +68,7 @@ public final class CracCreationReport {
 
     public void addSuccessfulImportMessage(Crac crac) {
         creationReport.add(
-            "CRAC was successfully imported with %s contingencies, %s FlowCNECs, %s AngleCNECs, %s VoltageCNECs and %s remedial actions (%s range actions and %s network actions).".formatted(
+            String.format("CRAC was successfully imported with %s contingencies, %s FlowCNECs, %s AngleCNECs, %s VoltageCNECs and %s remedial actions (%s range actions and %s network actions).",
                 crac.getContingencies().size(),
                 crac.getFlowCnecs().size(),
                 crac.getAngleCnecs().size(),

@@ -67,7 +67,7 @@ public class JsonVoltageResult implements RaoResultJsonUtils.ExtensionSerializer
                         jsonParser.nextToken();
                         voltageCnec = crac.getVoltageCnec(jsonParser.getValueAsString());
                         if (voltageCnec == null) {
-                            throw new OpenRaoException("VoltageCNEC %s does not exist in the CRAC.".formatted(jsonParser.getValueAsString()));
+                            throw new OpenRaoException(String.format("VoltageCNEC %s does not exist in the CRAC.", jsonParser.getValueAsString()));
                         }
                     }
                     case "initial" -> deserializeForInstant(jsonParser, voltageResultBuilder, voltageCnec, null, crac);
@@ -154,10 +154,10 @@ public class JsonVoltageResult implements RaoResultJsonUtils.ExtensionSerializer
                 if (minVoltage != null && maxVoltage != null) {
                     voltageResultBuilder.addMeasurement(minVoltage, maxVoltage, instant, voltageCnec, Unit.KILOVOLT);
                 } else {
-                    throw new OpenRaoException("Missing min or max voltage for VoltageCNEC %s at instant %s.".formatted(voltageCnec.getId(), instant == null ? "initial" : instant.getId()));
+                    throw new OpenRaoException(String.format("Missing min or max voltage for VoltageCNEC %s at instant %s.", voltageCnec.getId(), instant == null ? "initial" : instant.getId()));
                 }
             } else {
-                throw new OpenRaoException("Unsupported unit for voltage values: %s.".formatted(jsonParser.currentName()));
+                throw new OpenRaoException(String.format("Unsupported unit for voltage values: %s.", jsonParser.currentName()));
             }
         }
     }

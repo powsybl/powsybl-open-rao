@@ -72,7 +72,7 @@ public final class OnConstraintArrayDeserializer {
         if (getPrimaryVersionNumber(version) < 2 || getPrimaryVersionNumber(version) == 2 && getSubVersionNumber(version) < 4) {
             adder.withCnec(jsonParser.nextTextValue());
         } else {
-            throw new OpenRaoException("Unsupported field %s for OnConstraint usage rule in CRAC version >= 2.4".formatted(keyword));
+            throw new OpenRaoException(String.format("Unsupported field %s for OnConstraint usage rule in CRAC version >= 2.4", keyword));
         }
     }
 }

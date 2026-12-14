@@ -43,7 +43,7 @@ public class PstConstraintsDeserializer extends StdDeserializer<PstConstraints> 
                     builder.withDownwardTapGradient(jsonParser.getValueAsInt());
                 }
                 default ->
-                    throw new OpenRaoException("Unexpected field '%s' in JSON PST constraints.".formatted(jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unexpected field '%s' in JSON PST constraints.", jsonParser.currentName()));
             }
         }
         return builder.build();

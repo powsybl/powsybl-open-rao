@@ -76,8 +76,11 @@ public class RaoResultJsonExporter implements Exporter {
         boolean flowsInMegawatts = Boolean.parseBoolean(properties.getProperty(JSON_EXPORT_PROPERTIES_PREFIX + FLOWS_IN_MEGAWATTS, "false"));
         if (!flowsInAmperes && !flowsInMegawatts) {
             throw new OpenRaoException(
-                "At least one flow unit should be used. Please provide %s and/or %s in the properties."
-                    .formatted(JSON_EXPORT_PROPERTIES_PREFIX + FLOWS_IN_AMPERES, JSON_EXPORT_PROPERTIES_PREFIX + FLOWS_IN_MEGAWATTS)
+                String.format(
+                    "At least one flow unit should be used. Please provide %s and/or %s in the properties.",
+                    JSON_EXPORT_PROPERTIES_PREFIX + FLOWS_IN_AMPERES,
+                    JSON_EXPORT_PROPERTIES_PREFIX + FLOWS_IN_MEGAWATTS
+                )
             );
         }
         Set<Unit> flowUnits = new HashSet<>();

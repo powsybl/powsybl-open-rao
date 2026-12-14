@@ -31,14 +31,14 @@ public interface Exporter {
 
     default void validateDataToExport(CracCreationContext cracCreationContext, Properties properties) {
         if (!getCracCreationContextClass().isInstance(cracCreationContext)) {
-            throw new OpenRaoException("%s exporter expects a %s.".formatted(getFormat(), getCracCreationContextClass().getSimpleName()));
+            throw new OpenRaoException(String.format("%s exporter expects a %s.", getFormat(), getCracCreationContextClass().getSimpleName()));
         }
         if (!getRequiredProperties().isEmpty() && properties == null) {
-            throw new OpenRaoException("The export properties cannot be null for %s export.".formatted(getFormat()));
+            throw new OpenRaoException(String.format("The export properties cannot be null for %s export.", getFormat()));
         }
         for (String requiredProperty : getRequiredProperties()) {
             if (!properties.containsKey(requiredProperty)) {
-                throw new OpenRaoException("The mandatory %s property is missing for %s export.".formatted(requiredProperty, getFormat()));
+                throw new OpenRaoException(String.format("The mandatory %s property is missing for %s export.", requiredProperty, getFormat()));
             }
         }
     }

@@ -438,7 +438,7 @@ public class GeneratorConstraintsFiller implements ProblemFiller {
     private GeneratorData getGeneratorData(String generatorId, OffsetDateTime timestamp) {
         GeneratorData generatorData = this.generatorData.getData(timestamp).orElseThrow().get(generatorId);
         if (generatorData == null) {
-            throw new OpenRaoException("Generator %s has no data for timestamp %s.".formatted(generatorId, timestamp));
+            throw new OpenRaoException(String.format("Generator %s has no data for timestamp %s.", generatorId, timestamp));
         }
         return generatorData;
     }
@@ -462,7 +462,7 @@ public class GeneratorConstraintsFiller implements ProblemFiller {
         private static GeneratorData of(String id, Network network) {
             Generator generator = network.getGenerator(id);
             if (generator == null) {
-                throw new OpenRaoException("Network element %s is not a generator.".formatted(id));
+                throw new OpenRaoException(String.format("Network element %s is not a generator.", id));
             }
             return new GeneratorData(id, generator.getMinP(), generator.getMaxP(), generator.getTargetP());
         }

@@ -140,9 +140,11 @@ public final class NetworkActionArrayDeserializer {
                             break;
                         } else {
                             throw new OpenRaoException(
-                                "%s were renamed to %s from version 2.10.".formatted(
+                                String.format(
+                                    "%s were renamed to %s from version 2.10.",
                                     JsonSerializationConstants.DANGLINGLINE_ACTIONS,
-                                    JsonSerializationConstants.BOUNDARYLINE_ACTIONS)
+                                    JsonSerializationConstants.BOUNDARYLINE_ACTIONS
+                                )
                             );
                         }
                     case JsonSerializationConstants.BOUNDARYLINE_ACTIONS:
@@ -207,7 +209,7 @@ public final class NetworkActionArrayDeserializer {
             || JsonSerializationConstants.getPrimaryVersionNumber(version) == 2 && JsonSerializationConstants.getSubVersionNumber(version) < 4) {
             OnConstraintArrayDeserializer.deserialize(jsonParser, networkActionAdder, version);
         } else {
-            throw new OpenRaoException("Unsupported field %s in CRAC version >= 2.4".formatted(keyword));
+            throw new OpenRaoException(String.format("Unsupported field %s in CRAC version >= 2.4", keyword));
         }
     }
 }

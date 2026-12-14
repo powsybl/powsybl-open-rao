@@ -56,9 +56,9 @@ public final class OnConstraintUsageRuleHelper {
             Set<Cnec> cnecs = contingencyStatusMap.isEmpty()
                 ? getImportedCnecFromAssessedElementId(nativeAssessedElementWithRemedialAction.assessedElement(), crac, cnecCreationContexts)
                 : filterCnecsThatHaveGivenContingencies(
-                    getImportedCnecFromAssessedElementId(nativeAssessedElementWithRemedialAction.assessedElement(), crac, cnecCreationContexts),
-                    validLinkedContingencies
-                );
+                getImportedCnecFromAssessedElementId(nativeAssessedElementWithRemedialAction.assessedElement(), crac, cnecCreationContexts),
+                validLinkedContingencies
+            );
 
             if (isAssociationInvalid(remedialActionId, cnecStatusMap, nativeAssessedElementWithRemedialAction, cnecs)) {
                 continue;
@@ -79,8 +79,10 @@ public final class OnConstraintUsageRuleHelper {
                 nativeAssessedElementWithRemedialAction.assessedElement(),
                 new AssociationStatus(
                     false,
-                    "OnConstraint usage rule for remedial action %s with assessed element %s ignored because this assessed element has several conflictual links to the remedial action."
-                        .formatted(remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement())
+                    String.format(
+                        "OnConstraint usage rule for remedial action %s with assessed element %s ignored because this assessed element has several conflictual links to the remedial action.",
+                        remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement()
+                    )
                 )
             );
             cnecs.stream().map(Cnec::getId).forEach(cnecStatusMap::remove);
@@ -92,8 +94,10 @@ public final class OnConstraintUsageRuleHelper {
                 nativeAssessedElementWithRemedialAction.assessedElement(),
                 new AssociationStatus(
                     false,
-                    "OnConstraint usage rule for remedial action %s with assessed element %s ignored because no CNEC was imported by OpenRAO from this assessed element."
-                        .formatted(remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement())
+                    String.format(
+                        "OnConstraint usage rule for remedial action %s with assessed element %s ignored because no CNEC was imported by OpenRAO from this assessed element.",
+                        remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement()
+                    )
                 )
             );
             return true;
@@ -104,8 +108,10 @@ public final class OnConstraintUsageRuleHelper {
                 nativeAssessedElementWithRemedialAction.assessedElement(),
                 new AssociationStatus(
                     false,
-                    "OnConstraint usage rule for remedial action %s with assessed element %s ignored because the association is disabled."
-                        .formatted(remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement())
+                    String.format(
+                        "OnConstraint usage rule for remedial action %s with assessed element %s ignored because the association is disabled.",
+                        remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement()
+                    )
                 )
             );
             return true;
@@ -116,8 +122,10 @@ public final class OnConstraintUsageRuleHelper {
                 nativeAssessedElementWithRemedialAction.assessedElement(),
                 new AssociationStatus(
                     false,
-                    "OnConstraint usage rule for remedial action %s with assessed element %s ignored because only included combinationConstraintKinds are supported."
-                        .formatted(remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement())
+                    String.format(
+                        "OnConstraint usage rule for remedial action %s with assessed element %s ignored because only included combinationConstraintKinds are supported.",
+                        remedialActionId, nativeAssessedElementWithRemedialAction.assessedElement()
+                    )
                 )
             );
             return true;
