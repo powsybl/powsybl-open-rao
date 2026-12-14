@@ -459,27 +459,45 @@ class Marmot {
     private static TemporalData<OptimizationPerimeter> computeOptimizationPerimetersPerTimestamp(TemporalData<Crac> cracs, TemporalData<Set<FlowCnec>> consideredCnecs, int parallelism) {
         return MarmotUtils.smartMap(
             cracs,
-            crac -> {
-                OffsetDateTime timestamp = crac.getTimestamp().orElseThrow();
-                Map<State, Set<RangeAction<?>>> availableRangeActions = new HashMap<>();
-                State preventiveState = crac.getPreventiveState();
-                // set of range actions optimized by the mip
-                // only consider preventive or curative states and their related range actions if the state contains CNECs that are considered
-                // this way we avoid creating range actions variables for range actions that are do not have any impact on any CNEC.
-                Set<State> statesWithCnecs = new HashSet<>();
-                consideredCnecs.getData(timestamp).orElseThrow().stream().forEach(cnec -> statesWithCnecs.add(cnec.getState()));
-                statesWithCnecs.stream()
-                    .filter(state -> state.isPreventive() || state.getInstant().isCurative())
-                    .forEach(state -> MarmotUtils.addRangeActionsPerState(availableRangeActions, crac, state));
-                return new GlobalOptimizationPerimeter(
-                    preventiveState,
-                    consideredCnecs.getData(timestamp).orElseThrow(),
-                    new HashSet<>(), // no loopflows for now
-                    new HashSet<>(), // don't re-optimize topological actions in Marmot
-                    availableRangeActions
-                );
-            },
+            crac -> computeOptimizationPerimeter(crac, consideredCnecs.getData(crac.getTimestamp().orElseThrow()).orElseThrow()),
             parallelism
+        );
+    }
+
+    private static OptimizationPerimeter computeOptimizationPerimeter(Crac crac, Set<FlowCnec> consideredCnecs) {
+        Map<State, Set<RangeAction<?>>> availableRangeActions = new HashMap<>();
+        State preventiveState = crac.getPreventiveState();
+        // set of range actions optimized by the mip
+        // only consider the curative states and their related range actions if the state contains CNECs that are considered
+        // this way we avoid creating range actions variables for range actions that are do not have any impact on any CNEC.
+        Set<State> statesWithCnecs = new HashSet<>();
+        consideredCnecs.forEach(cnec -> statesWithCnecs.add(cnec.getState()));
+
+        // #####################################################################################################
+        // ###                                                                                               ###
+        // ###   !!! DO NOT REMOVE !!!                                                                       ###
+        // ###   THE PREVENTIVE STATE IS ALWAYS OPTIMIZED, EVEN WITHOUT ANY CONSIDERED PREVENTIVE CNEC       ###
+        // ###                                                                                               ###
+        // #####################################################################################################
+        // Upstream commit 16c634bcc (#2005, 2026-11-18) only kept the states having considered CNECs, preventive
+        // state included. On a timestamp without considered preventive CNEC, the preventive range actions (the
+        // redispatching ones in particular) then had no variable and no constraint in the global MIP: neither the
+        // minimum adjustment nor the time-coupled constraints (gradients, lead and lag times...) were enforced on
+        // this timestamp, which gave a cheaper but WRONG solution (on the reference real case: cost 1.86E7 instead
+        // of 5.94E7, and a 1 MW adjustment for a 50 MW minimum).
+        // The preventive range actions act on all the states of the timestamp and are coupled with the other
+        // timestamps: they must be optimized whatever the considered CNECs are.
+        statesWithCnecs.add(preventiveState);
+
+        statesWithCnecs.stream()
+            .filter(state -> state.isPreventive() || state.getInstant().isCurative())
+            .forEach(state -> MarmotUtils.addRangeActionsPerState(availableRangeActions, crac, state));
+        return new GlobalOptimizationPerimeter(
+            preventiveState,
+            consideredCnecs,
+            new HashSet<>(), // no loopflows for now
+            new HashSet<>(), // don't re-optimize topological actions in Marmot
+            availableRangeActions
         );
     }
 
