@@ -7,9 +7,11 @@
 
 package com.powsybl.openrao.raoimpl.commons;
 
+import com.powsybl.action.GeneratorAction;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
+import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
@@ -50,6 +52,7 @@ import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
+import com.powsybl.sensitivity.SensitivityVariableSet;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.*;
@@ -98,15 +101,13 @@ public final class RaoUtil {
      * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables will be available
      */
     static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
-        // set glsks
+        Map<String, Double> weights;
         if (raoInput.getGlskProvider() == null) {
             CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
-            ra.setGlsk(computeProportionalShares(ra.getAreaId(), network));
+            weights = computeProportionalShares(ra.getAreaId(), network);
         } else {
-            ra.setGlsk(raoInput.getGlskProvider());
+            weights = getAreaWeights(ra, raoInput.getGlskProvider());
         }
-        // set ordering
-        Map<String, Double> weights = ra.getGlsk().get(ra.getAreaId());
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,
                 network,
@@ -114,7 +115,17 @@ public final class RaoUtil {
                 ra.getMinAdmissibleSetpoint(0),
                 ra.getMaxAdmissibleSetpoint(0)
         );
-        ra.setGeneratorOrdering(counterTradeGeneratorOrdering);
+        ra.initCounterTrading(weights, counterTradeGeneratorOrdering);
+    }
+
+    private static Map<String, Double> getAreaWeights(CounterTradeRangeAction ra, ZonalData<SensitivityVariableSet> glskProvider) {
+        SensitivityVariableSet glsk = glskProvider.getData(ra.getAreaId());
+        if (glsk == null) {
+            throw new OpenRaoException(format("No GLSK found for area %s of counter-trading action %s", ra.getAreaId(), ra.getId()));
+        }
+        Map<String, Double> weights = new LinkedHashMap<>();
+        glsk.getVariablesById().forEach((id, variable) -> weights.put(id, variable.getWeight()));
+        return weights;
     }
 
     /**
@@ -336,6 +347,18 @@ public final class RaoUtil {
                     throw new OpenRaoException(format(
                         "Generator %s is both subject to injection range action %s and to the GLSK of a counter-trading action: this combination is not supported",
                         generatorId, injectionRangeAction.getId()));
+                }));
+        // network actions are applied before range actions: a generator setpoint would break the frozen generator ordering
+        crac.getNetworkActions().forEach(networkAction ->
+            networkAction.getElementaryActions().stream()
+                .filter(GeneratorAction.class::isInstance)
+                .map(action -> ((GeneratorAction) action).getGeneratorId())
+                .filter(counterTradedGeneratorIds::contains)
+                .findFirst()
+                .ifPresent(generatorId -> {
+                    throw new OpenRaoException(format(
+                        "Generator %s is both subject to network action %s and to the GLSK of a counter-trading action: this combination is not supported",
+                        generatorId, networkAction.getId()));
                 }));
     }
 
