@@ -148,10 +148,22 @@ public final class RaoResultImpl extends AbstractExtendable<RaoResult> implement
 
     @Override
     public Set<RangeAction<?>> getActivatedRangeActionsDuringState(State state) {
+        Crac crac = getCrac(state);
         return rangeActionResults.entrySet().stream()
                 .filter(e -> e.getValue().isActivatedDuringState(state))
-                .map(Map.Entry::getKey)
+                .map(e -> getRangeActionOfCrac(crac, e.getKey()))
                 .collect(Collectors.toSet());
+    }
+
+    /**
+     * The results of all the timestamps are indexed by range action, and the range actions of two timestamps which
+     * have the same id, the same ranges... are equal: the key of the index is the range action of ONE of the
+     * timestamps. The one of the CRAC of the requested state must be returned instead, because the data it holds may
+     * depend on the timestamp (the initial set-point in particular).
+     */
+    private static RangeAction<?> getRangeActionOfCrac(Crac crac, RangeAction<?> rangeAction) {
+        RangeAction<?> rangeActionOfCrac = crac.getRangeAction(rangeAction.getId());
+        return rangeActionOfCrac != null ? rangeActionOfCrac : rangeAction;
     }
 
     @Override
