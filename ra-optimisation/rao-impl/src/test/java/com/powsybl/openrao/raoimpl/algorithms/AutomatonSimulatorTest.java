@@ -284,8 +284,8 @@ class AutomatonSimulatorTest {
      * must be created again if the test modifies the network.
      */
     private AutomatonSimulator createAutomatonSimulator() {
-        VirtualNetwork preAutomatonsNetworkState = VirtualNetwork.of(network, crac);
-        return new AutomatonSimulator(crac, raoParameters, toolProvider, null, mockedPrePerimeterResult, preAutomatonsNetworkState, null, 0, ReportNode.NO_OP);
+        VirtualNetwork preAutomatonsVirtualNetwork = VirtualNetwork.of(network, crac);
+        return new AutomatonSimulator(crac, raoParameters, toolProvider, null, mockedPrePerimeterResult, preAutomatonsVirtualNetwork, null, 0, ReportNode.NO_OP);
     }
 
     @Test

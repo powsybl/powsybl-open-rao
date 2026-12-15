@@ -194,8 +194,8 @@ class SearchTreeTest {
         when(searchTreeInput.getPreOptimizationAppliedRemedialActions()).thenReturn(appliedRemedialActions);
         network = Mockito.mock(Network.class);
         when(searchTreeInput.getNetwork()).thenReturn(network);
-        VirtualNetwork networkState = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
-        when(searchTreeInput.getNetworkState()).thenReturn(networkState);
+        VirtualNetwork virtualNetwork = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
+        when(searchTreeInput.getVirtualNetwork()).thenReturn(virtualNetwork);
         optimizationPerimeter = Mockito.mock(OptimizationPerimeter.class);
         availableNetworkActions = new HashSet<>();
         when(optimizationPerimeter.getNetworkActions()).thenReturn(availableNetworkActions);

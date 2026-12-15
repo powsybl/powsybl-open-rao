@@ -359,9 +359,9 @@ public final class TimeCoupledIteratingLinearOptimizer {
         }
         // State of the network with the set-points of the main optimization state. They are never applied on the
         // network: the analysis simulates them.
-        VirtualNetwork networkState = input.networkState()
+        VirtualNetwork virtualNetwork = input.virtualNetwork()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
-        tmpSensitivityComputer.compute(networkState);
+        tmpSensitivityComputer.compute(virtualNetwork);
         if (tmpSensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

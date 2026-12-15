@@ -38,14 +38,14 @@ public final class SearchTreeBloomer {
     private final SearchTreeParameters parameters;
 
     public SearchTreeBloomer(SearchTreeInput input, SearchTreeParameters parameters) {
-        this(input, parameters, input::getNetworkState);
+        this(input, parameters, input::getVirtualNetwork);
     }
 
     /**
-     * @param networkStateSupplier gives the state of the network on which the impact of the network actions is
+     * @param virtualNetworkSupplier gives the state of the network on which the impact of the network actions is
      *                             evaluated when blooming
      */
-    public SearchTreeBloomer(SearchTreeInput input, SearchTreeParameters parameters, Supplier<VirtualNetwork> networkStateSupplier) {
+    public SearchTreeBloomer(SearchTreeInput input, SearchTreeParameters parameters, Supplier<VirtualNetwork> virtualNetworkSupplier) {
         RaUsageLimits raUsageLimits = parameters.getRaLimitationParameters().getOrDefault(input.getOptimizationPerimeter().getMainOptimizationState().getInstant(), new RaUsageLimits());
         this.preDefinedNaCombinations = parameters.getNetworkActionParameters().getNetworkActionCombinations();
         this.networkActionCombinationFilters = new ArrayList<>(List.of(
@@ -55,7 +55,7 @@ public final class SearchTreeBloomer {
             new MaximumNumberOfRemedialActionPerTsoFilter(raUsageLimits.getMaxTopoPerTso(), raUsageLimits.getMaxRaPerTso()),
             new ElementaryActionsCompatibilityFilter(),
             new MaximumNumberOfElementaryActionsFilter(raUsageLimits.getMaxElementaryActionsPerTso()),
-            new IneffectiveActionsFilter(networkStateSupplier))
+            new IneffectiveActionsFilter(virtualNetworkSupplier))
         );
         if (parameters.getNetworkActionParameters().skipNetworkActionFarFromMostLimitingElements()) {
             this.networkActionCombinationFilters.add(

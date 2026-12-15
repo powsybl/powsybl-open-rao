@@ -129,7 +129,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
      * @param operatorsNotSharingCras        the set of operators not sharing CRAs
      * @param remedialActionActivationResult the set of remedial actions that were activated in the previous perimeter
      * @param appliedCurativeRemedialActions the applied curative remedial actions for 2P
-     * @param networkState                   state of the network on which the analysis is run (it is not read in the
+     * @param virtualNetwork                   state of the network on which the analysis is run (it is not read in the
      *                                       network)
      * @return a {@code Future<PostPerimeterResult>}
      */
@@ -140,10 +140,10 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                                final Set<String> operatorsNotSharingCras,
                                                                                                final RemedialActionActivationResult remedialActionActivationResult,
                                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
-                                                                                               final VirtualNetwork networkState,
+                                                                                               final VirtualNetwork virtualNetwork,
                                                                                                final ReportNode reportNode) {
         return runAsyncBasedOnInitialPreviousAndActivatedRa(network, initialFlowResult, previousResultsFuture, operatorsNotSharingCras,
-            remedialActionActivationResult, appliedCurativeRemedialActions, networkState, false, reportNode);
+            remedialActionActivationResult, appliedCurativeRemedialActions, virtualNetwork, false, reportNode);
     }
 
     /**
@@ -158,7 +158,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                                final Set<String> operatorsNotSharingCras,
                                                                                                final RemedialActionActivationResult remedialActionActivationResult,
                                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
-                                                                                               final VirtualNetwork networkState,
+                                                                                               final VirtualNetwork virtualNetwork,
                                                                                                final boolean sameSituationAsPreviousResults,
                                                                                                final ReportNode reportNode) {
         return CompletableFuture.supplyAsync(() -> computePostPerimeterResult(
@@ -168,7 +168,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             operatorsNotSharingCras,
             remedialActionActivationResult,
             appliedCurativeRemedialActions,
-            networkState,
+            virtualNetwork,
             sameSituationAsPreviousResults,
             reportNode
         ));
@@ -180,7 +180,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                            final Set<String> operatorsNotSharingCras,
                                                            final RemedialActionActivationResult remedialActionActivationResult,
                                                            final AppliedRemedialActions appliedCurativeRemedialActions,
-                                                           final VirtualNetwork networkState,
+                                                           final VirtualNetwork virtualNetwork,
                                                            final boolean sameSituationAsPreviousResults,
                                                            final ReportNode reportNode) {
         AtomicReference<FlowResult> flowResult = new AtomicReference<>();
@@ -198,7 +198,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
 
             int oldThreadCount = PostPerimeterSensitivityAnalysis.this.setNewThreadCountAndGetOldValue();
             // the remedial actions of the state which are not applied on the network are simulated by the analysis
-            sensitivityComputer.compute(networkState);
+            sensitivityComputer.compute(virtualNetwork);
             PostPerimeterSensitivityAnalysis.this.resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());

@@ -24,7 +24,7 @@ public final class SearchTreeInput {
 
     private final Network network;
 
-    private final VirtualNetwork networkState;
+    private final VirtualNetwork virtualNetwork;
 
     private final OptimizationPerimeter optimizationPerimeter;
 
@@ -37,7 +37,7 @@ public final class SearchTreeInput {
     private final Instant outageInstant;
 
     private SearchTreeInput(Network network,
-                            VirtualNetwork networkState,
+                            VirtualNetwork virtualNetwork,
                             OptimizationPerimeter optimizationPerimeter,
                             FlowResult initialFlowResult,
                             PrePerimeterResult prePerimeterResult,
@@ -46,7 +46,7 @@ public final class SearchTreeInput {
                             ToolProvider toolProvider,
                             Instant outageInstant) {
         this.network = network;
-        this.networkState = networkState;
+        this.virtualNetwork = virtualNetwork;
         this.optimizationPerimeter = optimizationPerimeter;
         this.initialFlowResult = initialFlowResult;
         this.prePerimeterResult = prePerimeterResult;
@@ -63,8 +63,8 @@ public final class SearchTreeInput {
     /**
      * State of the network before the optimization of the perimeter (it is not read in the network)
      */
-    public VirtualNetwork getNetworkState() {
-        return networkState;
+    public VirtualNetwork getVirtualNetwork() {
+        return virtualNetwork;
     }
 
     public OptimizationPerimeter getOptimizationPerimeter() {
@@ -102,7 +102,7 @@ public final class SearchTreeInput {
     public static class SearchTreeInputBuilder {
 
         private Network network;
-        private VirtualNetwork networkState;
+        private VirtualNetwork virtualNetwork;
         private OptimizationPerimeter optimizationPerimeter;
         private FlowResult initialFlowResult;
         private PrePerimeterResult prePerimeterResult;
@@ -116,8 +116,8 @@ public final class SearchTreeInput {
             return this;
         }
 
-        public SearchTreeInputBuilder withNetworkState(VirtualNetwork networkState) {
-            this.networkState = networkState;
+        public SearchTreeInputBuilder withVirtualNetwork(VirtualNetwork virtualNetwork) {
+            this.virtualNetwork = virtualNetwork;
             return this;
         }
 
@@ -158,7 +158,7 @@ public final class SearchTreeInput {
 
         public SearchTreeInput build() {
             return new SearchTreeInput(network,
-                networkState,
+                virtualNetwork,
                 optimizationPerimeter,
                 initialFlowResult,
                 prePerimeterResult,

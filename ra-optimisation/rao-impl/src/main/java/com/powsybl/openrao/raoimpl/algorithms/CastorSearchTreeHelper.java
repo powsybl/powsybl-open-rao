@@ -47,7 +47,7 @@ final class CastorSearchTreeHelper {
     static SearchTreeParameters buildSearchTreeParameters(final RaoParameters raoParameters,
                                                            final TreeParameters treeParameters,
                                                            final Crac crac,
-                                                           final VirtualNetwork networkState,
+                                                           final VirtualNetwork virtualNetwork,
                                                            final Set<String> operatorsNotSharingCras,
                                                            final ReportNode reportNode) {
         SearchTreeParameters.SearchTreeParametersBuilder searchTreeParametersBuilder = SearchTreeParameters.create(reportNode)
@@ -55,7 +55,7 @@ final class CastorSearchTreeHelper {
             .withTreeParameters(treeParameters)
             .withUnoptimizedCnecParameters(UnoptimizedCnecParameters.build(raoParameters.getNotOptimizedCnecsParameters(), operatorsNotSharingCras));
 
-        if (!getHvdcRangeActionsOnHvdcLineInAcEmulation(crac.getHvdcRangeActions(), networkState).isEmpty()) {
+        if (!getHvdcRangeActionsOnHvdcLineInAcEmulation(crac.getHvdcRangeActions(), virtualNetwork).isEmpty()) {
             LoadFlowAndSensitivityParameters loadFlowAndSensitivityParameters =
                 raoParameters.hasExtension(OpenRaoSearchTreeParameters.class)
                     ? raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getLoadFlowAndSensitivityParameters()
@@ -67,10 +67,10 @@ final class CastorSearchTreeHelper {
     }
 
     /**
-     * @param networkState state of the network before the optimization of the perimeter (it is not read in the network)
+     * @param virtualNetwork state of the network before the optimization of the perimeter (it is not read in the network)
      */
     static OptimizationResult runSearchTree(final Network network,
-                                            final VirtualNetwork networkState,
+                                            final VirtualNetwork virtualNetwork,
                                             final OptimizationPerimeter optPerimeter,
                                             final ObjectiveFunction objectiveFunction,
                                             final FlowResult initialFlowResult,
@@ -83,7 +83,7 @@ final class CastorSearchTreeHelper {
                                             final ReportNode reportNode) {
         SearchTreeInput searchTreeInput = SearchTreeInput.create()
             .withNetwork(network)
-            .withNetworkState(networkState)
+            .withVirtualNetwork(virtualNetwork)
             .withOptimizationPerimeter(optPerimeter)
             .withInitialFlowResult(initialFlowResult)
             .withPrePerimeterResult(prePerimeterResult)

@@ -262,14 +262,14 @@ class FastRao {
         // of the network after PRA, and simulated by the sensitivity analyses.
         Network network = raoInput.getNetwork();
         RaoUtil.warmUpNetwork(network);
-        VirtualNetwork postPraNetworkState = VirtualNetwork.of(network, crac);
+        VirtualNetwork postPraVirtualNetwork = VirtualNetwork.of(network, crac);
         if (!Objects.isNull(crac.getPreventiveState())) {
             State preventiveState = crac.getPreventiveState();
             Map<RangeAction<?>, Double> preventiveSetpoints = new HashMap<>();
             raoResult.getActivatedRangeActionsDuringState(preventiveState)
                 .forEach(rangeAction -> preventiveSetpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(preventiveState, rangeAction)));
             // network actions first: a HVDC range action needs the AC emulation to be deactivated beforehand
-            postPraNetworkState = postPraNetworkState
+            postPraVirtualNetwork = postPraVirtualNetwork
                 .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(preventiveState))
                 .withSetpoints(preventiveSetpoints);
         }
@@ -278,7 +278,7 @@ class FastRao {
         // 1) Post PRA
         CompletableFuture<PostPerimeterResult> postPraSensi = runPostPerimeterAnalysis(
             network,
-            postPraNetworkState,
+            postPraVirtualNetwork,
             crac,
             raoResult,
             initialResult,
@@ -294,7 +294,7 @@ class FastRao {
         // 2) Post ARA
         CompletableFuture<PostPerimeterResult> postAraSensi = runPostPerimeterAnalysis(
             network,
-            postPraNetworkState,
+            postPraVirtualNetwork,
             crac,
             raoResult,
             initialResult,
@@ -310,7 +310,7 @@ class FastRao {
         // 3) Post CRA
         CompletableFuture<PostPerimeterResult> postCraSensi = runPostPerimeterAnalysis(
             network,
-            postPraNetworkState,
+            postPraVirtualNetwork,
             crac,
             raoResult,
             initialResult,
@@ -446,7 +446,7 @@ class FastRao {
 
     private static CompletableFuture<PostPerimeterResult> runPostPerimeterAnalysis(
         Network networkCopy,
-        VirtualNetwork postPraNetworkState,
+        VirtualNetwork postPraVirtualNetwork,
         Crac crac,
         RaoResult raoResult,
         PrePerimeterResult initialResult,
@@ -491,7 +491,7 @@ class FastRao {
             operatorsNotSharingCras,
             remedialActionActivationResult,
             appliedRemedialActions,
-            postPraNetworkState,
+            postPraVirtualNetwork,
             sameSituationAsPreviousResults,
             reportNode
         );

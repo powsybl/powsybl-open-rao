@@ -67,7 +67,7 @@ public final class AutomatonSimulator {
     private final FlowResult initialFlowResult;
     private final PrePerimeterResult prePerimeterSensitivityOutput;
     // state of the network before the automatons, i.e. the one on which prePerimeterSensitivityOutput has been computed
-    private final VirtualNetwork preAutomatonsNetworkState;
+    private final VirtualNetwork preAutomatonsVirtualNetwork;
     private final Set<String> operatorsNotSharingCras;
     private final int numberLoggedElementsDuringRao;
     private final ReportNode reportNode;
@@ -77,7 +77,7 @@ public final class AutomatonSimulator {
                               final ToolProvider toolProvider,
                               final FlowResult initialFlowResult,
                               final PrePerimeterResult prePerimeterSensitivityOutput,
-                              final VirtualNetwork preAutomatonsNetworkState,
+                              final VirtualNetwork preAutomatonsVirtualNetwork,
                               final Set<String> operatorsNotSharingCras,
                               final int numberLoggedElementsDuringRao,
                               final ReportNode reportNode) {
@@ -87,7 +87,7 @@ public final class AutomatonSimulator {
         this.toolProvider = toolProvider;
         this.initialFlowResult = initialFlowResult;
         this.prePerimeterSensitivityOutput = prePerimeterSensitivityOutput;
-        this.preAutomatonsNetworkState = preAutomatonsNetworkState;
+        this.preAutomatonsVirtualNetwork = preAutomatonsVirtualNetwork;
         this.operatorsNotSharingCras = operatorsNotSharingCras;
         this.numberLoggedElementsDuringRao = numberLoggedElementsDuringRao;
         this.reportNode = reportNode;
@@ -858,11 +858,11 @@ public final class AutomatonSimulator {
      * activated and the set-points modified by the automatons are applied (it is not read in the network).
      */
     private VirtualNetwork getCurrentState(Set<NetworkAction> activatedNetworkActions, Map<RangeAction<?>, Double> modifiedSetpoints) {
-        return preAutomatonsNetworkState.withNetworkActions(activatedNetworkActions).withSetpoints(modifiedSetpoints);
+        return preAutomatonsVirtualNetwork.withNetworkActions(activatedNetworkActions).withSetpoints(modifiedSetpoints);
     }
 
     private double getCurrentSetpoint(RangeAction<?> rangeAction, Map<RangeAction<?>, Double> modifiedSetpoints) {
-        return preAutomatonsNetworkState.withSetpoints(modifiedSetpoints).getSetpoint(rangeAction);
+        return preAutomatonsVirtualNetwork.withSetpoints(modifiedSetpoints).getSetpoint(rangeAction);
     }
 
     private double computeTotalSensitivityValue(List<RangeAction<?>> alignedRangeActions,

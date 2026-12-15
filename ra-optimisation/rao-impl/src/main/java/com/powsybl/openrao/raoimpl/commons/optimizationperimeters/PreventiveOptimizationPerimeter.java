@@ -187,12 +187,12 @@ public class PreventiveOptimizationPerimeter extends AbstractOptimizationPerimet
     }
 
     @Override
-    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork networkState) {
+    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork virtualNetwork) {
         return new PreventiveOptimizationPerimeter(
             this.getMainOptimizationState(),
             this.getFlowCnecs(),
             this.getLoopFlowCnecs(),
             this.getNetworkActions(),
-            this.getRangeActionsWithoutHvdcInAcEmulation(networkState));
+            this.getRangeActionsWithoutHvdcInAcEmulation(virtualNetwork));
     }
 }

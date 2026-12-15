@@ -82,7 +82,7 @@ class CastorSecondPreventiveTest {
         context.setPreSolveEnabled(false);
         // some tests do not need any network: the state is then built on an empty one
         Network stateNetwork = network != null ? network : Mockito.mock(Network.class);
-        context.setInitialNetworkState(VirtualNetwork.of(stateNetwork));
+        context.setInitialVirtualNetwork(VirtualNetwork.of(stateNetwork));
         return context;
     }
 

@@ -80,12 +80,12 @@ public class GlobalOptimizationPerimeter extends AbstractOptimizationPerimeter {
     }
 
     @Override
-    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork networkState) {
+    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork virtualNetwork) {
         return new GlobalOptimizationPerimeter(
             this.getMainOptimizationState(),
             this.getFlowCnecs(),
             this.getLoopFlowCnecs(),
             this.getNetworkActions(),
-            this.getRangeActionsWithoutHvdcInAcEmulationPerState(networkState));
+            this.getRangeActionsWithoutHvdcInAcEmulationPerState(virtualNetwork));
     }
 }

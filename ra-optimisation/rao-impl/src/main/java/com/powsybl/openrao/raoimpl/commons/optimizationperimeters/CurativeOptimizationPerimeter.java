@@ -108,12 +108,12 @@ public class CurativeOptimizationPerimeter extends AbstractOptimizationPerimeter
     }
 
     @Override
-    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork networkState) {
+    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork virtualNetwork) {
         return new CurativeOptimizationPerimeter(
             this.getMainOptimizationState(),
             this.getFlowCnecs(),
             this.getLoopFlowCnecs(),
             this.getNetworkActions(),
-            this.getRangeActionsWithoutHvdcInAcEmulation(networkState));
+            this.getRangeActionsWithoutHvdcInAcEmulation(virtualNetwork));
     }
 }

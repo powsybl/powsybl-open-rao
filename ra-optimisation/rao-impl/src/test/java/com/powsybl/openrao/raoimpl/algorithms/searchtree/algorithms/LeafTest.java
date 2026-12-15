@@ -879,17 +879,17 @@ class LeafTest {
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
         NetworkActionCombination naCombinationToApply = Mockito.mock(NetworkActionCombination.class);
         // the network actions are not applied on the network: their applicability is given by the state of the network
-        VirtualNetwork networkState = Mockito.mock(VirtualNetwork.class);
-        when(networkState.withNetworkActions(any())).thenReturn(networkState);
-        when(networkState.canBeApplied(na1)).thenReturn(true);
-        when(networkState.canBeApplied(na2)).thenReturn(false);
+        VirtualNetwork virtualNetwork = Mockito.mock(VirtualNetwork.class);
+        when(virtualNetwork.withNetworkActions(any())).thenReturn(virtualNetwork);
+        when(virtualNetwork.canBeApplied(na1)).thenReturn(true);
+        when(virtualNetwork.canBeApplied(na2)).thenReturn(false);
         when(naCombinationToApply.getNetworkActionSet()).thenReturn(Set.of(na1, na2));
         Set<NetworkAction> alreadyAppliedNetworkActions = Set.of();
         OpenRaoException exception = assertThrows(
             OpenRaoException.class,
             () -> new Leaf(
                 optimizationPerimeter,
-                networkState,
+                virtualNetwork,
                 alreadyAppliedNetworkActions,
                 naCombinationToApply,
                 rangeActionActivationResult,

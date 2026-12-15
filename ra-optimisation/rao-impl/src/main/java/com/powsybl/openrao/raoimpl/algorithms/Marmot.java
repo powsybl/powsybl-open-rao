@@ -394,11 +394,11 @@ class Marmot {
             raoInput.getRaoInputs(),
             individualRaoInput -> {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(individualRaoInput);
-                VirtualNetwork postTopologicalNetworkState = createPostTopologicalNetworkState(individualRaoInput, preventiveTopologicalActions);
+                VirtualNetwork postTopologicalVirtualNetwork = createPostTopologicalVirtualNetwork(individualRaoInput, preventiveTopologicalActions);
                 IteratingLinearOptimizerInput iteratingLinearOptimizerInput = IteratingLinearOptimizerInput.create()
-                    .withNetwork(individualRaoInput.getNetwork()).withNetworkState(postTopologicalNetworkState)
+                    .withNetwork(individualRaoInput.getNetwork()).withVirtualNetwork(postTopologicalVirtualNetwork)
                     .withOptimizationPerimeter(optimizationPerimeterPerTimestamp.getData(timestamp).orElseThrow()
-                        .copyWithFilteredAvailableHvdcRangeAction(postTopologicalNetworkState))
+                        .copyWithFilteredAvailableHvdcRangeAction(postTopologicalVirtualNetwork))
                     .withInitialFlowResult(initialResults.getData(timestamp).orElseThrow())
                     .withPrePerimeterFlowResult(initialResults.getData(timestamp).orElseThrow())
                     .withPreOptimizationFlowResult(postTopologicalActionsResults.getData(timestamp).orElseThrow())
@@ -445,10 +445,10 @@ class Marmot {
      * The network of the timestamp is neither copied nor modified: its state after the preventive network actions is
      * described apart, and the sensitivity analyses simulate them and the range actions.
      */
-    private static VirtualNetwork createPostTopologicalNetworkState(final RaoInput raoInput,
+    private static VirtualNetwork createPostTopologicalVirtualNetwork(final RaoInput raoInput,
                                                                          final TemporalData<NetworkActionsResult> preventiveTopologicalActions) {
         OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
-        return MarmotUtils.createPostTopologicalNetworkState(
+        return MarmotUtils.createPostTopologicalVirtualNetwork(
             raoInput.getNetwork(),
             raoInput.getCrac(),
             preventiveTopologicalActions.getData(timestamp).orElseThrow().getActivatedNetworkActionsPerState().get(raoInput.getCrac().getPreventiveState()));

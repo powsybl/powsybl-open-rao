@@ -119,7 +119,7 @@ final class RaoResultHelper {
             // The network is neither modified nor copied: no remedial action is applied on it, the sensitivity
             // analyses simulate them.
             RaoUtil.warmUpNetwork(network);
-            final VirtualNetwork initialNetworkState = VirtualNetwork.of(network, crac);
+            final VirtualNetwork initialVirtualNetwork = VirtualNetwork.of(network, crac);
             final State preventiveState = crac.getPreventiveState();
 
             // this result is only used as a data holder for flows: it does not contain the proper objective function value in costly
@@ -128,11 +128,11 @@ final class RaoResultHelper {
             raoResult.getActivatedRangeActionsDuringState(preventiveState).forEach(
                 rangeAction -> preventiveSetpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(preventiveState, rangeAction))
             );
-            final VirtualNetwork postPraNetworkState = initialNetworkState
+            final VirtualNetwork postPraVirtualNetwork = initialVirtualNetwork
                 .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(preventiveState))
                 .withSetpoints(preventiveSetpoints);
             final PrePerimeterResult preventivePrePerimeterResult = initialPrePerimeterSensitivityAnalysis.runBasedOnInitialResults(
-                network, initialFlowResult, Set.of(), new AppliedRemedialActions(), postPraNetworkState, reportNode
+                network, initialFlowResult, Set.of(), new AppliedRemedialActions(), postPraVirtualNetwork, reportNode
             );
 
             RangeActionActivationResultImpl preventiveRangeActionActivationResult = new RangeActionActivationResultImpl(initialFlowResult);
@@ -151,7 +151,7 @@ final class RaoResultHelper {
             final PostPerimeterResult preventivePostPerimeterResult =
                 new PostPerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true)
                     .runBasedOnInitialPreviousAndOptimizationResults(
-                        network, initialFlowResult, preventivePrePerimeterResult, Set.of(), preventiveResult, postPraNetworkState, new AppliedRemedialActions(), reportNode);
+                        network, initialFlowResult, preventivePrePerimeterResult, Set.of(), preventiveResult, postPraVirtualNetwork, new AppliedRemedialActions(), reportNode);
 
             final Map<State, PostPerimeterResult> postMergingContingencyResults = new ConcurrentHashMap<>();
 
@@ -170,7 +170,7 @@ final class RaoResultHelper {
                         network,
                         contingency,
                         appliedRemedialAction,
-                        postOutageInstants, initialFlowResult, preventivePostPerimeterResult, postPraNetworkState, postMergingContingencyResults, toolProvider, raoParameters,
+                        postOutageInstants, initialFlowResult, preventivePostPerimeterResult, postPraVirtualNetwork, postMergingContingencyResults, toolProvider, raoParameters,
                         reportNode
                     )))
                     .toList();
@@ -247,7 +247,7 @@ final class RaoResultHelper {
                                                    List<Instant> postOutageInstants,
                                                    PrePerimeterResult initialFlowResult,
                                                    PostPerimeterResult preventivePostPerimeterResult,
-                                                   VirtualNetwork postPraNetworkState,
+                                                   VirtualNetwork postPraVirtualNetwork,
                                                    Map<State, PostPerimeterResult> postMergingContingencyResults,
                                                    ToolProvider toolProvider,
                                                    RaoParameters raoParameters,
@@ -284,7 +284,7 @@ final class RaoResultHelper {
                 );
 
                 final PrePerimeterResult statePrePerimeterResult = statePrePerimeterSensitivityAnalysis.runBasedOnInitialResults(
-                    network, initialFlowResult, Collections.emptySet(), allAppliedRemedialActions, postPraNetworkState, reportNode
+                    network, initialFlowResult, Collections.emptySet(), allAppliedRemedialActions, postPraVirtualNetwork, reportNode
                 );
 
                 final OptimizationResult stateOptimizationResult = new OptimizationResultImpl(
@@ -307,7 +307,7 @@ final class RaoResultHelper {
                             contingencyPrePerimeterResult,
                             Set.of(),
                             stateOptimizationResult,
-                            postPraNetworkState,
+                            postPraVirtualNetwork,
                             allAppliedRemedialActions,
                             reportNode
                         );

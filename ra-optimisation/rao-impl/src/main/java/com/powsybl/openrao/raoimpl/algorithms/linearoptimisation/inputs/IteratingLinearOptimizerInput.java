@@ -23,7 +23,7 @@ import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 /**
  * @author Baptiste Seguinot {@literal <baptiste.seguinot at rte-france.com>}
  */
-public record IteratingLinearOptimizerInput(Network network, VirtualNetwork networkState, OptimizationPerimeter optimizationPerimeter,
+public record IteratingLinearOptimizerInput(Network network, VirtualNetwork virtualNetwork, OptimizationPerimeter optimizationPerimeter,
                                             FlowResult initialFlowResult, FlowResult prePerimeterFlowResult,
                                             RangeActionSetpointResult prePerimeterSetpoints,
                                             FlowResult preOptimizationFlowResult,
@@ -41,7 +41,7 @@ public record IteratingLinearOptimizerInput(Network network, VirtualNetwork netw
     // FIXME: not sure that we need a builder for a record class
     public static class IteratingLinearOptimizerInputBuilder {
         private Network network;
-        private VirtualNetwork networkState;
+        private VirtualNetwork virtualNetwork;
         private OptimizationPerimeter optimizationPerimeter;
         private FlowResult initialFlowResult;
         private FlowResult prePerimeterFlowResult;
@@ -64,8 +64,8 @@ public record IteratingLinearOptimizerInput(Network network, VirtualNetwork netw
          * State of the network on which the range actions are optimized, i.e. with the network actions of the leaf
          * applied (it is not read in the network)
          */
-        public IteratingLinearOptimizerInputBuilder withNetworkState(VirtualNetwork networkState) {
-            this.networkState = networkState;
+        public IteratingLinearOptimizerInputBuilder withVirtualNetwork(VirtualNetwork virtualNetwork) {
+            this.virtualNetwork = virtualNetwork;
             return this;
         }
 
@@ -131,7 +131,7 @@ public record IteratingLinearOptimizerInput(Network network, VirtualNetwork netw
 
         public IteratingLinearOptimizerInput build() {
             return new IteratingLinearOptimizerInput(network,
-                networkState,
+                virtualNetwork,
                 optimizationPerimeter,
                 initialFlowResult,
                 prePerimeterFlowResult,

@@ -108,7 +108,7 @@ public class SearchTree {
     private Integer initialNumberOfConnectedComponent;
     // state of the network before the optimization of the perimeter, as given to the leaves: the remedial actions of
     // the leaves are not applied on the network, the sensitivity analyses simulate them
-    private final VirtualNetwork leavesPrePerimeterNetworkState;
+    private final VirtualNetwork leavesPrePerimeterVirtualNetwork;
 
     private Optional<NetworkActionCombination> combinationFulfillingStopCriterion = Optional.empty();
 
@@ -130,13 +130,13 @@ public class SearchTree {
 
         // build from inputs
         this.purelyVirtual = input.getOptimizationPerimeter().getOptimizedFlowCnecs().isEmpty();
-        this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingNetworkState);
+        this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingVirtualNetwork);
         checkRemedialActionsCanBeSimulated();
-        this.leavesPrePerimeterNetworkState = input.getNetworkState();
+        this.leavesPrePerimeterVirtualNetwork = input.getVirtualNetwork();
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
             // given by the state of the network: the network is not read
-            this.initialNumberOfConnectedComponent = input.getNetworkState().getConnectedComponentCount(Optional.empty());
+            this.initialNumberOfConnectedComponent = input.getVirtualNetwork().getConnectedComponentCount(Optional.empty());
         }
     }
 
@@ -203,16 +203,16 @@ public class SearchTree {
      * the optimization of the perimeter, on which the range actions optimized on the root leaf are applied (as the
      * root leaf is optimized on the network of the search tree).
      */
-    private VirtualNetwork getBloomingNetworkState() {
-        VirtualNetwork networkState = input.getNetworkState();
+    private VirtualNetwork getBloomingVirtualNetwork() {
+        VirtualNetwork virtualNetwork = input.getVirtualNetwork();
         if (rootLeaf == null || !rootLeaf.getStatus().equals(Leaf.Status.OPTIMIZED)) {
-            return networkState;
+            return virtualNetwork;
         }
-        return networkState.withSetpoints(rootLeaf.getOptimizedSetpointsOnState(input.getOptimizationPerimeter().getMainOptimizationState()));
+        return virtualNetwork.withSetpoints(rootLeaf.getOptimizedSetpointsOnState(input.getOptimizationPerimeter().getMainOptimizationState()));
     }
 
     Leaf makeLeaf(OptimizationPerimeter optimizationPerimeter, PrePerimeterResult prePerimeterOutput, AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
-        return new Leaf(optimizationPerimeter, leavesPrePerimeterNetworkState, prePerimeterOutput, appliedRemedialActionsInSecondaryStates);
+        return new Leaf(optimizationPerimeter, leavesPrePerimeterVirtualNetwork, prePerimeterOutput, appliedRemedialActionsInSecondaryStates);
     }
 
     private void iterateOnTree() {
@@ -334,16 +334,16 @@ public class SearchTree {
         if (combinations.size() < 2) {
             return;
         }
-        List<VirtualNetwork> evaluationNetworkStates = new ArrayList<>();
+        List<VirtualNetwork> evaluationVirtualNetworks = new ArrayList<>();
         for (NetworkActionCombination combination : combinations) {
-            VirtualNetwork evaluationNetworkState = leaves.get(combination).getEvaluationNetworkState();
-            if (evaluationNetworkState == null) {
+            VirtualNetwork evaluationVirtualNetwork = leaves.get(combination).getEvaluationVirtualNetwork();
+            if (evaluationVirtualNetwork == null) {
                 return;
             }
-            evaluationNetworkStates.add(evaluationNetworkState);
+            evaluationVirtualNetworks.add(evaluationVirtualNetwork);
         }
         SensitivityComputer sensitivityComputer = getSensitivityComputerForEvaluation(shouldRangeActionBeRemoved, reportNode);
-        Optional<List<SystematicSensitivityResult>> results = sensitivityComputer.computeTogether(evaluationNetworkStates);
+        Optional<List<SystematicSensitivityResult>> results = sensitivityComputer.computeTogether(evaluationVirtualNetworks);
         if (results.isPresent()) {
             for (int i = 0; i < combinations.size(); i++) {
                 NetworkActionCombination combination = combinations.get(i);
@@ -493,7 +493,7 @@ public class SearchTree {
     Leaf createChildLeaf(NetworkActionCombination naCombination, boolean shouldRangeActionBeRemoved) throws OpenRaoException {
         return new Leaf(
             input.getOptimizationPerimeter(),
-            leavesPrePerimeterNetworkState,
+            leavesPrePerimeterVirtualNetwork,
             previousDepthOptimalLeaf.getActivatedNetworkActions(),
             naCombination,
             shouldRangeActionBeRemoved ? new RangeActionActivationResultImpl(input.getPrePerimeterResult()) : previousDepthOptimalLeaf.getRangeActionActivationResult(),
@@ -520,7 +520,7 @@ public class SearchTree {
             }
         }
         for (RangeAction<?> rangeAction : input.getOptimizationPerimeter().getRangeActions()) {
-            Map<RangeAction<?>, Double> setpoint = Map.of(rangeAction, input.getNetworkState().getSetpoint(rangeAction));
+            Map<RangeAction<?>, Double> setpoint = Map.of(rangeAction, input.getVirtualNetwork().getSetpoint(rangeAction));
             if (!OperatorStrategySupport.canSimulate(setpoint, input.getNetwork(), sensitivityProvider, getSensitivityWithLoadFlowParameters(raoParameters))) {
                 throw new OpenRaoException(String.format("The sensitivity provider %s cannot simulate the range action %s", sensitivityProvider, rangeAction.getId()));
             }
