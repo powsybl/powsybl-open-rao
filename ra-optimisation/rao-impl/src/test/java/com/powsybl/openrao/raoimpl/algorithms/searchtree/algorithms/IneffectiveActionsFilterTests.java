@@ -16,11 +16,9 @@ import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -56,7 +54,7 @@ class IneffectiveActionsFilterTests {
         // combination 1 should be filtered out because it has no impact on network
         // combination 3 should be kept because it has impact on network
         // combination 2 should be filtered out because it has the exact same impact as combination 3 but is more expensive
-        IneffectiveActionsFilter ineffectiveActionsFilter = new IneffectiveActionsFilter(() -> VirtualNetwork.fromNetwork(NETWORK, new RangeActionSetpointResultImpl(Map.of())));
+        IneffectiveActionsFilter ineffectiveActionsFilter = new IneffectiveActionsFilter(() -> VirtualNetwork.of(NETWORK));
         assertEquals(Set.of(networkActionCombination3), ineffectiveActionsFilter.filter(
             Set.of(networkActionCombination1, networkActionCombination2, networkActionCombination3), null, ReportNode.NO_OP));
     }

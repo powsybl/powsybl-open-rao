@@ -6,6 +6,7 @@
  */
 package com.powsybl.openrao.raoimpl.commons;
 
+import com.powsybl.action.PhaseTapChangerTapPositionAction;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.PhaseTapChanger;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -15,7 +16,6 @@ import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -92,8 +92,7 @@ class VirtualNetworkTest {
         // the state is built on a network which is never modified; the remedial actions are applied on another one,
         // to compare what the state says with what a network on which they are applied says
         Network referenceNetwork = NetworkImportsUtil.import12NodesNetwork();
-        state = VirtualNetwork.fromNetwork(referenceNetwork, crac,
-            RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(referenceNetwork, crac.getRangeActions()));
+        state = VirtualNetwork.of(referenceNetwork, crac);
     }
 
     private void assertConsistentWithNetwork() {
@@ -148,13 +147,32 @@ class VirtualNetworkTest {
     }
 
     @Test
+    void testActionsToSimulateAreWhatDiffersFromTheBaseNetwork() {
+        assertTrue(state.toActions().isEmpty());
+        double initialSetpoint = state.getSetpoint(pstRangeAction);
+
+        VirtualNetwork withTap = state.withNetworkActions(List.of(tapAction));
+        assertEquals(1, withTap.toActions().size());
+        PhaseTapChangerTapPositionAction action = (PhaseTapChangerTapPositionAction) withTap.toActions().get(0);
+        assertEquals(PST_ID, action.getTransformerId());
+        assertEquals(5, action.getTapPosition());
+        assertFalse(action.isRelativeValue());
+
+        // a network action which cannot be applied changes nothing
+        assertTrue(state.withNetworkActions(List.of(outOfRangeTapAction)).toActions().isEmpty());
+
+        // back to the value of the base network: nothing differs any more
+        assertTrue(withTap.withSetpoints(Map.of(pstRangeAction, initialSetpoint)).toActions().isEmpty());
+    }
+
+    @Test
     void testStateBuiltWithoutCrac() {
         // the state of the network elements is read in the network: no CRAC is needed to know them
-        VirtualNetwork stateWithoutCrac = VirtualNetwork.fromNetwork(NetworkImportsUtil.import12NodesNetwork(), new RangeActionSetpointResultImpl(Map.of()));
+        VirtualNetwork stateWithoutCrac = VirtualNetwork.of(NetworkImportsUtil.import12NodesNetwork());
         assertTrue(stateWithoutCrac.hasImpact(tapAction));
         assertFalse(stateWithoutCrac.canBeApplied(outOfRangeTapAction));
         VirtualNetwork newState = stateWithoutCrac.withNetworkActions(Set.of(tapAction));
-        assertEquals(List.of(tapAction), newState.getAppliedNetworkActions());
+        assertEquals(1, newState.toActions().size());
         assertFalse(newState.hasImpact(tapAction));
     }
 }

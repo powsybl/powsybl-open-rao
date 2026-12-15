@@ -398,7 +398,7 @@ class Marmot {
             raoInput.getRaoInputs(),
             individualRaoInput -> {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(individualRaoInput);
-                VirtualNetwork postTopologicalNetworkState = createPostTopologicalNetworkState(individualRaoInput, initialSetpoints, preventiveTopologicalActions);
+                VirtualNetwork postTopologicalNetworkState = createPostTopologicalNetworkState(individualRaoInput, preventiveTopologicalActions);
                 IteratingLinearOptimizerInput iteratingLinearOptimizerInput = IteratingLinearOptimizerInput.create()
                     .withNetwork(individualRaoInput.getNetwork()).withNetworkState(postTopologicalNetworkState)
                     .withOptimizationPerimeter(optimizationPerimeterPerTimestamp.getData(timestamp).orElseThrow()
@@ -450,13 +450,11 @@ class Marmot {
      * described apart, and the sensitivity analyses simulate them and the range actions.
      */
     private static VirtualNetwork createPostTopologicalNetworkState(final RaoInput raoInput,
-                                                                         final TemporalData<RangeActionSetpointResult> initialSetpoints,
                                                                          final TemporalData<NetworkActionsResult> preventiveTopologicalActions) {
         OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
         return MarmotUtils.createPostTopologicalNetworkState(
             raoInput.getNetwork(),
             raoInput.getCrac(),
-            initialSetpoints.getData(timestamp).orElseThrow(),
             preventiveTopologicalActions.getData(timestamp).orElseThrow().getActivatedNetworkActionsPerState().get(raoInput.getCrac().getPreventiveState()));
     }
 

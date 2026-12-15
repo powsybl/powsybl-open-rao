@@ -53,7 +53,6 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.IteratingLinearOptimizationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 import org.junit.jupiter.api.AfterEach;
@@ -274,8 +273,7 @@ class LeafTest {
         // the sensitivity analyses simulate it.
 
         Network networkWithAngleDroop = import16NodesNetworkWithAngleDroopHvdcs();
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, VirtualNetwork.fromNetwork(networkWithAngleDroop,
-            new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, VirtualNetwork.of(networkWithAngleDroop), prePerimeterResult, appliedRemedialActions);
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
         UsageRule usageRule = Mockito.mock(UsageRule.class);
         NetworkAction na1 = new NetworkActionImpl("na1", "na1", "TSO1", Set.of(usageRule),
@@ -293,7 +291,7 @@ class LeafTest {
 
         new Leaf(
             optimizationPerimeter,
-            VirtualNetwork.fromNetwork(networkWithAngleDroop, new RangeActionSetpointResultImpl(Map.of())),
+            VirtualNetwork.of(networkWithAngleDroop),
             rootLeaf.getActivatedNetworkActions(),
             new NetworkActionCombination(na1),
             rangeActionActivationResult,
@@ -1058,7 +1056,7 @@ class LeafTest {
         when(optimizedState.isPreventive()).thenReturn(true);
 
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, VirtualNetwork.of(network), prePerimeterResult, appliedRemedialActions);
         Action elementaryAction1 = new TerminalsConnectionActionBuilder()
             .withId("elementaryAction1")
             .withNetworkElementId("DDE2AA1  NNL3AA1  1")
@@ -1076,7 +1074,7 @@ class LeafTest {
             OpenRaoException.class, () ->
                 new Leaf(
                     optimizationPerimeter,
-                    VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())),
+                    VirtualNetwork.of(network),
                     rootLeaf.getActivatedNetworkActions(),
                     new NetworkActionCombination(networkActionThatCreateAnIsland),
                     rangeActionActivationResult,
@@ -1098,7 +1096,7 @@ class LeafTest {
         ));
 
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, VirtualNetwork.of(network), prePerimeterResult, appliedRemedialActions);
         Action elementaryAction1 = new TerminalsConnectionActionBuilder()
             .withId("elementaryAction2")
             .withNetworkElementId("FFR2AA1  DDE3AA1  1")
@@ -1111,7 +1109,7 @@ class LeafTest {
             OpenRaoException.class, () ->
                 new Leaf(
                     optimizationPerimeter,
-                    VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())),
+                    VirtualNetwork.of(network),
                     rootLeaf.getActivatedNetworkActions(),
                     new NetworkActionCombination(networkActionThatCreateAnIsland),
                     rangeActionActivationResult,

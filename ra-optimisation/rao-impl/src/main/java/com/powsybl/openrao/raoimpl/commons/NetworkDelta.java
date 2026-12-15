@@ -29,7 +29,7 @@ final class NetworkDelta {
     record ConnectionChange(String elementId, ThreeSides side, boolean connect) {
     }
 
-    static final NetworkDelta EMPTY = new NetworkDelta(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+    static final NetworkDelta EMPTY = new NetworkDelta(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
 
     // positions of the switches; for a given switch, the last change prevails
     private final Map<String, Boolean> switchOpen;
@@ -42,10 +42,12 @@ final class NetworkDelta {
     private final Map<String, Integer> shuntSectionCount;
     // whether the AC emulation of a HVDC line is enabled
     private final Map<String, Boolean> hvdcAcEmulation;
+    // active power set-point of a HVDC line, positive from side 1 to side 2: its sign gives the converters mode
+    private final Map<String, Double> hvdcSetpoint;
 
     private NetworkDelta(Map<String, Boolean> switchOpen, Map<String, ConnectionChange> connectionChanges, Map<String, Integer> pstTap,
                          Map<String, Double> generatorTargetP, Map<String, Double> loadP0, Map<String, Double> boundaryLineP0,
-                         Map<String, Integer> shuntSectionCount, Map<String, Boolean> hvdcAcEmulation) {
+                         Map<String, Integer> shuntSectionCount, Map<String, Boolean> hvdcAcEmulation, Map<String, Double> hvdcSetpoint) {
         this.switchOpen = switchOpen;
         this.connectionChanges = connectionChanges;
         this.pstTap = pstTap;
@@ -54,6 +56,7 @@ final class NetworkDelta {
         this.boundaryLineP0 = boundaryLineP0;
         this.shuntSectionCount = shuntSectionCount;
         this.hvdcAcEmulation = hvdcAcEmulation;
+        this.hvdcSetpoint = hvdcSetpoint;
     }
 
     // ----- values which have been set (null if the value is the one of the base network)
@@ -84,6 +87,39 @@ final class NetworkDelta {
 
     Boolean getHvdcAcEmulation(String hvdcLineId) {
         return hvdcAcEmulation.get(hvdcLineId);
+    }
+
+    Double getHvdcSetpoint(String hvdcLineId) {
+        return hvdcSetpoint.get(hvdcLineId);
+    }
+
+    // ----- all the values which have been set, by id of network element
+
+    Map<String, Integer> getPstTaps() {
+        return pstTap;
+    }
+
+    Map<String, Double> getGeneratorTargetPs() {
+        return generatorTargetP;
+    }
+
+    Map<String, Double> getLoadP0s() {
+        return loadP0;
+    }
+
+    Map<String, Double> getBoundaryLineP0s() {
+        return boundaryLineP0;
+    }
+
+    Map<String, Integer> getShuntSectionCounts() {
+        return shuntSectionCount;
+    }
+
+    /**
+     * Signed active power set-points of the HVDC lines (positive from side 1 to side 2)
+     */
+    Map<String, Double> getHvdcSetpoints() {
+        return hvdcSetpoint;
     }
 
     /**
@@ -134,6 +170,7 @@ final class NetworkDelta {
         private Map<String, Double> boundaryLineP0;
         private Map<String, Integer> shuntSectionCount;
         private Map<String, Boolean> hvdcAcEmulation;
+        private Map<String, Double> hvdcSetpoint;
 
         private Builder(NetworkDelta base) {
             this.base = base;
@@ -145,6 +182,7 @@ final class NetworkDelta {
             this.boundaryLineP0 = base.boundaryLineP0;
             this.shuntSectionCount = base.shuntSectionCount;
             this.hvdcAcEmulation = base.hvdcAcEmulation;
+            this.hvdcSetpoint = base.hvdcSetpoint;
         }
 
         Builder setSwitchOpen(String switchId, boolean open) {
@@ -230,8 +268,16 @@ final class NetworkDelta {
             return this;
         }
 
+        Builder setHvdcSetpoint(String hvdcLineId, double signedSetpoint) {
+            if (hvdcSetpoint == base.hvdcSetpoint) {
+                hvdcSetpoint = new HashMap<>(hvdcSetpoint);
+            }
+            hvdcSetpoint.put(hvdcLineId, signedSetpoint);
+            return this;
+        }
+
         NetworkDelta build() {
-            return new NetworkDelta(switchOpen, connectionChanges, pstTap, generatorTargetP, loadP0, boundaryLineP0, shuntSectionCount, hvdcAcEmulation);
+            return new NetworkDelta(switchOpen, connectionChanges, pstTap, generatorTargetP, loadP0, boundaryLineP0, shuntSectionCount, hvdcAcEmulation, hvdcSetpoint);
         }
     }
 }

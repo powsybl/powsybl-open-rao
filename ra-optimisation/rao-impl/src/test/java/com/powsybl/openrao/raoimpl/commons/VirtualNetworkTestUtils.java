@@ -9,11 +9,8 @@ package com.powsybl.openrao.raoimpl.commons;
 import com.powsybl.action.Action;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.mockito.AdditionalAnswers;
 import org.mockito.Mockito;
-
-import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 
@@ -31,7 +28,7 @@ public final class VirtualNetworkTestUtils {
      * the state of the network.
      */
     public static VirtualNetwork stateForMockedNetworkActions(Network network) {
-        VirtualNetwork realState = VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of()));
+        VirtualNetwork realState = VirtualNetwork.of(network);
         VirtualNetwork state = Mockito.mock(VirtualNetwork.class, AdditionalAnswers.delegatesTo(realState));
         Mockito.doReturn(state).when(state).withNetworkActions(any());
         Mockito.doReturn(true).when(state).canBeApplied(any());
