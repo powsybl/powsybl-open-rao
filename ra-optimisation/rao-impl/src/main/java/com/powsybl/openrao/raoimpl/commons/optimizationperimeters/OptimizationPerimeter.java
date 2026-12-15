@@ -11,7 +11,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 
 import java.util.Map;
 import java.util.Set;

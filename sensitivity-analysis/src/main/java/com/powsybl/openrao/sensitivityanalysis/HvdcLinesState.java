@@ -11,6 +11,7 @@ import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -61,6 +62,22 @@ public record HvdcLinesState(Set<String> linesInAcEmulation, Set<String> linesWi
             }
         }
         return new HvdcLinesState(linesInAcEmulation, linesWithInvertedConverters);
+    }
+
+    /**
+     * State of the HVDC lines of a virtual network. The converters mode is the one held by its base network, which
+     * is never modified: the sensitivity provider reads it in the network to orientate the sensitivities to the HVDC
+     * set-points, even when it simulates another set-point.
+     */
+    public static HvdcLinesState of(VirtualNetwork network) {
+        HvdcLinesState baseState = fromNetwork(network.getBaseNetwork());
+        Set<String> linesInAcEmulation = new HashSet<>();
+        for (HvdcLine hvdcLine : network.getBaseNetwork().getHvdcLines()) {
+            if (network.isInAcEmulation(hvdcLine.getId())) {
+                linesInAcEmulation.add(hvdcLine.getId());
+            }
+        }
+        return new HvdcLinesState(linesInAcEmulation, baseState.linesWithInvertedConverters(), network.getHvdcSetpoints());
     }
 
     public boolean isInAcEmulation(String hvdcLineId) {

@@ -28,6 +28,7 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.data.refprog.referenceprogram.ReferenceProgramBuilder;
@@ -360,6 +361,17 @@ public final class RaoUtil {
                     Math.max(Math.abs(flowCnec.getUpperBound(side, unit).orElse(0.)), Math.abs(flowCnec.getLowerBound(side, unit).orElse(0.)))).max(Double::compare).orElse(0.))
             .max(Double::compare)
             .orElse(0.);
+    }
+
+    /**
+     * The network once the remedial actions of an optimization result are applied on a given state, in the order
+     * they would be applied on a network: the activated network actions, then the optimized set-points of the range
+     * actions activated on this state.
+     */
+    public static VirtualNetwork applyOptimizationResult(VirtualNetwork network, OptimizationResult optimizationResult, State state) {
+        Map<RangeAction<?>, Double> activatedSetpoints = new HashMap<>();
+        optimizationResult.getActivatedRangeActions(state).forEach(rangeAction -> activatedSetpoints.put(rangeAction, optimizationResult.getOptimizedSetpoint(rangeAction, state)));
+        return network.withNetworkActions(optimizationResult.getActivatedNetworkActions()).withSetpoints(activatedSetpoints);
     }
 
     /**

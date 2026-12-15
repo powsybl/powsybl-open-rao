@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-package com.powsybl.openrao.raoimpl.commons;
+package com.powsybl.openrao.data.crac.api.virtualnetwork;
 
 import com.powsybl.action.Action;
 import com.powsybl.action.BoundaryLineActionBuilder;
@@ -34,23 +34,16 @@ import com.powsybl.iidm.network.util.HypotheticalTopology;
 import com.powsybl.iidm.network.util.TopologyHypothesis;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
-import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
-import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -197,25 +190,6 @@ public final class VirtualNetwork {
     }
 
     /**
-     * The network once the remedial actions of an optimization result are applied on a given state, in the order
-     * they would be applied on a network: the activated network actions, then the optimized set-points of the range
-     * actions activated on this state.
-     */
-    public VirtualNetwork withOptimizationResult(OptimizationResult optimizationResult, State state) {
-        Map<RangeAction<?>, Double> activatedSetpoints = new HashMap<>();
-        optimizationResult.getActivatedRangeActions(state).forEach(rangeAction -> activatedSetpoints.put(rangeAction, optimizationResult.getOptimizedSetpoint(rangeAction, state)));
-        return withNetworkActions(optimizationResult.getActivatedNetworkActions()).withSetpoints(activatedSetpoints);
-    }
-
-    /**
-     * What differs from the base network, as remedial actions which the computations run on the base network have to
-     * simulate.
-     */
-    public SimulatedRemedialActions getSimulatedRemedialActions() {
-        return SimulatedRemedialActions.ofActions(toActions());
-    }
-
-    /**
      * What differs from the base network, as powsybl actions to apply on it. A value which has been set to the one of
      * the base network gives no action.
      */
@@ -348,10 +322,10 @@ public final class VirtualNetwork {
     /**
      * Set-points of the given range actions, as {@code RangeAction::getCurrentSetpoint} would read them in a network
      */
-    public RangeActionSetpointResult getSetpoints(Set<RangeAction<?>> rangeActions) {
+    public Map<RangeAction<?>, Double> getSetpoints(Set<RangeAction<?>> rangeActions) {
         Map<RangeAction<?>, Double> setpoints = new HashMap<>();
         rangeActions.forEach(rangeAction -> setpoints.put(rangeAction, getSetpoint(rangeAction)));
-        return new RangeActionSetpointResultImpl(setpoints);
+        return setpoints;
     }
 
     /**
@@ -470,7 +444,7 @@ public final class VirtualNetwork {
     /**
      * Whether the HVDC line is operated in AC emulation
      */
-    boolean isInAcEmulation(String hvdcLineId) {
+    public boolean isInAcEmulation(String hvdcLineId) {
         Boolean enabled = delta.getHvdcAcEmulation(hvdcLineId);
         return enabled != null ? enabled : isInAcEmulation(baseNetwork, hvdcLineId);
     }
@@ -536,58 +510,38 @@ public final class VirtualNetwork {
     }
 
     /**
-     * Connection of the network elements, to be given to the sensitivity analyses
+     * Whether all the terminals of the network element are connected. True for an element without terminal.
      */
-    public NetworkConnectivity getNetworkConnectivity() {
-        return new Connectivity(this);
+    public boolean isConnected(String networkElementId) {
+        HypotheticalTopology currentTopology = getTopology();
+        return getTerminals(networkElementId).stream().allMatch(currentTopology::isConnected);
     }
 
-    private record Connectivity(VirtualNetwork network) implements NetworkConnectivity {
-        @Override
-        public boolean isConnected(String networkElementId) {
-            // true for an element without terminal
-            HypotheticalTopology topology = network.getTopology();
-            return network.getTerminals(networkElementId).stream().allMatch(topology::isConnected);
-        }
+    /**
+     * Whether all the terminals of the network element are connected, to the main synchronous component
+     */
+    public boolean isConnectedToMainSynchronousComponent(String networkElementId) {
+        HypotheticalTopology currentTopology = getTopology();
+        return getTerminals(networkElementId).stream()
+            .allMatch(terminal -> currentTopology.isConnected(terminal) && currentTopology.isInMainSynchronousComponent(terminal));
+    }
 
-        @Override
-        public boolean isConnectedToMainSynchronousComponent(String networkElementId) {
-            HypotheticalTopology topology = network.getTopology();
-            return network.getTerminals(networkElementId).stream()
-                .allMatch(terminal -> topology.isConnected(terminal) && topology.isInMainSynchronousComponent(terminal));
-        }
-
-        @Override
-        public boolean isInMainConnectedComponent(String networkElementId) {
-            HypotheticalTopology topology = network.getTopology();
-            return network.getTerminals(networkElementId).stream().allMatch(topology::isInMainConnectedComponent);
-        }
-
-        @Override
-        public NetworkConnectivity withNetworkActions(Collection<NetworkAction> networkActions) {
-            return networkActions.isEmpty() ? this : new Connectivity(network.withNetworkActions(networkActions));
-        }
+    /**
+     * Whether all the terminals of the network element are in the main connected component
+     */
+    public boolean isInMainConnectedComponent(String networkElementId) {
+        HypotheticalTopology currentTopology = getTopology();
+        return getTerminals(networkElementId).stream().allMatch(currentTopology::isInMainConnectedComponent);
     }
 
     // ----- HVDC lines
 
     /**
-     * State of the HVDC lines, to be given to the sensitivity analyses.
-     * <p>
-     * The converters mode is the one held by the base network, which is never modified. The sensitivity provider
-     * reads it in the network to orientate the sensitivities to the HVDC set-points, even when it simulates another
-     * set-point.
+     * Active power set-points of the HVDC lines which are not the ones held by the base network, positive from side
+     * 1 to side 2. For a line operated in AC emulation, it is the set-point the line is operated at once its AC
+     * emulation is deactivated.
      */
-    public HvdcLinesState getHvdcLinesState() {
-        HvdcLinesState baseHvdcLinesState = HvdcLinesState.fromNetwork(baseNetwork);
-        Set<String> linesInAcEmulation = new HashSet<>(baseHvdcLinesState.linesInAcEmulation());
-        delta.getHvdcAcEmulation().forEach((hvdcLineId, enabled) -> {
-            if (Boolean.TRUE.equals(enabled)) {
-                linesInAcEmulation.add(hvdcLineId);
-            } else {
-                linesInAcEmulation.remove(hvdcLineId);
-            }
-        });
-        return new HvdcLinesState(linesInAcEmulation, baseHvdcLinesState.linesWithInvertedConverters(), delta.getHvdcSetpoints());
+    public Map<String, Double> getHvdcSetpoints() {
+        return Collections.unmodifiableMap(delta.getHvdcSetpoints());
     }
 }

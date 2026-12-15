@@ -8,19 +8,18 @@
 package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -38,9 +37,6 @@ import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Map;
@@ -159,9 +155,7 @@ public final class IteratingLinearOptimizer {
         // lines follows them, and the ones which are not applied on the network are simulated by the analysis
         VirtualNetwork networkState = input.networkState()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
-        // the range actions do not change the connection of the network elements
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), networkState.getHvdcLinesState(), input.networkState().getNetworkConnectivity(),
-            networkState.getSimulatedRemedialActions(), iteration, reportNode);
+        runSensitivityAnalysis(tmpSensitivityComputer, networkState, iteration, reportNode);
         return tmpSensitivityComputer;
     }
 
@@ -323,13 +317,10 @@ public final class IteratingLinearOptimizer {
     }
 
     private static void runSensitivityAnalysis(final SensitivityComputer sensitivityComputer,
-                                               final Network network,
-                                               final HvdcLinesState hvdcLinesState,
-                                               final NetworkConnectivity networkConnectivity,
-                                               final SimulatedRemedialActions simulatedRemedialActions,
+                                               final VirtualNetwork network,
                                                final int iteration,
                                                final ReportNode reportNode) {
-        sensitivityComputer.compute(network, hvdcLinesState, networkConnectivity, simulatedRemedialActions);
+        sensitivityComputer.compute(network);
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);
         }

@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 
 import java.util.Collection;
 import java.util.List;
@@ -43,6 +44,33 @@ public interface NetworkConnectivity {
      * The connectivity once the network actions are applied on this situation
      */
     NetworkConnectivity withNetworkActions(Collection<NetworkAction> networkActions);
+
+    /**
+     * The connection of the network elements of a virtual network
+     */
+    static NetworkConnectivity of(VirtualNetwork network) {
+        return new NetworkConnectivity() {
+            @Override
+            public boolean isConnected(String networkElementId) {
+                return network.isConnected(networkElementId);
+            }
+
+            @Override
+            public boolean isConnectedToMainSynchronousComponent(String networkElementId) {
+                return network.isConnectedToMainSynchronousComponent(networkElementId);
+            }
+
+            @Override
+            public boolean isInMainConnectedComponent(String networkElementId) {
+                return network.isInMainConnectedComponent(networkElementId);
+            }
+
+            @Override
+            public NetworkConnectivity withNetworkActions(Collection<NetworkAction> networkActions) {
+                return networkActions.isEmpty() ? this : of(network.withNetworkActions(networkActions));
+            }
+        };
+    }
 
     /**
      * Reads the connection of the network elements in the network, each time it is asked for. It must only be used
