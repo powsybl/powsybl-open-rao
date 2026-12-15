@@ -81,7 +81,7 @@ public class Leaf implements OptimizationResult {
     private final Set<NetworkAction> appliedNetworkActionsInPrimaryState;
     private final AppliedRemedialActions appliedRemedialActionsInSecondaryStates; // for 2nd prev
     private Network network;
-    private VirtualNetwork networkState;
+    private VirtualNetwork virtualNetwork;
     private final RangeActionActivationResult raActivationResultFromParentLeaf;
     private final RangeActionSetpointResult prePerimeterSetpoints;
 
@@ -103,10 +103,10 @@ public class Leaf implements OptimizationResult {
     /**
      * The remedial actions of the leaf are NOT applied on the network: the sensitivity analyses simulate them.
      *
-     * @param prePerimeterNetworkState the network before the optimization of the perimeter
+     * @param prePerimeterVirtualNetwork the network before the optimization of the perimeter
      */
     Leaf(OptimizationPerimeter optimizationPerimeter,
-         VirtualNetwork prePerimeterNetworkState,
+         VirtualNetwork prePerimeterVirtualNetwork,
          Set<NetworkAction> alreadyAppliedNetworkActionsInPrimaryState,
          NetworkActionCombination newCombinationToApply,
          RangeActionActivationResult raActivationResultFromParentLeaf,
@@ -116,7 +116,7 @@ public class Leaf implements OptimizationResult {
          Integer initialNumberOfConnectedComponent) {
 
         this.optimizationPerimeter = optimizationPerimeter;
-        this.network = prePerimeterNetworkState.getBaseNetwork();
+        this.network = prePerimeterVirtualNetwork.getBaseNetwork();
         this.raActivationResultFromParentLeaf = raActivationResultFromParentLeaf;
         this.prePerimeterSetpoints = prePerimeterSetpoints;
         if (!Objects.isNull(newCombinationToApply)) {
@@ -133,13 +133,13 @@ public class Leaf implements OptimizationResult {
         // The state of the network of the leaf is built at the same time: the network actions of the leaf are applied
         // one after the other on the pre-perimeter state. It tells whether each network action can be applied,
         // without reading the network.
-        VirtualNetwork leafNetworkState = prePerimeterNetworkState;
+        VirtualNetwork leafVirtualNetwork = prePerimeterVirtualNetwork;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
             // the network action is not applied on the network: its applicability is given by the state
-            if (!leafNetworkState.canBeApplied(na)) {
+            if (!leafVirtualNetwork.canBeApplied(na)) {
                 throw new OpenRaoException(String.format("%s could not be applied on the network", na.getId()));
             }
-            leafNetworkState = leafNetworkState.withNetworkActions(List.of(na));
+            leafVirtualNetwork = leafVirtualNetwork.withNetworkActions(List.of(na));
 
             // If island creation is not allowed, verify whether the network action (+ contingency in curative) creates an island
             // before evaluating or optimizing the leaf. This saves computation time by rejecting invalid network actions upfront.
@@ -147,23 +147,23 @@ public class Leaf implements OptimizationResult {
             // leaf, which evaluates it on its reference network: the network is not read, and no variant is cloned
             // to apply the contingency.
             if (!allowElectricalIslandCreation
-                && leafNetworkState.getConnectedComponentCount(optimizationPerimeter.getMainOptimizationState().getContingency()) > initialNumberOfConnectedComponent) {
+                && leafVirtualNetwork.getConnectedComponentCount(optimizationPerimeter.getMainOptimizationState().getContingency()) > initialNumberOfConnectedComponent) {
                 throw new OpenRaoException(String.format("%s will not be evaluated because it creates an island", na.getId()));
             }
         }
         // checked on the state of the leaf itself: its topology is computed once, for this check and for its evaluation
-        checkMainConnectedComponentIsKept(prePerimeterNetworkState, leafNetworkState, appliedNetworkActionsInPrimaryState);
-        this.networkState = leafNetworkState;
+        checkMainConnectedComponentIsKept(prePerimeterVirtualNetwork, leafVirtualNetwork, appliedNetworkActionsInPrimaryState);
+        this.virtualNetwork = leafVirtualNetwork;
 
         this.status = Status.CREATED;
     }
 
     Leaf(OptimizationPerimeter optimizationPerimeter,
-         VirtualNetwork prePerimeterNetworkState,
+         VirtualNetwork prePerimeterVirtualNetwork,
          PrePerimeterResult prePerimeterOutput,
          AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
         this(optimizationPerimeter,
-            prePerimeterNetworkState,
+            prePerimeterVirtualNetwork,
             Collections.emptySet(),
             null,
             new RangeActionActivationResultImpl(prePerimeterOutput), prePerimeterOutput, appliedRemedialActionsInSecondaryStates, true, null
@@ -179,12 +179,12 @@ public class Leaf implements OptimizationResult {
      * its slack bus, whereas the main connected component of the network would be recomputed if the actions were
      * applied on it: when the split is that large, both may not be the same part of the network.
      */
-    private static void checkMainConnectedComponentIsKept(VirtualNetwork prePerimeterNetworkState, VirtualNetwork leafNetworkState, Set<NetworkAction> networkActions) {
+    private static void checkMainConnectedComponentIsKept(VirtualNetwork prePerimeterVirtualNetwork, VirtualNetwork leafVirtualNetwork, Set<NetworkAction> networkActions) {
         if (networkActions.isEmpty()) {
             return;
         }
-        int sizeBefore = prePerimeterNetworkState.getMainConnectedComponentSize();
-        int sizeAfter = leafNetworkState.getMainConnectedComponentSize();
+        int sizeBefore = prePerimeterVirtualNetwork.getMainConnectedComponentSize();
+        int sizeAfter = leafVirtualNetwork.getMainConnectedComponentSize();
         if (2 * sizeAfter <= sizeBefore) {
             throw new OpenRaoException(String.format("%s will not be evaluated because it splits the network: its main connected component would only keep %d of its %d buses",
                 networkActions.stream().map(NetworkAction::getId).sorted().collect(Collectors.joining(", ")), sizeAfter, sizeBefore));
@@ -227,7 +227,7 @@ public class Leaf implements OptimizationResult {
         // the situation of the leaf: the range action set-points inherited from the parent leaf on the main
         // optimization state, and the network actions of the leaf. The sensitivity analysis simulates the ones which
         // are not applied on the network.
-        sensitivityComputer.compute(getEvaluationNetworkState());
+        sensitivityComputer.compute(getEvaluationVirtualNetwork());
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;
@@ -243,8 +243,8 @@ public class Leaf implements OptimizationResult {
      * The situation the leaf is evaluated on: the range action set-points inherited from the parent leaf on the main
      * optimization state, and the network actions of the leaf.
      */
-    VirtualNetwork getEvaluationNetworkState() {
-        return networkState.withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState()));
+    VirtualNetwork getEvaluationVirtualNetwork() {
+        return virtualNetwork.withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState()));
     }
 
     /**
@@ -267,7 +267,7 @@ public class Leaf implements OptimizationResult {
             TECHNICAL_LOGS.debug("Optimizing leaf...");
 
             // make a deep copy and change availableRangeAction
-            OptimizationPerimeter optimizationPerimeterWithFilteredHvdcRangeAction = searchTreeInput.getOptimizationPerimeter().copyWithFilteredAvailableHvdcRangeAction(networkState);
+            OptimizationPerimeter optimizationPerimeterWithFilteredHvdcRangeAction = searchTreeInput.getOptimizationPerimeter().copyWithFilteredAvailableHvdcRangeAction(virtualNetwork);
 
             // check if there are still range actions to optimize
             if (optimizationPerimeterWithFilteredHvdcRangeAction.getRangeActions().isEmpty()) {
@@ -277,8 +277,7 @@ public class Leaf implements OptimizationResult {
 
             // build input
             IteratingLinearOptimizerInput linearOptimizerInput = IteratingLinearOptimizerInput.create()
-                    .withNetwork(network)
-                    .withNetworkState(networkState)
+                    .withVirtualNetwork(virtualNetwork)
                     .withOptimizationPerimeter(optimizationPerimeterWithFilteredHvdcRangeAction)
                     .withInitialFlowResult(searchTreeInput.getInitialFlowResult())
                     .withPrePerimeterFlowResult(searchTreeInput.getPrePerimeterResult())

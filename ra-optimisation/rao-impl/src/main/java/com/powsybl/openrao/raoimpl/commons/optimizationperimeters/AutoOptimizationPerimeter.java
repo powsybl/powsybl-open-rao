@@ -46,7 +46,7 @@ public class AutoOptimizationPerimeter extends AbstractOptimizationPerimeter {
     }
 
     @Override
-    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork networkState) {
+    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork virtualNetwork) {
         return this;
     }
 }

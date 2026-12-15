@@ -193,12 +193,12 @@ public final class HvdcUtils {
      * Filter out from rangeActions set all the HVDC range actions that are associated with HVDC Line AC Emulation
      *
      * @param rangeActions set of range actions to filter
-     * @param networkState state of the network (the AC emulation is not read in the network)
+     * @param virtualNetwork state of the network (the AC emulation is not read in the network)
      */
-    public static Set<RangeAction<?>> filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(Set<RangeAction<?>> rangeActions, VirtualNetwork networkState) {
+    public static Set<RangeAction<?>> filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(Set<RangeAction<?>> rangeActions, VirtualNetwork virtualNetwork) {
         return rangeActions.stream().filter(ra -> {
             if (ra instanceof HvdcRangeAction hvdcRangeAction) {
-                return !networkState.isInAcEmulation(hvdcRangeAction);
+                return !virtualNetwork.isInAcEmulation(hvdcRangeAction);
             }
             return true;
         }).collect(Collectors.toSet());
@@ -208,9 +208,9 @@ public final class HvdcUtils {
      * Same as {@link #getHvdcRangeActionsOnHvdcLineInAcEmulation(Set, Network)}, the AC emulation being given by the
      * state of the network instead of being read in the network
      */
-    public static Set<HvdcRangeAction> getHvdcRangeActionsOnHvdcLineInAcEmulation(Set<HvdcRangeAction> hvdcRangeActions, VirtualNetwork networkState) {
+    public static Set<HvdcRangeAction> getHvdcRangeActionsOnHvdcLineInAcEmulation(Set<HvdcRangeAction> hvdcRangeActions, VirtualNetwork virtualNetwork) {
         return hvdcRangeActions.stream()
-            .filter(networkState::isInAcEmulation)
+            .filter(virtualNetwork::isInAcEmulation)
             .collect(Collectors.toSet());
     }
 
@@ -341,7 +341,7 @@ public final class HvdcUtils {
             .setSecurityAnalysisParameters(new SecurityAnalysisParameters().setLoadFlowParameters(loadFlowParameters))
             .setMonitors(List.of(new StateMonitor(ContingencyContext.all(), Set.of(), Set.of(), Set.of(), hvdcLineIds)));
         // the remedial actions which are not applied on the network are simulated in an operator strategy
-        List<Action> actions = simulatedRemedialActions.toPowsyblActions(network);
+        List<Action> actions = simulatedRemedialActions.toPowsyblActions();
         String operatorStrategyId = "simulated-remedial-actions";
         if (!actions.isEmpty()) {
             ContingencyContext context = contingency.map(c -> ContingencyContext.specificContingency(c.getId())).orElseGet(ContingencyContext::none);

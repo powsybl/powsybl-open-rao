@@ -125,8 +125,8 @@ class IteratingLinearOptimizerTest {
         linearProblem = Mockito.mock(LinearProblem.class);
         network = Mockito.mock(Network.class);
         when(input.network()).thenReturn(network);
-        VirtualNetwork networkState = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
-        when(input.networkState()).thenReturn(networkState);
+        VirtualNetwork virtualNetwork = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
+        when(input.virtualNetwork()).thenReturn(virtualNetwork);
         rangeActionSetpointResult = new RangeActionSetpointResultImpl(Map.of(rangeAction, 0.));
         when(input.prePerimeterSetpoints()).thenReturn(rangeActionSetpointResult);
         rangeActionActivationResult = new RangeActionActivationResultImpl(rangeActionSetpointResult);
@@ -402,8 +402,8 @@ class IteratingLinearOptimizerTest {
         when(input.optimizationPerimeter()).thenReturn(optimizationPerimeter);
         Network network = Mockito.mock(Network.class);
         when(input.network()).thenReturn(network);
-        VirtualNetwork networkState = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
-        when(input.networkState()).thenReturn(networkState);
+        VirtualNetwork virtualNetwork = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
+        when(input.virtualNetwork()).thenReturn(virtualNetwork);
         RangeActionSetpointResult prePerimeterSetpoints = new RangeActionSetpointResultImpl(Map.of());
         when(input.prePerimeterSetpoints()).thenReturn(prePerimeterSetpoints);
         RangeActionActivationResult linearProblemResult = Mockito.mock(RangeActionActivationResult.class);
@@ -429,7 +429,7 @@ class IteratingLinearOptimizerTest {
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
         Mockito.when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         Mockito.when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.FAILURE);
-        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.eq(network), Mockito.any());
+        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.any());
         mockLinearProblem(List.of(LinearProblemStatus.OPTIMAL), List.of(1.));
         mockFunctionalCost(100.);
         prepareLinearProblemBuilder();
@@ -447,8 +447,8 @@ class IteratingLinearOptimizerTest {
         when(parameters.getRaRangeShrinking()).thenReturn(true);
         network = NetworkImportsUtil.import12NodesNetwork();
         when(input.network()).thenReturn(network);
-        VirtualNetwork networkState = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
-        when(input.networkState()).thenReturn(networkState);
+        VirtualNetwork virtualNetwork = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
+        when(input.virtualNetwork()).thenReturn(virtualNetwork);
         mockLinearProblem(Collections.nCopies(5, LinearProblemStatus.OPTIMAL), List.of(1., 2., 3., 4., 5.));
         mockFunctionalCost(100., 120., 105., 90., 100., 95.);
         Crac crac = CracFactory.findDefault().create("test-crac");

@@ -26,13 +26,13 @@ import java.util.stream.Collectors;
  * @author Philippe Edwards {@literal <philippe.edwards at rte-france.com>}
  */
 public class IneffectiveActionsFilter implements NetworkActionCombinationFilter {
-    private final Supplier<VirtualNetwork> networkStateSupplier;
+    private final Supplier<VirtualNetwork> virtualNetworkSupplier;
 
     /**
-     * @param networkStateSupplier gives the state of the network on which the impact of the actions is evaluated
+     * @param virtualNetworkSupplier gives the state of the network on which the impact of the actions is evaluated
      */
-    public IneffectiveActionsFilter(Supplier<VirtualNetwork> networkStateSupplier) {
-        this.networkStateSupplier = networkStateSupplier;
+    public IneffectiveActionsFilter(Supplier<VirtualNetwork> virtualNetworkSupplier) {
+        this.virtualNetworkSupplier = virtualNetworkSupplier;
     }
 
     @Override
@@ -78,11 +78,11 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
      */
     private boolean extractElementaryActionsWithImpact(NetworkActionCombination networkActionCombination, Set<Set<Action>> elementaryActions) {
         Set<Action> effectiveActions = new HashSet<>();
-        VirtualNetwork networkState = networkStateSupplier.get();
+        VirtualNetwork virtualNetwork = virtualNetworkSupplier.get();
 
         for (NetworkAction networkAction : networkActionCombination.getNetworkActionSet()) {
             for (Action action : networkAction.getElementaryActions()) {
-                if (networkState.hasImpact(action)) {
+                if (virtualNetwork.hasImpact(action)) {
                     effectiveActions.add(action);
                 }
             }

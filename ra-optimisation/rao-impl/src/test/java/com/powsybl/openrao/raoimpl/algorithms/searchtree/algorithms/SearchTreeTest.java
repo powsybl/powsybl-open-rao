@@ -194,8 +194,8 @@ class SearchTreeTest {
         when(searchTreeInput.getPreOptimizationAppliedRemedialActions()).thenReturn(appliedRemedialActions);
         network = Mockito.mock(Network.class);
         when(searchTreeInput.getNetwork()).thenReturn(network);
-        VirtualNetwork networkState = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
-        when(searchTreeInput.getNetworkState()).thenReturn(networkState);
+        VirtualNetwork virtualNetwork = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
+        when(searchTreeInput.getVirtualNetwork()).thenReturn(virtualNetwork);
         optimizationPerimeter = Mockito.mock(OptimizationPerimeter.class);
         availableNetworkActions = new HashSet<>();
         when(optimizationPerimeter.getNetworkActions()).thenReturn(availableNetworkActions);
@@ -306,7 +306,7 @@ class SearchTreeTest {
         when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.DEFAULT);
         when(sensitivityComputer.getBranchResult(network)).thenReturn(null);
-        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.eq(network), Mockito.any());
+        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.any());
         ObjectiveFunction objectiveFunction = Mockito.mock(ObjectiveFunction.class);
         when(objectiveFunction.evaluate(any(), any(), any())).thenReturn(null);
         leaf.evaluate(objectiveFunction, sensitivityComputer, reportNode);

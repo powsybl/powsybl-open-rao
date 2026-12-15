@@ -35,9 +35,9 @@ final class RaoRunContext {
     private SearchTreeRunContext presolve;
     private boolean preSolveEnabled = false;
     @Nullable
-    private VirtualNetwork initialNetworkState;
+    private VirtualNetwork initialVirtualNetwork;
     @Nullable
-    private VirtualNetwork postPraNetworkState;
+    private VirtualNetwork postPraVirtualNetwork;
     @Nullable
     private StateTree stateTree;
     @Nullable
@@ -67,26 +67,26 @@ final class RaoRunContext {
         this.mainSolve = Objects.requireNonNull(mainSolve);
     }
 
-    void setInitialNetworkState(@NonNull VirtualNetwork initialNetworkState) {
-        this.initialNetworkState = initialNetworkState;
+    void setInitialVirtualNetwork(@NonNull VirtualNetwork initialVirtualNetwork) {
+        this.initialVirtualNetwork = initialVirtualNetwork;
     }
 
     /**
      * State of the initial network, on which no remedial action is applied
      */
-    @NonNull VirtualNetwork getInitialNetworkState() {
-        return Objects.requireNonNull(initialNetworkState, "initialNetworkState has not been set yet");
+    @NonNull VirtualNetwork getInitialVirtualNetwork() {
+        return Objects.requireNonNull(initialVirtualNetwork, "initialVirtualNetwork has not been set yet");
     }
 
-    void setPostPraNetworkState(@NonNull VirtualNetwork postPraNetworkState) {
-        this.postPraNetworkState = postPraNetworkState;
+    void setPostPraVirtualNetwork(@NonNull VirtualNetwork postPraVirtualNetwork) {
+        this.postPraVirtualNetwork = postPraVirtualNetwork;
     }
 
     /**
      * State of the network once the preventive remedial actions of the first preventive optimization are applied
      */
-    @NonNull VirtualNetwork getPostPraNetworkState() {
-        return Objects.requireNonNull(postPraNetworkState, "postPraNetworkState has not been set yet");
+    @NonNull VirtualNetwork getPostPraVirtualNetwork() {
+        return Objects.requireNonNull(postPraVirtualNetwork, "postPraVirtualNetwork has not been set yet");
     }
 
     @NonNull SearchTreeRunContext getMainSolve() {

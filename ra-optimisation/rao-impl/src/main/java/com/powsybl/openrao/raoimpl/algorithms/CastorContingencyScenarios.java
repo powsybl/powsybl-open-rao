@@ -127,12 +127,12 @@ public class CastorContingencyScenarios {
     }
 
     /**
-     * @param preContingencyNetworkState state of the network before the contingencies, i.e. the state on which
+     * @param preContingencyVirtualNetwork state of the network before the contingencies, i.e. the state on which
      *                                   prePerimeterSensitivityOutput has been computed (it is not read in the network)
      */
     public Map<State, PostPerimeterResult> optimizeContingencyScenarios(final Network network,
                                                                         final PrePerimeterResult prePerimeterSensitivityOutput,
-                                                                        final VirtualNetwork preContingencyNetworkState,
+                                                                        final VirtualNetwork preContingencyVirtualNetwork,
                                                                         final boolean automatonsOnly,
                                                                         final ReportNode reportNode) {
         Map<State, PostPerimeterResult> contingencyScenarioResults = new ConcurrentHashMap<>();
@@ -146,10 +146,10 @@ public class CastorContingencyScenarios {
             AtomicInteger remainingScenarios = new AtomicInteger(stateTree.getContingencyScenarios().size());
             List<ForkJoinTask<Object>> tasks = stateTree.getContingencyScenarios().stream().map(optimizedScenario -> {
                     final ReportNode scenarioOptimizationReportNode = CastorReports.reportOptimizingScenarioForContingency(reportNode, optimizedScenario.getContingency().getId());
-                    AutomatonSimulator automatonSimulator = createAutomatonSimulator(prePerimeterSensitivityOutput, preContingencyNetworkState, scenarioOptimizationReportNode);
+                    AutomatonSimulator automatonSimulator = createAutomatonSimulator(prePerimeterSensitivityOutput, preContingencyVirtualNetwork, scenarioOptimizationReportNode);
                     return networkPool.submit((Callable<Object>) () ->
                         runScenario(prePerimeterSensitivityOutput,
-                            preContingencyNetworkState,
+                            preContingencyVirtualNetwork,
                             automatonsOnly,
                             optimizedScenario,
                             network,
@@ -177,14 +177,14 @@ public class CastorContingencyScenarios {
         return contingencyScenarioResults;
     }
 
-    private AutomatonSimulator createAutomatonSimulator(PrePerimeterResult prePerimeterSensitivityOutput, VirtualNetwork preContingencyNetworkState, ReportNode reportNode) {
+    private AutomatonSimulator createAutomatonSimulator(PrePerimeterResult prePerimeterSensitivityOutput, VirtualNetwork preContingencyVirtualNetwork, ReportNode reportNode) {
         return new AutomatonSimulator(
             crac,
             raoParameters,
             toolProvider,
             initialSensitivityOutput,
             prePerimeterSensitivityOutput,
-            preContingencyNetworkState,
+            preContingencyVirtualNetwork,
             stateTree.getOperatorsNotSharingCras(),
             NUMBER_LOGGED_ELEMENTS_DURING_RAO,
             reportNode
@@ -192,7 +192,7 @@ public class CastorContingencyScenarios {
     }
 
     private Object runScenario(final PrePerimeterResult prePerimeterSensitivityOutput,
-                               final VirtualNetwork preContingencyNetworkState,
+                               final VirtualNetwork preContingencyVirtualNetwork,
                                final boolean automatonsOnly,
                                final ContingencyScenario optimizedScenario,
                                final Network network,
@@ -211,7 +211,7 @@ public class CastorContingencyScenarios {
         optimizedScenario.getCurativePerimeters().forEach(perimeter -> curativeStates.addAll(perimeter.getAllStates()));
         PrePerimeterResult preCurativeResult = prePerimeterSensitivityOutput;
         // state of the network in the scenario: it is tracked from the results, and never read in the network
-        VirtualNetwork currentState = preContingencyNetworkState;
+        VirtualNetwork currentState = preContingencyVirtualNetwork;
         double sensitivityFailureOvercost = getSensitivityFailureOvercost(raoParameters);
 
         // Simulate automaton instant
@@ -249,9 +249,7 @@ public class CastorContingencyScenarios {
                 State curativeState = curativePerimeter.getRaOptimisationState();
                 if (previousPerimeterResult == null) {
                     previousPerimeterResult = getPreCurativePerimeterSensitivityAnalysis(curativePerimeter)
-                        .runBasedOnInitialResults(
-                            network,
-                            null,
+                        .runBasedOnInitialResults(null,
                             stateTree.getOperatorsNotSharingCras(),
                             null,
                             currentState,
@@ -318,9 +316,7 @@ public class CastorContingencyScenarios {
             .forEach(statesToConsider::add);
         PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statesToConsider, raoParameters, toolProvider, false);
 
-        return postPerimeterSensitivityAnalysis.runBasedOnInitialPreviousAndOptimizationResults(
-            network,
-            initialSensitivityOutput,
+        return postPerimeterSensitivityAnalysis.runBasedOnInitialPreviousAndOptimizationResults(initialSensitivityOutput,
             prePerimeterSensitivityOutput,
             stateTree.getOperatorsNotSharingCras(),
             optimizationResult,
@@ -433,7 +429,7 @@ public class CastorContingencyScenarios {
 
         PrePerimeterResult preSolvePrePerimeterResult = new PrePerimeterSensitivityAnalysis(
             crac, flowCnecs, crac.getRangeActions(curativeState), preSolveRaoParameters, presolve.getToolProvider(), false)
-            .runBasedOnInitialResults(network, presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), new AppliedRemedialActions(), currentState, reportNode);
+            .runBasedOnInitialResults(presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), new AppliedRemedialActions(), currentState, reportNode);
         if (preSolvePrePerimeterResult.getSensitivityStatus() == ComputationStatus.FAILURE) {
             CastorReports.reportCurativePreSolveSensitivityAnalysisFailed(reportNode);
             return Set.of();

@@ -153,9 +153,9 @@ public final class IteratingLinearOptimizer {
         }
         // state of the network with the set-points of the main optimization state: the converters mode of the HVDC
         // lines follows them, and the ones which are not applied on the network are simulated by the analysis
-        VirtualNetwork networkState = input.networkState()
+        VirtualNetwork virtualNetwork = input.virtualNetwork()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
-        runSensitivityAnalysis(tmpSensitivityComputer, networkState, iteration, reportNode);
+        runSensitivityAnalysis(tmpSensitivityComputer, virtualNetwork, iteration, reportNode);
         return tmpSensitivityComputer;
     }
 

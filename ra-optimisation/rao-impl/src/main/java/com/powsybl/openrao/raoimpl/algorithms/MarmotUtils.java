@@ -81,7 +81,7 @@ public final class MarmotUtils {
      * State of the network of a timestamp once its preventive network actions are taken. The network is neither
      * modified nor copied: the state says that they are not applied on it, the sensitivity analyses simulate them.
      */
-    public static VirtualNetwork createPostTopologicalNetworkState(final Network network,
+    public static VirtualNetwork createPostTopologicalVirtualNetwork(final Network network,
                                                                         final Crac crac,
                                                                         final Set<NetworkAction> preventiveNetworkActions) {
         return VirtualNetwork.of(network, crac).withNetworkActions(preventiveNetworkActions);
@@ -107,8 +107,8 @@ public final class MarmotUtils {
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
             false
-        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions,
-            createPostTopologicalNetworkState(network, crac, preventiveNetworkActions)
+        ).runBasedOnInitialResults(initialResult, null, curativeRemedialActions,
+            createPostTopologicalVirtualNetwork(network, crac, preventiveNetworkActions)
                 .withSetpoints(preventiveSetpoints), reportNode);
     }
 
@@ -149,8 +149,8 @@ public final class MarmotUtils {
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
-            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions,
-                createPostTopologicalNetworkState(network, crac, preventiveNetworkActions), reportNode);
+            .runBasedOnInitialResults(initialFlowResult, Set.of(), curativeRemedialActions,
+                createPostTopologicalVirtualNetwork(network, crac, preventiveNetworkActions), reportNode);
     }
 
     public static void fillRaoResult(TemporalData<Crac> cracs,

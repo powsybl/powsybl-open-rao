@@ -22,6 +22,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.results.CnecMonitoringResult;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
@@ -321,21 +322,18 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
             raStates.add(crac.getPreventiveState());
         }
         raStates.add(state);
-        List<NetworkAction> networkActions = new ArrayList<>();
-        Map<RangeAction<?>, Double> setpoints = new HashMap<>();
+        // the remedial actions are applied on a virtual network, state after state: what differs from the network is
+        // what has to be simulated
+        VirtualNetwork virtualNetwork = VirtualNetwork.of(network, crac);
         for (State raState : raStates) {
-            raoResult.getActivatedNetworkActionsDuringState(raState).stream()
-                .sorted(Comparator.comparing(NetworkAction::getId))
-                .forEach(networkActions::add);
+            Map<RangeAction<?>, Double> setpoints = new HashMap<>();
             raoResult.getActivatedRangeActionsDuringState(raState)
                 .forEach(rangeAction -> setpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(raState, rangeAction)));
+            virtualNetwork = virtualNetwork
+                .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(raState).stream().sorted(Comparator.comparing(NetworkAction::getId)).toList())
+                .withSetpoints(setpoints);
         }
-        // set-point of the HVDC lines operated in AC emulation once their AC emulation is deactivated: it is not held by the network
-        Map<String, Double> hvdcAcEmulationSetpoints = new HashMap<>();
-        crac.getHvdcRangeActions().stream()
-            .filter(hvdcRangeAction -> hvdcRangeAction.isAngleDroopActivePowerControlEnabled(network))
-            .forEach(hvdcRangeAction -> hvdcAcEmulationSetpoints.put(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction.getCurrentSetpoint(network)));
-        List<Action> actions = new SimulatedRemedialActions(networkActions, setpoints, hvdcAcEmulationSetpoints).toPowsyblActions(network);
+        List<Action> actions = SimulatedRemedialActions.keepLastActionPerTarget(virtualNetwork.toActions());
         checkActionsCanBeSimulated(actions, network, state);
         return actions;
     }
