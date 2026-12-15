@@ -521,7 +521,7 @@ This extension (`marmot-parameters`) is used to configure Marmot specific parame
 :::{group-tab} JSON
 ~~~json
 {
-  "version" : "3.6",
+  "version" : "3.7",
   "extensions" : {
     "fast-rao-parameters" : {
       "number-of-cnecs-to-add" : 20,
