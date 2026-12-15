@@ -7,11 +7,20 @@
 package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.action.Action;
+import com.powsybl.action.BoundaryLineActionBuilder;
+import com.powsybl.action.GeneratorActionBuilder;
+import com.powsybl.action.HvdcActionBuilder;
+import com.powsybl.action.LoadActionBuilder;
+import com.powsybl.action.PhaseTapChangerTapPositionActionBuilder;
+import com.powsybl.action.ShuntCompensatorPositionActionBuilder;
+import com.powsybl.action.SwitchActionBuilder;
+import com.powsybl.action.TerminalsConnectionActionBuilder;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.ComponentConstants;
 import com.powsybl.iidm.network.Connectable;
 import com.powsybl.iidm.network.Generator;
+import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
@@ -20,6 +29,7 @@ import com.powsybl.iidm.network.ShuntCompensator;
 import com.powsybl.iidm.network.Switch;
 import com.powsybl.iidm.network.Terminal;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
+import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
 import com.powsybl.iidm.network.util.HypotheticalTopology;
 import com.powsybl.iidm.network.util.TopologyHypothesis;
 import com.powsybl.openrao.commons.OpenRaoException;
@@ -46,6 +56,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * A network on which remedial actions are applied without modifying it: the base network, which the RAO never
@@ -56,78 +68,69 @@ import java.util.Set;
  * of the network elements) is evaluated by powsybl-core on the base network, whatever the kind of topology of its
  * voltage levels. The base network must not be modified as long as this object, or one deduced from it, is used.
  * <p>
- * The remedial actions are never applied on the base network: the computations run on it have to simulate them (see
- * {@link #getSimulatedRemedialActions}).
+ * The remedial actions are never applied on the base network: the computations run on it have to simulate what
+ * differs from it (see {@link #toActions}).
  * This object is immutable: applying remedial actions returns a new virtual network.
  *
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
 public final class VirtualNetwork {
 
+    private static final double EPSILON = 1e-6;
+
     private final Network baseNetwork;
     // what the remedial actions have changed in the base network
     private final NetworkDelta delta;
-    // state of the HVDC lines in the base network (AC emulation and converters mode)
-    private final HvdcLinesState baseHvdcLinesState;
-    // set-points of the range actions
-    private final RangeActionSetpointResult setpoints;
-    // set-points held by the base network: the set-points which differ have to be simulated by the computations
-    private final RangeActionSetpointResult baseSetpoints;
-    // network actions applied on the base network, in the order of their application
-    private final List<NetworkAction> appliedNetworkActions;
     // topology of the base network with the changes of the delta, computed on demand
     private volatile HypotheticalTopology topology;
 
-    private VirtualNetwork(Network baseNetwork, NetworkDelta delta, HvdcLinesState baseHvdcLinesState, RangeActionSetpointResult setpoints,
-                           RangeActionSetpointResult baseSetpoints, List<NetworkAction> appliedNetworkActions, HypotheticalTopology topology) {
+    private VirtualNetwork(Network baseNetwork, NetworkDelta delta, HypotheticalTopology topology) {
         this.baseNetwork = baseNetwork;
         this.delta = delta;
-        this.baseHvdcLinesState = baseHvdcLinesState;
-        this.setpoints = setpoints;
-        this.baseSetpoints = baseSetpoints;
-        this.appliedNetworkActions = appliedNetworkActions;
         this.topology = topology;
     }
 
     /**
      * Takes the network as base network, without any remedial action applied on it. No copy is made: the network
      * must not be modified afterwards.
+     */
+    public static VirtualNetwork of(Network network) {
+        return of(network, List.of());
+    }
+
+    /**
+     * @param crac the CRAC whose HVDC range actions give the set-point of the lines operated in AC emulation
+     */
+    public static VirtualNetwork of(Network network, Crac crac) {
+        return of(network, crac.getHvdcRangeActions());
+    }
+
+    /**
+     * The network is never modified: the active power that the HVDC lines operated in AC emulation have at the
+     * beginning of the RAO is not written in it, it is the set-point of their range actions. It is the set-point the
+     * lines are operated at once their AC emulation is deactivated: it is the only thing by which the virtual network
+     * differs from its base network at the beginning.
      *
-     * @param crac      the CRAC whose HVDC range actions give the set-point of the lines operated in AC emulation
-     * @param setpoints set-points of the range actions in this network
+     * @param rangeActions the range actions, whose HVDC ones give the set-point of the lines operated in AC emulation
      */
-    public static VirtualNetwork fromNetwork(Network network, Crac crac, RangeActionSetpointResult setpoints) {
-        return new VirtualNetwork(Objects.requireNonNull(network), NetworkDelta.EMPTY, readHvdcLinesState(network, crac.getHvdcRangeActions()), setpoints, setpoints, List.of(), null);
-    }
-
-    /**
-     * Same as {@link #fromNetwork(Network, Crac, RangeActionSetpointResult)}, the HVDC range actions being the ones
-     * which have a set-point.
-     */
-    public static VirtualNetwork fromNetwork(Network network, RangeActionSetpointResult setpoints) {
-        Set<HvdcRangeAction> hvdcRangeActions = new HashSet<>();
-        setpoints.getRangeActions().forEach(rangeAction -> {
-            if (rangeAction instanceof HvdcRangeAction hvdcRangeAction) {
-                hvdcRangeActions.add(hvdcRangeAction);
-            }
-        });
-        return new VirtualNetwork(Objects.requireNonNull(network), NetworkDelta.EMPTY, readHvdcLinesState(network, hvdcRangeActions), setpoints, setpoints, List.of(), null);
-    }
-
-    /**
-     * State of the HVDC lines of the network. The network is never modified: the active power that the lines operated
-     * in AC emulation have at the beginning of the RAO is not written in it, it is the set-point of their range
-     * actions. It is the set-point the lines are operated at once their AC emulation is deactivated.
-     */
-    private static HvdcLinesState readHvdcLinesState(Network network, Collection<HvdcRangeAction> hvdcRangeActions) {
-        HvdcLinesState hvdcLinesState = HvdcLinesState.fromNetwork(network);
-        Map<String, Double> acEmulationSetpoints = new HashMap<>();
-        for (HvdcRangeAction hvdcRangeAction : hvdcRangeActions) {
-            if (hvdcLinesState.isInAcEmulation(hvdcRangeAction.getNetworkElementId())) {
-                acEmulationSetpoints.put(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction.getCurrentSetpoint(network));
+    public static VirtualNetwork of(Network network, Collection<? extends RangeAction<?>> rangeActions) {
+        Objects.requireNonNull(network);
+        NetworkDelta.Builder builder = NetworkDelta.EMPTY.toBuilder();
+        for (RangeAction<?> rangeAction : rangeActions) {
+            if (rangeAction instanceof HvdcRangeAction hvdcRangeAction && isInAcEmulation(network, hvdcRangeAction.getNetworkElementId())) {
+                builder.setHvdcSetpoint(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction.getCurrentSetpoint(network));
             }
         }
-        return acEmulationSetpoints.isEmpty() ? hvdcLinesState : hvdcLinesState.withAcEmulationSetpoints(acEmulationSetpoints);
+        return new VirtualNetwork(network, builder.build(), null);
+    }
+
+    private static boolean isInAcEmulation(Network network, String hvdcLineId) {
+        HvdcLine hvdcLine = network.getHvdcLine(hvdcLineId);
+        if (hvdcLine == null) {
+            return false;
+        }
+        HvdcAngleDroopActivePowerControl control = hvdcLine.getExtension(HvdcAngleDroopActivePowerControl.class);
+        return control != null && control.isEnabled();
     }
 
     /**
@@ -146,46 +149,28 @@ public final class VirtualNetwork {
     /**
      * The network once the network actions are applied, in the given order. As on a network, a network action which
      * cannot be applied has no effect. The network actions are not applied on the base network: the computations
-     * run on it have to simulate them (see {@link #getSimulatedRemedialActions}).
-     * <p>
-     * The set-points of the range actions acting on a PST or an injection modified by a network action are updated.
+     * run on it have to simulate them (see {@link #toActions}).
      */
     public VirtualNetwork withNetworkActions(Collection<NetworkAction> networkActions) {
-        if (networkActions.isEmpty()) {
-            return this;
-        }
-        List<NetworkAction> newAppliedNetworkActions = new ArrayList<>(appliedNetworkActions);
         VirtualNetwork newNetwork = this;
-        Set<String> modifiedElements = new HashSet<>();
         for (NetworkAction networkAction : networkActions) {
             // as on a network, a network action which cannot be applied changes nothing
             if (VirtualNetworkActions.canBeApplied(networkAction, newNetwork)) {
-                newNetwork = newNetwork.withDelta(VirtualNetworkActions.apply(networkAction, newNetwork, modifiedElements));
+                newNetwork = newNetwork.withDelta(VirtualNetworkActions.apply(networkAction, newNetwork));
             }
-            newAppliedNetworkActions.add(networkAction);
         }
-        RangeActionSetpointResult newSetpoints = setpoints;
-        if (!modifiedElements.isEmpty()) {
-            Map<RangeAction<?>, Double> modifiedSetpoints = new HashMap<>();
-            for (RangeAction<?> rangeAction : setpoints.getRangeActions()) {
-                if (isTargetedBy(rangeAction, modifiedElements)) {
-                    modifiedSetpoints.put(rangeAction, newNetwork.getSetpointOfNetworkElements(rangeAction));
-                }
-            }
-            newSetpoints = RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, modifiedSetpoints);
-        }
-        return new VirtualNetwork(baseNetwork, newNetwork.delta, baseHvdcLinesState, newSetpoints, baseSetpoints, newAppliedNetworkActions, newNetwork.topology);
+        return newNetwork;
     }
 
     private VirtualNetwork withDelta(NetworkDelta newDelta) {
         // the topology which has been computed is kept as long as the delta does not change it
-        return new VirtualNetwork(baseNetwork, newDelta, baseHvdcLinesState, setpoints, baseSetpoints, appliedNetworkActions,
-            newDelta.hasSameTopologyAs(delta) ? topology : null);
+        return new VirtualNetwork(baseNetwork, newDelta, newDelta.hasSameTopologyAs(delta) ? topology : null);
     }
 
     /**
-     * The network once the set-points are applied. A range action which is not in {@code newSetpoints} keeps its
-     * set-point, unless it acts on the same network elements as a range action of {@code newSetpoints}.
+     * The network once the set-points of the range actions are applied on their network elements, as
+     * {@code RangeAction::apply} would do on a network. A range action which does not act on a network element
+     * changes nothing.
      */
     public VirtualNetwork withSetpoints(Map<RangeAction<?>, Double> newSetpoints) {
         if (newSetpoints.isEmpty()) {
@@ -204,11 +189,11 @@ public final class VirtualNetwork {
                         builder.setLoadP0(injectionId, -setpoint * key);
                     }
                 });
+            } else if (rangeAction instanceof HvdcRangeAction hvdcRangeAction) {
+                builder.setHvdcSetpoint(hvdcRangeAction.getNetworkElementId(), setpoint);
             }
         });
-        // the set-points do not change the topology
-        return new VirtualNetwork(baseNetwork, builder.build(), baseHvdcLinesState, RangeActionSetpointResultImpl.buildFromPreviousSetpoints(setpoints, newSetpoints),
-            baseSetpoints, appliedNetworkActions, topology);
+        return withDelta(builder.build());
     }
 
     /**
@@ -223,25 +208,116 @@ public final class VirtualNetwork {
     }
 
     /**
-     * Remedial actions of this network, which are not applied on the base network: the network actions, and the
-     * set-points which differ from the ones held by the base network.
+     * What differs from the base network, as remedial actions which the computations run on the base network have to
+     * simulate.
      */
     public SimulatedRemedialActions getSimulatedRemedialActions() {
-        Map<RangeAction<?>, Double> simulatedSetpoints = new HashMap<>();
-        for (RangeAction<?> rangeAction : setpoints.getRangeActions()) {
-            double setpoint = setpoints.getSetpoint(rangeAction);
-            if (Math.abs(setpoint - baseSetpoints.getSetpoint(rangeAction)) > 1e-6) {
-                simulatedSetpoints.put(rangeAction, setpoint);
-            }
-        }
-        if (appliedNetworkActions.isEmpty() && simulatedSetpoints.isEmpty()) {
-            return SimulatedRemedialActions.none();
-        }
-        return new SimulatedRemedialActions(appliedNetworkActions, simulatedSetpoints, baseHvdcLinesState.acEmulationSetpoints());
+        return SimulatedRemedialActions.ofActions(toActions());
     }
 
-    public List<NetworkAction> getAppliedNetworkActions() {
-        return appliedNetworkActions;
+    /**
+     * What differs from the base network, as powsybl actions to apply on it. A value which has been set to the one of
+     * the base network gives no action.
+     */
+    public List<Action> toActions() {
+        List<Action> actions = new ArrayList<>();
+        delta.getSwitchOpen().forEach((switchId, open) -> {
+            Switch aSwitch = baseNetwork.getSwitch(switchId);
+            if (aSwitch != null && aSwitch.isOpen() != open) {
+                actions.add(new SwitchActionBuilder().withId(switchId + (open ? "_open" : "_close")).withSwitchId(switchId).withOpen(open).build());
+            }
+        });
+        // whether a connection changes something depends on the topology: it is left to the computation
+        delta.getConnectionChanges().forEach(change -> {
+            TerminalsConnectionActionBuilder builder = new TerminalsConnectionActionBuilder()
+                .withId(change.elementId() + (change.side() != null ? "_" + change.side().name() : "") + (change.connect() ? "_close" : "_open"))
+                .withNetworkElementId(change.elementId())
+                .withOpen(!change.connect());
+            if (change.side() != null) {
+                builder.withSide(change.side());
+            }
+            actions.add(builder.build());
+        });
+        // sorted by id of network element, for the computations to be deterministic
+        new TreeMap<>(delta.getPstTaps()).forEach((transformerId, tap) -> {
+            PhaseTapChanger phaseTapChanger = getPhaseTapChanger(transformerId);
+            if (phaseTapChanger != null && phaseTapChanger.getTapPosition() != tap) {
+                actions.add(new PhaseTapChangerTapPositionActionBuilder().withId(transformerId + "_" + tap).withNetworkElementId(transformerId)
+                    .withTapPosition(tap).withRelativeValue(false).build());
+            }
+        });
+        new TreeMap<>(delta.getGeneratorTargetPs()).forEach((generatorId, targetP) -> {
+            Generator generator = baseNetwork.getGenerator(generatorId);
+            if (generator != null && Math.abs(generator.getTargetP() - targetP) > EPSILON) {
+                actions.add(new GeneratorActionBuilder().withId(generatorId + "_" + targetP).withGeneratorId(generatorId)
+                    .withActivePowerRelativeValue(false).withActivePowerValue(targetP).build());
+            }
+        });
+        new TreeMap<>(delta.getLoadP0s()).forEach((loadId, p0) -> {
+            Load load = baseNetwork.getLoad(loadId);
+            if (load != null && Math.abs(load.getP0() - p0) > EPSILON) {
+                actions.add(new LoadActionBuilder().withId(loadId + "_" + p0).withLoadId(loadId).withRelativeValue(false).withActivePowerValue(p0).build());
+            }
+        });
+        new TreeMap<>(delta.getBoundaryLineP0s()).forEach((boundaryLineId, p0) -> {
+            BoundaryLine boundaryLine = baseNetwork.getBoundaryLine(boundaryLineId);
+            if (boundaryLine != null && Math.abs(boundaryLine.getP0() - p0) > EPSILON) {
+                actions.add(new BoundaryLineActionBuilder().withId(boundaryLineId + "_" + p0).withBoundaryLineId(boundaryLineId).withRelativeValue(false)
+                    .withActivePowerValue(p0).build());
+            }
+        });
+        new TreeMap<>(delta.getShuntSectionCounts()).forEach((shuntId, sectionCount) -> {
+            ShuntCompensator shunt = baseNetwork.getShuntCompensator(shuntId);
+            if (shunt != null && shunt.getSectionCount() != sectionCount) {
+                actions.add(new ShuntCompensatorPositionActionBuilder().withId(shuntId + "_" + sectionCount).withShuntCompensatorId(shuntId)
+                    .withSectionCount(sectionCount).build());
+            }
+        });
+        Set<String> hvdcLineIds = new TreeSet<>(delta.getHvdcAcEmulation().keySet());
+        hvdcLineIds.addAll(delta.getHvdcSetpoints().keySet());
+        hvdcLineIds.forEach(hvdcLineId -> addHvdcAction(hvdcLineId, actions));
+        return actions;
+    }
+
+    private void addHvdcAction(String hvdcLineId, List<Action> actions) {
+        HvdcLine hvdcLine = baseNetwork.getHvdcLine(hvdcLineId);
+        if (hvdcLine == null) {
+            return;
+        }
+        boolean inAcEmulationInBaseNetwork = isInAcEmulation(baseNetwork, hvdcLineId);
+        boolean inAcEmulation = isInAcEmulation(hvdcLineId);
+        Double signedSetpoint = delta.getHvdcSetpoint(hvdcLineId);
+        if (inAcEmulationInBaseNetwork && !inAcEmulation) {
+            // On a network, a line whose AC emulation is deactivated is operated at its active power set-point. A
+            // computation simulating the deactivation would instead keep the active power the line had in AC
+            // emulation: the set-point of the line is given explicitly.
+            actions.add(new HvdcActionBuilder()
+                .withId(hvdcLineId + "_ac_emulation_off" + (signedSetpoint != null ? "_" + signedSetpoint : ""))
+                .withHvdcId(hvdcLineId)
+                .withAcEmulationEnabled(false)
+                .withActivePowerSetpoint(signedSetpoint != null ? Math.abs(signedSetpoint) : hvdcLine.getActivePowerSetpoint())
+                .withConverterMode(signedSetpoint != null ? getConvertersModeOnceAcEmulationIsDeactivated(signedSetpoint) : hvdcLine.getConvertersMode())
+                .withRelativeValue(false)
+                .build());
+        } else if (!inAcEmulationInBaseNetwork && inAcEmulation) {
+            actions.add(new HvdcActionBuilder().withId(hvdcLineId + "_ac_emulation_on").withHvdcId(hvdcLineId).withAcEmulationEnabled(true).build());
+        } else if (!inAcEmulation && signedSetpoint != null && Math.abs(signedSetpoint - getSignedSetpoint(hvdcLine)) > EPSILON) {
+            // same action as the one of a HVDC range action; on a line operated in AC emulation a set-point changes nothing
+            actions.add(new HvdcActionBuilder()
+                .withId(hvdcLineId + "_" + signedSetpoint)
+                .withHvdcId(hvdcLineId)
+                .withActivePowerSetpoint(Math.abs(signedSetpoint))
+                .withConverterMode(signedSetpoint < 0 ? HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER : HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER)
+                .build());
+        }
+    }
+
+    private static HvdcLine.ConvertersMode getConvertersModeOnceAcEmulationIsDeactivated(double signedSetpoint) {
+        return signedSetpoint > 0 ? HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER : HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER;
+    }
+
+    private static double getSignedSetpoint(HvdcLine hvdcLine) {
+        return hvdcLine.getConvertersMode() == HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER ? hvdcLine.getActivePowerSetpoint() : -hvdcLine.getActivePowerSetpoint();
     }
 
     // ----- network actions
@@ -270,37 +346,20 @@ public final class VirtualNetwork {
     // ----- range actions
 
     /**
-     * Set-points of all the range actions
-     */
-    public RangeActionSetpointResult getSetpoints() {
-        return setpoints;
-    }
-
-    /**
-     * Set-points of the given range actions
+     * Set-points of the given range actions, as {@code RangeAction::getCurrentSetpoint} would read them in a network
      */
     public RangeActionSetpointResult getSetpoints(Set<RangeAction<?>> rangeActions) {
-        return RangeActionSetpointResultImpl.buildFromPreviousSetpoints(rangeActions, setpoints, Map.of());
+        Map<RangeAction<?>, Double> setpoints = new HashMap<>();
+        rangeActions.forEach(rangeAction -> setpoints.put(rangeAction, getSetpoint(rangeAction)));
+        return new RangeActionSetpointResultImpl(setpoints);
     }
 
+    /**
+     * Set-point of a range action, as {@code RangeAction::getCurrentSetpoint} would read it in a network. A range
+     * action which does not act on a network element has the set-point it has on the base network.
+     */
     public double getSetpoint(RangeAction<?> rangeAction) {
-        return getSetpoints(Set.of(rangeAction)).getSetpoint(rangeAction);
-    }
-
-    /**
-     * Whether the HVDC line of the range action is operated in AC emulation (in which case its set-point cannot be
-     * optimized)
-     */
-    public boolean isInAcEmulation(HvdcRangeAction hvdcRangeAction) {
-        return isInAcEmulation(hvdcRangeAction.getNetworkElementId());
-    }
-
-    /**
-     * Set-point of a range action deduced from the values of its network elements, as {@code RangeAction::getCurrentSetpoint}
-     * would read it in a network. Only for PST and injection range actions.
-     */
-    private double getSetpointOfNetworkElements(RangeAction<?> rangeAction) {
-        if (rangeAction instanceof PstRangeAction pstRangeAction) {
+        if (rangeAction instanceof PstRangeAction pstRangeAction && getPhaseTapChanger(pstRangeAction.getNetworkElementId()) != null) {
             return pstRangeAction.convertTapToAngle(getPstTap(pstRangeAction.getNetworkElementId()));
         } else if (rangeAction instanceof InjectionRangeAction injectionRangeAction) {
             // same computation as IidmInjectionHelper::getCurrentSetpoint
@@ -315,17 +374,18 @@ public final class VirtualNetwork {
                 throw new OpenRaoException("Cannot evaluate reference setpoint of InjectionRangeAction, as the injections are not distributed according to their key");
             }
             return injectionSetpoints[0];
+        } else if (rangeAction instanceof HvdcRangeAction hvdcRangeAction && delta.getHvdcSetpoint(hvdcRangeAction.getNetworkElementId()) != null) {
+            return delta.getHvdcSetpoint(hvdcRangeAction.getNetworkElementId());
         }
-        throw new OpenRaoException(String.format("The set-point of range action %s cannot be deduced from the values of its network elements", rangeAction.getId()));
+        return rangeAction.getCurrentSetpoint(baseNetwork);
     }
 
-    private static boolean isTargetedBy(RangeAction<?> rangeAction, Set<String> elements) {
-        if (rangeAction instanceof PstRangeAction pstRangeAction) {
-            return elements.contains(pstRangeAction.getNetworkElementId());
-        } else if (rangeAction instanceof InjectionRangeAction injectionRangeAction) {
-            return injectionRangeAction.getInjectionDistributionKeysIds().keySet().stream().anyMatch(elements::contains);
-        }
-        return false;
+    /**
+     * Whether the HVDC line of the range action is operated in AC emulation (in which case its set-point cannot be
+     * optimized)
+     */
+    public boolean isInAcEmulation(HvdcRangeAction hvdcRangeAction) {
+        return isInAcEmulation(hvdcRangeAction.getNetworkElementId());
     }
 
     // ----- values of the network elements: the one of the delta if any, the one of the base network otherwise
@@ -412,7 +472,7 @@ public final class VirtualNetwork {
      */
     boolean isInAcEmulation(String hvdcLineId) {
         Boolean enabled = delta.getHvdcAcEmulation(hvdcLineId);
-        return enabled != null ? enabled : baseHvdcLinesState.isInAcEmulation(hvdcLineId);
+        return enabled != null ? enabled : isInAcEmulation(baseNetwork, hvdcLineId);
     }
 
     // ----- topology
@@ -519,17 +579,15 @@ public final class VirtualNetwork {
      * set-point.
      */
     public HvdcLinesState getHvdcLinesState() {
-        Set<String> linesInAcEmulation = baseHvdcLinesState.linesInAcEmulation();
-        if (!delta.getHvdcAcEmulation().isEmpty()) {
-            linesInAcEmulation = new HashSet<>(linesInAcEmulation);
-            for (Map.Entry<String, Boolean> e : delta.getHvdcAcEmulation().entrySet()) {
-                if (Boolean.TRUE.equals(e.getValue())) {
-                    linesInAcEmulation.add(e.getKey());
-                } else {
-                    linesInAcEmulation.remove(e.getKey());
-                }
+        HvdcLinesState baseHvdcLinesState = HvdcLinesState.fromNetwork(baseNetwork);
+        Set<String> linesInAcEmulation = new HashSet<>(baseHvdcLinesState.linesInAcEmulation());
+        delta.getHvdcAcEmulation().forEach((hvdcLineId, enabled) -> {
+            if (Boolean.TRUE.equals(enabled)) {
+                linesInAcEmulation.add(hvdcLineId);
+            } else {
+                linesInAcEmulation.remove(hvdcLineId);
             }
-        }
-        return new HvdcLinesState(linesInAcEmulation, baseHvdcLinesState.linesWithInvertedConverters(), baseHvdcLinesState.acEmulationSetpoints());
+        });
+        return new HvdcLinesState(linesInAcEmulation, baseHvdcLinesState.linesWithInvertedConverters(), delta.getHvdcSetpoints());
     }
 }

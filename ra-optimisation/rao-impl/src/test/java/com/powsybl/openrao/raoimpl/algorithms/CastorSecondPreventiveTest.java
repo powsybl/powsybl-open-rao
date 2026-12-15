@@ -35,7 +35,6 @@ import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,7 +82,7 @@ class CastorSecondPreventiveTest {
         context.setPreSolveEnabled(false);
         // some tests do not need any network: the state is then built on an empty one
         Network stateNetwork = network != null ? network : Mockito.mock(Network.class);
-        context.setInitialNetworkState(VirtualNetwork.fromNetwork(stateNetwork, new RangeActionSetpointResultImpl(Map.of())));
+        context.setInitialNetworkState(VirtualNetwork.of(stateNetwork));
         return context;
     }
 

@@ -861,7 +861,7 @@ public final class AutomatonSimulator {
     }
 
     private double getCurrentSetpoint(RangeAction<?> rangeAction, Map<RangeAction<?>, Double> modifiedSetpoints) {
-        return RangeActionSetpointResultImpl.buildFromPreviousSetpoints(Set.of(rangeAction), preAutomatonsNetworkState.getSetpoints(), modifiedSetpoints).getSetpoint(rangeAction);
+        return preAutomatonsNetworkState.withSetpoints(modifiedSetpoints).getSetpoint(rangeAction);
     }
 
     private double computeTotalSensitivityValue(List<RangeAction<?>> alignedRangeActions,

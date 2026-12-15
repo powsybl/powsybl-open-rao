@@ -38,7 +38,6 @@ import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import com.powsybl.openrao.raoimpl.result.impl.GlobalLinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import java.time.OffsetDateTime;
@@ -84,10 +83,8 @@ public final class MarmotUtils {
      */
     public static VirtualNetwork createPostTopologicalNetworkState(final Network network,
                                                                         final Crac crac,
-                                                                        final RangeActionSetpointResult initialSetpoints,
                                                                         final Set<NetworkAction> preventiveNetworkActions) {
-        return VirtualNetwork.fromNetwork(network, crac, initialSetpoints)
-            .withNetworkActions(preventiveNetworkActions);
+        return VirtualNetwork.of(network, crac).withNetworkActions(preventiveNetworkActions);
     }
 
     /**
@@ -111,7 +108,7 @@ public final class MarmotUtils {
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
             false
         ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions,
-            createPostTopologicalNetworkState(network, crac, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, preventiveSetpoints.keySet()), preventiveNetworkActions)
+            createPostTopologicalNetworkState(network, crac, preventiveNetworkActions)
                 .withSetpoints(preventiveSetpoints), reportNode);
     }
 
@@ -153,7 +150,7 @@ public final class MarmotUtils {
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
             .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions,
-                createPostTopologicalNetworkState(network, crac, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions), preventiveNetworkActions), reportNode);
+                createPostTopologicalNetworkState(network, crac, preventiveNetworkActions), reportNode);
     }
 
     public static void fillRaoResult(TemporalData<Crac> cracs,

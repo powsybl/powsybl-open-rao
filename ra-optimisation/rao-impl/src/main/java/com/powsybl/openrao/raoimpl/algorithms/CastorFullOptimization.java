@@ -254,7 +254,7 @@ class CastorFullOptimization {
         // the state of the network is read here once and for all: afterwards it is deduced from the applied remedial actions
         // From now on, the remedial actions are described by the state deduced from this one, and simulated by the
         // sensitivity analyses: they do not have to be applied on the network.
-        context.setInitialNetworkState(VirtualNetwork.fromNetwork(network, crac, context.getMainSolve().getInitialOutput()));
+        context.setInitialNetworkState(VirtualNetwork.of(network, crac));
 
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();

@@ -28,7 +28,6 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.networkaction.SwitchPair;
 
 import java.util.List;
-import java.util.Set;
 
 /**
  * What the elementary actions of the network actions do on a {@link VirtualNetwork}: whether they can be applied and
@@ -185,10 +184,8 @@ final class VirtualNetworkActions {
 
     /**
      * What the network action changes in the network, which must be the one it can be applied on.
-     *
-     * @param modifiedElements the ids of the PSTs and injections whose value is modified are added to it
      */
-    static NetworkDelta apply(NetworkAction networkAction, VirtualNetwork network, Set<String> modifiedElements) {
+    static NetworkDelta apply(NetworkAction networkAction, VirtualNetwork network) {
         NetworkDelta.Builder builder = network.getDelta().toBuilder();
         for (Action action : networkAction.getElementaryActions()) {
             switch (action) {
@@ -203,17 +200,14 @@ final class VirtualNetworkActions {
                     // a previous elementary action of the network action may have modified the value
                     int currentTap = orElse(builder.getPstTap(tapAction.getTransformerId()), network.getPstTap(tapAction.getTransformerId()));
                     builder.setPstTap(tapAction.getTransformerId(), tapAction.getTapPosition() + (tapAction.isRelativeValue() ? currentTap : 0));
-                    modifiedElements.add(tapAction.getTransformerId());
                 }
                 case GeneratorAction generatorAction -> generatorAction.getActivePowerValue().ifPresent(value -> {
                     double currentValue = orElse(builder.getGeneratorTargetP(generatorAction.getGeneratorId()), network.getGeneratorTargetP(generatorAction.getGeneratorId()));
                     builder.setGeneratorTargetP(generatorAction.getGeneratorId(), value + (generatorAction.isActivePowerRelativeValue().orElse(false) ? currentValue : 0));
-                    modifiedElements.add(generatorAction.getGeneratorId());
                 });
                 case LoadAction loadAction -> loadAction.getActivePowerValue().ifPresent(value -> {
                     double currentValue = orElse(builder.getLoadP0(loadAction.getLoadId()), network.getLoadP0(loadAction.getLoadId()));
                     builder.setLoadP0(loadAction.getLoadId(), value + (loadAction.isRelativeValue() ? currentValue : 0));
-                    modifiedElements.add(loadAction.getLoadId());
                 });
                 case BoundaryLineAction boundaryLineAction -> boundaryLineAction.getActivePowerValue().ifPresent(value -> {
                     double currentValue = orElse(builder.getBoundaryLineP0(boundaryLineAction.getBoundaryLineId()), network.getBoundaryLineP0(boundaryLineAction.getBoundaryLineId()));

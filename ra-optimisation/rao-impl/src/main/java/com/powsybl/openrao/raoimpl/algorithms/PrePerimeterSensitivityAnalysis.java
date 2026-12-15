@@ -20,7 +20,6 @@ import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.PrePerimeterSensitivityResultImpl;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import java.util.Collections;
@@ -67,8 +66,8 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
         sensitivityComputer = sensitivityComputerBuilder.build();
         objectiveFunction = ObjectiveFunction.buildForInitialSensitivityComputation(flowCnecs, raoParameters, optimizedStates);
 
-        // the network is in its initial state: this is the only place where the set-points are read in the network
-        VirtualNetwork initialNetworkState = VirtualNetwork.fromNetwork(network, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions));
+        // the network is in its initial state
+        VirtualNetwork initialNetworkState = VirtualNetwork.of(network, rangeActions);
         return runAndGetResult(network, initialNetworkState, objectiveFunction, reportNode);
     }
 

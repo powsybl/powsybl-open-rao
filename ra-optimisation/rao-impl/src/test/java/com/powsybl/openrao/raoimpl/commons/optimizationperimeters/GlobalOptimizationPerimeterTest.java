@@ -13,12 +13,10 @@ import com.powsybl.iidm.network.impl.extensions.HvdcAngleDroopActivePowerControl
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.util.Map;
 import java.util.Set;
 
 import static com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil.addHvdcLine;
@@ -83,7 +81,7 @@ class GlobalOptimizationPerimeterTest extends AbstractOptimizationPerimeterTest 
         assertTrue(optPerimeter.getRangeActions().contains(hvdcRangeAction));
         // test copy the hvdc range action is filtered from the perimeter
         GlobalOptimizationPerimeter copyPerimeter = (GlobalOptimizationPerimeter) optPerimeter.copyWithFilteredAvailableHvdcRangeAction(
-            VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())));
+            VirtualNetwork.of(network));
         assertFalse(copyPerimeter.getRangeActions().contains(hvdcRangeAction));
     }
 }

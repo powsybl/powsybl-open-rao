@@ -13,7 +13,6 @@ import com.powsybl.contingency.ContingencyElementType;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
-import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracFactory;
@@ -38,14 +37,12 @@ import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.AutomatonPerimeterResultImpl;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -287,15 +284,7 @@ class AutomatonSimulatorTest {
      * must be created again if the test modifies the network.
      */
     private AutomatonSimulator createAutomatonSimulator() {
-        Map<RangeAction<?>, Double> setpointsInNetwork = new HashMap<>();
-        crac.getRangeActions().forEach(ra -> {
-            try {
-                setpointsInNetwork.put(ra, ra.getCurrentSetpoint(network));
-            } catch (OpenRaoException e) {
-                // range action on an element which is not in the network
-            }
-        });
-        VirtualNetwork preAutomatonsNetworkState = VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(setpointsInNetwork));
+        VirtualNetwork preAutomatonsNetworkState = VirtualNetwork.of(network, crac);
         return new AutomatonSimulator(crac, raoParameters, toolProvider, null, mockedPrePerimeterResult, preAutomatonsNetworkState, null, 0, ReportNode.NO_OP);
     }
 

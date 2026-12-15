@@ -27,20 +27,26 @@ import java.util.Map;
  * Remedial actions of the situation on which a sensitivity analysis is run which are NOT applied on the network: the
  * sensitivity provider simulates them, on the base case and after each contingency.
  *
- * @param networkActions network actions, in the order of their application
+ * @param actions        powsybl actions, in the order of their application
+ * @param networkActions network actions, in the order of their application, applied after the powsybl actions
  * @param setpoints      set-points of the range actions, applied after the network actions
  * @param hvdcAcEmulationSetpoints signed active power set-point at which a HVDC line is operated once its AC emulation
  *                                 is deactivated, when it is not the one held by the network (see {@link HvdcLinesState})
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<RangeAction<?>, Double> setpoints, Map<String, Double> hvdcAcEmulationSetpoints) {
+public record SimulatedRemedialActions(List<Action> actions, List<NetworkAction> networkActions, Map<RangeAction<?>, Double> setpoints, Map<String, Double> hvdcAcEmulationSetpoints) {
 
     private static final SimulatedRemedialActions NONE = new SimulatedRemedialActions(List.of(), Map.of());
 
     public SimulatedRemedialActions {
+        actions = List.copyOf(actions);
         networkActions = List.copyOf(networkActions);
         setpoints = Map.copyOf(setpoints);
         hvdcAcEmulationSetpoints = Map.copyOf(hvdcAcEmulationSetpoints);
+    }
+
+    public SimulatedRemedialActions(List<NetworkAction> networkActions, Map<RangeAction<?>, Double> setpoints, Map<String, Double> hvdcAcEmulationSetpoints) {
+        this(List.of(), networkActions, setpoints, hvdcAcEmulationSetpoints);
     }
 
     public SimulatedRemedialActions(List<NetworkAction> networkActions, Map<RangeAction<?>, Double> setpoints) {
@@ -55,8 +61,15 @@ public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<R
         return networkActions.isEmpty() ? NONE : new SimulatedRemedialActions(List.copyOf(networkActions), Map.of());
     }
 
+    /**
+     * Remedial actions already described as powsybl actions, as sensitivity providers know them
+     */
+    public static SimulatedRemedialActions ofActions(List<Action> actions) {
+        return actions.isEmpty() ? NONE : new SimulatedRemedialActions(actions, List.of(), Map.of(), Map.of());
+    }
+
     public boolean isEmpty() {
-        return networkActions.isEmpty() && setpoints.isEmpty();
+        return actions.isEmpty() && networkActions.isEmpty() && setpoints.isEmpty();
     }
 
     /**
@@ -66,12 +79,13 @@ public record SimulatedRemedialActions(List<NetworkAction> networkActions, Map<R
      * @param network only its structure is read
      */
     public List<Action> toPowsyblActions(Network network) {
-        List<Action> actions = new ArrayList<>(AppliedRemedialActions.toPowsyblActions(networkActions, network, hvdcAcEmulationSetpoints));
+        List<Action> allActions = new ArrayList<>(actions);
+        allActions.addAll(AppliedRemedialActions.toPowsyblActions(networkActions, network, hvdcAcEmulationSetpoints));
         // sorted for the analysis to be deterministic
         setpoints.entrySet().stream()
             .sorted(Map.Entry.comparingByKey((ra1, ra2) -> ra1.getId().compareTo(ra2.getId())))
-            .forEach(e -> actions.addAll(e.getKey().toActions(e.getValue(), network)));
-        return keepLastActionPerTarget(actions);
+            .forEach(e -> allActions.addAll(e.getKey().toActions(e.getValue(), network)));
+        return keepLastActionPerTarget(allActions);
     }
 
     /**
