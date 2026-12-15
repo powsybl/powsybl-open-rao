@@ -82,7 +82,6 @@ final class CastorSearchTreeHelper {
                                             final boolean verbose,
                                             final ReportNode reportNode) {
         SearchTreeInput searchTreeInput = SearchTreeInput.create()
-            .withNetwork(network)
             .withVirtualNetwork(virtualNetwork)
             .withOptimizationPerimeter(optPerimeter)
             .withInitialFlowResult(initialFlowResult)

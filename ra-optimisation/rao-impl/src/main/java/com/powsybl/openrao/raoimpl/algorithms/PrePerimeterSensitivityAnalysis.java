@@ -69,15 +69,14 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
 
         // the network is in its initial state
         VirtualNetwork initialVirtualNetwork = VirtualNetwork.of(network, rangeActions);
-        return runAndGetResult(network, initialVirtualNetwork, objectiveFunction, reportNode);
+        return runAndGetResult(initialVirtualNetwork, objectiveFunction, reportNode);
     }
 
     /**
      * @param virtualNetwork the state of the network in the situation on which the sensitivity analysis is run (it is
      *                     not read in the network)
      */
-    public PrePerimeterResult runBasedOnInitialResults(final Network network,
-                                                       final FlowResult initialFlowResult,
+    public PrePerimeterResult runBasedOnInitialResults(final FlowResult initialFlowResult,
                                                        final Set<String> operatorsNotSharingCras,
                                                        final AppliedRemedialActions appliedCurativeRemedialActions,
                                                        final VirtualNetwork virtualNetwork,
@@ -94,7 +93,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
             Objects.isNull(crac.getPreventiveState()) ? Collections.emptySet() : Set.of(crac.getPreventiveState())
         );
 
-        return runAndGetResult(network, virtualNetwork, objectiveFunction, reportNode);
+        return runAndGetResult(virtualNetwork, objectiveFunction, reportNode);
     }
 
     public ObjectiveFunction getObjectiveFunction() {
@@ -108,15 +107,14 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
             .withRangeActions(rangeActions);
     }
 
-    private PrePerimeterResult runAndGetResult(final Network network,
-                                               final VirtualNetwork virtualNetwork,
+    private PrePerimeterResult runAndGetResult(final VirtualNetwork virtualNetwork,
                                                final ObjectiveFunction objectiveFunction, final ReportNode reportNode) {
         RangeActionSetpointResult rangeActionSetpointResult = new RangeActionSetpointResultImpl(virtualNetwork.getSetpoints(rangeActions));
         int oldThreadCount = setNewThreadCountAndGetOldValue();
         // the remedial actions of the state which are not applied on the network are simulated by the analysis
         sensitivityComputer.compute(virtualNetwork);
         resetThreadCount(oldThreadCount);
-        FlowResult flowResult = sensitivityComputer.getBranchResult(network);
+        FlowResult flowResult = sensitivityComputer.getBranchResult(virtualNetwork.getBaseNetwork());
         SensitivityResult sensitivityResult = sensitivityComputer.getSensitivityResult();
         ObjectiveFunctionResult objectiveFunctionResult = objectiveFunction.evaluate(flowResult, RemedialActionActivationResultImpl.empty(rangeActionSetpointResult), reportNode);
         return new PrePerimeterSensitivityResultImpl(

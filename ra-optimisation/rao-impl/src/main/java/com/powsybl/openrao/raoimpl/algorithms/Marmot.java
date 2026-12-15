@@ -396,7 +396,7 @@ class Marmot {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(individualRaoInput);
                 VirtualNetwork postTopologicalVirtualNetwork = createPostTopologicalVirtualNetwork(individualRaoInput, preventiveTopologicalActions);
                 IteratingLinearOptimizerInput iteratingLinearOptimizerInput = IteratingLinearOptimizerInput.create()
-                    .withNetwork(individualRaoInput.getNetwork()).withVirtualNetwork(postTopologicalVirtualNetwork)
+                    .withVirtualNetwork(postTopologicalVirtualNetwork)
                     .withOptimizationPerimeter(optimizationPerimeterPerTimestamp.getData(timestamp).orElseThrow()
                         .copyWithFilteredAvailableHvdcRangeAction(postTopologicalVirtualNetwork))
                     .withInitialFlowResult(initialResults.getData(timestamp).orElseThrow())

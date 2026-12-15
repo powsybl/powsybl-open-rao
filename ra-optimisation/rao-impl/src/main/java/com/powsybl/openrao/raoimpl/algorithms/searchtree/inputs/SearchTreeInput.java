@@ -22,8 +22,6 @@ import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
  */
 public final class SearchTreeInput {
 
-    private final Network network;
-
     private final VirtualNetwork virtualNetwork;
 
     private final OptimizationPerimeter optimizationPerimeter;
@@ -36,8 +34,7 @@ public final class SearchTreeInput {
     private final ToolProvider toolProvider;
     private final Instant outageInstant;
 
-    private SearchTreeInput(Network network,
-                            VirtualNetwork virtualNetwork,
+    private SearchTreeInput(VirtualNetwork virtualNetwork,
                             OptimizationPerimeter optimizationPerimeter,
                             FlowResult initialFlowResult,
                             PrePerimeterResult prePerimeterResult,
@@ -45,7 +42,6 @@ public final class SearchTreeInput {
                             ObjectiveFunction objectiveFunction,
                             ToolProvider toolProvider,
                             Instant outageInstant) {
-        this.network = network;
         this.virtualNetwork = virtualNetwork;
         this.optimizationPerimeter = optimizationPerimeter;
         this.initialFlowResult = initialFlowResult;
@@ -57,7 +53,7 @@ public final class SearchTreeInput {
     }
 
     public Network getNetwork() {
-        return network;
+        return virtualNetwork.getBaseNetwork();
     }
 
     /**
@@ -101,7 +97,6 @@ public final class SearchTreeInput {
 
     public static class SearchTreeInputBuilder {
 
-        private Network network;
         private VirtualNetwork virtualNetwork;
         private OptimizationPerimeter optimizationPerimeter;
         private FlowResult initialFlowResult;
@@ -110,11 +105,6 @@ public final class SearchTreeInput {
         private ObjectiveFunction objectiveFunction;
         private ToolProvider toolProvider;
         private Instant outageInstant;
-
-        public SearchTreeInputBuilder withNetwork(Network network) {
-            this.network = network;
-            return this;
-        }
 
         public SearchTreeInputBuilder withVirtualNetwork(VirtualNetwork virtualNetwork) {
             this.virtualNetwork = virtualNetwork;
@@ -157,8 +147,7 @@ public final class SearchTreeInput {
         }
 
         public SearchTreeInput build() {
-            return new SearchTreeInput(network,
-                virtualNetwork,
+            return new SearchTreeInput(virtualNetwork,
                 optimizationPerimeter,
                 initialFlowResult,
                 prePerimeterResult,

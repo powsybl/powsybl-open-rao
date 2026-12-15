@@ -201,7 +201,6 @@ class SearchTreeBloomerTest {
         PrePerimeterResult prePerimeterResult = Mockito.mock(PrePerimeterResult.class);
         Mockito.when(prePerimeterResult.getTap(Mockito.any())).thenReturn(0);
         SearchTreeInput input = SearchTreeInput.create()
-            .withNetwork(NetworkActionCombinationsUtils.NETWORK)
             .withVirtualNetwork(VirtualNetworkTestUtils.stateForMockedNetworkActions(NetworkActionCombinationsUtils.NETWORK))
             .withOptimizationPerimeter(perimeter)
             .withPrePerimeterResult(prePerimeterResult)

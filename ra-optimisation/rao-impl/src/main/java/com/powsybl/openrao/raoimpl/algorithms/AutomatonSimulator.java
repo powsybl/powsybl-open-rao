@@ -462,9 +462,7 @@ public final class AutomatonSimulator {
         PrePerimeterResult automatonRangeActionOptimizationSensitivityAnalysisOutput = preAutomatonsPerimeterResult;
         if (!appliedNetworkActions.isEmpty()) {
             AutomatonSimulatorReports.reportRunSensitivityAnalysisPostApplicationForStateAndSpeed(simulationReportNode, automatonState.getId(), speed);
-            automatonRangeActionOptimizationSensitivityAnalysisOutput = preAutoPstOptimizationSensitivityAnalysis.runBasedOnInitialResults(
-                network,
-                initialFlowResult,
+            automatonRangeActionOptimizationSensitivityAnalysisOutput = preAutoPstOptimizationSensitivityAnalysis.runBasedOnInitialResults(initialFlowResult,
                 operatorsNotSharingCras,
                 null,
                 getCurrentState(allAppliedAutomatons, setPoints),
@@ -633,7 +631,7 @@ public final class AutomatonSimulator {
 
         // Run computation
         AutomatonSimulatorReports.reportRunPostRangeSensitivityAnalysisForStateAndSpeed(simulationReportNode, automatonState.getId(), speed);
-        return prePerimeterSensitivityAnalysis.runBasedOnInitialResults(network, initialFlowResult, operatorsNotSharingCras, null,
+        return prePerimeterSensitivityAnalysis.runBasedOnInitialResults(initialFlowResult, operatorsNotSharingCras, null,
             getCurrentState(activatedNetworkActions, setPoints), simulationReportNode);
     }
 
@@ -684,9 +682,7 @@ public final class AutomatonSimulator {
         AutomatonSimulatorReports.reportRunSensitivityAnalysisAfterDisablingAngleDroopActivePowerControlOnHvdcRa(simulationReportNode);
         Map<RangeAction<?>, Double> setPointsWithHvdcs = new HashMap<>(setPoints);
         setPointsWithHvdcs.putAll(activePowerSetpoints);
-        PrePerimeterResult result = preAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(
-            network,
-            initialFlowResult,
+        PrePerimeterResult result = preAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(initialFlowResult,
             operatorsNotSharingCras,
             null,
             getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPointsWithHvdcs),
@@ -815,9 +811,7 @@ public final class AutomatonSimulator {
             applyAllRangeActions(alignedRangeActions, network, optimalSetpoint, activatedRangeActionsWithSetpoint);
             alignedRangeActions.forEach(rangeAction -> currentSetPoints.put(rangeAction, optimalSetpoint));
 
-            automatonRangeActionOptimizationSensitivityAnalysisOutput = preAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(
-                network,
-                initialFlowResult,
+            automatonRangeActionOptimizationSensitivityAnalysisOutput = preAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(initialFlowResult,
                 operatorsNotSharingCras,
                 null,
                 getCurrentState(topoSimulationResult.getActivatedNetworkActions(), currentSetPoints),

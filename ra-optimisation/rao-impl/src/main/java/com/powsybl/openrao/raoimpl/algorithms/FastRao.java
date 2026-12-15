@@ -484,9 +484,7 @@ class FastRao {
             false);
 
         // Run asynchronously
-        return perimeterSensiAnalysis.runAsyncBasedOnInitialPreviousAndActivatedRa(
-            networkCopy,
-            initialResult,
+        return perimeterSensiAnalysis.runAsyncBasedOnInitialPreviousAndActivatedRa(initialResult,
             previousSensiFuture,
             operatorsNotSharingCras,
             remedialActionActivationResult,

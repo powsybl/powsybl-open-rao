@@ -23,7 +23,7 @@ import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 /**
  * @author Baptiste Seguinot {@literal <baptiste.seguinot at rte-france.com>}
  */
-public record IteratingLinearOptimizerInput(Network network, VirtualNetwork virtualNetwork, OptimizationPerimeter optimizationPerimeter,
+public record IteratingLinearOptimizerInput(VirtualNetwork virtualNetwork, OptimizationPerimeter optimizationPerimeter,
                                             FlowResult initialFlowResult, FlowResult prePerimeterFlowResult,
                                             RangeActionSetpointResult prePerimeterSetpoints,
                                             FlowResult preOptimizationFlowResult,
@@ -34,13 +34,19 @@ public record IteratingLinearOptimizerInput(Network network, VirtualNetwork virt
                                             ObjectiveFunction objectiveFunction, ToolProvider toolProvider,
                                             Instant outageInstant) {
 
+    /**
+     * The network on which the remedial actions would be applied: it is never modified
+     */
+    public Network network() {
+        return virtualNetwork.getBaseNetwork();
+    }
+
     public static IteratingLinearOptimizerInputBuilder create() {
         return new IteratingLinearOptimizerInputBuilder();
     }
 
     // FIXME: not sure that we need a builder for a record class
     public static class IteratingLinearOptimizerInputBuilder {
-        private Network network;
         private VirtualNetwork virtualNetwork;
         private OptimizationPerimeter optimizationPerimeter;
         private FlowResult initialFlowResult;
@@ -54,11 +60,6 @@ public record IteratingLinearOptimizerInput(Network network, VirtualNetwork virt
         private ObjectiveFunction objectiveFunction;
         private ToolProvider toolProvider;
         private Instant outageInstant;
-
-        public IteratingLinearOptimizerInputBuilder withNetwork(Network network) {
-            this.network = network;
-            return this;
-        }
 
         /**
          * State of the network on which the range actions are optimized, i.e. with the network actions of the leaf
@@ -130,8 +131,7 @@ public record IteratingLinearOptimizerInput(Network network, VirtualNetwork virt
         }
 
         public IteratingLinearOptimizerInput build() {
-            return new IteratingLinearOptimizerInput(network,
-                virtualNetwork,
+            return new IteratingLinearOptimizerInput(virtualNetwork,
                 optimizationPerimeter,
                 initialFlowResult,
                 prePerimeterFlowResult,

@@ -306,8 +306,7 @@ class CastorFullOptimization {
         context.setPostPraVirtualNetwork(postPraVirtualNetwork);
         PostPerimeterResult postPreventiveResult = new PostPerimeterSensitivityAnalysis(
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true)
-            .runBasedOnInitialPreviousAndOptimizationResults(
-                network, initialOutput, initialOutput, Collections.emptySet(),
+            .runBasedOnInitialPreviousAndOptimizationResults(initialOutput, initialOutput, Collections.emptySet(),
                 preventiveResult, postPraVirtualNetwork, null, postPraSensiAnalysisReportNode);
         context.setPostPreventiveResult(postPreventiveResult);
         context.setPreCurativeSensitivityAnalysisOutput(postPreventiveResult.prePerimeterResultForAllFollowingStates());

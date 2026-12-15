@@ -107,7 +107,7 @@ public final class MarmotUtils {
             raoParameters,
             ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters),
             false
-        ).runBasedOnInitialResults(network, initialResult, null, curativeRemedialActions,
+        ).runBasedOnInitialResults(initialResult, null, curativeRemedialActions,
             createPostTopologicalVirtualNetwork(network, crac, preventiveNetworkActions)
                 .withSetpoints(preventiveSetpoints), reportNode);
     }
@@ -149,7 +149,7 @@ public final class MarmotUtils {
         Set<RangeAction<?>> rangeActions = new HashSet<>(crac.getRangeActions());
         ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(raoInput, raoParameters);
         return new PrePerimeterSensitivityAnalysis(crac, consideredCnecs, rangeActions, raoParameters, toolProvider, false)
-            .runBasedOnInitialResults(network, initialFlowResult, Set.of(), curativeRemedialActions,
+            .runBasedOnInitialResults(initialFlowResult, Set.of(), curativeRemedialActions,
                 createPostTopologicalVirtualNetwork(network, crac, preventiveNetworkActions), reportNode);
     }
 

@@ -249,9 +249,7 @@ public class CastorContingencyScenarios {
                 State curativeState = curativePerimeter.getRaOptimisationState();
                 if (previousPerimeterResult == null) {
                     previousPerimeterResult = getPreCurativePerimeterSensitivityAnalysis(curativePerimeter)
-                        .runBasedOnInitialResults(
-                            network,
-                            null,
+                        .runBasedOnInitialResults(null,
                             stateTree.getOperatorsNotSharingCras(),
                             null,
                             currentState,
@@ -318,9 +316,7 @@ public class CastorContingencyScenarios {
             .forEach(statesToConsider::add);
         PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statesToConsider, raoParameters, toolProvider, false);
 
-        return postPerimeterSensitivityAnalysis.runBasedOnInitialPreviousAndOptimizationResults(
-            network,
-            initialSensitivityOutput,
+        return postPerimeterSensitivityAnalysis.runBasedOnInitialPreviousAndOptimizationResults(initialSensitivityOutput,
             prePerimeterSensitivityOutput,
             stateTree.getOperatorsNotSharingCras(),
             optimizationResult,
@@ -433,7 +429,7 @@ public class CastorContingencyScenarios {
 
         PrePerimeterResult preSolvePrePerimeterResult = new PrePerimeterSensitivityAnalysis(
             crac, flowCnecs, crac.getRangeActions(curativeState), preSolveRaoParameters, presolve.getToolProvider(), false)
-            .runBasedOnInitialResults(network, presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), new AppliedRemedialActions(), currentState, reportNode);
+            .runBasedOnInitialResults(presolve.getInitialOutput(), stateTree.getOperatorsNotSharingCras(), new AppliedRemedialActions(), currentState, reportNode);
         if (preSolvePrePerimeterResult.getSensitivityStatus() == ComputationStatus.FAILURE) {
             CastorReports.reportCurativePreSolveSensitivityAnalysisFailed(reportNode);
             return Set.of();
