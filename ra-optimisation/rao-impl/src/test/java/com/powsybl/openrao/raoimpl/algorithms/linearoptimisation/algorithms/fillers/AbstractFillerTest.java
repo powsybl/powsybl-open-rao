@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.range.RangeType;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
@@ -101,6 +102,7 @@ abstract class AbstractFillerTest {
                 .withGroupId("group1")
                 .withNetworkElement("BBE2AA1  BBE3AA1  1")
                 .withInitialTap(0)
+                .withVariationCost(10.0, VariationDirection.DOWN)
                 .withTapToAngleConversionMap(tapToAngle)
                 .newTapRange()
                 .withRangeType(RangeType.ABSOLUTE)
@@ -114,6 +116,7 @@ abstract class AbstractFillerTest {
                 .withGroupId("group1")
                 .withNetworkElement("BBE1AA1  BBE3AA1  1")
                 .withInitialTap(0)
+                .withVariationCost(10.0, VariationDirection.UP)
                 .withTapToAngleConversionMap(tapToAngle)
                 .newTapRange()
                 .withRangeType(RangeType.ABSOLUTE)
