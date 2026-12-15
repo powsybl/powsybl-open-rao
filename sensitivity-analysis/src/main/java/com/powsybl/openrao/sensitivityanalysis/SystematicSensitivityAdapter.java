@@ -9,11 +9,14 @@ package com.powsybl.openrao.sensitivityanalysis;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.action.Action;
+import com.powsybl.action.SwitchAction;
+import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.contingency.ContingencyContextType;
+import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.contingency.strategy.OperatorStrategy;
 import com.powsybl.contingency.strategy.condition.TrueCondition;
 import com.powsybl.iidm.network.Network;
@@ -510,7 +513,8 @@ final class SystematicSensitivityAdapter {
         }
         for (Contingency contingency : contingencies) {
             String operatorStrategyId = BASE_CASE_OPERATOR_STRATEGY_ID + "-" + contingency.getId();
-            operatorStrategies.add(new OperatorStrategy(operatorStrategyId, ContingencyContext.specificContingency(contingency.getId()), new TrueCondition(), actionIds));
+            List<String> contingencyActionIds = withoutReconnectionOfContingencyElements(new ArrayList<>(actionsById.values()), contingency).stream().map(Action::getId).toList();
+            operatorStrategies.add(new OperatorStrategy(operatorStrategyId, ContingencyContext.specificContingency(contingency.getId()), new TrueCondition(), contingencyActionIds));
             instantOrderByState.put(new SensitivityState(contingency.getId(), operatorStrategyId), outageInstant.getOrder());
         }
         SensitivityAnalysisParameters runParameters = copy(sensitivityComputationParameters)
@@ -524,6 +528,19 @@ final class SystematicSensitivityAdapter {
                 .setVariableSets(variableSets)
                 .setComputationManager(computationManager),
             instantOrderByState);
+    }
+
+    /**
+     * The actions of the base case are applied before the contingency, but they are simulated in an operator strategy,
+     * which is applied after it: an action of the base case which reconnects an element tripped by the contingency
+     * must not be simulated with this contingency, the element is out of service.
+     */
+    static List<Action> withoutReconnectionOfContingencyElements(List<Action> baseCaseActions, Contingency contingency) {
+        Set<String> contingencyElementIds = contingency.getElements().stream().map(ContingencyElement::getId).collect(Collectors.toSet());
+        return baseCaseActions.stream()
+            .filter(action -> !(action instanceof TerminalsConnectionAction connection && !connection.isOpen() && contingencyElementIds.contains(connection.getElementId())
+                || action instanceof SwitchAction switchAction && !switchAction.isOpen() && contingencyElementIds.contains(switchAction.getSwitchId())))
+            .toList();
     }
 
     private static boolean hasBaseCaseFactors(List<SensitivityFactor> factors) {
@@ -555,7 +572,7 @@ final class SystematicSensitivityAdapter {
             contingencies.add(contingency);
             // start from the simulated actions of the base case, then accumulate the ones of the successive states
             // (an action replaces the previous ones on the same target)
-            List<Action> contingencyActions = new ArrayList<>(baseCaseActions);
+            List<Action> contingencyActions = new ArrayList<>(withoutReconnectionOfContingencyElements(baseCaseActions, contingency));
             List<State> orderedStates = entry.getValue().stream()
                 .sorted(Comparator.comparingInt(state -> state.getInstant().getOrder()))
                 .toList();
