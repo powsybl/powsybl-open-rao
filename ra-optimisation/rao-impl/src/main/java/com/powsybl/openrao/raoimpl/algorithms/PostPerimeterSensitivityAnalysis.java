@@ -15,10 +15,10 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.*;
@@ -109,7 +109,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
         return new PostPerimeterResult(optimizationResult, new PrePerimeterSensitivityResultImpl(
             flowResult.get(),
             sensitivityResult.get(),
-            postOptimizationState.getSetpoints(rangeActions),
+            new RangeActionSetpointResultImpl(postOptimizationState.getSetpoints(rangeActions)),
             objectiveFunctionResult
         ));
     }

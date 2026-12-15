@@ -16,6 +16,7 @@ import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
@@ -210,6 +211,26 @@ public final class SystematicSensitivityInterface {
             BUSINESS_WARNS.warn("Sensitivity analysis failed.");
         }
         return result;
+    }
+
+    /**
+     * Runs the analysis on a virtual network: what differs from its base network is simulated by the sensitivity
+     * provider, the base network is not modified.
+     */
+    public SystematicSensitivityResult run(VirtualNetwork network) {
+        return run(network.getBaseNetwork(), HvdcLinesState.of(network), NetworkConnectivity.of(network), SimulatedRemedialActions.ofActions(network.toActions()));
+    }
+
+    /**
+     * Same as {@link #runOnSituations}, for virtual networks which have the same base network
+     */
+    public Optional<List<SystematicSensitivityResult>> runOnNetworks(List<VirtualNetwork> networks) {
+        if (networks.isEmpty()) {
+            return Optional.empty();
+        }
+        return runOnSituations(networks.get(0).getBaseNetwork(), networks.stream()
+            .map(network -> new Situation(HvdcLinesState.of(network), NetworkConnectivity.of(network), SimulatedRemedialActions.ofActions(network.toActions())))
+            .toList());
     }
 
     /**

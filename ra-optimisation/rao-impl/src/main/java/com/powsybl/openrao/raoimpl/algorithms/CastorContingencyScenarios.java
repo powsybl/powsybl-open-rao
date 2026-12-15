@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
@@ -22,7 +23,6 @@ import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreePa
 import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.AbstractOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.CurativeOptimizationPerimeter;
@@ -219,7 +219,7 @@ public class CastorContingencyScenarios {
         if (automatonState.isPresent()) {
             AutomatonPerimeterResultImpl automatonResult = automatonSimulator.simulateAutomatonState(automatonState.get(), curativeStates, network);
             //recompute sensi and objective function considering auto + all instants following auto
-            currentState = currentState.withOptimizationResult(automatonResult, automatonState.get());
+            currentState = RaoUtil.applyOptimizationResult(currentState, automatonResult, automatonState.get());
             PostPerimeterResult postAutoResult = getResultPostState(automatonState.get(), network, prePerimeterSensitivityOutput, automatonResult, currentState, reportNode);
             contingencyScenarioResults.put(automatonState.get(), postAutoResult);
             if (automatonResult.getComputationStatus() == ComputationStatus.FAILURE) {
@@ -271,7 +271,7 @@ public class CastorContingencyScenarios {
                     );
                     allPreviousPerimetersSucceded = curativeResult.getSensitivityStatus() == DEFAULT;
                     // the curative remedial actions are not applied on the network: the state keeps track of them
-                    currentState = currentState.withOptimizationResult(curativeResult, curativeState);
+                    currentState = RaoUtil.applyOptimizationResult(currentState, curativeResult, curativeState);
                     //recompute sensi and objective function considering curative + all instants following curative (useful if multi curative)
                     PostPerimeterResult postCurativeResult = getResultPostState(curativeState, network, previousPerimeterResult, curativeResult, currentState, reportNode);
                     contingencyScenarioResults.put(curativeState, postCurativeResult);

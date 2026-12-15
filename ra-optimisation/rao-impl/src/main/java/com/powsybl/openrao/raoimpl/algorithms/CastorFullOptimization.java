@@ -14,6 +14,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.OptimizationStepsExecuted;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
@@ -27,7 +28,6 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolvePar
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.PreventiveOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
@@ -302,7 +302,7 @@ class CastorFullOptimization {
         // The preventive remedial actions are NOT applied on the network: the state of the network after PRAs is
         // deduced from the preventive result, and the sensitivity analyses simulate the remedial actions of the state
         VirtualNetwork postPraNetworkState = Objects.isNull(crac.getPreventiveState()) ? context.getInitialNetworkState() :
-            context.getInitialNetworkState().withOptimizationResult(preventiveResult, crac.getPreventiveState());
+            RaoUtil.applyOptimizationResult(context.getInitialNetworkState(), preventiveResult, crac.getPreventiveState());
         context.setPostPraNetworkState(postPraNetworkState);
         PostPerimeterResult postPreventiveResult = new PostPerimeterSensitivityAnalysis(
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, context.getMainSolve().getToolProvider(), true)

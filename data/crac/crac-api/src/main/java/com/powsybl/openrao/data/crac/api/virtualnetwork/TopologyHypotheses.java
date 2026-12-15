@@ -4,7 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-package com.powsybl.openrao.raoimpl.commons;
+package com.powsybl.openrao.data.crac.api.virtualnetwork;
 
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyElement;
@@ -34,7 +34,7 @@ import java.util.function.Predicate;
  *
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-public final class TopologyHypotheses {
+final class TopologyHypotheses {
 
     // the switches which are operated by the modifications of the terminals connection actions, see
     // TerminalsConnectionAction::toModification (planned disconnection, and connection operating breakers only)

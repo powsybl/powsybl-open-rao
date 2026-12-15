@@ -24,6 +24,7 @@ import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.OptimizationStepsExecuted;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
@@ -211,7 +212,7 @@ class CastorFullOptimizationTest {
         ToolProvider failingPreSolveToolProvider = Mockito.mock(ToolProvider.class);
         SystematicSensitivityInterface failingSensitivityInterface = Mockito.mock(SystematicSensitivityInterface.class);
         SystematicSensitivityResult failingSensitivityResult = Mockito.mock(SystematicSensitivityResult.class);
-        when(failingSensitivityInterface.run(Mockito.eq(network), Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(failingSensitivityResult);
+        when(failingSensitivityInterface.run(Mockito.any(VirtualNetwork.class))).thenReturn(failingSensitivityResult);
         when(failingSensitivityResult.getStatus()).thenReturn(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
         when(failingSensitivityResult.getStatus(any())).thenReturn(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
         when(failingPreSolveToolProvider.getSystematicSensitivityInterface(any(), any(), anyBoolean(), anyBoolean(), any(), any(), any(), any()))

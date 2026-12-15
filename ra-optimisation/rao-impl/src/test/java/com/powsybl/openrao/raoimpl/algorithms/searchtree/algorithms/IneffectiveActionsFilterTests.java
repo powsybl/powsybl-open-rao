@@ -14,8 +14,8 @@ import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 

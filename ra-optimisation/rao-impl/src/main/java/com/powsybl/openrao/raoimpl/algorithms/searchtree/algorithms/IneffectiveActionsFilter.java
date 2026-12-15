@@ -10,8 +10,8 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 import com.powsybl.action.Action;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.reports.SearchTreeReports;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 

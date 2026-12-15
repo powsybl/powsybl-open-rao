@@ -23,17 +23,18 @@ import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.reports.AutomatonSimulatorReports;
 import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
 import com.powsybl.openrao.raoimpl.reports.OptimizationSummaryReports;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.*;
+import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import org.apache.commons.lang3.tuple.Pair;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -665,7 +666,7 @@ public final class AutomatonSimulator {
                 getLoadFlowProvider(raoParameters),
                 getSensitivityWithLoadFlowParameters(raoParameters).getLoadFlowParameters(),
                 hvdcRasWithControl,
-                getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPoints).getSimulatedRemedialActions(),
+                SimulatedRemedialActions.ofActions(getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPoints).toActions()),
                 simulationReportNode
             );
         }

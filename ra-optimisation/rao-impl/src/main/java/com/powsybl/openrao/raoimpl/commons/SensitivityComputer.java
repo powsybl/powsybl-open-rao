@@ -14,6 +14,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.loopflowcomputation.LoopFlowComputation;
 import com.powsybl.openrao.raoimpl.commons.adapter.BranchResultAdapter;
 import com.powsybl.openrao.raoimpl.commons.adapter.BranchResultAdapterImpl;
@@ -72,7 +73,13 @@ public final class SensitivityComputer {
      * network, are simulated by the sensitivity provider.
      */
     public void compute(VirtualNetwork network) {
-        compute(network.getBaseNetwork(), network.getHvdcLinesState(), network.getNetworkConnectivity(), network.getSimulatedRemedialActions());
+        this.networkConnectivity = NetworkConnectivity.of(network);
+        if (precomputedResult != null) {
+            result = precomputedResult;
+            precomputedResult = null;
+            return;
+        }
+        result = systematicSensitivityInterface.run(network);
     }
 
     /**
@@ -98,13 +105,7 @@ public final class SensitivityComputer {
      * empty if the networks cannot be computed together
      */
     public Optional<List<SystematicSensitivityResult>> computeTogether(List<VirtualNetwork> networks) {
-        if (networks.isEmpty()) {
-            return Optional.empty();
-        }
-        return systematicSensitivityInterface.runOnSituations(networks.get(0).getBaseNetwork(), networks.stream()
-            .map(network -> new SystematicSensitivityInterface.Situation(network.getHvdcLinesState(),
-                network.getNetworkConnectivity(), network.getSimulatedRemedialActions()))
-            .toList());
+        return systematicSensitivityInterface.runOnNetworks(networks);
     }
 
     /**

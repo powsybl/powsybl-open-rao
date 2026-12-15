@@ -13,13 +13,14 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
-import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.PrePerimeterSensitivityResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import java.util.Collections;
@@ -110,7 +111,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
     private PrePerimeterResult runAndGetResult(final Network network,
                                                final VirtualNetwork networkState,
                                                final ObjectiveFunction objectiveFunction, final ReportNode reportNode) {
-        RangeActionSetpointResult rangeActionSetpointResult = networkState.getSetpoints(rangeActions);
+        RangeActionSetpointResult rangeActionSetpointResult = new RangeActionSetpointResultImpl(networkState.getSetpoints(rangeActions));
         int oldThreadCount = setNewThreadCountAndGetOldValue();
         // the remedial actions of the state which are not applied on the network are simulated by the analysis
         sensitivityComputer.compute(networkState);

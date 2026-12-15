@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.commons;
 import com.powsybl.action.Action;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import org.mockito.AdditionalAnswers;
 import org.mockito.Mockito;
 
