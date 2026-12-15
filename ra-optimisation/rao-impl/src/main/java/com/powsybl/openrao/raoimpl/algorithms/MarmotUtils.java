@@ -87,7 +87,6 @@ public final class MarmotUtils {
                                                                         final RangeActionSetpointResult initialSetpoints,
                                                                         final Set<NetworkAction> preventiveNetworkActions) {
         return LogicalNetworkState.fromNetwork(network, crac, initialSetpoints)
-            .withRemedialActionsNotAppliedOnNetwork()
             .withNetworkActions(preventiveNetworkActions);
     }
 

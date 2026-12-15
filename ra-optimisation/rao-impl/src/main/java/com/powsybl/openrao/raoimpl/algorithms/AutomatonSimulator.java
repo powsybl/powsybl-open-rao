@@ -436,7 +436,7 @@ public final class AutomatonSimulator {
             .filter(ra -> RaoUtil.canRemedialActionBeUsed(ra, automatonState, preAutomatonsPerimeterResult, flowCnecs, network, raoParameters))
             .filter(ra -> getSpeed(ra) == speed)
             .forEach(networkAction -> {
-                if (hasImpact(networkAction, currentState, network)) {
+                if (currentState.hasImpact(networkAction)) {
                     appliedNetworkActions.add(networkAction);
                 } else {
                     AutomatonSimulatorReports.reportAutomatonSkipped(simulationReportNode, networkAction.getId(), networkAction.getName());
@@ -858,11 +858,6 @@ public final class AutomatonSimulator {
      */
     private LogicalNetworkState getCurrentState(Set<NetworkAction> activatedNetworkActions, Map<RangeAction<?>, Double> modifiedSetpoints) {
         return preAutomatonsNetworkState.withNetworkActions(activatedNetworkActions).withSetpoints(modifiedSetpoints);
-    }
-
-    private static boolean hasImpact(NetworkAction networkAction, LogicalNetworkState currentState, Network network) {
-        // the network is only read when the state does not track the network elements, i.e. outside of Castor
-        return currentState.tracksNetworkElements() ? currentState.hasImpact(networkAction) : networkAction.hasImpactOnNetwork(network);
     }
 
     private double getCurrentSetpoint(RangeAction<?> rangeAction, Map<RangeAction<?>, Double> modifiedSetpoints) {

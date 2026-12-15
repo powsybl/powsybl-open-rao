@@ -262,8 +262,7 @@ class FastRao {
         // of the network after PRA, and simulated by the sensitivity analyses.
         Network network = raoInput.getNetwork();
         RaoUtil.warmUpNetwork(network);
-        LogicalNetworkState postPraNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialRangeActionSetpointResult)
-            .withRemedialActionsNotAppliedOnNetwork();
+        LogicalNetworkState postPraNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialRangeActionSetpointResult);
         if (!Objects.isNull(crac.getPreventiveState())) {
             State preventiveState = crac.getPreventiveState();
             Map<RangeAction<?>, Double> preventiveSetpoints = new HashMap<>();

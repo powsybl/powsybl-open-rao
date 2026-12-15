@@ -119,8 +119,7 @@ final class RaoResultHelper {
             // The network is neither modified nor copied: no remedial action is applied on it, the sensitivity
             // analyses simulate them.
             RaoUtil.warmUpNetwork(network);
-            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialFlowResult)
-                .withRemedialActionsNotAppliedOnNetwork();
+            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialFlowResult);
             final State preventiveState = crac.getPreventiveState();
 
             // this result is only used as a data holder for flows: it does not contain the proper objective function value in costly

@@ -19,12 +19,11 @@ import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkStateTestUtils;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.NetworkActionParameters;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
-import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -203,7 +202,7 @@ class SearchTreeBloomerTest {
         Mockito.when(prePerimeterResult.getTap(Mockito.any())).thenReturn(0);
         SearchTreeInput input = SearchTreeInput.create()
             .withNetwork(NetworkActionCombinationsUtils.NETWORK)
-            .withNetworkState(LogicalNetworkState.fromNetwork(NetworkActionCombinationsUtils.NETWORK, new RangeActionSetpointResultImpl(Map.of())))
+            .withNetworkState(LogicalNetworkStateTestUtils.stateForMockedNetworkActions(NetworkActionCombinationsUtils.NETWORK))
             .withOptimizationPerimeter(perimeter)
             .withPrePerimeterResult(prePerimeterResult)
             .build();
