@@ -8,7 +8,6 @@ package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.PhaseTapChanger;
-import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracFactory;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -27,7 +26,6 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -91,8 +89,11 @@ class LogicalNetworkStateTest {
             .add();
         networkActions = List.of(tapAction, outOfRangeTapAction, generatorAction, openLineAction, closeLineAction);
 
-        state = LogicalNetworkState.fromNetwork(network, crac,
-            RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, crac.getRangeActions()));
+        // the state is built on a network which is never modified; the remedial actions are applied on another one,
+        // to compare what the state says with what a network on which they are applied says
+        Network referenceNetwork = NetworkImportsUtil.import12NodesNetwork();
+        state = LogicalNetworkState.fromNetwork(referenceNetwork, crac,
+            RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(referenceNetwork, crac.getRangeActions()));
     }
 
     private void assertConsistentWithNetwork() {
@@ -110,7 +111,6 @@ class LogicalNetworkStateTest {
 
     @Test
     void testInitialState() {
-        assertTrue(state.tracksNetworkElements());
         assertTrue(state.hasImpact(tapAction));
         assertFalse(state.canBeApplied(outOfRangeTapAction));
         assertTrue(state.hasImpact(generatorAction));
@@ -148,12 +148,13 @@ class LogicalNetworkStateTest {
     }
 
     @Test
-    void testStateWithoutTrackedElements() {
-        LogicalNetworkState untrackedState = LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of()));
-        assertFalse(untrackedState.tracksNetworkElements());
-        // applying network actions is harmless, but questions about them cannot be answered
-        LogicalNetworkState newState = untrackedState.withNetworkActions(Set.of(tapAction));
+    void testStateBuiltWithoutCrac() {
+        // the state of the network elements is read in the network: no CRAC is needed to know them
+        LogicalNetworkState stateWithoutCrac = LogicalNetworkState.fromNetwork(NetworkImportsUtil.import12NodesNetwork(), new RangeActionSetpointResultImpl(Map.of()));
+        assertTrue(stateWithoutCrac.hasImpact(tapAction));
+        assertFalse(stateWithoutCrac.canBeApplied(outOfRangeTapAction));
+        LogicalNetworkState newState = stateWithoutCrac.withNetworkActions(Set.of(tapAction));
         assertEquals(List.of(tapAction), newState.getAppliedNetworkActions());
-        assertThrows(OpenRaoException.class, () -> untrackedState.hasImpact(tapAction));
+        assertFalse(newState.hasImpact(tapAction));
     }
 }

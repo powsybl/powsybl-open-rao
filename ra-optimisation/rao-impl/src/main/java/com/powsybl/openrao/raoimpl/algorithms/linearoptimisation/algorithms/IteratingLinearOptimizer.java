@@ -160,7 +160,7 @@ public final class IteratingLinearOptimizer {
         LogicalNetworkState networkState = input.networkState()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
         // the range actions do not change the connection of the network elements
-        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), networkState.getHvdcLinesState(), input.networkState().getNetworkConnectivity(input.network()),
+        runSensitivityAnalysis(tmpSensitivityComputer, input.network(), networkState.getHvdcLinesState(), input.networkState().getNetworkConnectivity(),
             networkState.getSimulatedRemedialActions(), iteration, reportNode);
         return tmpSensitivityComputer;
     }

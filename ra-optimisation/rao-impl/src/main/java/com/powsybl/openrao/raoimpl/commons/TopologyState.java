@@ -18,13 +18,13 @@ import com.powsybl.iidm.network.Terminal;
 import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.util.HypotheticalTopology;
 import com.powsybl.iidm.network.util.TopologyHypothesis;
-import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.networkaction.SwitchPair;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Topology of the network as the RAO knows it: the network itself, which the RAO never modifies and which therefore
@@ -47,8 +47,6 @@ final class TopologyState {
     private record ConnectionChange(String elementId, ThreeSides side, boolean connect) {
     }
 
-    private static final TopologyState NONE = new TopologyState(null, Map.of(), Map.of());
-
     private final Network referenceNetwork;
     // changes since the reference network; for a given switch or element side, the last change prevails
     private final Map<String, Boolean> switchOpen;
@@ -63,31 +61,17 @@ final class TopologyState {
     }
 
     /**
-     * A state without reference network, which cannot answer any question
-     */
-    static TopologyState none() {
-        return NONE;
-    }
-
-    /**
      * Takes the network as reference: the RAO never modifies it, so it stays in the state it has when this method is
      * called, i.e. its initial state. No copy is made.
      */
     static TopologyState fromNetwork(Network network) {
-        return new TopologyState(network, Map.of(), Map.of());
-    }
-
-    boolean isAvailable() {
-        return referenceNetwork != null;
+        return new TopologyState(Objects.requireNonNull(network), Map.of(), Map.of());
     }
 
     /**
      * State once the network action is applied (it is up to the caller to check that it can be applied)
      */
     TopologyState withNetworkAction(NetworkAction networkAction) {
-        if (!isAvailable()) {
-            return this;
-        }
         Map<String, Boolean> newSwitchOpen = null;
         Map<String, ConnectionChange> newConnectionChanges = null;
         for (Action action : networkAction.getElementaryActions()) {
@@ -117,7 +101,6 @@ final class TopologyState {
      * The topology of the reference network once all the changes are applied
      */
     HypotheticalTopology getTopology() {
-        checkAvailable();
         HypotheticalTopology result = topology;
         if (result == null) {
             result = HypotheticalTopology.compute(referenceNetwork, newHypothesisBuilder().build());
@@ -132,7 +115,6 @@ final class TopologyState {
      * @throws OpenRaoException if the contingency cannot be applied on the network
      */
     HypotheticalTopology getTopologyAfterContingency(Contingency contingency) {
-        checkAvailable();
         TopologyHypothesis.Builder builder = newHypothesisBuilder();
         TopologyHypotheses.addContingency(referenceNetwork, contingency, builder);
         return HypotheticalTopology.compute(referenceNetwork, builder.build());
@@ -164,7 +146,6 @@ final class TopologyState {
      * terminals are already in the requested state.
      */
     NetworkModificationImpact getImpact(TerminalsConnectionAction terminalsAction) {
-        checkAvailable();
         ThreeSides side = terminalsAction.getSide().orElse(null);
         List<Terminal> terminals = TopologyHypotheses.getTerminals(referenceNetwork, terminalsAction.getElementId(), side);
         if (terminals.isEmpty()) {
@@ -204,11 +185,5 @@ final class TopologyState {
     private List<? extends Terminal> getTerminals(String networkElementId) {
         Identifiable<?> identifiable = referenceNetwork.getIdentifiable(networkElementId);
         return identifiable instanceof Connectable<?> connectable ? connectable.getTerminals() : List.of();
-    }
-
-    private void checkAvailable() {
-        if (!isAvailable()) {
-            throw new OpenRaoException("The topology of the network is unknown: the network state has been built without reference network");
-        }
     }
 }

@@ -37,7 +37,6 @@ import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;
@@ -82,7 +81,9 @@ class CastorSecondPreventiveTest {
         RaoRunContext context = new RaoRunContext(new SearchTreeRunContext(Mockito.mock(ToolProvider.class), Mockito.mock(RaoParameters.class)));
         context.setStateTree(stateTree);
         context.setPreSolveEnabled(false);
-        context.setInitialNetworkState(LogicalNetworkState.of(new HvdcLinesState(Set.of(), Set.of()), new RangeActionSetpointResultImpl(Map.of())));
+        // some tests do not need any network: the state is then built on an empty one
+        Network stateNetwork = network != null ? network : Mockito.mock(Network.class);
+        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(stateNetwork, new RangeActionSetpointResultImpl(Map.of())));
         return context;
     }
 

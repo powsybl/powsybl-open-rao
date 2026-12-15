@@ -10,8 +10,6 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
-import com.powsybl.iidm.network.util.HypotheticalTopology;
-import com.powsybl.iidm.network.util.TopologyHypothesis;
 import com.powsybl.openrao.commons.MeasurementRounding;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
@@ -31,7 +29,6 @@ import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreePa
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
-import com.powsybl.openrao.raoimpl.commons.TopologyHypotheses;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
@@ -141,34 +138,19 @@ public class Leaf implements OptimizationResult {
         // without reading the network.
         LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
-            Boolean canBeApplied = leafNetworkState.tracksNetworkElements() ? leafNetworkState.canBeApplied(na) : null;
+            // the network action is not applied on the network: its applicability is given by the state
+            if (!leafNetworkState.canBeApplied(na)) {
+                throw new OpenRaoException(String.format("%s could not be applied on the network", na.getId()));
+            }
             leafNetworkState = leafNetworkState.withNetworkActions(List.of(na));
 
             // If island creation is not allowed, verify whether the network action (+ contingency in curative) creates an island
             // before evaluating or optimizing the leaf. This saves computation time by rejecting invalid network actions upfront.
             // The number of connected components the network would have is given by the state of the network of the
-            // leaf, which evaluates it on its reference network: the network of the leaf is not read, and no variant
-            // is cloned to apply the contingency. When the state does not know the topology (outside of Castor), the
-            // effect of the network action and of the contingency is evaluated on the network of the leaf, before the
-            // network action is applied on it and without modifying it.
-            int hypotheticalNumberOfConnectedComponent = 0;
-            if (!allowElectricalIslandCreation) {
-                if (leafNetworkState.knowsTopology()) {
-                    hypotheticalNumberOfConnectedComponent = leafNetworkState.getConnectedComponentCount(optimizationPerimeter.getMainOptimizationState().getContingency());
-                } else {
-                    TopologyHypothesis hypothesis = TopologyHypotheses.afterNetworkActionAndContingency(network, na, optimizationPerimeter.getMainOptimizationState());
-                    hypotheticalNumberOfConnectedComponent = HypotheticalTopology.compute(network, hypothesis).getConnectedComponentCount();
-                }
-            }
-
-            // the network action is not applied on the network: its applicability is given by the state (when the
-            // state does not track the network elements, i.e. outside of Castor, it is not checked)
-            boolean applicationSuccess = canBeApplied == null || canBeApplied;
-            if (!applicationSuccess) {
-                throw new OpenRaoException(String.format("%s could not be applied on the network", na.getId()));
-            }
-
-            if (!allowElectricalIslandCreation && hypotheticalNumberOfConnectedComponent > initialNumberOfConnectedComponent) {
+            // leaf, which evaluates it on its reference network: the network is not read, and no variant is cloned
+            // to apply the contingency.
+            if (!allowElectricalIslandCreation
+                && leafNetworkState.getConnectedComponentCount(optimizationPerimeter.getMainOptimizationState().getContingency()) > initialNumberOfConnectedComponent) {
                 throw new OpenRaoException(String.format("%s will not be evaluated because it creates an island", na.getId()));
             }
         }
@@ -203,7 +185,7 @@ public class Leaf implements OptimizationResult {
      * applied on it: when the split is that large, both may not be the same part of the network.
      */
     private static void checkMainConnectedComponentIsKept(LogicalNetworkState prePerimeterNetworkState, LogicalNetworkState leafNetworkState, Set<NetworkAction> networkActions) {
-        if (networkActions.isEmpty() || !prePerimeterNetworkState.knowsTopology()) {
+        if (networkActions.isEmpty()) {
             return;
         }
         int sizeBefore = prePerimeterNetworkState.getMainConnectedComponentSize();

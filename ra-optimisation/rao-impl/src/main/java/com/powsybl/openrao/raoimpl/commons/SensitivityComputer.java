@@ -72,7 +72,7 @@ public final class SensitivityComputer {
      * are not applied on the network are simulated by the sensitivity provider.
      */
     public void computeOnState(Network network, LogicalNetworkState networkState) {
-        compute(network, networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(network), networkState.getSimulatedRemedialActions());
+        compute(network, networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(), networkState.getSimulatedRemedialActions());
     }
 
     /**
@@ -99,7 +99,7 @@ public final class SensitivityComputer {
     public Optional<List<SystematicSensitivityResult>> computeOnStates(Network network, List<LogicalNetworkState> networkStates) {
         return systematicSensitivityInterface.runOnSituations(network, networkStates.stream()
             .map(networkState -> new SystematicSensitivityInterface.Situation(networkState.getHvdcLinesState(),
-                networkState.getNetworkConnectivity(network), networkState.getSimulatedRemedialActions()))
+                networkState.getNetworkConnectivity(), networkState.getSimulatedRemedialActions()))
             .toList());
     }
 

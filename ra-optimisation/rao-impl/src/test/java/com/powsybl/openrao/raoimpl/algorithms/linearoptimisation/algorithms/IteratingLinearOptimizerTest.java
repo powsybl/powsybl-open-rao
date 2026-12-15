@@ -29,6 +29,7 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.LogicalNetworkStateTestUtils;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.adapter.BranchResultAdapter;
 import com.powsybl.openrao.raoimpl.commons.adapter.SensitivityResultAdapter;
@@ -38,7 +39,6 @@ import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.IteratingLinearOptimizationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import org.junit.jupiter.api.AfterEach;
@@ -125,7 +125,8 @@ class IteratingLinearOptimizerTest {
         linearProblem = Mockito.mock(LinearProblem.class);
         network = Mockito.mock(Network.class);
         when(input.network()).thenReturn(network);
-        when(input.networkState()).thenReturn(LogicalNetworkState.of(new HvdcLinesState(Set.of(), Set.of()), new RangeActionSetpointResultImpl(Map.of())));
+        LogicalNetworkState networkState = LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network);
+        when(input.networkState()).thenReturn(networkState);
         rangeActionSetpointResult = new RangeActionSetpointResultImpl(Map.of(rangeAction, 0.));
         when(input.prePerimeterSetpoints()).thenReturn(rangeActionSetpointResult);
         rangeActionActivationResult = new RangeActionActivationResultImpl(rangeActionSetpointResult);
@@ -401,7 +402,8 @@ class IteratingLinearOptimizerTest {
         when(input.optimizationPerimeter()).thenReturn(optimizationPerimeter);
         Network network = Mockito.mock(Network.class);
         when(input.network()).thenReturn(network);
-        when(input.networkState()).thenReturn(LogicalNetworkState.of(new HvdcLinesState(Set.of(), Set.of()), new RangeActionSetpointResultImpl(Map.of())));
+        LogicalNetworkState networkState = LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network);
+        when(input.networkState()).thenReturn(networkState);
         RangeActionSetpointResult prePerimeterSetpoints = new RangeActionSetpointResultImpl(Map.of());
         when(input.prePerimeterSetpoints()).thenReturn(prePerimeterSetpoints);
         RangeActionActivationResult linearProblemResult = Mockito.mock(RangeActionActivationResult.class);
@@ -445,7 +447,8 @@ class IteratingLinearOptimizerTest {
         when(parameters.getRaRangeShrinking()).thenReturn(true);
         network = NetworkImportsUtil.import12NodesNetwork();
         when(input.network()).thenReturn(network);
-        when(input.networkState()).thenReturn(LogicalNetworkState.of(new HvdcLinesState(Set.of(), Set.of()), new RangeActionSetpointResultImpl(Map.of())));
+        LogicalNetworkState networkState = LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network);
+        when(input.networkState()).thenReturn(networkState);
         mockLinearProblem(Collections.nCopies(5, LinearProblemStatus.OPTIMAL), List.of(1., 2., 3., 4., 5.));
         mockFunctionalCost(100., 120., 105., 90., 100., 95.);
         Crac crac = CracFactory.findDefault().create("test-crac");

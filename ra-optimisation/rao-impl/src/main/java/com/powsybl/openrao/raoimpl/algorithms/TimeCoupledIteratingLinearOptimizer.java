@@ -361,7 +361,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
         // network: the analysis simulates them.
         LogicalNetworkState networkState = input.networkState()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
-        tmpSensitivityComputer.compute(input.network(), networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(input.network()),
+        tmpSensitivityComputer.compute(input.network(), networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(),
             networkState.getSimulatedRemedialActions());
         if (tmpSensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             LinearOptimizerReports.reportSystematicSensitivityComputationFailedAtIteration(reportNode, iteration);

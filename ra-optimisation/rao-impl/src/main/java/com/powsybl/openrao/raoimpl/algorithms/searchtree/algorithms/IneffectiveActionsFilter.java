@@ -9,8 +9,6 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 
 import com.powsybl.action.Action;
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.iidm.modification.NetworkModificationImpact;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
@@ -28,15 +26,12 @@ import java.util.stream.Collectors;
  * @author Philippe Edwards {@literal <philippe.edwards at rte-france.com>}
  */
 public class IneffectiveActionsFilter implements NetworkActionCombinationFilter {
-    private final Network network;
     private final Supplier<LogicalNetworkState> networkStateSupplier;
 
     /**
-     * @param network              only read when the state does not track the network elements
      * @param networkStateSupplier gives the state of the network on which the impact of the actions is evaluated
      */
-    public IneffectiveActionsFilter(Network network, Supplier<LogicalNetworkState> networkStateSupplier) {
-        this.network = network;
+    public IneffectiveActionsFilter(Supplier<LogicalNetworkState> networkStateSupplier) {
         this.networkStateSupplier = networkStateSupplier;
     }
 
@@ -87,7 +82,7 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
 
         for (NetworkAction networkAction : networkActionCombination.getNetworkActionSet()) {
             for (Action action : networkAction.getElementaryActions()) {
-                if (hasImpact(action, networkState)) {
+                if (networkState.hasImpact(action)) {
                     effectiveActions.add(action);
                 }
             }
@@ -99,13 +94,5 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
 
         elementaryActions.add(effectiveActions);
         return true;
-    }
-
-    private boolean hasImpact(Action action, LogicalNetworkState networkState) {
-        // the network is only read when the state does not track the network elements, i.e. outside of Castor
-        if (networkState.tracksNetworkElements()) {
-            return networkState.hasImpact(action);
-        }
-        return action.toModification().hasImpactOnNetwork(network) == NetworkModificationImpact.HAS_IMPACT_ON_NETWORK;
     }
 }

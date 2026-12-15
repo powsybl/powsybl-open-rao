@@ -62,7 +62,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityProvider;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
-import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getNumberOfConnectedComponent;
 
 /**
  * The "tree" is one of the core object of the search-tree algorithm.
@@ -136,10 +135,8 @@ public class SearchTree {
         this.leavesPrePerimeterNetworkState = input.getNetworkState();
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
-            // the network is only read when the state does not know the topology, i.e. outside of Castor
-            this.initialNumberOfConnectedComponent = input.getNetworkState() != null && input.getNetworkState().knowsTopology()
-                ? input.getNetworkState().getConnectedComponentCount(Optional.empty())
-                : getNumberOfConnectedComponent(input.getNetwork());
+            // given by the state of the network: the network is not read
+            this.initialNumberOfConnectedComponent = input.getNetworkState().getConnectedComponentCount(Optional.empty());
         }
     }
 
@@ -514,7 +511,7 @@ public class SearchTree {
      * sensitivity provider must support all the remedial actions of the perimeter.
      */
     private void checkRemedialActionsCanBeSimulated() {
-        if (input.getNetworkState() == null || input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null) {
+        if (input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null) {
             // outside of a RAO (unit tests): nothing to check against
             return;
         }
