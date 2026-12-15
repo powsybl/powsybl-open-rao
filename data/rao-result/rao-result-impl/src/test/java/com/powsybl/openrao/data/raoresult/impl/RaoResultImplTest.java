@@ -95,6 +95,8 @@ class RaoResultImplTest {
         assertEquals(Map.of(pst, -3.1161220798131644), raoResult.getOptimizedSetPointsOnState(crac.getPreventiveState()));
         assertEquals(Set.of(pst), raoResult.getActivatedRangeActionsDuringState(crac.getPreventiveState()));
         assertEquals(Set.of(), raoResult.getActivatedRangeActionsDuringState(crac.getState("Contingency FR1 FR3", autoInstant)));
+        // a state which does not exist in the CRAC
+        assertEquals(Set.of(), raoResult.getActivatedRangeActionsDuringState(null));
     }
 
     @Test
