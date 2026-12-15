@@ -148,6 +148,10 @@ public final class RaoResultImpl extends AbstractExtendable<RaoResult> implement
 
     @Override
     public Set<RangeAction<?>> getActivatedRangeActionsDuringState(State state) {
+        if (state == null) {
+            // a state which does not exist in the CRAC (the exporters ask for it): no range action, as for the network actions
+            return Set.of();
+        }
         Crac crac = getCrac(state);
         return rangeActionResults.entrySet().stream()
                 .filter(e -> e.getValue().isActivatedDuringState(state))
