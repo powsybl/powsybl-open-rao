@@ -103,7 +103,7 @@ $$
 $$
 
 
-In **HYBRID mode**: the model uses this angle-based approximation during its continuous phase before discrete refinement where the constraint below is replaced by the APPROXIMATED_INTEGERS constraint defined above.
+In **HYBRID mode**, a first solver iteration uses this angle-based approximation to find a good starting point quickly; then replaces it with the `APPROXIMATED_INTEGERS` constraint above, which enforces the limit exactly during a second solve.
 
 $$
 \forall tso \in \mathcal{TSO}, \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)}\sum_{\substack{\forall r \in \mathcal{RA}^{PST} \\ r \text{'s operator is } tso }} c_{angle->Tap} * \Delta^{+}(r,s')  + c_{angle->Tap} * \Delta^{-}(r,s') *   \leq nEA^{max}(tso)
