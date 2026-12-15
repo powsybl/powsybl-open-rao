@@ -133,7 +133,7 @@ public class SearchTree {
         this.purelyVirtual = input.getOptimizationPerimeter().getOptimizedFlowCnecs().isEmpty();
         this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingNetworkState);
         checkRemedialActionsCanBeSimulated();
-        this.leavesPrePerimeterNetworkState = input.getNetworkState() != null ? input.getNetworkState().withSetpointsNotAppliedOnNetwork() : null;
+        this.leavesPrePerimeterNetworkState = input.getNetworkState();
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
             // the network is only read when the state does not know the topology, i.e. outside of Castor

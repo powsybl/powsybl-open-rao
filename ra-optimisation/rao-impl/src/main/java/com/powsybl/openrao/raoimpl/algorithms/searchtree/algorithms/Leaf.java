@@ -107,12 +107,12 @@ public class Leaf implements OptimizationResult {
      * The remedial actions of the leaf are NOT applied on the network: the sensitivity analyses simulate them.
      *
      * @param network                     the network, in the state it had before the optimization of the perimeter
-     * @param prePerimeterNetworkStateArg state of the network before the optimization of the perimeter (it is not
+     * @param prePerimeterNetworkState    state of the network before the optimization of the perimeter (it is not
      *                                    read in the network)
      */
     Leaf(OptimizationPerimeter optimizationPerimeter,
          Network network,
-         LogicalNetworkState prePerimeterNetworkStateArg,
+         LogicalNetworkState prePerimeterNetworkState,
          Set<NetworkAction> alreadyAppliedNetworkActionsInPrimaryState,
          NetworkActionCombination newCombinationToApply,
          RangeActionActivationResult raActivationResultFromParentLeaf,
@@ -121,8 +121,6 @@ public class Leaf implements OptimizationResult {
          boolean allowElectricalIslandCreation,
          Integer initialNumberOfConnectedComponent) {
 
-        // the network keeps the set-points it has before the optimization of the perimeter
-        LogicalNetworkState prePerimeterNetworkState = prePerimeterNetworkStateArg.withSetpointsNotAppliedOnNetwork();
         this.optimizationPerimeter = optimizationPerimeter;
         this.network = network;
         this.raActivationResultFromParentLeaf = raActivationResultFromParentLeaf;
@@ -144,7 +142,7 @@ public class Leaf implements OptimizationResult {
         LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
             Boolean canBeApplied = leafNetworkState.tracksNetworkElements() ? leafNetworkState.canBeApplied(na) : null;
-            leafNetworkState = leafNetworkState.withNetworkActionsNotOnNetwork(List.of(na));
+            leafNetworkState = leafNetworkState.withNetworkActions(List.of(na));
 
             // If island creation is not allowed, verify whether the network action (+ contingency in curative) creates an island
             // before evaluating or optimizing the leaf. This saves computation time by rejecting invalid network actions upfront.

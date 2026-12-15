@@ -888,8 +888,7 @@ class LeafTest {
         NetworkActionCombination naCombinationToApply = Mockito.mock(NetworkActionCombination.class);
         // the network actions are not applied on the network: their applicability is given by the state of the network
         LogicalNetworkState networkState = Mockito.mock(LogicalNetworkState.class);
-        when(networkState.withSetpointsNotAppliedOnNetwork()).thenReturn(networkState);
-        when(networkState.withNetworkActionsNotOnNetwork(any())).thenReturn(networkState);
+        when(networkState.withNetworkActions(any())).thenReturn(networkState);
         when(networkState.tracksNetworkElements()).thenReturn(true);
         when(networkState.canBeApplied(na1)).thenReturn(true);
         when(networkState.canBeApplied(na2)).thenReturn(false);
