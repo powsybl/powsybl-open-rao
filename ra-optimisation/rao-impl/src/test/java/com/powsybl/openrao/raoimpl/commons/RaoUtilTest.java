@@ -350,7 +350,8 @@ class RaoUtilTest {
         raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters().setPstModel(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS);
         raoInput.getCrac().newRaUsageLimits(PREVENTIVE_INSTANT_ID).withMaxElementaryActionPerTso(Map.of("TSO", 2)).add();
         OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.checkParameters(raoParameters, raoInput, ReportNode.NO_OP));
-        assertEquals("The PST modes cannot be CONTINUOUS to use the limitations of elementary actions as a constraint in the RAO, it has to be either APPROXIMATED_INTEGERS or HYBRID.", exception.getMessage());
+        assertEquals("The PST modes cannot be CONTINUOUS to use the limitations of elementary actions as a constraint in the RAO, " +
+            "it has to be either APPROXIMATED_INTEGERS or HYBRID.", exception.getMessage());
     }
 
     @Test

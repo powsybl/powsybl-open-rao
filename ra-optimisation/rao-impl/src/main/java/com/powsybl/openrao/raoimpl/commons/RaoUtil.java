@@ -201,7 +201,8 @@ public final class RaoUtil {
         if (PstModel.CONTINUOUS.equals(getPstModel(raoParameters))
             && raoInput.getCrac().getRaUsageLimitsPerInstant().values().stream().anyMatch(raUsageLimits -> !raUsageLimits.getMaxElementaryActionsPerTso().isEmpty())) {
             CommonReports.reportPstsMustBeApproximatedAsIntegersOrHybrid(reportNode);
-            throw new OpenRaoException("The PST modes cannot be CONTINUOUS to use the limitations of elementary actions as a constraint in the RAO, it has to be either APPROXIMATED_INTEGERS or HYBRID.");
+            throw new OpenRaoException("The PST modes cannot be CONTINUOUS to use the limitations of " +
+                "elementary actions as a constraint in the RAO, it has to be either APPROXIMATED_INTEGERS or HYBRID.");
         }
     }
 
