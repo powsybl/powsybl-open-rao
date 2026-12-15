@@ -254,15 +254,13 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
         Set<PstConstraints> pstConstraints = input.timeCoupledConstraints().getPstConstraints();
         if (isPreventiveMip && !input.synchronizeCurativeRangeActions() && !pstConstraints.isEmpty()) {
-            if (!getPstModel(parameters.getRangeActionParametersExtension()).equals(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS)) {
-                throw new OpenRaoException("The PST Model must be set to APPROXIMATED_INTEGERS in the parameters for the PST time-coupled constraints.");
-            }
             TemporalData<Set<PstRangeAction>> preventivePstRangeActions = input.iteratingLinearOptimizerInputs()
                 .map(linearOptimizerInput -> filterPreventiveRangeAction(linearOptimizerInput.optimizationPerimeter().getRangeActions(), PstRangeAction.class));
             problemFillers.add(new PstConstraintsFiller(
                 mainOptimizationStates,
                 preventivePstRangeActions,
-                pstConstraints
+                pstConstraints,
+                getPstModel(parameters.getRangeActionParametersExtension())
             ));
         }
 

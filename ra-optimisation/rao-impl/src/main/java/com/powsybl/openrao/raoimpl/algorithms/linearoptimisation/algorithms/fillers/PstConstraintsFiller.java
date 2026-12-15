@@ -7,10 +7,12 @@
 
 package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers;
 
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.timecoupledconstraints.PstConstraints;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
@@ -25,7 +27,7 @@ import java.util.Set;
 /**
  * Limits the tap variation of a preventive PST between two consecutive timestamps.
  * <p>
- *     Requires the PST model to be set to APPROXIMATED_INTEGERS in the RAO parameters.
+ *     Requires the PST model to be set to APPROXIMATED_INTEGERS or HYBRID in the RAO parameters.
  * </p>
  *
  * @author Atena Amnache {@literal <atena.amnache at rte-france.com>}
@@ -36,15 +38,21 @@ public class PstConstraintsFiller implements ProblemFiller {
     private final TemporalData<State> preventiveStates;
     private final TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp;
     private final double timestampDuration;
+    private final PstModel pstModel;
 
     public PstConstraintsFiller(TemporalData<State> preventiveStates,
                                 TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp,
-                                Set<PstConstraints> pstConstraints) {
+                                Set<PstConstraints> pstConstraints,
+                                PstModel pstModel) {
+        if (pstModel != PstModel.APPROXIMATED_INTEGERS && pstModel != PstModel.HYBRID) {
+            throw new OpenRaoException("The PST Model must be set to APPROXIMATED_INTEGERS or HYBRID in the parameters for the PST time-coupled constraints.");
+        }
         this.preventiveStates = preventiveStates;
         this.pstConstraints = pstConstraints;
         this.timestamps = preventiveStates.getTimestamps();
         this.pstRangeActionsPerTimestamp = pstRangeActionsPerTimestamp;
         this.timestampDuration = FillersUtil.computeTimestampDuration(this.timestamps);
+        this.pstModel = pstModel;
     }
 
     @Override

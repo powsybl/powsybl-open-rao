@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -116,7 +117,10 @@ class PstConstraintsFillerTest {
     private void createPstConstraintsFiller(Set<PstConstraints> pstConstraints) {
         TemporalData<State> preventiveStates = raoInputs.map(raoInput -> raoInput.getCrac().getPreventiveState());
         TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp = raoInputs.map(raoInput -> raoInput.getCrac().getPstRangeActions());
-        PstConstraintsFiller pstConstraintsFiller = new PstConstraintsFiller(preventiveStates, pstRangeActionsPerTimestamp, pstConstraints);
+        PstConstraintsFiller pstConstraintsFiller = new PstConstraintsFiller(
+            preventiveStates, pstRangeActionsPerTimestamp, pstConstraints,
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS
+        );
         linearProblemBuilder.withProblemFiller(pstConstraintsFiller);
     }
 
@@ -147,6 +151,40 @@ class PstConstraintsFillerTest {
     }
 
     // Tests
+    @Test
+    void testApproximatedIntegerPstModelAllowsPstConstraints() {
+        assertDoesNotThrow(() -> createPstConstraintsFiller(
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS
+        ));
+    }
+
+    @Test
+    void testHybridPstModelAllowsPstConstraints() {
+        assertDoesNotThrow(() -> createPstConstraintsFiller(
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID
+        ));
+    }
+
+    @Test
+    void testContinuousPstModelIsRejectedForPstConstraints() {
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> createPstConstraintsFiller(
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS
+        ));
+        assertEquals("The PST Model must be set to APPROXIMATED_INTEGERS or HYBRID in the parameters for the PST time-coupled constraints.", exception.getMessage());
+    }
+
+    private PstConstraintsFiller createPstConstraintsFiller(SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel) {
+        TemporalData<State> preventiveStates = new TemporalDataImpl<>(Map.of(
+            hourlyTimestamps.get(0), Mockito.mock(State.class),
+            hourlyTimestamps.get(1), Mockito.mock(State.class)
+        ));
+        TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp = new TemporalDataImpl<>(Map.of(
+            hourlyTimestamps.get(0), Set.of(),
+            hourlyTimestamps.get(1), Set.of()
+        ));
+        return new PstConstraintsFiller(preventiveStates, pstRangeActionsPerTimestamp, Set.of(), pstModel);
+    }
+
     @Test
     void testPstConstrainedOnConsecutiveTimestampsOnly() throws IOException {
         PstConstraints pstConstraints = PstConstraints.create()
