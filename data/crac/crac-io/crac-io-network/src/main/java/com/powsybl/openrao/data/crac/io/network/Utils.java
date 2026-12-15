@@ -12,10 +12,13 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
+import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
 import com.powsybl.openrao.data.crac.io.network.parameters.InjectionRangeActionCosts;
 import com.powsybl.openrao.data.crac.io.network.parameters.MinAndMax;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -104,8 +107,9 @@ public final class Utils {
             );
         }
 
+        String injectionRangeActionId = raIdPrefix + "_" + instant.getId();
         InjectionRangeActionAdder injectionRangeActionAdder = creationContext.getCrac().newInjectionRangeAction()
-            .withId(raIdPrefix + "_" + instant.getId())
+            .withId(injectionRangeActionId)
             .newRange()
             .withMin(minP)
             .withMax(maxP)
@@ -115,6 +119,8 @@ public final class Utils {
             .withVariationCost(costs.upVariationCost(), VariationDirection.UP)
             .withActivationCost(costs.activationCost())
             .newOnInstantUsageRule().withInstant(instant.getId()).add();
+
+        ElementaryCreationContext elementaryCreationContext;
 
         if (consideredInjections.size() > 1) {
             if (Math.abs(initialTotalP) < 1.) {
@@ -126,16 +132,30 @@ public final class Utils {
                     )
                 );
             }
+
+            List<String> injectionsIds = new ArrayList<>();
+
             generators.forEach(generator -> {
                 injectionRangeActionAdder.withNetworkElementAndKey(generator.getTargetP() / initialTotalP, generator.getId());
                 creationContext.addInjectionUsedInAction(instant, generator.getId());
+                injectionsIds.add(generator.getId());
             });
             loads.forEach(load -> {
                 injectionRangeActionAdder.withNetworkElementAndKey(-load.getP0() / initialTotalP, load.getId());
                 creationContext.addInjectionUsedInAction(instant, load.getId());
+                injectionsIds.add(load.getId());
             });
+
+            String chainedIds = String.join("+", injectionsIds);
+            elementaryCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
+                chainedIds, chainedIds, injectionRangeActionId);
+            creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", "injections");
         } else {
-            injectionRangeActionAdder.withNetworkElementAndKey(1., consideredInjections.iterator().next().getId());
+            Injection<?> injection = consideredInjections.iterator().next();
+            injectionRangeActionAdder.withNetworkElementAndKey(1., injection.getId());
+            elementaryCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
+                injection.getId(), injection.getNameOrId(), injectionRangeActionId);
+            creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", injection.getType().toString().toLowerCase());
         }
 
         injectionRangeActionAdder.add();

@@ -46,7 +46,16 @@ class CountertradingRangeActionsCreator {
                 try {
                     addCountertradingActionForInstant(country, instant);
                 } catch (OpenRaoImportException e) {
-                    creationContext.getCreationReport().removed(e.getMessage());
+                    creationContext.addElementaryCreationContext(
+                        NetworkCracCreatorElementaryCreationContext.discarded(
+                            country.getFullName(),
+                            country.getFullName(),
+                            e.getImportStatus(),
+                            e.getMessage()
+                        ),
+                        "Counter-trade range action",
+                        "country"
+                    );
                 }
             }));
     }

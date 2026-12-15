@@ -14,6 +14,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.api.parameters.RangeActionGroup;
+import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.Contingencies;
 import com.powsybl.openrao.data.crac.io.network.parameters.NetworkCracCreationParameters;
 
@@ -42,8 +43,9 @@ public final class NetworkCracCreator {
         String cracId = "CRAC_FROM_NETWORK_" + network.getNameOrId();
         Crac crac = cracCreationParameters.getCracFactory().create(cracId, cracId, network.getCaseDate().toOffsetDateTime());
         NetworkCracCreationContext creationContext = new NetworkCracCreationContext(crac, network.getNameOrId());
+
         addInstants(crac, specificParameters.getInstants());
-        addContingencies(crac, network, specificParameters.getContingencies());
+        addContingencies(crac, network, specificParameters.getContingencies(), creationContext);
 
         new CnecCreator(creationContext, network, cracCreationParameters).addCnecs();
         new PstRangeActionsCreator(creationContext, network, specificParameters.getPstRangeActions(), computeRaGroupsMap(specificParameters)).addPstRangeActions();
@@ -70,15 +72,24 @@ public final class NetworkCracCreator {
             ids.forEach(id -> crac.newInstant(id, instantKind)));
     }
 
-    private static void addContingencies(Crac crac, Network network, Contingencies parameters) {
+    private static void addContingencies(Crac crac,
+                                         Network network,
+                                         Contingencies parameters,
+                                         NetworkCracCreationContext creationContext) {
         network.getBranchStream().filter(b ->
                 parameters.isBranchFiltered(b)
-                        && Utils.branchIsInCountries(b, parameters.getCountries().orElse(null))
-                        && Utils.branchIsInVRange(b, parameters.getMinV(), parameters.getMaxV()))
+                    && Utils.branchIsInCountries(b, parameters.getCountries().orElse(null))
+                    && Utils.branchIsInVRange(b, parameters.getMinV(), parameters.getMaxV()))
             .forEach(
-                branch -> crac.newContingency()
-                    .withId("CO_" + branch.getNameOrId())
-                    .withContingencyElement(branch.getId(), ContingencyElementFactory.create(branch).getType())
-                    .add());
+                branch -> {
+                    String contingencyId = "CO_" + branch.getNameOrId();
+                    crac.newContingency()
+                        .withId(contingencyId)
+                        .withContingencyElement(branch.getId(), ContingencyElementFactory.create(branch).getType())
+                        .add();
+                    ElementaryCreationContext context = NetworkCracCreatorElementaryCreationContext.imported(
+                        branch.getId(), branch.getNameOrId(), contingencyId);
+                    creationContext.addElementaryCreationContext(context, "Contingency", "branch");
+                });
     }
 }

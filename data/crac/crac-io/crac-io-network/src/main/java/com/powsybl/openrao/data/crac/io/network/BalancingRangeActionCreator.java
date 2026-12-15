@@ -40,7 +40,16 @@ class BalancingRangeActionCreator {
                 try {
                     addBalancingRangeActionForInstant(instant);
                 } catch (OpenRaoImportException e) {
-                    creationContext.getCreationReport().removed(e.getMessage());
+                    creationContext.addElementaryCreationContext(
+                        NetworkCracCreatorElementaryCreationContext.discarded(
+                            network.getId(),
+                            network.getId(),
+                            e.getImportStatus(),
+                            e.getMessage()
+                        ),
+                        "Balancing range action",
+                        "network"
+                    );
                 }
             });
     }

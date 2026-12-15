@@ -11,10 +11,13 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracCreationContext;
 import com.powsybl.openrao.data.crac.api.CracCreationReport;
 import com.powsybl.openrao.data.crac.api.Instant;
+import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -27,6 +30,8 @@ public class NetworkCracCreationContext implements CracCreationContext {
     private final CracCreationReport creationReport;
     private final String networkName;
     private final Map<Instant, Set<String>> injectionsUsedInActions = new HashMap<>();
+
+    private final List<ElementaryCreationContext> elementaryCreationContexts = new ArrayList<>();
 
     public NetworkCracCreationContext(Crac crac, String networkName) {
         this.crac = crac;
@@ -70,4 +75,37 @@ public class NetworkCracCreationContext implements CracCreationContext {
     public CracCreationReport getCreationReport() {
         return creationReport;
     }
+
+    void addElementaryCreationContext(final ElementaryCreationContext elementaryCreationContext,
+                                      final String importedObjectType,
+                                      final String nativeObjectType) {
+        this.elementaryCreationContexts.add(elementaryCreationContext);
+        // currently, the creation can only be successful
+        String nativeObjectDisplay = elementaryCreationContext.getNativeObjectId().equals(elementaryCreationContext.getNativeObjectName())
+            ? elementaryCreationContext.getNativeObjectId()
+            : elementaryCreationContext.getNativeObjectName() + " (id: " + elementaryCreationContext.getNativeObjectId() + ")";
+        if (elementaryCreationContext.isImported()) {
+            creationReport.added(
+                String.format(
+                    "%s %s created from %s %s.",
+                    importedObjectType,
+                    elementaryCreationContext.getCreatedObjectId(),
+                    nativeObjectType,
+                    nativeObjectDisplay
+                )
+            );
+        } else {
+            creationReport.removed(
+                String.format(
+                    "[%s] %s not created from %s %s. Reason was: %s",
+                    elementaryCreationContext.getImportStatus(),
+                    importedObjectType,
+                    nativeObjectType,
+                    nativeObjectDisplay,
+                    elementaryCreationContext.getImportStatusDetail()
+                )
+            );
+        }
+    }
+
 }
