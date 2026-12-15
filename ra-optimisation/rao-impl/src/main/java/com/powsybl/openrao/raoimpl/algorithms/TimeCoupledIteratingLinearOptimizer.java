@@ -144,7 +144,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
             rangeActionActivationPerTimestamp = new TemporalDataImpl<>(roundedResults);
             rangeActionActivationPerTimestamp = reSolveIfApproximatedIntegerOrHybridPstModel(
-                bestResult, linearProblem, iteration, rangeActionActivationPerTimestamp, input, parameters, problemFillers, parallelism);
+                bestResult, linearProblem, iteration, rangeActionActivationPerTimestamp, input, parameters, problemFillers, timeCoupledProblemFillers, parallelism);
 
             // d. Check if set-points have changed; if no, return the best result
             if (!hasAnyRangeActionChanged(
@@ -332,12 +332,14 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
     static void updateLinearProblemBetweenMipIterations(LinearProblem linearProblem,
                                                         TemporalData<List<ProblemFiller>> problemFillers,
-                                                        TemporalData<RangeActionActivationResult> rangeActionActivationResults) {
+                                                        TemporalData<RangeActionActivationResult> rangeActionActivationResults,
+                                                        List<ProblemFiller> timeCoupledProblemFillers) {
         List<OffsetDateTime> timestamps = problemFillers.getTimestamps();
         timestamps.forEach(timestamp -> {
             List<ProblemFiller> problemFillersForTimestamp = problemFillers.getData(timestamp).orElseThrow();
             problemFillersForTimestamp.forEach(problemFiller -> problemFiller.updateBetweenMipIteration(linearProblem, rangeActionActivationResults.getData(timestamp).orElseThrow()));
         });
+        timeCoupledProblemFillers.forEach(problemFiller -> problemFiller.updateBetweenMipIteration(linearProblem, null));
     }
 
     private static void updateLinearProblemBetweenSensiComputations(LinearProblem linearProblem,
@@ -467,6 +469,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
                                                                                                   TimeCoupledIteratingLinearOptimizerInput input,
                                                                                                   IteratingLinearOptimizerParameters parameters,
                                                                                                   TemporalData<List<ProblemFiller>> problemFillers,
+                                                                                                  List<ProblemFiller> timeCoupledProblemFillers,
                                                                                                   int parallelism) {
         SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel = getPstModel(parameters.getRangeActionParametersExtension());
 
@@ -485,7 +488,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
             // be more accurate in the neighboring of the previous solution
 
             // (idea: if too long, we could relax the first MIP, but no so straightforward to do with or-tools)
-            updateLinearProblemBetweenMipIterations(linearProblem, problemFillers, currentRangeActionActivationResults);
+            updateLinearProblemBetweenMipIterations(linearProblem, problemFillers, currentRangeActionActivationResults, timeCoupledProblemFillers);
 
             LinearProblemStatus solveStatus = solveLinearProblem(linearProblem, iteration);
             if (solveStatus == LinearProblemStatus.OPTIMAL || solveStatus == LinearProblemStatus.FEASIBLE) {

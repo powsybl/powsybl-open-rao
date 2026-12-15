@@ -39,6 +39,7 @@ public class PstConstraintsFiller implements ProblemFiller {
     private final TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp;
     private final double timestampDuration;
     private final PstModel pstModel;
+    private boolean hybridDiscretePhaseFilled;
 
     public PstConstraintsFiller(TemporalData<State> preventiveStates,
                                 TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp,
@@ -67,7 +68,15 @@ public class PstConstraintsFiller implements ProblemFiller {
 
     @Override
     public void updateBetweenMipIteration(LinearProblem linearProblem, RangeActionActivationResult rangeActionActivationResult) {
-        // nothing to do
+        if (pstModel != PstModel.HYBRID || hybridDiscretePhaseFilled) {
+            return;
+        }
+        for (PstConstraints individualPstConstraints : pstConstraints) {
+            for (int timestampIndex = 0; timestampIndex < timestamps.size() - 1; timestampIndex++) {
+                updateTapGradientConstraintToDiscrete(linearProblem, individualPstConstraints, timestamps.get(timestampIndex), timestamps.get(timestampIndex + 1));
+            }
+        }
+        hybridDiscretePhaseFilled = true;
     }
 
     // Constraints
@@ -87,8 +96,35 @@ public class PstConstraintsFiller implements ProblemFiller {
 
             double downwardTapGradient = pstConstraints.getDownwardTapGradient().map(gradient -> gradient * timestampDuration).orElse(-linearProblem.infinity());
             double upwardTapGradient = pstConstraints.getUpwardTapGradient().map(gradient -> gradient * timestampDuration).orElse(linearProblem.infinity());
-
             OpenRaoMPConstraint tapGradientConstraint = linearProblem.addPstTapGradientConstraint(pstRangeAction.get(), downwardTapGradient, upwardTapGradient, state, nextState);
+
+            if (pstModel == PstModel.HYBRID && !hybridDiscretePhaseFilled) {
+                double currentTapToAngleFactor = FillersUtil.getAverageAbsoluteTapToAngleConversionFactor(pstRangeAction.get());
+                double nextTapToAngleFactor = FillersUtil.getAverageAbsoluteTapToAngleConversionFactor(nextPstRangeAction.get());
+                tapGradientConstraint.setCoefficient(linearProblem.getRangeActionSetpointVariable(pstRangeAction.get(), state), -1.0 / currentTapToAngleFactor);
+                tapGradientConstraint.setCoefficient(linearProblem.getRangeActionSetpointVariable(nextPstRangeAction.get(), nextState), 1.0 / nextTapToAngleFactor);
+            } else {
+                tapGradientConstraint.setCoefficient(linearProblem.getTapVariable(pstRangeAction.get(), state), -1.0);
+                tapGradientConstraint.setCoefficient(linearProblem.getTapVariable(nextPstRangeAction.get(), nextState), 1.0);
+            }
+        }
+    }
+
+    private void updateTapGradientConstraintToDiscrete(LinearProblem linearProblem,
+                                                       PstConstraints pstConstraints,
+                                                       OffsetDateTime timestamp,
+                                                       OffsetDateTime nextTimestamp) {
+        String pstId = pstConstraints.getPstId();
+        Optional<PstRangeAction> pstRangeAction = getPstRangeAction(pstId, timestamp);
+        Optional<PstRangeAction> nextPstRangeAction = getPstRangeAction(pstId, nextTimestamp);
+        if (pstRangeAction.isPresent() && nextPstRangeAction.isPresent()) {
+            State state = preventiveStates.getData(timestamp).orElseThrow();
+            State nextState = preventiveStates.getData(nextTimestamp).orElseThrow();
+            OpenRaoMPConstraint tapGradientConstraint = linearProblem.getPstTapGradientConstraint(pstRangeAction.get(), state, nextState);
+            // remove the angle to tap approximation
+            tapGradientConstraint.setCoefficient(linearProblem.getRangeActionSetpointVariable(pstRangeAction.get(), state), 0.);
+            tapGradientConstraint.setCoefficient(linearProblem.getRangeActionSetpointVariable(nextPstRangeAction.get(), nextState), 0.);
+            // Use the tap variable instead
             tapGradientConstraint.setCoefficient(linearProblem.getTapVariable(pstRangeAction.get(), state), -1.0);
             tapGradientConstraint.setCoefficient(linearProblem.getTapVariable(nextPstRangeAction.get(), nextState), 1.0);
         }
