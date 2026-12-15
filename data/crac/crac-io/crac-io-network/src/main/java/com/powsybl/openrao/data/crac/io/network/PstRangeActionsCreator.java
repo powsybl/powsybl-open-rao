@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.range.RangeType;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeActionAdder;
 import com.powsybl.openrao.data.crac.io.commons.PstHelper;
 import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.iidm.IidmPstHelper;
 import com.powsybl.openrao.data.crac.io.network.parameters.PstRangeActions;
 
@@ -82,8 +83,8 @@ class PstRangeActionsCreator {
 
         pstAdder.add();
 
-        ElementaryCreationContext pstRangeActionCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
-            twt.getId(), twt.getNameOrId(), pstRangeActionId);
+        ElementaryCreationContext pstRangeActionCreationContext = StandardElementaryCreationContext.imported(
+            twt.getId(), twt.getNameOrId(), pstRangeActionId, false, "");
         creationContext.addElementaryCreationContext(pstRangeActionCreationContext, "PST range action", "two-windings transformer");
     }
 

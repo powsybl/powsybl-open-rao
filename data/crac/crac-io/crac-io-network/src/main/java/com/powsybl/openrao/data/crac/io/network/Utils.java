@@ -14,6 +14,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.InjectionRangeActionCosts;
 import com.powsybl.openrao.data.crac.io.network.parameters.MinAndMax;
 
@@ -148,14 +149,14 @@ public final class Utils {
             });
 
             String chainedIds = String.join("+", injectionsIds.stream().sorted().toList());
-            elementaryCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
-                chainedIds, chainedIds, injectionRangeActionId, alterations);
+            elementaryCreationContext = StandardElementaryCreationContext.imported(
+                chainedIds, chainedIds, injectionRangeActionId, !alterations.isEmpty(), alterations);
             creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", "injections");
         } else {
             Injection<?> injection = consideredInjections.iterator().next();
             injectionRangeActionAdder.withNetworkElementAndKey(1., injection.getId());
-            elementaryCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
-                injection.getId(), injection.getNameOrId(), injectionRangeActionId, alterations);
+            elementaryCreationContext = StandardElementaryCreationContext.imported(
+                injection.getId(), injection.getNameOrId(), injectionRangeActionId, !alterations.isEmpty(), alterations);
             creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", injection.getType().toString().toLowerCase());
         }
 

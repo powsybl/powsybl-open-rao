@@ -13,6 +13,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.BalancingRangeAction;
 
 import java.util.Set;
@@ -41,7 +42,7 @@ class BalancingRangeActionCreator {
                     addBalancingRangeActionForInstant(instant);
                 } catch (OpenRaoImportException e) {
                     creationContext.addElementaryCreationContext(
-                        NetworkCracCreatorElementaryCreationContext.discarded(
+                        StandardElementaryCreationContext.notImported(
                             network.getId(),
                             network.getId(),
                             e.getImportStatus(),

@@ -12,6 +12,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.CountertradingRangeActions;
 
 import java.util.Set;
@@ -47,7 +48,7 @@ class CountertradingRangeActionsCreator {
                     addCountertradingActionForInstant(country, instant, alterations);
                 } catch (OpenRaoImportException e) {
                     creationContext.addElementaryCreationContext(
-                        NetworkCracCreatorElementaryCreationContext.discarded(
+                        StandardElementaryCreationContext.notImported(
                             country.toString(),
                             country.toString(),
                             e.getImportStatus(),

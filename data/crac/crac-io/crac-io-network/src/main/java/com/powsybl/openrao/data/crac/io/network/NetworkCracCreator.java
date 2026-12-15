@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.api.parameters.RangeActionGroup;
 import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.Contingencies;
 import com.powsybl.openrao.data.crac.io.network.parameters.NetworkCracCreationParameters;
 
@@ -87,8 +88,8 @@ public final class NetworkCracCreator {
                         .withId(contingencyId)
                         .withContingencyElement(branch.getId(), ContingencyElementFactory.create(branch).getType())
                         .add();
-                    ElementaryCreationContext context = NetworkCracCreatorElementaryCreationContext.imported(
-                        branch.getId(), branch.getNameOrId(), contingencyId);
+                    ElementaryCreationContext context = StandardElementaryCreationContext.imported(
+                        branch.getId(), branch.getNameOrId(), contingencyId, false, "");
                     creationContext.addElementaryCreationContext(context, "Contingency", "branch");
                 });
     }

@@ -18,6 +18,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.InjectionRangeActionCosts;
 import com.powsybl.openrao.data.crac.io.network.parameters.RedispatchingRangeActions;
 
@@ -50,7 +51,7 @@ class RedispatchingCreator {
             } catch (OpenRaoImportException e) {
                 String injectionsIds = String.join("+", injections.stream().sorted().toList());
                 creationContext.addElementaryCreationContext(
-                    NetworkCracCreatorElementaryCreationContext.discarded(
+                    StandardElementaryCreationContext.notImported(
                         injectionsIds,
                         injectionsIds,
                         e.getImportStatus(),
@@ -76,7 +77,7 @@ class RedispatchingCreator {
                             addGeneratorActionForInstant(generator, instant);
                         } catch (OpenRaoImportException e) {
                             creationContext.addElementaryCreationContext(
-                                NetworkCracCreatorElementaryCreationContext.discarded(
+                                StandardElementaryCreationContext.notImported(
                                     generator.getId(),
                                     generator.getNameOrId(),
                                     e.getImportStatus(),
@@ -97,7 +98,7 @@ class RedispatchingCreator {
                                 addLoadActionForInstant(load, instant);
                             } catch (OpenRaoImportException e) {
                                 creationContext.addElementaryCreationContext(
-                                    NetworkCracCreatorElementaryCreationContext.discarded(
+                                    StandardElementaryCreationContext.notImported(
                                         load.getId(),
                                         load.getNameOrId(),
                                         e.getImportStatus(),
@@ -197,8 +198,8 @@ class RedispatchingCreator {
             .withActivationCost(costs.activationCost())
             .add();
 
-        ElementaryCreationContext elementaryCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
-            load.getId(), load.getNameOrId(), injectionRangeActionId);
+        ElementaryCreationContext elementaryCreationContext = StandardElementaryCreationContext.imported(
+            load.getId(), load.getNameOrId(), injectionRangeActionId, false, "");
         creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", "load");
         creationContext.addInjectionUsedInAction(instant, load.getId());
 

@@ -18,6 +18,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnecAdder;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.CriticalElements;
 import com.powsybl.openrao.data.crac.io.network.parameters.NetworkCracCreationParameters;
 import org.jspecify.annotations.Nullable;
@@ -72,7 +73,7 @@ class CnecCreator {
                     }
                 } catch (OpenRaoImportException e) {
                     creationContext.addElementaryCreationContext(
-                        NetworkCracCreatorElementaryCreationContext.discarded(
+                        StandardElementaryCreationContext.notImported(
                             branch.getId(),
                             branch.getNameOrId(),
                             e.getImportStatus(),
@@ -125,10 +126,12 @@ class CnecCreator {
         try {
             adder.add();
             creationContext.addElementaryCreationContext(
-                NetworkCracCreatorElementaryCreationContext.imported(
+                StandardElementaryCreationContext.imported(
                     branch.getId(),
                     branch.getNameOrId(),
-                    flowCnecId
+                    flowCnecId,
+                    false,
+                    ""
                 ),
                 "FlowCNEC",
                 "branch"
@@ -164,10 +167,12 @@ class CnecCreator {
         try {
             adder.add();
             creationContext.addElementaryCreationContext(
-                NetworkCracCreatorElementaryCreationContext.imported(
+                StandardElementaryCreationContext.imported(
                     branch.getId(),
                     branch.getNameOrId(),
-                    flowCnecId
+                    flowCnecId,
+                    false,
+                    ""
                 ),
                 "FlowCNEC",
                 "branch"
