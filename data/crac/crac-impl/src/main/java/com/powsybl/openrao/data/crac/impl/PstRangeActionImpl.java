@@ -20,6 +20,7 @@ import com.powsybl.openrao.data.crac.api.range.TapRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Collections;
@@ -141,6 +142,18 @@ public final class PstRangeActionImpl extends AbstractRangeAction<PstRangeAction
             .withTapPosition(tap)
             .withRelativeValue(false)
             .build();
+    }
+
+    @Override
+    public double getCurrentSetpoint(VirtualNetwork network) {
+        Integer tap = network.getPstTap(networkElementId);
+        // if the PST does not exist, the base network says so
+        return tap != null ? convertTapToAngle(tap) : getCurrentSetpoint(network.getBaseNetwork());
+    }
+
+    @Override
+    public VirtualNetwork apply(VirtualNetwork network, double targetAngle) {
+        return network.getPstTap(networkElementId) != null ? network.withPstTap(networkElementId, convertAngleToTap(targetAngle)) : network;
     }
 
     @Override

@@ -19,6 +19,7 @@ import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper;
 
 import java.util.ArrayList;
@@ -77,6 +78,43 @@ public class InjectionRangeActionImpl extends AbstractRangeAction<InjectionRange
     @Override
     public void apply(Network network, double targetSetpoint) {
         toActions(targetSetpoint, network).forEach(action -> action.toModification().apply(network, true, ReportNode.NO_OP));
+    }
+
+    // same computation as the one on a network: each injection's value divided by its key must be the same
+    @Override
+    public double getCurrentSetpoint(VirtualNetwork network) {
+        double[] setpoints = injectionDistributionKeys.entrySet().stream()
+            .mapToDouble(entry -> {
+                Double targetP = network.getGeneratorTargetP(entry.getKey());
+                if (targetP != null) {
+                    return targetP / entry.getValue();
+                }
+                Double p0 = network.getLoadP0(entry.getKey());
+                if (p0 == null) {
+                    throw new OpenRaoException(String.format("Injection %s not found in network", entry.getKey()));
+                }
+                return -p0 / entry.getValue();
+            })
+            .sorted()
+            .toArray();
+        if (setpoints.length > 1 && Math.abs(setpoints[0] - setpoints[setpoints.length - 1]) >= 1) {
+            throw new OpenRaoException("Cannot evaluate reference setpoint of InjectionRangeAction, as the injections are not distributed according to their key");
+        }
+        return setpoints[0];
+    }
+
+    // same convention as on a network: a generator produces the setpoint, a load consumes its opposite
+    @Override
+    public VirtualNetwork apply(VirtualNetwork network, double targetSetpoint) {
+        VirtualNetwork newNetwork = network;
+        for (Map.Entry<String, Double> entry : injectionDistributionKeys.entrySet()) {
+            if (newNetwork.getGeneratorTargetP(entry.getKey()) != null) {
+                newNetwork = newNetwork.withGeneratorTargetP(entry.getKey(), targetSetpoint * entry.getValue());
+            } else if (newNetwork.getLoadP0(entry.getKey()) != null) {
+                newNetwork = newNetwork.withLoadP0(entry.getKey(), -targetSetpoint * entry.getValue());
+            }
+        }
+        return newNetwork;
     }
 
     @Override
