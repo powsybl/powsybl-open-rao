@@ -68,11 +68,11 @@ public final class SensitivityComputer {
     }
 
     /**
-     * Runs the sensitivity analysis on the situation described by a state of the network: its remedial actions which
-     * are not applied on the network are simulated by the sensitivity provider.
+     * Runs the sensitivity analysis on a virtual network: its remedial actions, which are not applied on its base
+     * network, are simulated by the sensitivity provider.
      */
-    public void computeOnState(Network network, VirtualNetwork networkState) {
-        compute(network, networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(), networkState.getSimulatedRemedialActions());
+    public void compute(VirtualNetwork network) {
+        compute(network.getBaseNetwork(), network.getHvdcLinesState(), network.getNetworkConnectivity(), network.getSimulatedRemedialActions());
     }
 
     /**
@@ -90,16 +90,20 @@ public final class SensitivityComputer {
     }
 
     /**
-     * Runs one sensitivity analysis for several states of the network, which only differ by the remedial actions the
-     * sensitivity provider simulates: much cheaper than one analysis per state when there are few contingencies.
+     * Runs one sensitivity analysis for several virtual networks with the same base network, which only differ by
+     * the remedial actions the sensitivity provider simulates: much cheaper than one analysis per network when there
+     * are few contingencies.
      *
-     * @return the result of each state, to give to the computer of this state with {@link #setPrecomputedResult};
-     * empty if the states cannot be computed together
+     * @return the result of each network, to give to the computer of this network with {@link #setPrecomputedResult};
+     * empty if the networks cannot be computed together
      */
-    public Optional<List<SystematicSensitivityResult>> computeOnStates(Network network, List<VirtualNetwork> networkStates) {
-        return systematicSensitivityInterface.runOnSituations(network, networkStates.stream()
-            .map(networkState -> new SystematicSensitivityInterface.Situation(networkState.getHvdcLinesState(),
-                networkState.getNetworkConnectivity(), networkState.getSimulatedRemedialActions()))
+    public Optional<List<SystematicSensitivityResult>> computeTogether(List<VirtualNetwork> networks) {
+        if (networks.isEmpty()) {
+            return Optional.empty();
+        }
+        return systematicSensitivityInterface.runOnSituations(networks.get(0).getBaseNetwork(), networks.stream()
+            .map(network -> new SystematicSensitivityInterface.Situation(network.getHvdcLinesState(),
+                network.getNetworkConnectivity(), network.getSimulatedRemedialActions()))
             .toList());
     }
 

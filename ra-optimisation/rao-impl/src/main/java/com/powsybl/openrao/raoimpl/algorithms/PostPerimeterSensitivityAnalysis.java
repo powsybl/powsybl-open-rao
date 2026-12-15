@@ -81,7 +81,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
 
             int oldThreadCount = setNewThreadCountAndGetOldValue();
             // the remedial actions of the state which are not applied on the network are simulated by the analysis
-            sensitivityComputer.computeOnState(network, postOptimizationState);
+            sensitivityComputer.compute(postOptimizationState);
             resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());
@@ -198,7 +198,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
 
             int oldThreadCount = PostPerimeterSensitivityAnalysis.this.setNewThreadCountAndGetOldValue();
             // the remedial actions of the state which are not applied on the network are simulated by the analysis
-            sensitivityComputer.computeOnState(network, networkState);
+            sensitivityComputer.compute(networkState);
             PostPerimeterSensitivityAnalysis.this.resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());

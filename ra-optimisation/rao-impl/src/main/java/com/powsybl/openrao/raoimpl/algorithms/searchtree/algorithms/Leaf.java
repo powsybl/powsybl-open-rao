@@ -103,12 +103,9 @@ public class Leaf implements OptimizationResult {
     /**
      * The remedial actions of the leaf are NOT applied on the network: the sensitivity analyses simulate them.
      *
-     * @param network                     the network, in the state it had before the optimization of the perimeter
-     * @param prePerimeterNetworkState    state of the network before the optimization of the perimeter (it is not
-     *                                    read in the network)
+     * @param prePerimeterNetworkState the network before the optimization of the perimeter
      */
     Leaf(OptimizationPerimeter optimizationPerimeter,
-         Network network,
          VirtualNetwork prePerimeterNetworkState,
          Set<NetworkAction> alreadyAppliedNetworkActionsInPrimaryState,
          NetworkActionCombination newCombinationToApply,
@@ -119,7 +116,7 @@ public class Leaf implements OptimizationResult {
          Integer initialNumberOfConnectedComponent) {
 
         this.optimizationPerimeter = optimizationPerimeter;
-        this.network = network;
+        this.network = prePerimeterNetworkState.getBaseNetwork();
         this.raActivationResultFromParentLeaf = raActivationResultFromParentLeaf;
         this.prePerimeterSetpoints = prePerimeterSetpoints;
         if (!Objects.isNull(newCombinationToApply)) {
@@ -162,12 +159,10 @@ public class Leaf implements OptimizationResult {
     }
 
     Leaf(OptimizationPerimeter optimizationPerimeter,
-         Network network,
          VirtualNetwork prePerimeterNetworkState,
          PrePerimeterResult prePerimeterOutput,
          AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
         this(optimizationPerimeter,
-            network,
             prePerimeterNetworkState,
             Collections.emptySet(),
             null,
@@ -232,7 +227,7 @@ public class Leaf implements OptimizationResult {
         // the situation of the leaf: the range action set-points inherited from the parent leaf on the main
         // optimization state, and the network actions of the leaf. The sensitivity analysis simulates the ones which
         // are not applied on the network.
-        sensitivityComputer.computeOnState(network, getEvaluationNetworkState());
+        sensitivityComputer.compute(getEvaluationNetworkState());
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;

@@ -227,7 +227,7 @@ class SearchTreeTest {
         raoWithoutLoopFlowLimitation();
 
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.ERROR);
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
 
         OptimizationResult result = searchTree.run().get();
         assertEquals(rootLeaf, result);
@@ -242,7 +242,7 @@ class SearchTreeTest {
         double leafCost = 2.;
         when(rootLeaf.getCost()).thenReturn(leafCost);
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED);
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
 
         OptimizationResult result = searchTree.run().get();
         assertEquals(rootLeaf, result);
@@ -260,7 +260,7 @@ class SearchTreeTest {
         setStopCriterionAtMinObjective();
         when(rootLeaf.getCost()).thenReturn(2.);
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED, Leaf.Status.OPTIMIZED);
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
         OptimizationResult result = searchTree.run().get();
         assertEquals(rootLeaf, result);
         assertEquals(2., result.getCost(), DOUBLE_TOLERANCE);
@@ -275,7 +275,7 @@ class SearchTreeTest {
         searchTreeWithOneChildLeaf();
         when(rootLeaf.getCost()).thenReturn(4., 2.);
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED, Leaf.Status.OPTIMIZED);
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
         OptimizationResult result = searchTree.run().get();
         assertEquals(rootLeaf, result);
         assertEquals(2., result.getCost(), DOUBLE_TOLERANCE);
@@ -289,11 +289,11 @@ class SearchTreeTest {
 
         when(rootLeaf.getCost()).thenReturn(4.);
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED, Leaf.Status.OPTIMIZED);
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
 
         Leaf childLeaf = Mockito.mock(Leaf.class);
         when(childLeaf.getStatus()).thenReturn(Leaf.Status.ERROR);
-        Mockito.doReturn(childLeaf).when(searchTree).createChildLeaf(network, new NetworkActionCombination(networkAction), false);
+        Mockito.doReturn(childLeaf).when(searchTree).createChildLeaf(new NetworkActionCombination(networkAction), false);
 
         OptimizationResult result = searchTree.run().get();
         assertEquals(rootLeaf, result);
@@ -323,12 +323,12 @@ class SearchTreeTest {
         RangeActionActivationResultImpl rangeActionActivationResult = Mockito.mock(RangeActionActivationResultImpl.class);
         when(rangeActionActivationResult.getRangeActions()).thenReturn(Set.of(rangeAction));
         when(rootLeaf.getRangeActionActivationResult()).thenReturn(rangeActionActivationResult);
-        doReturn(rootLeaf).when(searchTree).makeLeaf(any(), any(), any(), any());
+        doReturn(rootLeaf).when(searchTree).makeLeaf(any(), any(), any());
         searchTree.initLeaves(searchTreeInput);
 
         // 2) Create 2 Leaf with different shouldRangeActionBeRemoved value
-        Leaf filteredLeaf = searchTree.createChildLeaf(network, naCombination, true);
-        Leaf unfilteredLeaf = searchTree.createChildLeaf(network, naCombination, false);
+        Leaf filteredLeaf = searchTree.createChildLeaf(naCombination, true);
+        Leaf unfilteredLeaf = searchTree.createChildLeaf(naCombination, false);
 
         // 3) Mocks a sensitivity computer to set leaf.status to EVALUATED
         setLeafStatusToEvaluated(filteredLeaf);
@@ -386,8 +386,8 @@ class SearchTreeTest {
 
         assertEquals(childLeaf, result);
         // Only the forced combination is evaluated at depth 1: neither single actions nor predefined combinations
-        Mockito.verify(searchTree, times(1)).createChildLeaf(any(), any(), anyBoolean());
-        Mockito.verify(searchTree).createChildLeaf(network, forcedCombination, false);
+        Mockito.verify(searchTree, times(1)).createChildLeaf(any(), anyBoolean());
+        Mockito.verify(searchTree).createChildLeaf(forcedCombination, false);
     }
 
     @Test
@@ -401,8 +401,8 @@ class SearchTreeTest {
         OptimizationResult result = searchTree.run().get();
 
         assertEquals(rootLeaf, result);
-        Mockito.verify(searchTree, times(1)).createChildLeaf(any(), any(), anyBoolean());
-        Mockito.verify(searchTree).createChildLeaf(network, forcedCombination, false);
+        Mockito.verify(searchTree, times(1)).createChildLeaf(any(), anyBoolean());
+        Mockito.verify(searchTree).createChildLeaf(forcedCombination, false);
     }
 
     @Test
@@ -437,11 +437,11 @@ class SearchTreeTest {
         when(childLeaf1.getStatus()).thenReturn(Leaf.Status.EVALUATED, Leaf.Status.OPTIMIZED);
         when(childLeaf1.getCost()).thenReturn(childLeaf1CostAfterOptim);
         // both networkAction1 and the predefined combination return childLeaf1 with a higher cost than childLeaf2
-        Mockito.doReturn(childLeaf1).when(searchTree).createChildLeaf(any(), any(), eq(false));
+        Mockito.doReturn(childLeaf1).when(searchTree).createChildLeaf(any(), eq(false));
 
         when(childLeaf2.getStatus()).thenReturn(Leaf.Status.EVALUATED, Leaf.Status.OPTIMIZED);
         when(childLeaf2.getCost()).thenReturn(childLeaf2CostAfterOptim);
-        Mockito.doReturn(childLeaf2).when(searchTree).createChildLeaf(any(), eq(availableNaCombinations.get(1)), eq(false));
+        Mockito.doReturn(childLeaf2).when(searchTree).createChildLeaf(eq(availableNaCombinations.get(1)), eq(false));
 
         OptimizationResult result = searchTree.run().get();
         assertEquals(childLeaf1, result);
@@ -506,7 +506,7 @@ class SearchTreeTest {
         when(rootLeaf.getCost()).thenReturn(cost);
         when(rootLeaf.getVirtualCost()).thenReturn(cost);
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED, Leaf.Status.OPTIMIZED);
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
     }
 
     private void setMaxPstPerTso(String tsoName, int maxPstOfTso) {
@@ -525,7 +525,7 @@ class SearchTreeTest {
         when(childLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED, Leaf.Status.OPTIMIZED);
         when(childLeaf.getCost()).thenReturn(childLeafCostAfterOptim);
         when(childLeaf.getVirtualCost()).thenReturn(childLeafCostAfterOptim);
-        Mockito.doReturn(childLeaf).when(searchTree).createChildLeaf(eq(network), any(), eq(false));
+        Mockito.doReturn(childLeaf).when(searchTree).createChildLeaf(any(), eq(false));
     }
 
     private void mockNetworkPool(Network network) {
@@ -586,7 +586,7 @@ class SearchTreeTest {
         when(rootLeaf.getCost()).thenReturn(leafCost);
         when(rootLeaf.getVirtualCost()).thenReturn(0.);
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.EVALUATED);
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
         // rootLeaf should not be optimized : its virtual cost is zero so stop criterion is already reached
         doThrow(OpenRaoException.class).when(rootLeaf).optimize(any(), any(), any());
 
@@ -603,7 +603,7 @@ class SearchTreeTest {
 
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.ERROR);
         when(rootLeaf.toString()).thenReturn("root leaf description");
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
         ObjectiveFunctionResult initialResult = Mockito.mock(ObjectiveFunctionResult.class);
         when(initialResult.getFunctionalCost()).thenReturn(0.);
         when(initialResult.getVirtualCost()).thenReturn(0.);
@@ -636,7 +636,7 @@ class SearchTreeTest {
 
         when(rootLeaf.getStatus()).thenReturn(Leaf.Status.ERROR);
         when(rootLeaf.toString()).thenReturn("root leaf description");
-        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, network, prePerimeterResult, appliedRemedialActions);
+        Mockito.doReturn(rootLeaf).when(searchTree).makeLeaf(optimizationPerimeter, prePerimeterResult, appliedRemedialActions);
         ObjectiveFunctionResult initialResult = Mockito.mock(ObjectiveFunctionResult.class);
         when(initialResult.getFunctionalCost()).thenReturn(0.);
         when(initialResult.getVirtualCost()).thenReturn(0.);
