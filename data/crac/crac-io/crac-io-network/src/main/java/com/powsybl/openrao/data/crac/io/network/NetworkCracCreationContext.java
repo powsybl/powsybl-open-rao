@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * @author Peter Mitri {@literal <peter.mitri at rte-france.com>}
@@ -76,6 +77,10 @@ public class NetworkCracCreationContext implements CracCreationContext {
         return creationReport;
     }
 
+    public List<ElementaryCreationContext> getElementaryCreationContexts() {
+        return new ArrayList<>(elementaryCreationContexts);
+    }
+
     void addElementaryCreationContext(final ElementaryCreationContext elementaryCreationContext,
                                       final String importedObjectType,
                                       final String nativeObjectType) {
@@ -85,13 +90,20 @@ public class NetworkCracCreationContext implements CracCreationContext {
             ? elementaryCreationContext.getNativeObjectId()
             : elementaryCreationContext.getNativeObjectName() + " (id: " + elementaryCreationContext.getNativeObjectId() + ")";
         if (elementaryCreationContext.isImported()) {
-            creationReport.added(
+            String alterations = elementaryCreationContext.isAltered()
+                ? " Alterations: " + elementaryCreationContext.getImportStatusDetail()
+                : "";
+            Consumer<String> displayer = elementaryCreationContext.isAltered()
+                ? (creationReport::altered)
+                : (creationReport::added);
+            displayer.accept(
                 String.format(
-                    "%s %s created from %s %s.",
+                    "%s %s created from %s %s.%s",
                     importedObjectType,
                     elementaryCreationContext.getCreatedObjectId(),
                     nativeObjectType,
-                    nativeObjectDisplay
+                    nativeObjectDisplay,
+                    alterations
                 )
             );
         } else {

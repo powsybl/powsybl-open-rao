@@ -48,10 +48,11 @@ class RedispatchingCreator {
             try {
                 addInjectionCombinationActionForInstant(id, injections, instant);
             } catch (OpenRaoImportException e) {
+                String injectionsIds = String.join("+", injections.stream().sorted().toList());
                 creationContext.addElementaryCreationContext(
                     NetworkCracCreatorElementaryCreationContext.discarded(
-                        String.join("+", injections),
-                        String.join("+", injections),
+                        injectionsIds,
+                        injectionsIds,
                         e.getImportStatus(),
                         e.getMessage()
                     ),
@@ -139,7 +140,7 @@ class RedispatchingCreator {
             instant,
             parameters.getCombinationRange(combinationId, instant),
             false,
-            parameters.getCombinationCosts(combinationId, instant));
+            parameters.getCombinationCosts(combinationId, instant), "");
 
         consideredInjections.forEach(injection -> injection.connect(SwitchPredicates.IS_OPEN));
 
@@ -157,7 +158,7 @@ class RedispatchingCreator {
             instant,
             parameters.getRaRange(generator, instant),
             false,
-            parameters.getRaCosts(generator, instant));
+            parameters.getRaCosts(generator, instant), "");
 
         // connect the generator
         generator.connect(SwitchPredicates.IS_OPEN);

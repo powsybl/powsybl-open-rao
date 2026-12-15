@@ -76,6 +76,6 @@ class BalancingRangeActionCreator {
             instant,
             parameters.getRaRange(instant),
             true,
-            parameters.getRaCosts(instant));
+            parameters.getRaCosts(instant), "");
     }
 }

@@ -36,7 +36,14 @@ public final class NetworkCracCreatorElementaryCreationContext implements Elemen
     public static NetworkCracCreatorElementaryCreationContext imported(final String nativeObjectId,
                                                                        final String nativeObjectName,
                                                                        final String createdObjectId) {
-        return new NetworkCracCreatorElementaryCreationContext(nativeObjectId, nativeObjectName, createdObjectId, ImportStatus.IMPORTED, "");
+        return imported(nativeObjectId, nativeObjectName, createdObjectId, "");
+    }
+
+    public static NetworkCracCreatorElementaryCreationContext imported(final String nativeObjectId,
+                                                                       final String nativeObjectName,
+                                                                       final String createdObjectId,
+                                                                       final String alterations) {
+        return new NetworkCracCreatorElementaryCreationContext(nativeObjectId, nativeObjectName, createdObjectId, ImportStatus.IMPORTED, alterations);
     }
 
     public static NetworkCracCreatorElementaryCreationContext discarded(final String nativeObjectId,

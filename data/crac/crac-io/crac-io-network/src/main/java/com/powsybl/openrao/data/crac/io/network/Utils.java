@@ -71,7 +71,8 @@ public final class Utils {
                                                Instant instant,
                                                MinAndMax<Double> range,
                                                boolean relativeRange,
-                                               InjectionRangeActionCosts costs) {
+                                               InjectionRangeActionCosts costs,
+                                               String alterations) {
         if (consideredInjections.isEmpty()) {
             return;
         }
@@ -146,15 +147,15 @@ public final class Utils {
                 injectionsIds.add(load.getId());
             });
 
-            String chainedIds = String.join("+", injectionsIds);
+            String chainedIds = String.join("+", injectionsIds.stream().sorted().toList());
             elementaryCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
-                chainedIds, chainedIds, injectionRangeActionId);
+                chainedIds, chainedIds, injectionRangeActionId, alterations);
             creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", "injections");
         } else {
             Injection<?> injection = consideredInjections.iterator().next();
             injectionRangeActionAdder.withNetworkElementAndKey(1., injection.getId());
             elementaryCreationContext = NetworkCracCreatorElementaryCreationContext.imported(
-                injection.getId(), injection.getNameOrId(), injectionRangeActionId);
+                injection.getId(), injection.getNameOrId(), injectionRangeActionId, alterations);
             creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", injection.getType().toString().toLowerCase());
         }
 

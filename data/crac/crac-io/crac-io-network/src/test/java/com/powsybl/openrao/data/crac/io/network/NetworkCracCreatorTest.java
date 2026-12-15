@@ -14,7 +14,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.openrao.data.crac.api.CracCreationContext;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
@@ -25,15 +24,27 @@ import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.openrao.data.crac.io.commons.iidm.IidmPstHelper;
-import com.powsybl.openrao.data.crac.io.network.parameters.*;
+import com.powsybl.openrao.data.crac.io.network.parameters.CriticalElements;
+import com.powsybl.openrao.data.crac.io.network.parameters.InjectionRangeActionCosts;
+import com.powsybl.openrao.data.crac.io.network.parameters.MinAndMax;
+import com.powsybl.openrao.data.crac.io.network.parameters.NetworkCracCreationParameters;
+import com.powsybl.openrao.data.crac.io.network.parameters.PstRangeActions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Peter Mitri {@literal <peter.mitri at rte-france.com>}
@@ -42,7 +53,7 @@ class NetworkCracCreatorTest {
 
     private CracCreationParameters cracCreationParameters;
     private NetworkCracCreationParameters parameters;
-    private CracCreationContext creationContext;
+    private NetworkCracCreationContext creationContext;
     private Crac crac;
     private Network network;
 
@@ -54,7 +65,7 @@ class NetworkCracCreatorTest {
     private void importCracFrom(String networkName) {
         network = Network.read(networkName, getClass().getResourceAsStream("/" + networkName));
         try {
-            creationContext = Crac.readWithContext(networkName, getClass().getResourceAsStream("/" + networkName), network, cracCreationParameters);
+            creationContext = (NetworkCracCreationContext) Crac.readWithContext(networkName, getClass().getResourceAsStream("/" + networkName), network, cracCreationParameters);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -220,7 +231,8 @@ class NetworkCracCreatorTest {
         parameters.getRedispatchingRangeActions().setRdRaPredicate((injection, instant, c) -> injection.getType() == IdentifiableType.GENERATOR && instant.isPreventive());
         importCracFrom("TestCase12Nodes.uct");
         assertTrue(creationContext.isCreationSuccessful());
-        assertEquals(0, creationContext.getCreationReport().getReport().size());
+        assertEquals(517, creationContext.getCreationReport().getReport().size());
+        assertEquals(517, creationContext.getElementaryCreationContexts().size());
         assertEquals(3, crac.getInjectionRangeActions().size());
         assertTrue(crac.getInjectionRangeActions().stream().allMatch(ra -> ra.getId().contains("_preventive")));
     }
@@ -233,7 +245,8 @@ class NetworkCracCreatorTest {
         importCracFrom("TestCase12Nodes.uct");
         assertTrue(creationContext.isCreationSuccessful());
         // loads should be skipped
-        assertEquals(3, creationContext.getCreationReport().getReport().size());
+        assertEquals(520, creationContext.getCreationReport().getReport().size());
+        assertEquals(520, creationContext.getElementaryCreationContexts().size());
         assertEquals(3, crac.getInjectionRangeActions().size());
         assertTrue(crac.getInjectionRangeActions().stream().allMatch(ra -> ra.getId().contains("_preventive")));
 
@@ -325,10 +338,13 @@ class NetworkCracCreatorTest {
         parameters.getRedispatchingRangeActions().setCombinationCostsProvider((combi, instant) -> new InjectionRangeActionCosts(1., 2., 3.));
         importCracFrom("TestCase12Nodes.uct");
         assertTrue(creationContext.isCreationSuccessful());
-        assertEquals(1, creationContext.getCreationReport().getReport().size());
-        assertEquals(
-            "[REMOVED] Combination 'combi1' could not be considered because at least one injection could not be found in the network.",
-            creationContext.getCreationReport().getReport().get(0)
+        assertEquals(515, creationContext.getCreationReport().getReport().size());
+        assertEquals(515, creationContext.getElementaryCreationContexts().size());
+        assertTrue(
+            creationContext.getCreationReport().getReport().contains(
+                "[REMOVED] [ELEMENT_NOT_FOUND_IN_NETWORK] Redispatching range action not created from injections DDE1AA1 _generator+wrong. "
+                    + "Reason was: Combination 'combi1' could not be considered because at least one injection could not be found in the network."
+            )
         );
         assertTrue(crac.getInjectionRangeActions().isEmpty());
     }
@@ -353,10 +369,13 @@ class NetworkCracCreatorTest {
         assertEquals(Optional.of(10.), ra.getActivationCost());
         assertEquals(Optional.of(20.), ra.getVariationCost(VariationDirection.UP));
         assertEquals(Optional.of(30.), ra.getVariationCost(VariationDirection.DOWN));
-        assertEquals(1, creationContext.getCreationReport().getReport().size());
-        assertEquals(
-            "[ALTERED] Network CRAC importer does not yet support custom GLSKs for counter-trading actions. Proportional GLSK will be considered.",
-            creationContext.getCreationReport().getReport().get(0)
+        assertEquals(515, creationContext.getCreationReport().getReport().size());
+        assertEquals(515, creationContext.getElementaryCreationContexts().size());
+        assertTrue(
+            creationContext.getCreationReport().getReport().contains(
+                "[ALTERED] Injection range action CT_NETHERLANDS_preventive created from injections NNL1AA1 _generator+NNL2AA1 _generator+NNL3AA1 _generator. Alterations: "
+                    + "Network CRAC importer does not yet support custom GLSKs for counter-trading actions. Proportional GLSK will be considered."
+            )
         );
     }
 
@@ -367,8 +386,10 @@ class NetworkCracCreatorTest {
         importCracFrom("TestCase12Nodes.uct");
         assertTrue(creationContext.isCreationSuccessful());
         assertTrue(crac.getInjectionRangeActions().isEmpty());
-        assertEquals(1, creationContext.getCreationReport().getReport().size());
-        assertEquals("[REMOVED] Cannot create counter-trading remedial actions without an explicit list of countries.", creationContext.getCreationReport().getReport().get(0));
+        assertEquals(515, creationContext.getCreationReport().getReport().size());
+        assertEquals(514, creationContext.getElementaryCreationContexts().size());
+        assertTrue(creationContext.getCreationReport().getReport().contains(
+            "[REMOVED] Cannot create counter-trading remedial actions without an explicit list of countries."));
     }
 
     @Test
@@ -380,9 +401,14 @@ class NetworkCracCreatorTest {
         importCracFrom("TestCase12Nodes.uct");
         assertTrue(creationContext.isCreationSuccessful());
         assertTrue(crac.getInjectionRangeActions().isEmpty());
-        assertEquals(2, creationContext.getCreationReport().getReport().size());
-        assertTrue(creationContext.getCreationReport().getReport().contains("[REMOVED] Cannot create a counter-trading action for NL at instant preventive without a defined min/max range."));
-        assertTrue(creationContext.getCreationReport().getReport().contains("[REMOVED] Cannot create a counter-trading action for NL at instant curative without a defined min/max range."));
+        assertEquals(516, creationContext.getCreationReport().getReport().size());
+        assertEquals(516, creationContext.getElementaryCreationContexts().size());
+        assertTrue(creationContext.getCreationReport().getReport().contains(
+            "[REMOVED] [INCOMPLETE_DATA] Counter-trade range action not created from country NL. Reason was: "
+                + "Cannot create a counter-trading action for NL at instant preventive without a defined min/max range."));
+        assertTrue(creationContext.getCreationReport().getReport().contains(
+            "[REMOVED] [INCOMPLETE_DATA] Counter-trade range action not created from country NL. Reason was: "
+                + "Cannot create a counter-trading action for NL at instant curative without a defined min/max range."));
         assertTrue(crac.getInjectionRangeActions().isEmpty());
     }
 
@@ -400,7 +426,7 @@ class NetworkCracCreatorTest {
         network.getGenerator("NNL1AA1 _generator").setTargetP(-100.0);
 
         try {
-            creationContext = Crac.readWithContext(networkName, getClass().getResourceAsStream("/" + networkName), network, cracCreationParameters);
+            creationContext = (NetworkCracCreationContext) Crac.readWithContext(networkName, getClass().getResourceAsStream("/" + networkName), network, cracCreationParameters);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -446,9 +472,14 @@ class NetworkCracCreatorTest {
         importCracFrom("TestCase12Nodes.uct");
         assertTrue(creationContext.isCreationSuccessful());
         assertEquals(0, crac.getInjectionRangeActions().size());
-        assertEquals(2, creationContext.getCreationReport().getReport().size());
-        assertTrue(creationContext.getCreationReport().getReport().contains("[REMOVED] Cannot create a balancing action at instant preventive without a defined min/max range."));
-        assertTrue(creationContext.getCreationReport().getReport().contains("[REMOVED] Cannot create a balancing action at instant curative without a defined min/max range."));
+        assertEquals(516, creationContext.getCreationReport().getReport().size());
+        assertEquals(516, creationContext.getElementaryCreationContexts().size());
+        assertTrue(creationContext.getCreationReport().getReport().contains(
+            "[REMOVED] [INCOMPLETE_DATA] Balancing range action not created from network TestCase12Nodes. Reason was: "
+                + "Cannot create a balancing action at instant preventive without a defined min/max range."));
+        assertTrue(creationContext.getCreationReport().getReport().contains(
+            "[REMOVED] [INCOMPLETE_DATA] Balancing range action not created from network TestCase12Nodes. Reason was: "
+                + "Cannot create a balancing action at instant curative without a defined min/max range."));
     }
 
     @Test

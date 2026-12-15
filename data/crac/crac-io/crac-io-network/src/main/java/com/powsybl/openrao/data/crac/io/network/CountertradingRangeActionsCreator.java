@@ -38,18 +38,18 @@ class CountertradingRangeActionsCreator {
             creationContext.getCreationReport().removed("Cannot create counter-trading remedial actions without an explicit list of countries.");
             return;
         }
-        if (parameters.getZonalData().isPresent()) {
-            creationContext.getCreationReport().altered("Network CRAC importer does not yet support custom GLSKs for counter-trading actions. Proportional GLSK will be considered.");
-        }
+        String alterations = parameters.getZonalData().isPresent()
+            ? "Network CRAC importer does not yet support custom GLSKs for counter-trading actions. Proportional GLSK will be considered."
+            : "";
         parameters.getCountries().orElseThrow().forEach(country -> crac.getSortedInstants().stream().filter(instant -> !instant.isOutage())
             .forEach(instant -> {
                 try {
-                    addCountertradingActionForInstant(country, instant);
+                    addCountertradingActionForInstant(country, instant, alterations);
                 } catch (OpenRaoImportException e) {
                     creationContext.addElementaryCreationContext(
                         NetworkCracCreatorElementaryCreationContext.discarded(
-                            country.getFullName(),
-                            country.getFullName(),
+                            country.toString(),
+                            country.toString(),
                             e.getImportStatus(),
                             e.getMessage()
                         ),
@@ -60,7 +60,7 @@ class CountertradingRangeActionsCreator {
             }));
     }
 
-    private void addCountertradingActionForInstant(Country country, Instant instant) {
+    private void addCountertradingActionForInstant(Country country, Instant instant, String alterations) {
         if (parameters.getRaRange(country, instant).getMin().isEmpty() || parameters.getRaRange(country, instant).getMax().isEmpty()) {
             throw new OpenRaoImportException(ImportStatus.INCOMPLETE_DATA,
                 String.format("Cannot create a counter-trading action for %s at instant %s without a defined min/max range.", country, instant));
@@ -84,6 +84,7 @@ class CountertradingRangeActionsCreator {
             instant,
             parameters.getRaRange(country, instant),
             true,
-            parameters.getRaCosts(country, instant));
+            parameters.getRaCosts(country, instant),
+            alterations);
     }
 }
