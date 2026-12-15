@@ -417,7 +417,7 @@ class LeafTest {
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
         Mockito.when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         Mockito.when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.FAILURE);
-        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.eq(network), Mockito.any());
+        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.any());
 
         rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
 
@@ -441,7 +441,7 @@ class LeafTest {
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
         Mockito.when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         Mockito.when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.FAILURE);
-        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.eq(network), Mockito.any());
+        Mockito.doNothing().when(sensitivityComputer).compute(Mockito.any());
         rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
         ListAppender<ILoggingEvent> listAppender = ReportsTestUtils.getBusinessWarns();
         rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);

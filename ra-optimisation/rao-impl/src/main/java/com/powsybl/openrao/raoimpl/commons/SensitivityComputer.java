@@ -22,9 +22,7 @@ import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.SensitivityResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
@@ -51,24 +49,6 @@ public final class SensitivityComputer {
     }
 
     /**
-     * @param hvdcLinesState state of the HVDC lines in the situation on which the sensitivity analysis is run (it is
-     *                       not read in the network)
-     */
-    public void compute(Network network, HvdcLinesState hvdcLinesState) {
-        compute(network, hvdcLinesState, NetworkConnectivity.ofNetwork(network));
-    }
-
-    /**
-     * @param hvdcLinesState      state of the HVDC lines in the situation on which the sensitivity analysis is run
-     *                            (it is not read in the network)
-     * @param networkConnectivity connection of the network elements in the situation on which the sensitivity
-     *                            analysis is run (it is not read in the network)
-     */
-    public void compute(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity) {
-        compute(network, hvdcLinesState, networkConnectivity, SimulatedRemedialActions.none());
-    }
-
-    /**
      * Runs the sensitivity analysis on a virtual network: its remedial actions, which are not applied on its base
      * network, are simulated by the sensitivity provider.
      */
@@ -80,20 +60,6 @@ public final class SensitivityComputer {
             return;
         }
         result = systematicSensitivityInterface.run(network);
-    }
-
-    /**
-     * @param simulatedRemedialActions remedial actions of the situation which are not applied on the network: the
-     *                                 sensitivity provider simulates them
-     */
-    public void compute(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity, SimulatedRemedialActions simulatedRemedialActions) {
-        this.networkConnectivity = networkConnectivity;
-        if (precomputedResult != null) {
-            result = precomputedResult;
-            precomputedResult = null;
-            return;
-        }
-        result = systematicSensitivityInterface.run(network, hvdcLinesState, networkConnectivity, simulatedRemedialActions);
     }
 
     /**

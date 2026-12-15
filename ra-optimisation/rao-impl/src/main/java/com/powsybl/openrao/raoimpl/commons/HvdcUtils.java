@@ -341,7 +341,7 @@ public final class HvdcUtils {
             .setSecurityAnalysisParameters(new SecurityAnalysisParameters().setLoadFlowParameters(loadFlowParameters))
             .setMonitors(List.of(new StateMonitor(ContingencyContext.all(), Set.of(), Set.of(), Set.of(), hvdcLineIds)));
         // the remedial actions which are not applied on the network are simulated in an operator strategy
-        List<Action> actions = simulatedRemedialActions.toPowsyblActions(network);
+        List<Action> actions = simulatedRemedialActions.toPowsyblActions();
         String operatorStrategyId = "simulated-remedial-actions";
         if (!actions.isEmpty()) {
             ContingencyContext context = contingency.map(c -> ContingencyContext.specificContingency(c.getId())).orElseGet(ContingencyContext::none);

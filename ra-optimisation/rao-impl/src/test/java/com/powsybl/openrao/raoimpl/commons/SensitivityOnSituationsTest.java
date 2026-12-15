@@ -14,11 +14,9 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
@@ -64,23 +62,19 @@ class SensitivityOnSituationsTest {
                 .newTerminalsConnectionAction().withActionType(ActionType.OPEN).withNetworkElement(lineId).add()
                 .add());
         }
-        List<SystematicSensitivityInterface.Situation> situations = new ArrayList<>();
+        List<VirtualNetwork> situations = new ArrayList<>();
         // one action each, then two actions together
-        networkActions.forEach(networkAction -> situations.add(new SystematicSensitivityInterface.Situation(HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network), SimulatedRemedialActions.ofNetworkActions(List.of(networkAction)))));
-        situations.add(new SystematicSensitivityInterface.Situation(HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network), SimulatedRemedialActions.ofNetworkActions(List.of(networkActions.get(0), networkActions.get(2)))));
+        networkActions.forEach(networkAction -> situations.add(VirtualNetwork.of(network).withNetworkActions(List.of(networkAction))));
+        situations.add(VirtualNetwork.of(network).withNetworkActions(List.of(networkActions.get(0), networkActions.get(2))));
 
-        Optional<List<SystematicSensitivityResult>> results = createInterface(crac).runOnSituations(network, situations);
+        Optional<List<SystematicSensitivityResult>> results = createInterface(crac).runOnNetworks(situations);
         assertTrue(results.isPresent());
         assertEquals(situations.size(), results.get().size());
 
         boolean situationsDiffer = false;
         int comparedFlows = 0;
         for (int i = 0; i < situations.size(); i++) {
-            SystematicSensitivityInterface.Situation situation = situations.get(i);
-            SystematicSensitivityResult expectedResult = createInterface(crac)
-                .run(network, situation.hvdcLinesState(), situation.networkConnectivity(), situation.simulatedRemedialActions());
+            SystematicSensitivityResult expectedResult = createInterface(crac).run(situations.get(i));
             SystematicSensitivityResult result = results.get().get(i);
             assertEquals(expectedResult.getStatus(), result.getStatus());
             assertTrue(result.isSuccess());
@@ -108,8 +102,6 @@ class SensitivityOnSituationsTest {
             .withId("open")
             .newTerminalsConnectionAction().withActionType(ActionType.OPEN).withNetworkElement("BBE1AA1  BBE2AA1  1").add()
             .add();
-        List<SystematicSensitivityInterface.Situation> situations = List.of(new SystematicSensitivityInterface.Situation(HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network), SimulatedRemedialActions.ofNetworkActions(List.of(networkAction))));
-        assertTrue(createInterface(crac).runOnSituations(network, situations).isEmpty());
+        assertTrue(createInterface(crac).runOnNetworks(List.of(VirtualNetwork.of(network).withNetworkActions(List.of(networkAction)))).isEmpty());
     }
 }

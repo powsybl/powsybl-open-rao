@@ -99,7 +99,7 @@ final class SystematicSensitivityAdapter {
             try {
                 final List<SensitivityFactor> allFactors = cnecSensitivityProvider.getAllFactors(network); // This must be done before getting variable sets
                 RunConfig config = configureWithBaseCaseActions(cnecSensitivityProvider.getVariableSets(), sensitivityComputationParameters,
-                    cnecSensitivityProvider.getContingencies(network), baseCaseRemedialActions.toPowsyblActions(network), outageInstant, computationManager,
+                    cnecSensitivityProvider.getContingencies(network), baseCaseRemedialActions.toPowsyblActions(), outageInstant, computationManager,
                     hasBaseCaseFactors(allFactors));
                 SensitivityAnalysisResult sensiResult = run(sensitivityProvider, network, allFactors, config.params(), actionPool);
                 simulatedResult = new SystematicSensitivityResult().completeData(sensiResult, config.instantOrderByState());
@@ -257,7 +257,7 @@ final class SystematicSensitivityAdapter {
                 // as for one situation: the factors must be got before the variable sets
                 List<SensitivityFactor> situationFactors = cnecSensitivityProvider.getAllFactors(network);
                 RunConfig config = configureWithBaseCaseActions(cnecSensitivityProvider.getVariableSets(), sensitivityComputationParameters,
-                    cnecSensitivityProvider.getContingencies(network), situation.simulatedRemedialActions().toPowsyblActions(network), outageInstant,
+                    cnecSensitivityProvider.getContingencies(network), situation.simulatedRemedialActions().toPowsyblActions(), outageInstant,
                     computationManager, hasBaseCaseFactors(situationFactors));
 
                 Set<FactorKey> situationFactorKeys = new HashSet<>();
@@ -344,7 +344,7 @@ final class SystematicSensitivityAdapter {
             if (!baseCaseRemedialActions.isEmpty()) {
                 // the network actions are simulated by the provider, on the base case and after each contingency
                 RunConfig config = configureWithBaseCaseActions(cnecSensitivityProvider.getVariableSets(), sensitivityComputationParameters,
-                    contingenciesWithoutRa, baseCaseRemedialActions.toPowsyblActions(network), outageInstant, computationManager,
+                    contingenciesWithoutRa, baseCaseRemedialActions.toPowsyblActions(), outageInstant, computationManager,
                     hasBaseCaseFactors(factors));
                 SensitivityAnalysisResult sensiResult = run(sensitivityProvider, network, factors, config.params(), actionPool);
                 return new SystematicSensitivityResult().completeData(sensiResult, config.instantOrderByState());
@@ -392,7 +392,7 @@ final class SystematicSensitivityAdapter {
 
         if (!statesAsOperatorStrategies.isEmpty()) {
             TECHNICAL_LOGS.debug("{} state(s) with RA simulated as operator strategies in a single sensitivity analysis", statesAsOperatorStrategies.size());
-            runWithRemedialActionsAsOperatorStrategies(result, network, cnecSensitivityProvider, baseCaseRemedialActions.toPowsyblActions(network),
+            runWithRemedialActionsAsOperatorStrategies(result, network, cnecSensitivityProvider, baseCaseRemedialActions.toPowsyblActions(),
                 sensitivityComputationParameters, sensitivityProvider, statesAsOperatorStrategies, actionsPerState, computationManager, actionPool);
         }
         if (!statesWithUnsupportedRemedialActions.isEmpty()) {
