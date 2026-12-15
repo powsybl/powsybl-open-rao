@@ -26,8 +26,8 @@ import com.powsybl.openrao.raoapi.parameters.extensions.PtdfApproximation;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoLoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
 import com.powsybl.openrao.raoimpl.commons.AbsolutePtdfSumsComputation;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
@@ -61,14 +61,14 @@ class PrePerimeterSensitivityAnalysisTest {
     private RaoParameters raoParameters;
     private PrePerimeterSensitivityAnalysis prePerimeterSensitivityAnalysis;
     private OptimizationResult optimizationResult;
-    private LogicalNetworkState networkState;
+    private VirtualNetwork networkState;
     private Map<FlowCnec, Map<TwoSides, Double>> ptdfPerCnec;
 
     @BeforeEach
     public void setUp() {
         final Crac crac = CommonCracCreation.create();
         network = NetworkImportsUtil.import12NodesNetwork();
-        networkState = LogicalNetworkState.fromNetwork(network, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, crac.getRangeActions()));
+        networkState = VirtualNetwork.fromNetwork(network, RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, crac.getRangeActions()));
         raoParameters = new RaoParameters(ReportNode.NO_OP);
         cnec = Mockito.mock(FlowCnec.class);
 

@@ -28,9 +28,9 @@ import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.impl.RaoResultImpl;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.reports.MarmotReports;
 import com.powsybl.openrao.raoimpl.result.api.*;
@@ -82,11 +82,11 @@ public final class MarmotUtils {
      * State of the network of a timestamp once its preventive network actions are taken. The network is neither
      * modified nor copied: the state says that they are not applied on it, the sensitivity analyses simulate them.
      */
-    public static LogicalNetworkState createPostTopologicalNetworkState(final Network network,
+    public static VirtualNetwork createPostTopologicalNetworkState(final Network network,
                                                                         final Crac crac,
                                                                         final RangeActionSetpointResult initialSetpoints,
                                                                         final Set<NetworkAction> preventiveNetworkActions) {
-        return LogicalNetworkState.fromNetwork(network, crac, initialSetpoints)
+        return VirtualNetwork.fromNetwork(network, crac, initialSetpoints)
             .withNetworkActions(preventiveNetworkActions);
     }
 

@@ -38,9 +38,9 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.reports.FastRaoReports;
 import com.powsybl.openrao.raoimpl.result.api.*;
@@ -262,7 +262,7 @@ class FastRao {
         // of the network after PRA, and simulated by the sensitivity analyses.
         Network network = raoInput.getNetwork();
         RaoUtil.warmUpNetwork(network);
-        LogicalNetworkState postPraNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialRangeActionSetpointResult);
+        VirtualNetwork postPraNetworkState = VirtualNetwork.fromNetwork(network, crac, initialRangeActionSetpointResult);
         if (!Objects.isNull(crac.getPreventiveState())) {
             State preventiveState = crac.getPreventiveState();
             Map<RangeAction<?>, Double> preventiveSetpoints = new HashMap<>();
@@ -446,7 +446,7 @@ class FastRao {
 
     private static CompletableFuture<PostPerimeterResult> runPostPerimeterAnalysis(
         Network networkCopy,
-        LogicalNetworkState postPraNetworkState,
+        VirtualNetwork postPraNetworkState,
         Crac crac,
         RaoResult raoResult,
         PrePerimeterResult initialResult,

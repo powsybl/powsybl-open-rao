@@ -31,8 +31,8 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -374,7 +374,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
         }
         // State of the network with the set-points of the main optimization state. They are never applied on the
         // network: the analysis simulates them.
-        LogicalNetworkState networkState = input.networkState()
+        VirtualNetwork networkState = input.networkState()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
         tmpSensitivityComputer.compute(input.network(), networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(),
             networkState.getSimulatedRemedialActions());

@@ -31,8 +31,8 @@ import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
@@ -295,7 +295,7 @@ class AutomatonSimulatorTest {
                 // range action on an element which is not in the network
             }
         });
-        LogicalNetworkState preAutomatonsNetworkState = LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(setpointsInNetwork));
+        VirtualNetwork preAutomatonsNetworkState = VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(setpointsInNetwork));
         return new AutomatonSimulator(crac, raoParameters, toolProvider, null, mockedPrePerimeterResult, preAutomatonsNetworkState, null, 0, ReportNode.NO_OP);
     }
 

@@ -30,8 +30,8 @@ import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParamet
 import com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms.SearchTree;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
@@ -83,7 +83,7 @@ class CastorSecondPreventiveTest {
         context.setPreSolveEnabled(false);
         // some tests do not need any network: the state is then built on an empty one
         Network stateNetwork = network != null ? network : Mockito.mock(Network.class);
-        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(stateNetwork, new RangeActionSetpointResultImpl(Map.of())));
+        context.setInitialNetworkState(VirtualNetwork.fromNetwork(stateNetwork, new RangeActionSetpointResultImpl(Map.of())));
         return context;
     }
 

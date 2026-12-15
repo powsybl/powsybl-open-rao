@@ -12,7 +12,7 @@ import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
 import com.powsybl.iidm.network.impl.extensions.HvdcAngleDroopActivePowerControlImpl;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,7 +92,7 @@ class CurativeOptimizationPerimeterTest extends AbstractOptimizationPerimeterTes
         assertTrue(optPerimeter.getRangeActions().contains(hvdcRangeAction));
         // test copy the hvdc range action is filtered from the perimeter
         CurativeOptimizationPerimeter copyPerimeter = (CurativeOptimizationPerimeter) optPerimeter.copyWithFilteredAvailableHvdcRangeAction(
-            LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())));
+            VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())));
         assertFalse(copyPerimeter.getRangeActions().contains(hvdcRangeAction));
     }
 }

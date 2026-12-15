@@ -19,11 +19,11 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
@@ -108,7 +108,7 @@ public class SearchTree {
     private Integer initialNumberOfConnectedComponent;
     // state of the network before the optimization of the perimeter, as given to the leaves: the remedial actions of
     // the leaves are not applied on the network, the sensitivity analyses simulate them
-    private final LogicalNetworkState leavesPrePerimeterNetworkState;
+    private final VirtualNetwork leavesPrePerimeterNetworkState;
 
     private Optional<NetworkActionCombination> combinationFulfillingStopCriterion = Optional.empty();
 
@@ -193,7 +193,7 @@ public class SearchTree {
     }
 
     void initLeaves(SearchTreeInput input) {
-        rootLeaf = makeLeaf(input.getOptimizationPerimeter(), input.getNetwork(), input.getPrePerimeterResult(), input.getPreOptimizationAppliedRemedialActions());
+        rootLeaf = makeLeaf(input.getOptimizationPerimeter(), input.getPrePerimeterResult(), input.getPreOptimizationAppliedRemedialActions());
         optimalLeaf = rootLeaf;
         previousDepthOptimalLeaf = rootLeaf;
     }
@@ -203,16 +203,16 @@ public class SearchTree {
      * the optimization of the perimeter, on which the range actions optimized on the root leaf are applied (as the
      * root leaf is optimized on the network of the search tree).
      */
-    private LogicalNetworkState getBloomingNetworkState() {
-        LogicalNetworkState networkState = input.getNetworkState();
+    private VirtualNetwork getBloomingNetworkState() {
+        VirtualNetwork networkState = input.getNetworkState();
         if (rootLeaf == null || !rootLeaf.getStatus().equals(Leaf.Status.OPTIMIZED)) {
             return networkState;
         }
         return networkState.withSetpoints(rootLeaf.getOptimizedSetpointsOnState(input.getOptimizationPerimeter().getMainOptimizationState()));
     }
 
-    Leaf makeLeaf(OptimizationPerimeter optimizationPerimeter, Network network, PrePerimeterResult prePerimeterOutput, AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
-        return new Leaf(optimizationPerimeter, network, leavesPrePerimeterNetworkState, prePerimeterOutput, appliedRemedialActionsInSecondaryStates);
+    Leaf makeLeaf(OptimizationPerimeter optimizationPerimeter, PrePerimeterResult prePerimeterOutput, AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
+        return new Leaf(optimizationPerimeter, leavesPrePerimeterNetworkState, prePerimeterOutput, appliedRemedialActionsInSecondaryStates);
     }
 
     private void iterateOnTree() {
@@ -314,13 +314,12 @@ public class SearchTree {
         if (naCombinations.size() < 2 || !areLeavesEvaluatedTogether()) {
             return;
         }
-        Network network = input.getNetwork();
         Map<Boolean, List<NetworkActionCombination>> combinationsByRangeActionRemoval = new LinkedHashMap<>();
         Map<NetworkActionCombination, Leaf> leaves = new IdentityHashMap<>();
         for (NetworkActionCombination naCombination : naCombinations) {
             try {
                 boolean shouldRangeActionBeRemoved = bloomer.shouldRangeActionsBeRemovedToApplyNa(naCombination, optimalLeaf);
-                leaves.put(naCombination, createChildLeaf(network, naCombination, shouldRangeActionBeRemoved));
+                leaves.put(naCombination, createChildLeaf(naCombination, shouldRangeActionBeRemoved));
                 combinationsByRangeActionRemoval.computeIfAbsent(shouldRangeActionBeRemoved, k -> new ArrayList<>()).add(naCombination);
             } catch (OpenRaoException e) {
                 // the leaf cannot be created: it is reported when the leaf is processed
@@ -335,16 +334,16 @@ public class SearchTree {
         if (combinations.size() < 2) {
             return;
         }
-        List<LogicalNetworkState> evaluationNetworkStates = new ArrayList<>();
+        List<VirtualNetwork> evaluationNetworkStates = new ArrayList<>();
         for (NetworkActionCombination combination : combinations) {
-            LogicalNetworkState evaluationNetworkState = leaves.get(combination).getEvaluationNetworkState();
+            VirtualNetwork evaluationNetworkState = leaves.get(combination).getEvaluationNetworkState();
             if (evaluationNetworkState == null) {
                 return;
             }
             evaluationNetworkStates.add(evaluationNetworkState);
         }
         SensitivityComputer sensitivityComputer = getSensitivityComputerForEvaluation(shouldRangeActionBeRemoved, reportNode);
-        Optional<List<SystematicSensitivityResult>> results = sensitivityComputer.computeOnStates(input.getNetwork(), evaluationNetworkStates);
+        Optional<List<SystematicSensitivityResult>> results = sensitivityComputer.computeTogether(evaluationNetworkStates);
         if (results.isPresent()) {
             for (int i = 0; i < combinations.size(); i++) {
                 NetworkActionCombination combination = combinations.get(i);
@@ -384,7 +383,7 @@ public class SearchTree {
                 boolean shouldRangeActionBeRemoved = bloomer.shouldRangeActionsBeRemovedToApplyNa(naCombination, optimalLeaf);
                 // the set-points of the range actions the leaf starts from are not applied on the network: the leaf
                 // simulates them
-                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, network, reportNode);
+                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, reportNode);
 
             } else {
                 SearchTreeReports.reportSkippingOptimization(reportNode, verbose, naCombination.getConcatenatedId());
@@ -445,7 +444,6 @@ public class SearchTree {
 
     void optimizeNextLeafAndUpdate(final NetworkActionCombination naCombination,
                                    final boolean shouldRangeActionBeRemoved,
-                                   final Network network,
                                    final ReportNode reportNode) {
         Leaf leaf;
         SystematicSensitivityResult precomputedSensitivityResult = null;
@@ -457,7 +455,7 @@ public class SearchTree {
                 precomputedSensitivityResult = preEvaluatedLeaf.sensitivityResult();
             } else {
                 // We get initial range action results from the previous optimal leaf
-                leaf = createChildLeaf(network, naCombination, shouldRangeActionBeRemoved);
+                leaf = createChildLeaf(naCombination, shouldRangeActionBeRemoved);
             }
         } catch (OpenRaoException e) {
             Set<NetworkAction> networkActions = new HashSet<>(previousDepthOptimalLeaf.getActivatedNetworkActions());
@@ -492,10 +490,9 @@ public class SearchTree {
         }
     }
 
-    Leaf createChildLeaf(Network network, NetworkActionCombination naCombination, boolean shouldRangeActionBeRemoved) throws OpenRaoException {
+    Leaf createChildLeaf(NetworkActionCombination naCombination, boolean shouldRangeActionBeRemoved) throws OpenRaoException {
         return new Leaf(
             input.getOptimizationPerimeter(),
-            network,
             leavesPrePerimeterNetworkState,
             previousDepthOptimalLeaf.getActivatedNetworkActions(),
             naCombination,

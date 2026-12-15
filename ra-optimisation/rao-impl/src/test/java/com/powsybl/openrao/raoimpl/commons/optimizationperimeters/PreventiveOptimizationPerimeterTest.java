@@ -20,7 +20,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoimpl.algorithms.Perimeter;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -222,7 +222,7 @@ class PreventiveOptimizationPerimeterTest extends AbstractOptimizationPerimeterT
         assertTrue(optPerimeter.getRangeActions().contains(hvdcRangeAction));
         // test copy the hvdc range action is filtered from the perimeter
         PreventiveOptimizationPerimeter copyPerimeter = (PreventiveOptimizationPerimeter) optPerimeter.copyWithFilteredAvailableHvdcRangeAction(
-            LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())));
+            VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())));
         assertFalse(copyPerimeter.getRangeActions().contains(hvdcRangeAction));
     }
 }

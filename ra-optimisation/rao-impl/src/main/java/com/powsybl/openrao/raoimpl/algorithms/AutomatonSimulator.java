@@ -25,9 +25,9 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.reports.AutomatonSimulatorReports;
 import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
@@ -66,7 +66,7 @@ public final class AutomatonSimulator {
     private final FlowResult initialFlowResult;
     private final PrePerimeterResult prePerimeterSensitivityOutput;
     // state of the network before the automatons, i.e. the one on which prePerimeterSensitivityOutput has been computed
-    private final LogicalNetworkState preAutomatonsNetworkState;
+    private final VirtualNetwork preAutomatonsNetworkState;
     private final Set<String> operatorsNotSharingCras;
     private final int numberLoggedElementsDuringRao;
     private final ReportNode reportNode;
@@ -76,7 +76,7 @@ public final class AutomatonSimulator {
                               final ToolProvider toolProvider,
                               final FlowResult initialFlowResult,
                               final PrePerimeterResult prePerimeterSensitivityOutput,
-                              final LogicalNetworkState preAutomatonsNetworkState,
+                              final VirtualNetwork preAutomatonsNetworkState,
                               final Set<String> operatorsNotSharingCras,
                               final int numberLoggedElementsDuringRao,
                               final ReportNode reportNode) {
@@ -426,7 +426,7 @@ public final class AutomatonSimulator {
                                                                 Map<RangeAction<?>, Double> setPoints,
                                                                 final ReportNode simulationReportNode) {
         // state of the network before this batch of topological automatons (it is not read in the network)
-        LogicalNetworkState currentState = getCurrentState(previouslyActivatedTopologicalAutomatons, setPoints);
+        VirtualNetwork currentState = getCurrentState(previouslyActivatedTopologicalAutomatons, setPoints);
         // -- Apply network actions
         // -- First get forced network actions: except for AC emulation deactivation network actions, it will be deactivated when the range action is optimized.
         Set<FlowCnec> flowCnecs = crac.getFlowCnecs(automatonState);
@@ -856,7 +856,7 @@ public final class AutomatonSimulator {
      * Current state of the network, i.e. the state before the automaton simulation on which the network actions
      * activated and the set-points modified by the automatons are applied (it is not read in the network).
      */
-    private LogicalNetworkState getCurrentState(Set<NetworkAction> activatedNetworkActions, Map<RangeAction<?>, Double> modifiedSetpoints) {
+    private VirtualNetwork getCurrentState(Set<NetworkAction> activatedNetworkActions, Map<RangeAction<?>, Double> modifiedSetpoints) {
         return preAutomatonsNetworkState.withNetworkActions(activatedNetworkActions).withSetpoints(modifiedSetpoints);
     }
 

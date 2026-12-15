@@ -36,9 +36,9 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMar
 import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils.LoggingAddedCnecs;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -398,7 +398,7 @@ class Marmot {
             raoInput.getRaoInputs(),
             individualRaoInput -> {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(individualRaoInput);
-                LogicalNetworkState postTopologicalNetworkState = createPostTopologicalNetworkState(individualRaoInput, initialSetpoints, preventiveTopologicalActions);
+                VirtualNetwork postTopologicalNetworkState = createPostTopologicalNetworkState(individualRaoInput, initialSetpoints, preventiveTopologicalActions);
                 IteratingLinearOptimizerInput iteratingLinearOptimizerInput = IteratingLinearOptimizerInput.create()
                     .withNetwork(individualRaoInput.getNetwork()).withNetworkState(postTopologicalNetworkState)
                     .withOptimizationPerimeter(optimizationPerimeterPerTimestamp.getData(timestamp).orElseThrow()
@@ -449,7 +449,7 @@ class Marmot {
      * The network of the timestamp is neither copied nor modified: its state after the preventive network actions is
      * described apart, and the sensitivity analyses simulate them and the range actions.
      */
-    private static LogicalNetworkState createPostTopologicalNetworkState(final RaoInput raoInput,
+    private static VirtualNetwork createPostTopologicalNetworkState(final RaoInput raoInput,
                                                                          final TemporalData<RangeActionSetpointResult> initialSetpoints,
                                                                          final TemporalData<NetworkActionsResult> preventiveTopologicalActions) {
         OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);

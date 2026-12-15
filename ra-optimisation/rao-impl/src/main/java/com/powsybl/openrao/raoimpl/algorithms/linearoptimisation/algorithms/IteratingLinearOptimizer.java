@@ -19,8 +19,8 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeAction
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -157,7 +157,7 @@ public final class IteratingLinearOptimizer {
         }
         // state of the network with the set-points of the main optimization state: the converters mode of the HVDC
         // lines follows them, and the ones which are not applied on the network are simulated by the analysis
-        LogicalNetworkState networkState = input.networkState()
+        VirtualNetwork networkState = input.networkState()
             .withSetpoints(currentRangeActionActivationResult.getOptimizedSetpointsOnState(input.optimizationPerimeter().getMainOptimizationState()));
         // the range actions do not change the connection of the network elements
         runSensitivityAnalysis(tmpSensitivityComputer, input.network(), networkState.getHvdcLinesState(), input.networkState().getNetworkConnectivity(),

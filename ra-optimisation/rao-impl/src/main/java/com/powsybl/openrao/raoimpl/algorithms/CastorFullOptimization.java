@@ -25,9 +25,9 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.PreventiveOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
@@ -254,7 +254,7 @@ class CastorFullOptimization {
         // the state of the network is read here once and for all: afterwards it is deduced from the applied remedial actions
         // From now on, the remedial actions are described by the state deduced from this one, and simulated by the
         // sensitivity analyses: they do not have to be applied on the network.
-        context.setInitialNetworkState(LogicalNetworkState.fromNetwork(network, crac, context.getMainSolve().getInitialOutput()));
+        context.setInitialNetworkState(VirtualNetwork.fromNetwork(network, crac, context.getMainSolve().getInitialOutput()));
 
         if (context.isPreSolveEnabled()) {
             SearchTreeRunContext presolve = context.getPresolve();
@@ -301,7 +301,7 @@ class CastorFullOptimization {
 
         // The preventive remedial actions are NOT applied on the network: the state of the network after PRAs is
         // deduced from the preventive result, and the sensitivity analyses simulate the remedial actions of the state
-        LogicalNetworkState postPraNetworkState = Objects.isNull(crac.getPreventiveState()) ? context.getInitialNetworkState() :
+        VirtualNetwork postPraNetworkState = Objects.isNull(crac.getPreventiveState()) ? context.getInitialNetworkState() :
             context.getInitialNetworkState().withOptimizationResult(preventiveResult, crac.getPreventiveState());
         context.setPostPraNetworkState(postPraNetworkState);
         PostPerimeterResult postPreventiveResult = new PostPerimeterSensitivityAnalysis(

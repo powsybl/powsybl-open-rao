@@ -16,9 +16,9 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.*;
@@ -69,7 +69,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                final PrePerimeterResult previousResults,
                                                                                final Set<String> operatorsNotSharingCras,
                                                                                final OptimizationResult optimizationResult,
-                                                                               final LogicalNetworkState postOptimizationState,
+                                                                               final VirtualNetwork postOptimizationState,
                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
                                                                                final ReportNode reportNode) {
 
@@ -81,7 +81,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
 
             int oldThreadCount = setNewThreadCountAndGetOldValue();
             // the remedial actions of the state which are not applied on the network are simulated by the analysis
-            sensitivityComputer.computeOnState(network, postOptimizationState);
+            sensitivityComputer.compute(postOptimizationState);
             resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());
@@ -140,7 +140,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                                final Set<String> operatorsNotSharingCras,
                                                                                                final RemedialActionActivationResult remedialActionActivationResult,
                                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
-                                                                                               final LogicalNetworkState networkState,
+                                                                                               final VirtualNetwork networkState,
                                                                                                final ReportNode reportNode) {
         return runAsyncBasedOnInitialPreviousAndActivatedRa(network, initialFlowResult, previousResultsFuture, operatorsNotSharingCras,
             remedialActionActivationResult, appliedCurativeRemedialActions, networkState, false, reportNode);
@@ -158,7 +158,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                                                                final Set<String> operatorsNotSharingCras,
                                                                                                final RemedialActionActivationResult remedialActionActivationResult,
                                                                                                final AppliedRemedialActions appliedCurativeRemedialActions,
-                                                                                               final LogicalNetworkState networkState,
+                                                                                               final VirtualNetwork networkState,
                                                                                                final boolean sameSituationAsPreviousResults,
                                                                                                final ReportNode reportNode) {
         return CompletableFuture.supplyAsync(() -> computePostPerimeterResult(
@@ -180,7 +180,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
                                                            final Set<String> operatorsNotSharingCras,
                                                            final RemedialActionActivationResult remedialActionActivationResult,
                                                            final AppliedRemedialActions appliedCurativeRemedialActions,
-                                                           final LogicalNetworkState networkState,
+                                                           final VirtualNetwork networkState,
                                                            final boolean sameSituationAsPreviousResults,
                                                            final ReportNode reportNode) {
         AtomicReference<FlowResult> flowResult = new AtomicReference<>();
@@ -198,7 +198,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
 
             int oldThreadCount = PostPerimeterSensitivityAnalysis.this.setNewThreadCountAndGetOldValue();
             // the remedial actions of the state which are not applied on the network are simulated by the analysis
-            sensitivityComputer.computeOnState(network, networkState);
+            sensitivityComputer.compute(networkState);
             PostPerimeterSensitivityAnalysis.this.resetThreadCount(oldThreadCount);
             flowResult.set(sensitivityComputer.getBranchResult(network));
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());
