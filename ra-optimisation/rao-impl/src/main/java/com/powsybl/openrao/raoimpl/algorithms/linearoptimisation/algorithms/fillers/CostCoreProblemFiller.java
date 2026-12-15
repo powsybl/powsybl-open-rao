@@ -23,7 +23,6 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.time.OffsetDateTime;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -131,8 +130,7 @@ public class CostCoreProblemFiller extends AbstractCoreProblemFiller {
         // If the PST model is CONTINUOUS, we approximate the cost of a setpoint variable from the cost per tap with coefficient = max_tap - min_tap / max_setpoint - min_setpoint
         if (ra instanceof PstRangeAction && pstModel == SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS) {
             PstRangeAction pstRangeAction = (PstRangeAction) ra;
-            double coefficient = (Collections.max(pstRangeAction.getTapToAngleConversionMap().keySet()) - Collections.min(pstRangeAction.getTapToAngleConversionMap().keySet())) /
-                (Collections.max(pstRangeAction.getTapToAngleConversionMap().values()) - Collections.min(pstRangeAction.getTapToAngleConversionMap().values()));
+            double coefficient = 1 / FillersUtil.getAverageAbsoluteTapToAngleConversionFactor(pstRangeAction);
             linearProblem.getObjective().setCoefficient(upwardVariationVariable, ra.getVariationCost(VariationDirection.UP).orElse(defaultVariationCost) * coefficient);
             linearProblem.getObjective().setCoefficient(downwardVariationVariable, ra.getVariationCost(VariationDirection.DOWN).orElse(defaultVariationCost) * coefficient);
         }

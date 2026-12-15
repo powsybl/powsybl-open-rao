@@ -220,13 +220,14 @@ public final class CommonReports {
         TECHNICAL_LOGS.warn("No GLSK found for CountryEICode {}", eiCode);
     }
 
-    public static void reportPstsMustBeApproximatedAsIntegers(final ReportNode parentNode) {
+    public static void reportPstsMustBeApproximatedAsIntegersOrHybrid(final ReportNode parentNode) {
         parentNode.newReportNode()
-            .withMessageTemplate("openrao.searchtreerao.reportPstsMustBeApproximatedAsIntegers")
+            .withMessageTemplate("openrao.searchtreerao.reportPstsMustBeApproximatedAsIntegersOrHybrid")
             .withSeverity(ERROR_SEVERITY)
+
             .add();
 
-        BUSINESS_LOGS.error("The PSTs must be approximated as integers to use the limitations of elementary actions as a constraint in the RAO.");
+        BUSINESS_LOGS.error("The PST modes cannot be CONTINUOUS to use the limitations of elementary actions as a constraint in the RAO, it has to be either APPROXIMATED_INTEGERS or HYBRID.");
     }
 
     public static void reportLoopflowComputationLacksReferenceProgramOrGlskProvider(final ReportNode parentNode, final String cracId) {

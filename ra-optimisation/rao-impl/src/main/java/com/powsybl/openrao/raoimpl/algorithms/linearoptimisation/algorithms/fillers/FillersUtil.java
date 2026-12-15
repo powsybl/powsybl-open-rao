@@ -13,6 +13,7 @@ import com.powsybl.openrao.data.crac.api.Identifiable;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
@@ -91,5 +92,13 @@ public final class FillersUtil {
             throw new OpenRaoException("timestamp1 is expected to come before timestamp2");
         }
         return timestamp1.until(timestamp2, ChronoUnit.SECONDS) / 3600.0;
+    }
+
+    public static double getAverageAbsoluteTapToAngleConversionFactor(PstRangeAction pstRangeAction) {
+        int minTap = pstRangeAction.getTapToAngleConversionMap().keySet().stream().min(Integer::compareTo).orElseThrow();
+        int maxTap = pstRangeAction.getTapToAngleConversionMap().keySet().stream().max(Integer::compareTo).orElseThrow();
+        double minAngle = pstRangeAction.getTapToAngleConversionMap().values().stream().min(Double::compareTo).orElseThrow();
+        double maxAngle = pstRangeAction.getTapToAngleConversionMap().values().stream().max(Double::compareTo).orElseThrow();
+        return Math.abs((maxAngle - minAngle) / (maxTap - minTap));
     }
 }

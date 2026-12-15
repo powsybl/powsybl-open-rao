@@ -185,7 +185,7 @@ public final class ProblemFillerHelper {
             problemFillers.add(continuousRangeActionGroupFiller);
         }
 
-        // RA limitation
+        // RA limitation, always add the RA limitation filler after the PST fillers so that the PST variables are create before the RA limitation constraint
         if (parameters.getRaLimitationParameters() != null
             && input.optimizationPerimeter().getRangeActionOptimizationStates().stream()
             .anyMatch(state -> parameters.getRaLimitationParameters().areRangeActionLimitedForState(state))) {
@@ -193,7 +193,7 @@ public final class ProblemFillerHelper {
                 input.optimizationPerimeter().getRangeActionsPerState(),
                 input.prePerimeterSetpoints(),
                 parameters.getRaLimitationParameters(),
-                pstModel == APPROXIMATED_INTEGERS,
+                pstModel,
                 parameters.getObjectiveFunction().costOptimization()
             );
             problemFillers.add(raUsageLimitsFiller);

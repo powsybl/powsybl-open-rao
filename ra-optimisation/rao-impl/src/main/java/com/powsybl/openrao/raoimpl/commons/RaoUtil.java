@@ -198,10 +198,10 @@ public final class RaoUtil {
         checkLoopFlowParameters(raoParameters, raoInput, reportNode);
         checkHvdcAcEmulationParameters(raoParameters, raoInput, reportNode);
 
-        if (!PstModel.APPROXIMATED_INTEGERS.equals(getPstModel(raoParameters))
+        if (PstModel.CONTINUOUS.equals(getPstModel(raoParameters))
             && raoInput.getCrac().getRaUsageLimitsPerInstant().values().stream().anyMatch(raUsageLimits -> !raUsageLimits.getMaxElementaryActionsPerTso().isEmpty())) {
-            CommonReports.reportPstsMustBeApproximatedAsIntegers(reportNode);
-            throw new OpenRaoException("The PSTs must be approximated as integers to use the limitations of elementary actions as a constraint in the RAO.");
+            CommonReports.reportPstsMustBeApproximatedAsIntegersOrHybrid(reportNode);
+            throw new OpenRaoException("The PST modes cannot be CONTINUOUS to use the limitations of elementary actions as a constraint in the RAO, it has to be either APPROXIMATED_INTEGERS or HYBRID.");
         }
     }
 
