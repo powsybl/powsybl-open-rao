@@ -49,6 +49,8 @@ import com.powsybl.openrao.loopflowcomputation.LoopFlowResult;
 import com.powsybl.openrao.raoapi.LazyNetwork;
 import com.powsybl.openrao.raoapi.Rao;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
+import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.result.extension.PreTimeCouplingOverloadedCnecs;
@@ -184,12 +186,12 @@ public class RaoSteps {
 
     @When("I launch loopflow rao with default loopflow limit as {double} percent of pmax")
     public void iLaunchRaoWithDefaultLoopflowLimit(double percentage) {
-        launchRao(null, percentage, raoImplementation, null);
+        launchRao(null, percentage, raoImplementation, RaoStopCondition.NO_OP);
     }
 
     @When("I launch loopflow rao at {string} with default loopflow limit as {double} percent of pmax")
     public void iLaunchRaoWithDefaultLoopflowLimit(String timestamp, double percentage) {
-        launchRao(timestamp, percentage, raoImplementation, null);
+        launchRao(timestamp, percentage, raoImplementation, RaoStopCondition.NO_OP);
     }
 
     @When("I launch loopflow_computation with OpenLoadFlow")
@@ -899,14 +901,14 @@ public class RaoSteps {
     }
 
     private void launchRao(int timeLimit) {
-        launchRao(null, null, raoImplementation, timeLimit);
+        launchRao(null, null, raoImplementation, new TargetEndInstantRaoStopCondition(java.time.Instant.now().plusSeconds(timeLimit)));
     }
 
     private void launchRao(String timestamp, String raoType) {
-        launchRao(timestamp, 0.0, raoType, null);
+        launchRao(timestamp, 0.0, raoType, RaoStopCondition.NO_OP);
     }
 
-    private void launchRao(String timestamp, Double loopflowLimitAsPmaxPercentageInput, String raoType, Integer timeLimit) {
+    private void launchRao(String timestamp, Double loopflowLimitAsPmaxPercentageInput, String raoType, RaoStopCondition raoStopCondition) {
         if (CommonTestData.getTimeCoupledRaoInput() != null) {
             CommonTestData.setReportNode(
                 ReportNode.newRootReportNode()
@@ -915,7 +917,7 @@ public class RaoSteps {
                     .build()
             );
             timeCoupledRaoResult = Rao.find(raoImplementation)
-                .run(CommonTestData.getTimeCoupledRaoInput(), getRaoParameters(), CommonTestData.getReportNode());
+                .run(CommonTestData.getTimeCoupledRaoInput(), getRaoParameters(), CommonTestData.getReportNode(), raoStopCondition);
         } else {
             try {
                 CommonTestData.loadData(timestamp);
@@ -928,7 +930,7 @@ public class RaoSteps {
                         .withMessageTemplate("test.rootnode")
                         .build()
                 );
-                raoResult = RaoUtils.runRao(raoType, loopflowLimitAsPmaxPercentageInput, timeLimit, CommonTestData.getReportNode(), forceFastRao);
+                raoResult = RaoUtils.runRao(raoType, loopflowLimitAsPmaxPercentageInput, CommonTestData.getReportNode(), forceFastRao, raoStopCondition);
                 CommonTestData.setRaoResult(raoResult);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -1114,12 +1116,17 @@ public class RaoSteps {
         icsGskPath = getResourcesPath().concat("ics/gsk/").concat(path);
     }
 
-    @Given("time-coupled constraints are in file {string} and rao inputs are:")
-    public static void timeCoupledRaoInputsAre(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
-        loadDataForTimeCoupledRao(timeCoupledConstraintsPath, arg1);
+    @Given("time-coupled constraints are in file {string} and rao inputs with LazyNetworks are:")
+    public static void timeCoupledRaoInputsWithLazyNetworksAre(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
+        loadDataForTimeCoupledRao(timeCoupledConstraintsPath, arg1, true);
     }
 
-    public static void loadDataForTimeCoupledRao(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
+    @Given("time-coupled constraints are in file {string} and rao inputs without LazyNetworks are:")
+    public static void timeCoupledRaoInputsWithoutLazyNetworksAre(String timeCoupledConstraintsPath, DataTable arg1) throws IOException {
+        loadDataForTimeCoupledRao(timeCoupledConstraintsPath, arg1, false);
+    }
+
+    public static void loadDataForTimeCoupledRao(String timeCoupledConstraintsPath, DataTable arg1, boolean withLazyNetworks) throws IOException {
         raoParameters = buildConfig(getFile(raoParametersPath));
 
         String timeCoupledConstraintsFolderPath = getResourcesPath().concat("timeCoupledConstraints/");
@@ -1128,10 +1135,17 @@ public class RaoSteps {
         List<Map<String, String>> inputs = arg1.asMaps(String.class, String.class);
         for (Map<String, String> tsInput : inputs) {
             OffsetDateTime offsetDateTime = getOffsetDateTimeFromBrusselsTimestamp(tsInput.get("Timestamp"));
-            LazyNetwork lazyNetwork = new LazyNetwork(importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), false));
-            Crac crac = importCrac(getFile(cracFolderPath.concat(tsInput.get("CRAC"))), lazyNetwork, null).getLeft();
-            raoInputs.put(offsetDateTime, RaoInput.build(lazyNetwork, crac).build());
-            lazyNetwork.release();
+            Network network;
+            if (withLazyNetworks) {
+                network = new LazyNetwork(importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), false));
+            } else {
+                network = importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), false);
+            }
+            Crac crac = importCrac(getFile(cracFolderPath.concat(tsInput.get("CRAC"))), network, null).getLeft();
+            raoInputs.put(offsetDateTime, RaoInput.build(network, crac).build());
+            if (withLazyNetworks) {
+                ((LazyNetwork) network).release();
+            }
         }
 
         TimeCoupledConstraints timeCoupledConstraints = JsonTimeCoupledConstraints.read(new FileInputStream(timeCoupledConstraintsFolderPath.concat(timeCoupledConstraintsPath)));
@@ -1171,13 +1185,13 @@ public class RaoSteps {
             // Crac
             Pair<Crac, CracCreationContext> cracImportResult;
             if (useIndividualCracs && cracPath == null) { // only works with json
-                cracImportResult = importCrac(getFile(cracFolderPath.concat(tsInput.get("Crac"))), lazyNetwork, null);
+                cracImportResult = importCrac(getFile(cracFolderPath.concat(tsInput.get("Crac"))), network, null);
             } else {
                 cracCreationParameters.getExtension(FbConstraintCracCreationParameters.class).setTimestamp(offsetDateTime);
-                cracImportResult = importCrac(cracFile, lazyNetwork, cracCreationParameters);
+                cracImportResult = importCrac(cracFile, network, cracCreationParameters);
             }
             RaoInput raoInput = RaoInput
-                .build(lazyNetwork, cracImportResult.getLeft())
+                .build(network, cracImportResult.getLeft())
                 .build();
             raoInputs.put(offsetDateTime, raoInput);
             cracCreationContexts.put(offsetDateTime, cracImportResult.getRight());
@@ -1351,6 +1365,19 @@ public class RaoSteps {
             return crac.getPreventiveState();
         } else {
             return crac.getState(contingencyId, crac.getInstant(instantId));
+        }
+    }
+
+    static class TargetEndInstantRaoStopCondition implements RaoStopCondition {
+        private final java.time.Instant targetEndInstant;
+
+        TargetEndInstantRaoStopCondition(java.time.Instant targetEndInstant) {
+            this.targetEndInstant = targetEndInstant;
+        }
+
+        @Override
+        public RaoInterruptionKind getInterruptionKind() {
+            return targetEndInstant.isBefore(java.time.Instant.now()) ? RaoInterruptionKind.AS_SOON_AS_RESULTS_AVAILABLE : RaoInterruptionKind.DO_NOT_STOP;
         }
     }
 }

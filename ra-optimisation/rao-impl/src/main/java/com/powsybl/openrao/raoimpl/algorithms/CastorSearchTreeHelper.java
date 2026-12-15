@@ -75,7 +75,8 @@ final class CastorSearchTreeHelper {
                                             final Instant outageInstant,
                                             final SearchTreeParameters searchTreeParameters,
                                             final boolean verbose,
-                                            final ReportNode reportNode) {
+                                            final ReportNode reportNode,
+                                            final RaoInterrupter raoInterrupter) {
         SearchTreeInput searchTreeInput = SearchTreeInput.create()
             .withNetwork(network)
             .withOptimizationPerimeter(optPerimeter)
@@ -87,7 +88,7 @@ final class CastorSearchTreeHelper {
             .withOutageInstant(outageInstant)
             .build();
 
-        return new SearchTree(searchTreeInput, searchTreeParameters, verbose, reportNode).run().join();
+        return new SearchTree(searchTreeInput, searchTreeParameters, verbose, reportNode, raoInterrupter).run().join();
     }
 
     /**

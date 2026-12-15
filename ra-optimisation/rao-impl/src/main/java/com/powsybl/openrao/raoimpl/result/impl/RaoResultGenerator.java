@@ -19,6 +19,7 @@ import com.powsybl.openrao.data.crac.impl.PostContingencyState;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.OptimizationStepsExecuted;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.FlowResult;
 import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
@@ -120,6 +121,7 @@ public final class RaoResultGenerator {
     }
 
     public static RaoResult preventiveAndCurative(final Crac crac,
+                                                  final TerminationReason terminationReason,
                                                   final String executionDetails,
                                                   final PrePerimeterResult initialResult,
                                                   final PostPerimeterResult postPreventiveResult,
@@ -157,7 +159,7 @@ public final class RaoResultGenerator {
             crac,
             raoParameters
         ));
-        Metadata.MetadataBuilder metadataBuilder = Metadata.builder();
+        Metadata.MetadataBuilder metadataBuilder = Metadata.builder().withTerminationReason(terminationReason);
         MetadataHelper.fillFromPrePerimeter(metadataBuilder, crac, postPreventiveResult.prePerimeterResultForAllFollowingStates(), executionDetails);
         crac.getStates()
             .stream()
@@ -166,6 +168,17 @@ public final class RaoResultGenerator {
             .forEach(state -> metadataBuilder.addComputationStatus(state, postContingencyResults.get(state).prePerimeterResultForAllFollowingStates().getComputationStatus(state)));
         raoResult.addExtension(Metadata.class, metadataBuilder.build());
         return raoResult;
+    }
+
+    public static RaoResult preventiveAndCurative(final Crac crac,
+                                                  final String executionDetails,
+                                                  final PrePerimeterResult initialResult,
+                                                  final PostPerimeterResult postPreventiveResult,
+                                                  final Map<State, PostPerimeterResult> postContingencyResults,
+                                                  final RaoParameters raoParameters,
+                                                  final StateTree stateTree,
+                                                  final ReportNode reportNode) {
+        return preventiveAndCurative(crac, TerminationReason.FINISHED, executionDetails, initialResult, postPreventiveResult, postContingencyResults, raoParameters, stateTree, reportNode);
     }
 
     /* Utility methods */
@@ -304,11 +317,11 @@ public final class RaoResultGenerator {
         return contingenciesToExclude;
     }
 
-    private static OptimizationResult generatePreventiveAndOutageOnlyResult(final Crac crac,
-                                                                            final PrePerimeterResult initialResult,
-                                                                            final PostPerimeterResult finalPreventivePerimeterResult,
-                                                                            final RaoParameters raoParameters,
-                                                                            final ReportNode reportNode) {
+    public static OptimizationResult generatePreventiveAndOutageOnlyResult(final Crac crac,
+                                                                           final PrePerimeterResult initialResult,
+                                                                           final PostPerimeterResult finalPreventivePerimeterResult,
+                                                                           final RaoParameters raoParameters,
+                                                                           final ReportNode reportNode) {
         Set<FlowCnec> flowCnecs = crac.getFlowCnecs().stream()
             .filter(flowCnec -> flowCnec.getState().isPreventive() || flowCnec.getState().getInstant().getKind().equals(InstantKind.OUTAGE))
             .collect(Collectors.toSet());

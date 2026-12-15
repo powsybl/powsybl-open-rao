@@ -10,6 +10,7 @@ package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fil
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
+import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.raoapi.parameters.extensions.PtdfApproximation;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
@@ -35,6 +36,7 @@ public class MaxMinRelativeMarginFiller extends MaxMinMarginFiller {
     private final Unit unit;
     private final double ptdfSumLowerBound;
     private final double highestThreshold;
+    private final double highestInitialFlow;
     private final double maxPositiveRelativeRam;
     private final double maxNegativeRelativeRam;
 
@@ -50,6 +52,7 @@ public class MaxMinRelativeMarginFiller extends MaxMinMarginFiller {
         this.unit = unit;
         this.ptdfSumLowerBound = maxMinRelativeMarginParameters.getPtdfSumLowerBound();
         this.highestThreshold = RaoUtil.getLargestCnecThreshold(optimizedCnecs, unit);
+        this.highestInitialFlow = getLargestCnecFlow(optimizedCnecs, preOptimFlowResult, unit);
         this.maxPositiveRelativeRam = highestThreshold / ptdfSumLowerBound;
         this.maxNegativeRelativeRam = 5 * maxPositiveRelativeRam;
     }
@@ -58,7 +61,7 @@ public class MaxMinRelativeMarginFiller extends MaxMinMarginFiller {
     public void fill(LinearProblem linearProblem, FlowResult flowResult, SensitivityResult sensitivityResult, RangeActionActivationResult rangeActionActivationResult) {
         super.fill(linearProblem, flowResult, sensitivityResult, rangeActionActivationResult);
         buildMinimumRelativeMarginSignBinaryVariable(linearProblem);
-        updateMinimumNegativeMarginDefinition(linearProblem);
+        updateMinimumNegativeMarginDefinition(linearProblem, flowResult);
         Set<FlowCnec> validFlowCnecs = FillersUtil.getFlowCnecsComputationStatusOk(optimizedCnecs, sensitivityResult);
         buildMinimumRelativeMarginVariable(linearProblem, validFlowCnecs);
         FlowResult flowResultToUse = ptdfApproximationLevel.shouldUpdatePtdfWithPstChange() ? flowResult : preOptimFlowResult;
@@ -66,10 +69,15 @@ public class MaxMinRelativeMarginFiller extends MaxMinMarginFiller {
         fillObjectiveWithMinRelMargin(linearProblem);
     }
 
-    private void updateMinimumNegativeMarginDefinition(LinearProblem linearProblem) {
+    private void updateMinimumNegativeMarginDefinition(LinearProblem linearProblem, FlowResult flowResult) {
         OpenRaoMPVariable minimumMarginVariable = linearProblem.getMinimumMarginVariable(Optional.ofNullable(timestamp));
         OpenRaoMPVariable minRelMarginSignBinaryVariable = linearProblem.getMinimumRelativeMarginSignBinaryVariable(Optional.ofNullable(timestamp));
-        double maxNegativeRam = 5 * highestThreshold;
+        // Robust big-M: 5 * max(|CNEC limit|, |pre-optimization flow|, |branch flow|). When a CNEC is
+        // in deep violation (|flow| >> |CNEC limit|), the floor on the minimum margin must be able to
+        // reach the actually attainable margin, otherwise the MIP is infeasible. The branch flow passed
+        // to this fill (current branch flow at each sensitivity iteration) is included because it can
+        // exceed the pre-optimization flow.
+        double maxNegativeRam = 5 * Math.max(Math.max(highestThreshold, highestInitialFlow), getLargestCnecFlow(optimizedCnecs, flowResult, unit));
 
         // Minimum Margin is negative or zero
         minimumMarginVariable.setUb(.0);
@@ -77,6 +85,22 @@ public class MaxMinRelativeMarginFiller extends MaxMinMarginFiller {
         OpenRaoMPConstraint minimumRelMarginSignDefinition = linearProblem.addMinimumRelMarginSignDefinitionConstraint(-linearProblem.infinity(), maxNegativeRam, Optional.ofNullable(timestamp));
         minimumRelMarginSignDefinition.setCoefficient(minRelMarginSignBinaryVariable, maxNegativeRam);
         minimumRelMarginSignDefinition.setCoefficient(minimumMarginVariable, -1);
+    }
+
+    /**
+     * Largest absolute flow of the optimized CNECs (same CNEC scope as
+     * {@link RaoUtil#getLargestCnecThreshold}), used to size the minimum margin big-M.
+     */
+    private static double getLargestCnecFlow(Set<FlowCnec> flowCnecs, FlowResult flowResult, Unit unit) {
+        return flowCnecs.stream().filter(Cnec::isOptimized)
+            .map(flowCnec ->
+                flowCnec.getMonitoredSides().stream()
+                    .mapToDouble(side -> Math.abs(flowResult.getFlow(flowCnec, side, unit)))
+                    .filter(flow -> !Double.isNaN(flow))
+                    .max()
+                    .orElse(0.))
+            .max(Double::compare)
+            .orElse(0.);
     }
 
     /**
