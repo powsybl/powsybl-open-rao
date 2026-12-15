@@ -9,8 +9,8 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Instant;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
@@ -24,7 +24,7 @@ public final class SearchTreeInput {
 
     private final Network network;
 
-    private final LogicalNetworkState networkState;
+    private final VirtualNetwork networkState;
 
     private final OptimizationPerimeter optimizationPerimeter;
 
@@ -37,7 +37,7 @@ public final class SearchTreeInput {
     private final Instant outageInstant;
 
     private SearchTreeInput(Network network,
-                            LogicalNetworkState networkState,
+                            VirtualNetwork networkState,
                             OptimizationPerimeter optimizationPerimeter,
                             FlowResult initialFlowResult,
                             PrePerimeterResult prePerimeterResult,
@@ -63,7 +63,7 @@ public final class SearchTreeInput {
     /**
      * State of the network before the optimization of the perimeter (it is not read in the network)
      */
-    public LogicalNetworkState getNetworkState() {
+    public VirtualNetwork getNetworkState() {
         return networkState;
     }
 
@@ -102,7 +102,7 @@ public final class SearchTreeInput {
     public static class SearchTreeInputBuilder {
 
         private Network network;
-        private LogicalNetworkState networkState;
+        private VirtualNetwork networkState;
         private OptimizationPerimeter optimizationPerimeter;
         private FlowResult initialFlowResult;
         private PrePerimeterResult prePerimeterResult;
@@ -116,7 +116,7 @@ public final class SearchTreeInput {
             return this;
         }
 
-        public SearchTreeInputBuilder withNetworkState(LogicalNetworkState networkState) {
+        public SearchTreeInputBuilder withNetworkState(VirtualNetwork networkState) {
             this.networkState = networkState;
             return this;
         }

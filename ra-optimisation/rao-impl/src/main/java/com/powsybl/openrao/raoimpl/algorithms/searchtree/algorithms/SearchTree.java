@@ -19,11 +19,11 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
@@ -108,7 +108,7 @@ public class SearchTree {
     private Integer initialNumberOfConnectedComponent;
     // state of the network before the optimization of the perimeter, as given to the leaves: the remedial actions of
     // the leaves are not applied on the network, the sensitivity analyses simulate them
-    private final LogicalNetworkState leavesPrePerimeterNetworkState;
+    private final VirtualNetwork leavesPrePerimeterNetworkState;
 
     private Optional<NetworkActionCombination> combinationFulfillingStopCriterion = Optional.empty();
 
@@ -203,8 +203,8 @@ public class SearchTree {
      * the optimization of the perimeter, on which the range actions optimized on the root leaf are applied (as the
      * root leaf is optimized on the network of the search tree).
      */
-    private LogicalNetworkState getBloomingNetworkState() {
-        LogicalNetworkState networkState = input.getNetworkState();
+    private VirtualNetwork getBloomingNetworkState() {
+        VirtualNetwork networkState = input.getNetworkState();
         if (rootLeaf == null || !rootLeaf.getStatus().equals(Leaf.Status.OPTIMIZED)) {
             return networkState;
         }
@@ -335,9 +335,9 @@ public class SearchTree {
         if (combinations.size() < 2) {
             return;
         }
-        List<LogicalNetworkState> evaluationNetworkStates = new ArrayList<>();
+        List<VirtualNetwork> evaluationNetworkStates = new ArrayList<>();
         for (NetworkActionCombination combination : combinations) {
-            LogicalNetworkState evaluationNetworkState = leaves.get(combination).getEvaluationNetworkState();
+            VirtualNetwork evaluationNetworkState = leaves.get(combination).getEvaluationNetworkState();
             if (evaluationNetworkState == null) {
                 return;
             }

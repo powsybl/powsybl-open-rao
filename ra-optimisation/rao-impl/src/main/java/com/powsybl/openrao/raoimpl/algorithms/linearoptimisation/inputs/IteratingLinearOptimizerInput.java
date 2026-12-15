@@ -9,8 +9,8 @@ package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Instant;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
@@ -23,7 +23,7 @@ import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 /**
  * @author Baptiste Seguinot {@literal <baptiste.seguinot at rte-france.com>}
  */
-public record IteratingLinearOptimizerInput(Network network, LogicalNetworkState networkState, OptimizationPerimeter optimizationPerimeter,
+public record IteratingLinearOptimizerInput(Network network, VirtualNetwork networkState, OptimizationPerimeter optimizationPerimeter,
                                             FlowResult initialFlowResult, FlowResult prePerimeterFlowResult,
                                             RangeActionSetpointResult prePerimeterSetpoints,
                                             FlowResult preOptimizationFlowResult,
@@ -41,7 +41,7 @@ public record IteratingLinearOptimizerInput(Network network, LogicalNetworkState
     // FIXME: not sure that we need a builder for a record class
     public static class IteratingLinearOptimizerInputBuilder {
         private Network network;
-        private LogicalNetworkState networkState;
+        private VirtualNetwork networkState;
         private OptimizationPerimeter optimizationPerimeter;
         private FlowResult initialFlowResult;
         private FlowResult prePerimeterFlowResult;
@@ -64,7 +64,7 @@ public record IteratingLinearOptimizerInput(Network network, LogicalNetworkState
          * State of the network on which the range actions are optimized, i.e. with the network actions of the leaf
          * applied (it is not read in the network)
          */
-        public IteratingLinearOptimizerInputBuilder withNetworkState(LogicalNetworkState networkState) {
+        public IteratingLinearOptimizerInputBuilder withNetworkState(VirtualNetwork networkState) {
             this.networkState = networkState;
             return this;
         }

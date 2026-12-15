@@ -15,8 +15,8 @@ import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ public final class SearchTreeBloomer {
      * @param networkStateSupplier gives the state of the network on which the impact of the network actions is
      *                             evaluated when blooming
      */
-    public SearchTreeBloomer(SearchTreeInput input, SearchTreeParameters parameters, Supplier<LogicalNetworkState> networkStateSupplier) {
+    public SearchTreeBloomer(SearchTreeInput input, SearchTreeParameters parameters, Supplier<VirtualNetwork> networkStateSupplier) {
         RaUsageLimits raUsageLimits = parameters.getRaLimitationParameters().getOrDefault(input.getOptimizationPerimeter().getMainOptimizationState().getInstant(), new RaUsageLimits());
         this.preDefinedNaCombinations = parameters.getNetworkActionParameters().getNetworkActionCombinations();
         this.networkActionCombinationFilters = new ArrayList<>(List.of(

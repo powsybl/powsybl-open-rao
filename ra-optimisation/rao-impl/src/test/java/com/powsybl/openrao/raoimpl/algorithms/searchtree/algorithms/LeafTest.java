@@ -37,10 +37,10 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkStateTestUtils;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetworkTestUtils;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
@@ -166,7 +166,7 @@ class LeafTest {
         return new Leaf(
             optimizationPerimeter,
             network,
-            LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), new HashSet<>(),
+            VirtualNetworkTestUtils.stateForMockedNetworkActions(network), new HashSet<>(),
             new NetworkActionCombination(na1),
             rangeActionActivationResult,
             prePerimeterResult,
@@ -187,7 +187,7 @@ class LeafTest {
 
     @Test
     void testRootLeafDefinition() {
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         assertTrue(rootLeaf.getActivatedNetworkActions().isEmpty());
         assertTrue(rootLeaf.isRoot());
         assertEquals(Leaf.Status.EVALUATED, rootLeaf.getStatus());
@@ -202,11 +202,11 @@ class LeafTest {
     @Test
     void testMultipleLeafsDefinition() {
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         Leaf leaf1 = new Leaf(
             optimizationPerimeter,
             network,
-            LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network),
+            VirtualNetworkTestUtils.stateForMockedNetworkActions(network),
             rootLeaf.getActivatedNetworkActions(),
             new NetworkActionCombination(na1),
             rangeActionActivationResult,
@@ -218,7 +218,7 @@ class LeafTest {
         Leaf leaf2 = new Leaf(
             optimizationPerimeter,
             network,
-            LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network),
+            VirtualNetworkTestUtils.stateForMockedNetworkActions(network),
             leaf1.getActivatedNetworkActions(),
             new NetworkActionCombination(na2),
             rangeActionActivationResult,
@@ -243,11 +243,11 @@ class LeafTest {
     @Test
     void testMultipleLeafDefinitionWithSameNetworkAction() {
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         Leaf leaf1 = new Leaf(
             optimizationPerimeter,
             network,
-            LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network),
+            VirtualNetworkTestUtils.stateForMockedNetworkActions(network),
             rootLeaf.getActivatedNetworkActions(),
             new NetworkActionCombination(na1),
             rangeActionActivationResult,
@@ -259,7 +259,7 @@ class LeafTest {
         Leaf leaf2 = new Leaf(
             optimizationPerimeter,
             network,
-            LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network),
+            VirtualNetworkTestUtils.stateForMockedNetworkActions(network),
             leaf1.getActivatedNetworkActions(),
             new NetworkActionCombination(na1),
             rangeActionActivationResult,
@@ -279,7 +279,7 @@ class LeafTest {
         // the sensitivity analyses simulate it.
 
         Network networkWithAngleDroop = import16NodesNetworkWithAngleDroopHvdcs();
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, networkWithAngleDroop, LogicalNetworkState.fromNetwork(networkWithAngleDroop,
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, networkWithAngleDroop, VirtualNetwork.fromNetwork(networkWithAngleDroop,
             new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
         UsageRule usageRule = Mockito.mock(UsageRule.class);
@@ -299,7 +299,7 @@ class LeafTest {
         new Leaf(
             optimizationPerimeter,
             networkWithAngleDroop,
-            LogicalNetworkState.fromNetwork(networkWithAngleDroop, new RangeActionSetpointResultImpl(Map.of())),
+            VirtualNetwork.fromNetwork(networkWithAngleDroop, new RangeActionSetpointResultImpl(Map.of())),
             rootLeaf.getActivatedNetworkActions(),
             new NetworkActionCombination(na1),
             rangeActionActivationResult,
@@ -318,7 +318,7 @@ class LeafTest {
     void testLeafNoRangeActionToOptimizeAfterFiltering() {
         // We test here that after filtering all the HVDC range actions, there are no range actions left to optimize
         // We return and the leaf's status doesn't change
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         SearchTreeInput searchTreeInput = Mockito.mock(SearchTreeInput.class);
         SearchTreeParameters searchTreeParameters = Mockito.mock(SearchTreeParameters.class);
         when(searchTreeInput.getOptimizationPerimeter()).thenReturn(optimizationPerimeter);
@@ -337,7 +337,7 @@ class LeafTest {
     void evaluateAnAlreadyEvaluatedLeaf() {
         ComputationStatus sensitivityStatus = Mockito.mock(ComputationStatus.class);
         when(prePerimeterResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         ObjectiveFunctionResult preOptimObjectiveFunctionResult = Mockito.mock(ObjectiveFunctionResult.class);
         when(costEvaluatorMock.evaluate(prePerimeterResult, null, ReportNode.NO_OP)).thenReturn(preOptimObjectiveFunctionResult);
         rootLeaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
@@ -350,12 +350,12 @@ class LeafTest {
                                           double expectedCost,
                                           List<FlowCnec> mostLimitingCnecs) {
         when(networkAction.apply(any())).thenReturn(true);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
         Leaf leaf = new Leaf(
             optimizationPerimeter,
             network,
-            LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network),
+            VirtualNetworkTestUtils.stateForMockedNetworkActions(network),
             rootLeaf.getActivatedNetworkActions(),
             new NetworkActionCombination(networkAction),
             rangeActionActivationResult,
@@ -463,7 +463,7 @@ class LeafTest {
     void optimize() {
         ComputationStatus sensitivityStatus = Mockito.mock(ComputationStatus.class);
         when(prePerimeterResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         prepareLinearProblemBuilder(Mockito.mock(IteratingLinearOptimizationResultImpl.class));
         rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
         assertEquals(Leaf.Status.OPTIMIZED, rootLeaf.getStatus());
@@ -504,7 +504,7 @@ class LeafTest {
     void getFlowsAndPtdfsOnFlowCnecAfterOptimization() {
         ComputationStatus sensitivityStatus = Mockito.mock(ComputationStatus.class);
         when(prePerimeterResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
         leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
@@ -572,7 +572,7 @@ class LeafTest {
 
     @Test
     void getFunctionalCostAfterOptimization() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
         leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
@@ -603,7 +603,7 @@ class LeafTest {
 
     @Test
     void getVirtualCostAfterOptimization() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
         leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
@@ -644,7 +644,7 @@ class LeafTest {
 
     @Test
     void getCostlyAndMostLimitingElementsAfterOptimization() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
         leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
@@ -672,7 +672,7 @@ class LeafTest {
 
     @Test
     void getVirtualCostNames() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         ObjectiveFunctionResult objectiveFunctionResult = Mockito.mock(ObjectiveFunctionResult.class);
         when(costEvaluatorMock.evaluate(any(), any(), any())).thenReturn(objectiveFunctionResult);
         Set<String> virtualCostNames = new HashSet<>();
@@ -707,7 +707,7 @@ class LeafTest {
         when(prePerimeterResult.getSetpoint(rangeAction)).thenReturn(optimalSetpoint);
         when(prePerimeterResult.getSetpoint(pstRangeAction)).thenReturn(optimalSetpoint);
 
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
 
         assertEquals(rangeActions, leaf.getRangeActions());
@@ -719,7 +719,7 @@ class LeafTest {
 
     @Test
     void getRangeActionsAfterOptimization() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
         leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
@@ -791,7 +791,7 @@ class LeafTest {
 
     @Test
     void getSensitivityStatusAfterEvaluation() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         ComputationStatus sensitivityStatus = Mockito.mock(ComputationStatus.class);
         when(prePerimeterResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
         assertEquals(sensitivityStatus, leaf.getSensitivityStatus());
@@ -799,7 +799,7 @@ class LeafTest {
 
     @Test
     void getSensitivityStatusAfterOptimization() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         ComputationStatus sensitivityStatus = Mockito.mock(ComputationStatus.class);
         when(linearOptimizationResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
@@ -819,7 +819,7 @@ class LeafTest {
 
     @Test
     void getSensitivityValueAfterEvaluation() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
 
         FlowCnec flowCnec = Mockito.mock(FlowCnec.class);
         RangeAction<?> rangeAction = Mockito.mock(RangeAction.class);
@@ -835,7 +835,7 @@ class LeafTest {
 
     @Test
     void getSensitivityValueAfterOptimization() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         prepareLinearProblemBuilder(linearOptimizationResult);
         leaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
@@ -875,7 +875,7 @@ class LeafTest {
     void testFinalize() {
         ComputationStatus sensitivityStatus = Mockito.mock(ComputationStatus.class);
         when(prePerimeterResult.getSensitivityStatus()).thenReturn(sensitivityStatus);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         prepareLinearProblemBuilder(Mockito.mock(IteratingLinearOptimizationResultImpl.class));
         rootLeaf.optimize(searchTreeInput, searchTreeParameters, ReportNode.NO_OP);
         rootLeaf.finalizeOptimization();
@@ -888,7 +888,7 @@ class LeafTest {
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
         NetworkActionCombination naCombinationToApply = Mockito.mock(NetworkActionCombination.class);
         // the network actions are not applied on the network: their applicability is given by the state of the network
-        LogicalNetworkState networkState = Mockito.mock(LogicalNetworkState.class);
+        VirtualNetwork networkState = Mockito.mock(VirtualNetwork.class);
         when(networkState.withNetworkActions(any())).thenReturn(networkState);
         when(networkState.canBeApplied(na1)).thenReturn(true);
         when(networkState.canBeApplied(na2)).thenReturn(false);
@@ -914,7 +914,7 @@ class LeafTest {
 
     @Test
     void testToStringOnRootLeaf() {
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), prePerimeterResult, appliedRemedialActions);
         IteratingLinearOptimizationResultImpl linearOptimizationResult = Mockito.mock(IteratingLinearOptimizationResultImpl.class);
         when(IteratingLinearOptimizer.optimize(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(linearOptimizationResult);
         prepareLinearProblemBuilder(linearOptimizationResult);
@@ -960,7 +960,7 @@ class LeafTest {
 
         NetworkActionCombination networkActionCombination = new NetworkActionCombination(Set.of(na1));
         when(appliedRemedialActions.getAppliedNetworkActions(secondaryStateWithActions)).thenReturn(Set.of(na1, na2));
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), new HashSet<>(), networkActionCombination,
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), new HashSet<>(), networkActionCombination,
             Mockito.mock(RangeActionActivationResultImpl.class), prePerimeterResult, appliedRemedialActions, true, null);
 
         RangeActionLimitationParameters raLimitationParameters = leaf.getRaLimitationParameters(optimizationPerimeter, searchTreeParameters);
@@ -999,7 +999,7 @@ class LeafTest {
 
         NetworkActionCombination networkActionCombination = new NetworkActionCombination(Set.of(na1));
         when(appliedRemedialActions.getAppliedNetworkActions(secondaryStateWithActions)).thenReturn(Set.of(na1, na2));
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), new HashSet<>(), networkActionCombination,
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), new HashSet<>(), networkActionCombination,
             Mockito.mock(RangeActionActivationResultImpl.class), prePerimeterResult, appliedRemedialActions, true, null);
 
         RangeActionLimitationParameters raLimitationParameters = leaf.getRaLimitationParameters(optimizationPerimeter, searchTreeParameters);
@@ -1043,7 +1043,7 @@ class LeafTest {
 
         NetworkActionCombination networkActionCombination = new NetworkActionCombination(Set.of(na1));
         when(appliedRemedialActions.getAppliedNetworkActions(secondaryStateWithActions)).thenReturn(Set.of(na1, na2));
-        Leaf leaf = new Leaf(optimizationPerimeter, network, LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network), new HashSet<>(), networkActionCombination,
+        Leaf leaf = new Leaf(optimizationPerimeter, network, VirtualNetworkTestUtils.stateForMockedNetworkActions(network), new HashSet<>(), networkActionCombination,
             Mockito.mock(RangeActionActivationResultImpl.class), prePerimeterResult, appliedRemedialActions, true, null);
 
         RangeActionLimitationParameters raLimitationParameters = leaf.getRaLimitationParameters(optimizationPerimeter, searchTreeParameters);
@@ -1066,7 +1066,7 @@ class LeafTest {
         when(optimizedState.isPreventive()).thenReturn(true);
 
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
         Action elementaryAction1 = new TerminalsConnectionActionBuilder()
             .withId("elementaryAction1")
             .withNetworkElementId("DDE2AA1  NNL3AA1  1")
@@ -1085,7 +1085,7 @@ class LeafTest {
                 new Leaf(
                     optimizationPerimeter,
                     network,
-                    LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())),
+                    VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())),
                     rootLeaf.getActivatedNetworkActions(),
                     new NetworkActionCombination(networkActionThatCreateAnIsland),
                     rangeActionActivationResult,
@@ -1107,7 +1107,7 @@ class LeafTest {
         ));
 
         RangeActionActivationResult rangeActionActivationResult = Mockito.mock(RangeActionActivationResult.class);
-        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
+        Leaf rootLeaf = new Leaf(optimizationPerimeter, network, VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())), prePerimeterResult, appliedRemedialActions);
         Action elementaryAction1 = new TerminalsConnectionActionBuilder()
             .withId("elementaryAction2")
             .withNetworkElementId("FFR2AA1  DDE3AA1  1")
@@ -1121,7 +1121,7 @@ class LeafTest {
                 new Leaf(
                     optimizationPerimeter,
                     network,
-                    LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())),
+                    VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of())),
                     rootLeaf.getActivatedNetworkActions(),
                     new NetworkActionCombination(networkActionThatCreateAnIsland),
                     rangeActionActivationResult,

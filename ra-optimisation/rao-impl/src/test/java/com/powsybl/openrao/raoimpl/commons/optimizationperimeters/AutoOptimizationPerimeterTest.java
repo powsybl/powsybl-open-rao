@@ -22,7 +22,7 @@ import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.impl.CracImplFactory;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionSetpointResultImpl;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -197,6 +197,6 @@ class AutoOptimizationPerimeterTest {
         AutoOptimizationPerimeter autoOptimizationPerimeter = AutoOptimizationPerimeter.build(automatonState, crac, null, new RaoParameters(ReportNode.NO_OP), null);
         Network network = Mockito.mock(Network.class);
         assertEquals(autoOptimizationPerimeter,
-            autoOptimizationPerimeter.copyWithFilteredAvailableHvdcRangeAction(LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of()))));
+            autoOptimizationPerimeter.copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of()))));
     }
 }

@@ -71,7 +71,7 @@ public final class SensitivityComputer {
      * Runs the sensitivity analysis on the situation described by a state of the network: its remedial actions which
      * are not applied on the network are simulated by the sensitivity provider.
      */
-    public void computeOnState(Network network, LogicalNetworkState networkState) {
+    public void computeOnState(Network network, VirtualNetwork networkState) {
         compute(network, networkState.getHvdcLinesState(), networkState.getNetworkConnectivity(), networkState.getSimulatedRemedialActions());
     }
 
@@ -96,7 +96,7 @@ public final class SensitivityComputer {
      * @return the result of each state, to give to the computer of this state with {@link #setPrecomputedResult};
      * empty if the states cannot be computed together
      */
-    public Optional<List<SystematicSensitivityResult>> computeOnStates(Network network, List<LogicalNetworkState> networkStates) {
+    public Optional<List<SystematicSensitivityResult>> computeOnStates(Network network, List<VirtualNetwork> networkStates) {
         return systematicSensitivityInterface.runOnSituations(network, networkStates.stream()
             .map(networkState -> new SystematicSensitivityInterface.Situation(networkState.getHvdcLinesState(),
                 networkState.getNetworkConnectivity(), networkState.getSimulatedRemedialActions()))

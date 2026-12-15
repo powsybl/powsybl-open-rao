@@ -25,8 +25,8 @@ import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.Perimeter;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.reports.CastorReports;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 
@@ -187,7 +187,7 @@ public class PreventiveOptimizationPerimeter extends AbstractOptimizationPerimet
     }
 
     @Override
-    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(LogicalNetworkState networkState) {
+    public OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork networkState) {
         return new PreventiveOptimizationPerimeter(
             this.getMainOptimizationState(),
             this.getFlowCnecs(),

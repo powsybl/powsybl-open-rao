@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-class LogicalNetworkStateTest {
+class VirtualNetworkTest {
 
     private static final String PST_ID = "BBE2AA1  BBE3AA1  1";
     private static final String GENERATOR_ID = "FFR1AA1 _generator";
@@ -49,7 +49,7 @@ class LogicalNetworkStateTest {
     private NetworkAction openLineAction;
     private NetworkAction closeLineAction;
     private List<NetworkAction> networkActions;
-    private LogicalNetworkState state;
+    private VirtualNetwork state;
 
     @BeforeEach
     void setUp() {
@@ -92,7 +92,7 @@ class LogicalNetworkStateTest {
         // the state is built on a network which is never modified; the remedial actions are applied on another one,
         // to compare what the state says with what a network on which they are applied says
         Network referenceNetwork = NetworkImportsUtil.import12NodesNetwork();
-        state = LogicalNetworkState.fromNetwork(referenceNetwork, crac,
+        state = VirtualNetwork.fromNetwork(referenceNetwork, crac,
             RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(referenceNetwork, crac.getRangeActions()));
     }
 
@@ -150,10 +150,10 @@ class LogicalNetworkStateTest {
     @Test
     void testStateBuiltWithoutCrac() {
         // the state of the network elements is read in the network: no CRAC is needed to know them
-        LogicalNetworkState stateWithoutCrac = LogicalNetworkState.fromNetwork(NetworkImportsUtil.import12NodesNetwork(), new RangeActionSetpointResultImpl(Map.of()));
+        VirtualNetwork stateWithoutCrac = VirtualNetwork.fromNetwork(NetworkImportsUtil.import12NodesNetwork(), new RangeActionSetpointResultImpl(Map.of()));
         assertTrue(stateWithoutCrac.hasImpact(tapAction));
         assertFalse(stateWithoutCrac.canBeApplied(outOfRangeTapAction));
-        LogicalNetworkState newState = stateWithoutCrac.withNetworkActions(Set.of(tapAction));
+        VirtualNetwork newState = stateWithoutCrac.withNetworkActions(Set.of(tapAction));
         assertEquals(List.of(tapAction), newState.getAppliedNetworkActions());
         assertFalse(newState.hasImpact(tapAction));
     }

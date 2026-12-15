@@ -26,9 +26,9 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.Iteratin
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.parameters.IteratingLinearOptimizerParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
@@ -81,7 +81,7 @@ public class Leaf implements OptimizationResult {
     private final Set<NetworkAction> appliedNetworkActionsInPrimaryState;
     private final AppliedRemedialActions appliedRemedialActionsInSecondaryStates; // for 2nd prev
     private Network network;
-    private LogicalNetworkState networkState;
+    private VirtualNetwork networkState;
     private final RangeActionActivationResult raActivationResultFromParentLeaf;
     private final RangeActionSetpointResult prePerimeterSetpoints;
 
@@ -109,7 +109,7 @@ public class Leaf implements OptimizationResult {
      */
     Leaf(OptimizationPerimeter optimizationPerimeter,
          Network network,
-         LogicalNetworkState prePerimeterNetworkState,
+         VirtualNetwork prePerimeterNetworkState,
          Set<NetworkAction> alreadyAppliedNetworkActionsInPrimaryState,
          NetworkActionCombination newCombinationToApply,
          RangeActionActivationResult raActivationResultFromParentLeaf,
@@ -136,7 +136,7 @@ public class Leaf implements OptimizationResult {
         // The state of the network of the leaf is built at the same time: the network actions of the leaf are applied
         // one after the other on the pre-perimeter state. It tells whether each network action can be applied,
         // without reading the network.
-        LogicalNetworkState leafNetworkState = prePerimeterNetworkState;
+        VirtualNetwork leafNetworkState = prePerimeterNetworkState;
         for (NetworkAction na : appliedNetworkActionsInPrimaryState) {
             // the network action is not applied on the network: its applicability is given by the state
             if (!leafNetworkState.canBeApplied(na)) {
@@ -163,7 +163,7 @@ public class Leaf implements OptimizationResult {
 
     Leaf(OptimizationPerimeter optimizationPerimeter,
          Network network,
-         LogicalNetworkState prePerimeterNetworkState,
+         VirtualNetwork prePerimeterNetworkState,
          PrePerimeterResult prePerimeterOutput,
          AppliedRemedialActions appliedRemedialActionsInSecondaryStates) {
         this(optimizationPerimeter,
@@ -184,7 +184,7 @@ public class Leaf implements OptimizationResult {
      * its slack bus, whereas the main connected component of the network would be recomputed if the actions were
      * applied on it: when the split is that large, both may not be the same part of the network.
      */
-    private static void checkMainConnectedComponentIsKept(LogicalNetworkState prePerimeterNetworkState, LogicalNetworkState leafNetworkState, Set<NetworkAction> networkActions) {
+    private static void checkMainConnectedComponentIsKept(VirtualNetwork prePerimeterNetworkState, VirtualNetwork leafNetworkState, Set<NetworkAction> networkActions) {
         if (networkActions.isEmpty()) {
             return;
         }
@@ -248,7 +248,7 @@ public class Leaf implements OptimizationResult {
      * The situation the leaf is evaluated on: the range action set-points inherited from the parent leaf on the main
      * optimization state, and the network actions of the leaf.
      */
-    LogicalNetworkState getEvaluationNetworkState() {
+    VirtualNetwork getEvaluationNetworkState() {
         return networkState.withSetpoints(raActivationResultFromParentLeaf.getOptimizedSetpointsOnState(optimizationPerimeter.getMainOptimizationState()));
     }
 

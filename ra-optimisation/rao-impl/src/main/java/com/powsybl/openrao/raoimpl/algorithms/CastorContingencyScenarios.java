@@ -19,10 +19,10 @@ import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.AbstractOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.CurativeOptimizationPerimeter;
@@ -132,7 +132,7 @@ public class CastorContingencyScenarios {
      */
     public Map<State, PostPerimeterResult> optimizeContingencyScenarios(final Network network,
                                                                         final PrePerimeterResult prePerimeterSensitivityOutput,
-                                                                        final LogicalNetworkState preContingencyNetworkState,
+                                                                        final VirtualNetwork preContingencyNetworkState,
                                                                         final boolean automatonsOnly,
                                                                         final ReportNode reportNode) {
         Map<State, PostPerimeterResult> contingencyScenarioResults = new ConcurrentHashMap<>();
@@ -177,7 +177,7 @@ public class CastorContingencyScenarios {
         return contingencyScenarioResults;
     }
 
-    private AutomatonSimulator createAutomatonSimulator(PrePerimeterResult prePerimeterSensitivityOutput, LogicalNetworkState preContingencyNetworkState, ReportNode reportNode) {
+    private AutomatonSimulator createAutomatonSimulator(PrePerimeterResult prePerimeterSensitivityOutput, VirtualNetwork preContingencyNetworkState, ReportNode reportNode) {
         return new AutomatonSimulator(
             crac,
             raoParameters,
@@ -192,7 +192,7 @@ public class CastorContingencyScenarios {
     }
 
     private Object runScenario(final PrePerimeterResult prePerimeterSensitivityOutput,
-                               final LogicalNetworkState preContingencyNetworkState,
+                               final VirtualNetwork preContingencyNetworkState,
                                final boolean automatonsOnly,
                                final ContingencyScenario optimizedScenario,
                                final Network network,
@@ -211,7 +211,7 @@ public class CastorContingencyScenarios {
         optimizedScenario.getCurativePerimeters().forEach(perimeter -> curativeStates.addAll(perimeter.getAllStates()));
         PrePerimeterResult preCurativeResult = prePerimeterSensitivityOutput;
         // state of the network in the scenario: it is tracked from the results, and never read in the network
-        LogicalNetworkState currentState = preContingencyNetworkState;
+        VirtualNetwork currentState = preContingencyNetworkState;
         double sensitivityFailureOvercost = getSensitivityFailureOvercost(raoParameters);
 
         // Simulate automaton instant
@@ -298,7 +298,7 @@ public class CastorContingencyScenarios {
                                                    final Network network,
                                                    final PrePerimeterResult prePerimeterSensitivityOutput,
                                                    final OptimizationResult optimizationResult,
-                                                   final LogicalNetworkState postOptimizationState,
+                                                   final VirtualNetwork postOptimizationState,
                                                    final ReportNode reportNode) {
         // if it's the last instant, no need to recompute things because the optimization result already contains all following states. (none)
         if (state.getInstant().equals(crac.getLastInstant())) {
@@ -341,7 +341,7 @@ public class CastorContingencyScenarios {
     private OptimizationResult optimizeCurativePerimeter(final Perimeter curativePerimeter,
                                                          final Network network,
                                                          final PrePerimeterResult prePerimeterSensitivityOutput,
-                                                         final LogicalNetworkState currentState,
+                                                         final VirtualNetwork currentState,
                                                          final Map<State, OptimizationResult> resultsPerPerimeter,
                                                          final Map<State, PrePerimeterResult> prePerimeterResultPerPerimeter,
                                                          final ReportNode reportNode) {
@@ -418,7 +418,7 @@ public class CastorContingencyScenarios {
     private Set<NetworkAction> runCurativePreSolve(final Perimeter curativePerimeter,
                                                     final Network network,
                                                     final PrePerimeterResult prePerimeterSensitivityOutput,
-                                                    final LogicalNetworkState currentState,
+                                                    final VirtualNetwork currentState,
                                                     final ReportNode reportNode) {
         State curativeState = curativePerimeter.getRaOptimisationState();
         RaoParameters preSolveRaoParameters = presolve.getRaoParameters();

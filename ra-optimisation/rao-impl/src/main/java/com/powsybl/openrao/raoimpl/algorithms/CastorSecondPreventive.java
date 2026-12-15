@@ -23,9 +23,9 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -82,7 +82,7 @@ public class CastorSecondPreventive {
 
     private final SearchTreeRunContext presolve;
     // state of the initial network (the second preventive optimization starts again from it)
-    private final LogicalNetworkState initialNetworkState;
+    private final VirtualNetwork initialNetworkState;
 
     public CastorSecondPreventive(final Crac crac,
                                   final RaoParameters raoParameters,
@@ -305,7 +305,7 @@ public class CastorSecondPreventive {
         CastorReports.reportSecondPreventivePerimeterOptimizationStart(secondPreventiveReportNode);
         OptimizationResult secondPreventiveResult = optimizeSecondPreventivePerimeter(initialOutput, sensiWithPostContingencyRemedialActions, firstPreventiveResult, appliedArasAndCras).join();
         // the state of the network after the second preventive RAs is deduced from the result, it is not read in the network
-        LogicalNetworkState postPraNetworkState = initialNetworkState.withOptimizationResult(secondPreventiveResult, crac.getPreventiveState());
+        VirtualNetwork postPraNetworkState = initialNetworkState.withOptimizationResult(secondPreventiveResult, crac.getPreventiveState());
         // Re-run sensitivity computation based on PRAs without CRAs, to access after PRA results
         PrePerimeterResult postPraSensitivityAnalysisOutput = prePerimeterSensitivityAnalysis.runBasedOnInitialResults(
             network,
@@ -445,7 +445,7 @@ public class CastorSecondPreventive {
 
     record SecondPreventiveRaoResult(OptimizationResult perimeterResult,
                                      PrePerimeterResult postPraSensitivityAnalysisOutput,
-                                     LogicalNetworkState postPraNetworkState,
+                                     VirtualNetwork postPraNetworkState,
                                      AppliedRemedialActions appliedArasAndCras) {
     }
 

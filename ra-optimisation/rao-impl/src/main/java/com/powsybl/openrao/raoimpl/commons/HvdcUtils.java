@@ -194,7 +194,7 @@ public final class HvdcUtils {
      * @param rangeActions set of range actions to filter
      * @param networkState state of the network (the AC emulation is not read in the network)
      */
-    public static Set<RangeAction<?>> filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(Set<RangeAction<?>> rangeActions, LogicalNetworkState networkState) {
+    public static Set<RangeAction<?>> filterOutHvdcRangeActionsOnHvdcLineInAcEmulation(Set<RangeAction<?>> rangeActions, VirtualNetwork networkState) {
         return rangeActions.stream().filter(ra -> {
             if (ra instanceof HvdcRangeAction hvdcRangeAction) {
                 return !networkState.isInAcEmulation(hvdcRangeAction);
@@ -207,7 +207,7 @@ public final class HvdcUtils {
      * Same as {@link #getHvdcRangeActionsOnHvdcLineInAcEmulation(Set, Network)}, the AC emulation being given by the
      * state of the network instead of being read in the network
      */
-    public static Set<HvdcRangeAction> getHvdcRangeActionsOnHvdcLineInAcEmulation(Set<HvdcRangeAction> hvdcRangeActions, LogicalNetworkState networkState) {
+    public static Set<HvdcRangeAction> getHvdcRangeActionsOnHvdcLineInAcEmulation(Set<HvdcRangeAction> hvdcRangeActions, VirtualNetwork networkState) {
         return hvdcRangeActions.stream()
             .filter(networkState::isInAcEmulation)
             .collect(Collectors.toSet());

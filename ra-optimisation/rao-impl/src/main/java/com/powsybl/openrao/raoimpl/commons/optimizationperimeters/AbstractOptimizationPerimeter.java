@@ -18,7 +18,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.loopflowextension.LoopFlowThreshold;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 
@@ -130,11 +130,11 @@ public abstract class AbstractOptimizationPerimeter implements OptimizationPerim
         return availableRangeActions.values().stream().flatMap(Collection::stream).collect(Collectors.toSet());
     }
 
-    public Set<RangeAction<?>> getRangeActionsWithoutHvdcInAcEmulation(LogicalNetworkState networkState) {
+    public Set<RangeAction<?>> getRangeActionsWithoutHvdcInAcEmulation(VirtualNetwork networkState) {
         return removeHvdcInAcEmulation(networkState, availableRangeActions).values().stream().flatMap(Collection::stream).collect(Collectors.toSet());
     }
 
-    public Map<State, Set<RangeAction<?>>> getRangeActionsWithoutHvdcInAcEmulationPerState(LogicalNetworkState networkState) {
+    public Map<State, Set<RangeAction<?>>> getRangeActionsWithoutHvdcInAcEmulationPerState(VirtualNetwork networkState) {
         return removeHvdcInAcEmulation(networkState, availableRangeActions);
     }
 
@@ -194,7 +194,7 @@ public abstract class AbstractOptimizationPerimeter implements OptimizationPerim
         }
     }
 
-    private Map<State, Set<RangeAction<?>>> removeHvdcInAcEmulation(LogicalNetworkState networkState, Map<State, Set<RangeAction<?>>> allAvailableRangeActionsPerState) {
+    private Map<State, Set<RangeAction<?>>> removeHvdcInAcEmulation(VirtualNetwork networkState, Map<State, Set<RangeAction<?>>> allAvailableRangeActionsPerState) {
         return allAvailableRangeActionsPerState.entrySet().stream()
             .collect(Collectors.toMap(
                 Map.Entry::getKey,

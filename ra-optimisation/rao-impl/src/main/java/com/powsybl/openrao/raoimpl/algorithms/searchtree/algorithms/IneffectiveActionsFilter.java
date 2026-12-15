@@ -10,8 +10,8 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 import com.powsybl.action.Action;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.reports.SearchTreeReports;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 
@@ -26,12 +26,12 @@ import java.util.stream.Collectors;
  * @author Philippe Edwards {@literal <philippe.edwards at rte-france.com>}
  */
 public class IneffectiveActionsFilter implements NetworkActionCombinationFilter {
-    private final Supplier<LogicalNetworkState> networkStateSupplier;
+    private final Supplier<VirtualNetwork> networkStateSupplier;
 
     /**
      * @param networkStateSupplier gives the state of the network on which the impact of the actions is evaluated
      */
-    public IneffectiveActionsFilter(Supplier<LogicalNetworkState> networkStateSupplier) {
+    public IneffectiveActionsFilter(Supplier<VirtualNetwork> networkStateSupplier) {
         this.networkStateSupplier = networkStateSupplier;
     }
 
@@ -78,7 +78,7 @@ public class IneffectiveActionsFilter implements NetworkActionCombinationFilter 
      */
     private boolean extractElementaryActionsWithImpact(NetworkActionCombination networkActionCombination, Set<Set<Action>> elementaryActions) {
         Set<Action> effectiveActions = new HashSet<>();
-        LogicalNetworkState networkState = networkStateSupplier.get();
+        VirtualNetwork networkState = networkStateSupplier.get();
 
         for (NetworkAction networkAction : networkActionCombination.getNetworkActionSet()) {
             for (Action action : networkAction.getElementaryActions()) {

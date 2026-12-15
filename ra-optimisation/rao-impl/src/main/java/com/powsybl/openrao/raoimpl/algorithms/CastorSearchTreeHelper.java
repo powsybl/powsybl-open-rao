@@ -19,9 +19,9 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolvePar
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms.SearchTree;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.TreeParameters;
@@ -47,7 +47,7 @@ final class CastorSearchTreeHelper {
     static SearchTreeParameters buildSearchTreeParameters(final RaoParameters raoParameters,
                                                            final TreeParameters treeParameters,
                                                            final Crac crac,
-                                                           final LogicalNetworkState networkState,
+                                                           final VirtualNetwork networkState,
                                                            final Set<String> operatorsNotSharingCras,
                                                            final ReportNode reportNode) {
         SearchTreeParameters.SearchTreeParametersBuilder searchTreeParametersBuilder = SearchTreeParameters.create(reportNode)
@@ -70,7 +70,7 @@ final class CastorSearchTreeHelper {
      * @param networkState state of the network before the optimization of the perimeter (it is not read in the network)
      */
     static OptimizationResult runSearchTree(final Network network,
-                                            final LogicalNetworkState networkState,
+                                            final VirtualNetwork networkState,
                                             final OptimizationPerimeter optPerimeter,
                                             final ObjectiveFunction objectiveFunction,
                                             final FlowResult initialFlowResult,

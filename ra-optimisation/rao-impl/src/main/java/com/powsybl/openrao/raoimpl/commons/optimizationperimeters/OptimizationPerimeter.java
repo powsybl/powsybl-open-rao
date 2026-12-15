@@ -11,7 +11,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 
 import java.util.Map;
 import java.util.Set;
@@ -92,6 +92,6 @@ public interface OptimizationPerimeter {
     /**
      * Make a deep copy of an optimization perimeter but filter out HVDC range action pointing to an hvdc line in ac emulation mode in network
      */
-    OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(LogicalNetworkState networkState);
+    OptimizationPerimeter copyWithFilteredAvailableHvdcRangeAction(VirtualNetwork networkState);
 
 }

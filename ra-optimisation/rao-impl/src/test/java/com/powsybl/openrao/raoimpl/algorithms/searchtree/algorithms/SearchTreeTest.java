@@ -33,11 +33,11 @@ import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityPa
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.HvdcUtils;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkStateTestUtils;
 import com.powsybl.openrao.raoimpl.commons.NetworkActionCombination;
 import com.powsybl.openrao.raoimpl.commons.SensitivityComputer;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetworkTestUtils;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -194,7 +194,7 @@ class SearchTreeTest {
         when(searchTreeInput.getPreOptimizationAppliedRemedialActions()).thenReturn(appliedRemedialActions);
         network = Mockito.mock(Network.class);
         when(searchTreeInput.getNetwork()).thenReturn(network);
-        LogicalNetworkState networkState = LogicalNetworkStateTestUtils.stateForMockedNetworkActions(network);
+        VirtualNetwork networkState = VirtualNetworkTestUtils.stateForMockedNetworkActions(network);
         when(searchTreeInput.getNetworkState()).thenReturn(networkState);
         optimizationPerimeter = Mockito.mock(OptimizationPerimeter.class);
         availableNetworkActions = new HashSet<>();

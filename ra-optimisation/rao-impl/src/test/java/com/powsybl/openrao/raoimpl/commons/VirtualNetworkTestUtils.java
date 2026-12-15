@@ -20,9 +20,9 @@ import static org.mockito.ArgumentMatchers.any;
 /**
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-public final class LogicalNetworkStateTestUtils {
+public final class VirtualNetworkTestUtils {
 
-    private LogicalNetworkStateTestUtils() {
+    private VirtualNetworkTestUtils() {
     }
 
     /**
@@ -30,9 +30,9 @@ public final class LogicalNetworkStateTestUtils {
      * interpret: every network action can be applied and has an impact, and none changes the topology. The rest is
      * the state of the network.
      */
-    public static LogicalNetworkState stateForMockedNetworkActions(Network network) {
-        LogicalNetworkState realState = LogicalNetworkState.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of()));
-        LogicalNetworkState state = Mockito.mock(LogicalNetworkState.class, AdditionalAnswers.delegatesTo(realState));
+    public static VirtualNetwork stateForMockedNetworkActions(Network network) {
+        VirtualNetwork realState = VirtualNetwork.fromNetwork(network, new RangeActionSetpointResultImpl(Map.of()));
+        VirtualNetwork state = Mockito.mock(VirtualNetwork.class, AdditionalAnswers.delegatesTo(realState));
         Mockito.doReturn(state).when(state).withNetworkActions(any());
         Mockito.doReturn(true).when(state).canBeApplied(any());
         Mockito.doReturn(true).when(state).hasImpact(any(NetworkAction.class));

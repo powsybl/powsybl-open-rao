@@ -28,10 +28,10 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.PostPerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.commons.FlowResultExtensionHelper;
-import com.powsybl.openrao.raoimpl.commons.LogicalNetworkState;
 import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.commons.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
@@ -119,7 +119,7 @@ final class RaoResultHelper {
             // The network is neither modified nor copied: no remedial action is applied on it, the sensitivity
             // analyses simulate them.
             RaoUtil.warmUpNetwork(network);
-            final LogicalNetworkState initialNetworkState = LogicalNetworkState.fromNetwork(network, crac, initialFlowResult);
+            final VirtualNetwork initialNetworkState = VirtualNetwork.fromNetwork(network, crac, initialFlowResult);
             final State preventiveState = crac.getPreventiveState();
 
             // this result is only used as a data holder for flows: it does not contain the proper objective function value in costly
@@ -128,7 +128,7 @@ final class RaoResultHelper {
             raoResult.getActivatedRangeActionsDuringState(preventiveState).forEach(
                 rangeAction -> preventiveSetpoints.put(rangeAction, raoResult.getOptimizedSetPointOnState(preventiveState, rangeAction))
             );
-            final LogicalNetworkState postPraNetworkState = initialNetworkState
+            final VirtualNetwork postPraNetworkState = initialNetworkState
                 .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(preventiveState))
                 .withSetpoints(preventiveSetpoints);
             final PrePerimeterResult preventivePrePerimeterResult = initialPrePerimeterSensitivityAnalysis.runBasedOnInitialResults(
@@ -247,7 +247,7 @@ final class RaoResultHelper {
                                                    List<Instant> postOutageInstants,
                                                    PrePerimeterResult initialFlowResult,
                                                    PostPerimeterResult preventivePostPerimeterResult,
-                                                   LogicalNetworkState postPraNetworkState,
+                                                   VirtualNetwork postPraNetworkState,
                                                    Map<State, PostPerimeterResult> postMergingContingencyResults,
                                                    ToolProvider toolProvider,
                                                    RaoParameters raoParameters,
