@@ -10,8 +10,12 @@ package com.powsybl.openrao.sensitivityanalysis;
 import com.powsybl.action.Action;
 import com.powsybl.action.PhaseTapChangerTapPositionAction;
 import com.powsybl.action.RatioTapChangerTapPositionAction;
+import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.computation.local.LocalComputationManager;
+import com.powsybl.contingency.BranchContingency;
+import com.powsybl.contingency.Contingency;
+import com.powsybl.contingency.SwitchContingency;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -47,6 +51,22 @@ class SystematicSensitivityAdapterTest {
     public static final double DOUBLE_TOLERANCE = 1e-6;
     private static final String OUTAGE_INSTANT_ID = "outage";
     private static final String CURATIVE_INSTANT_ID = "curative";
+
+    @Test
+    void testBaseCaseReconnectionOfAContingencyElementIsNotSimulatedWithThisContingency() {
+        Action closeLine = new TerminalsConnectionAction("close line", "line", false);
+        Action openLine = new TerminalsConnectionAction("open line", "line", true);
+        Action closeSwitch = new SwitchAction("close switch", "switch", false);
+        Action closeOtherLine = new TerminalsConnectionAction("close other line", "other line", false);
+        Action tap = new PhaseTapChangerTapPositionAction("tap", "pst", false, 3);
+        List<Action> actions = List.of(closeLine, openLine, closeSwitch, closeOtherLine, tap);
+
+        Contingency lineAndSwitch = new Contingency("co", List.of(new BranchContingency("line"), new SwitchContingency("switch")));
+        assertEquals(List.of(openLine, closeOtherLine, tap), SystematicSensitivityAdapter.withoutReconnectionOfContingencyElements(actions, lineAndSwitch));
+
+        Contingency other = new Contingency("other", List.of(new BranchContingency("another line")));
+        assertEquals(actions, SystematicSensitivityAdapter.withoutReconnectionOfContingencyElements(actions, other));
+    }
 
     @Test
     void testWithoutAppliedRa() {
