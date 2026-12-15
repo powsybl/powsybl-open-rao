@@ -11,6 +11,7 @@ import com.powsybl.action.Action;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +30,22 @@ import java.util.Optional;
  * @author Baptiste Seguinot {@literal <baptiste.seguinot at rte-france.com>}
  */
 public interface RangeAction<T extends RangeAction<T>> extends RemedialAction<T> {
+
+    /**
+     * Get the current setpoint of the range action in a virtual network: the one given by the values of its network
+     * elements. By default, a range action acts on no network element: its setpoint is the one of the base network.
+     */
+    default double getCurrentSetpoint(VirtualNetwork network) {
+        return getCurrentSetpoint(network.getBaseNetwork());
+    }
+
+    /**
+     * The virtual network once the setpoint is applied on the network elements of the range action. By default, a
+     * range action acts on no network element: nothing changes.
+     */
+    default VirtualNetwork apply(VirtualNetwork network, double setpoint) {
+        return network;
+    }
 
     /**
      * The powsybl actions equivalent to applying the given setpoint

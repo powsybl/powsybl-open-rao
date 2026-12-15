@@ -239,7 +239,7 @@ class SystematicSensitivityAdapterTest {
         RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
         RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
-        when(unsupportedRangeAction.getCurrentSetpoint(any())).thenReturn(0.);
+        when(unsupportedRangeAction.getCurrentSetpoint(any(Network.class))).thenReturn(0.);
         when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         State unsupportedState = crac.getState("Contingency FR1 FR3", curativeInstant);
@@ -265,7 +265,7 @@ class SystematicSensitivityAdapterTest {
 
         // the state whose CRA cannot be simulated fails, and its range action is not applied on the network
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(unsupportedState));
-        verify(unsupportedRangeAction, never()).apply(any(), anyDouble());
+        verify(unsupportedRangeAction, never()).apply(any(Network.class), anyDouble());
 
         // the network is left untouched
         assertEquals(workingVariantId, network.getVariantManager().getWorkingVariantId());
@@ -281,10 +281,10 @@ class SystematicSensitivityAdapterTest {
         RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
         RangeAction<?> supportedRangeAction = Mockito.mock(RangeAction.class);
-        when(supportedRangeAction.getCurrentSetpoint(any())).thenReturn(0.);
+        when(supportedRangeAction.getCurrentSetpoint(any(Network.class))).thenReturn(0.);
         when(supportedRangeAction.toActions(anyDouble(), any())).thenReturn(List.of(new PhaseTapChangerTapPositionAction("pst", "BBE2AA1  BBE3AA1  1", false, -3)));
         RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
-        when(unsupportedRangeAction.getCurrentSetpoint(any())).thenReturn(0.);
+        when(unsupportedRangeAction.getCurrentSetpoint(any(Network.class))).thenReturn(0.);
         when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
         State supportedState = crac.getState("Contingency FR1 FR3", curativeInstant);
         State unsupportedState = crac.getState("Contingency FR1 FR2", curativeInstant);
@@ -305,8 +305,8 @@ class SystematicSensitivityAdapterTest {
         );
 
         // nothing is applied on the network: the supported state is simulated, the unsupported one fails
-        verify(supportedRangeAction, never()).apply(any(), anyDouble());
-        verify(unsupportedRangeAction, never()).apply(any(), anyDouble());
+        verify(supportedRangeAction, never()).apply(any(Network.class), anyDouble());
+        verify(unsupportedRangeAction, never()).apply(any(Network.class), anyDouble());
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus(supportedState));
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(unsupportedState));
         // operator strategy state: "alternative" results of the MockSensiProvider

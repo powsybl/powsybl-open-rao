@@ -19,6 +19,7 @@ import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.io.commons.iidm.IidmHvdcHelper;
 
 import java.util.Collections;
@@ -81,6 +82,18 @@ public class HvdcRangeActionImpl extends AbstractRangeAction<HvdcRangeAction> im
         // Possible only if the network element associated is NOT in ac emulation mode (ie. fixed active power setpoint operation only)
         checkNotInAcEmulationMode(network);
         toAction(targetSetpoint).toModification().apply(network, true, ReportNode.NO_OP);
+    }
+
+    @Override
+    public double getCurrentSetpoint(VirtualNetwork network) {
+        Double setpoint = network.getHvdcSetpoints().get(networkElementId);
+        return setpoint != null ? setpoint : getCurrentSetpoint(network.getBaseNetwork());
+    }
+
+    @Override
+    public VirtualNetwork apply(VirtualNetwork network, double targetSetpoint) {
+        // on a line operated in AC emulation, it is the set-point the line is operated at once its AC emulation is deactivated
+        return network.withHvdcSetpoint(networkElementId, targetSetpoint);
     }
 
     @Override

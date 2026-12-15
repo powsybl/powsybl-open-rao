@@ -36,8 +36,6 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 
 import java.util.ArrayList;
@@ -162,31 +160,45 @@ public final class VirtualNetwork {
 
     /**
      * The network once the set-points of the range actions are applied on their network elements, as
-     * {@code RangeAction::apply} would do on a network. A range action which does not act on a network element
-     * changes nothing.
+     * {@code RangeAction::apply} would do on a network.
      */
     public VirtualNetwork withSetpoints(Map<RangeAction<?>, Double> newSetpoints) {
-        if (newSetpoints.isEmpty()) {
-            return this;
+        VirtualNetwork newNetwork = this;
+        for (Map.Entry<RangeAction<?>, Double> e : newSetpoints.entrySet()) {
+            newNetwork = e.getKey().apply(newNetwork, e.getValue());
         }
-        NetworkDelta.Builder builder = delta.toBuilder();
-        newSetpoints.forEach((rangeAction, setpoint) -> {
-            if (rangeAction instanceof PstRangeAction pstRangeAction && getPhaseTapChanger(pstRangeAction.getNetworkElementId()) != null) {
-                builder.setPstTap(pstRangeAction.getNetworkElementId(), pstRangeAction.convertAngleToTap(setpoint));
-            } else if (rangeAction instanceof InjectionRangeAction injectionRangeAction) {
-                injectionRangeAction.getInjectionDistributionKeysIds().forEach((injectionId, key) -> {
-                    // same convention as InjectionRangeAction::apply
-                    if (baseNetwork.getGenerator(injectionId) != null) {
-                        builder.setGeneratorTargetP(injectionId, setpoint * key);
-                    } else if (baseNetwork.getLoad(injectionId) != null) {
-                        builder.setLoadP0(injectionId, -setpoint * key);
-                    }
-                });
-            } else if (rangeAction instanceof HvdcRangeAction hvdcRangeAction) {
-                builder.setHvdcSetpoint(hvdcRangeAction.getNetworkElementId(), setpoint);
-            }
-        });
-        return withDelta(builder.build());
+        return newNetwork;
+    }
+
+    /**
+     * The network once the tap of a PST is set
+     */
+    public VirtualNetwork withPstTap(String transformerId, int tap) {
+        return withDelta(delta.toBuilder().setPstTap(transformerId, tap).build());
+    }
+
+    /**
+     * The network once the target P of a generator is set
+     */
+    public VirtualNetwork withGeneratorTargetP(String generatorId, double targetP) {
+        return withDelta(delta.toBuilder().setGeneratorTargetP(generatorId, targetP).build());
+    }
+
+    /**
+     * The network once the P0 of a load is set
+     */
+    public VirtualNetwork withLoadP0(String loadId, double p0) {
+        return withDelta(delta.toBuilder().setLoadP0(loadId, p0).build());
+    }
+
+    /**
+     * The network once the active power set-point of a HVDC line is set. On a line operated in AC emulation, it is
+     * the set-point the line is operated at once its AC emulation is deactivated.
+     *
+     * @param signedSetpoint positive from side 1 to side 2: its sign gives the converters mode
+     */
+    public VirtualNetwork withHvdcSetpoint(String hvdcLineId, double signedSetpoint) {
+        return withDelta(delta.toBuilder().setHvdcSetpoint(hvdcLineId, signedSetpoint).build());
     }
 
     /**
@@ -329,29 +341,10 @@ public final class VirtualNetwork {
     }
 
     /**
-     * Set-point of a range action, as {@code RangeAction::getCurrentSetpoint} would read it in a network. A range
-     * action which does not act on a network element has the set-point it has on the base network.
+     * Set-point of a range action, as {@code RangeAction::getCurrentSetpoint} would read it in a network
      */
     public double getSetpoint(RangeAction<?> rangeAction) {
-        if (rangeAction instanceof PstRangeAction pstRangeAction && getPhaseTapChanger(pstRangeAction.getNetworkElementId()) != null) {
-            return pstRangeAction.convertTapToAngle(getPstTap(pstRangeAction.getNetworkElementId()));
-        } else if (rangeAction instanceof InjectionRangeAction injectionRangeAction) {
-            // same computation as IidmInjectionHelper::getCurrentSetpoint
-            double[] injectionSetpoints = injectionRangeAction.getInjectionDistributionKeysIds().entrySet().stream()
-                .mapToDouble(entry -> {
-                    Double targetP = getGeneratorTargetP(entry.getKey());
-                    return targetP != null ? targetP / entry.getValue() : -getLoadP0(entry.getKey()) / entry.getValue();
-                })
-                .sorted()
-                .toArray();
-            if (injectionSetpoints.length > 1 && Math.abs(injectionSetpoints[0] - injectionSetpoints[injectionSetpoints.length - 1]) >= 1) {
-                throw new OpenRaoException("Cannot evaluate reference setpoint of InjectionRangeAction, as the injections are not distributed according to their key");
-            }
-            return injectionSetpoints[0];
-        } else if (rangeAction instanceof HvdcRangeAction hvdcRangeAction && delta.getHvdcSetpoint(hvdcRangeAction.getNetworkElementId()) != null) {
-            return delta.getHvdcSetpoint(hvdcRangeAction.getNetworkElementId());
-        }
-        return rangeAction.getCurrentSetpoint(baseNetwork);
+        return rangeAction.getCurrentSetpoint(this);
     }
 
     /**
@@ -384,7 +377,7 @@ public final class VirtualNetwork {
     /**
      * @return the tap of the PST, null if it does not exist
      */
-    Integer getPstTap(String transformerId) {
+    public Integer getPstTap(String transformerId) {
         Integer tap = delta.getPstTap(transformerId);
         if (tap != null) {
             return tap;
@@ -396,7 +389,7 @@ public final class VirtualNetwork {
     /**
      * @return the target P of the generator, null if it does not exist
      */
-    Double getGeneratorTargetP(String generatorId) {
+    public Double getGeneratorTargetP(String generatorId) {
         Double targetP = delta.getGeneratorTargetP(generatorId);
         if (targetP != null) {
             return targetP;
@@ -408,7 +401,7 @@ public final class VirtualNetwork {
     /**
      * @return the P0 of the load, null if it does not exist
      */
-    Double getLoadP0(String loadId) {
+    public Double getLoadP0(String loadId) {
         Double p0 = delta.getLoadP0(loadId);
         if (p0 != null) {
             return p0;
