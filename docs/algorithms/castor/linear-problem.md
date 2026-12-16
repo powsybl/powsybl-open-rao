@@ -3,6 +3,7 @@
 ```{toctree}
 :hidden:
 linear-problem/core-problem-filler.md
+linear-problem/counter-trade-actions.md
 linear-problem/objective-function-types.md
 linear-problem/special-features.md
 linear-problem/time-coupled-constraints.md
@@ -15,7 +16,7 @@ linear-problem/ra-usage-limits-filler.md
 
 ## Introduction
 
-The Linear RAO optimizes the linear remedial actions (for now: PSTs, HVDCs, injection range actions) according to a 
+The Linear RAO optimizes the linear remedial actions (for now: PSTs, HVDCs, injection range actions, counter-trade range actions) according to a 
 configurable objective function (e.g. maximization of the minimum margin). The solving algorithm approximates the impact 
 of the remedial actions on the network flows with linear sensitivity coefficients (hence the "**L**inear **R**emedial 
 **A**ctions" name, or **LRA**s). 

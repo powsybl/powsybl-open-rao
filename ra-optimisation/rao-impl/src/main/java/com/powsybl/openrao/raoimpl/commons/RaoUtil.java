@@ -7,15 +7,20 @@
 
 package com.powsybl.openrao.raoimpl.commons;
 
+import com.powsybl.action.GeneratorAction;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
+import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
+import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
+import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
+import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -24,6 +29,7 @@ import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
@@ -47,23 +53,17 @@ import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
+import com.powsybl.sensitivity.SensitivityVariableSet;
 import org.apache.commons.lang3.tuple.Pair;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getLoadFlowProvider;
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
 import static com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.getPstModel;
+import static com.powsybl.openrao.raoimpl.commons.CounterTradingUtils.*;
 import static com.powsybl.openrao.raoimpl.commons.HvdcUtils.addNetworkActionAssociatedWithHvdcRangeAction;
 import static com.powsybl.openrao.raoimpl.commons.HvdcUtils.updateHvdcRangeActionInitialSetpoint;
 import static java.lang.String.format;
@@ -72,6 +72,8 @@ import static java.lang.String.format;
  * @author Joris Mancini {@literal <joris.mancini at rte-france.com>}
  */
 public final class RaoUtil {
+    private static final double WEIGHT_TOLERANCE = 1e-10;
+
     private RaoUtil() {
     }
 
@@ -82,6 +84,50 @@ public final class RaoUtil {
         updateHvdcRangeActionInitialSetpoint(raoInput.getCrac(), raoInput.getNetwork(), raoParameters, reportNode);
         addNetworkActionAssociatedWithHvdcRangeAction(raoInput.getCrac(), raoInput.getNetwork());
         checkCurativeRaUsageLimit(raoInput.getCrac());
+        initCounterTrading(raoInput, reportNode);
+    }
+
+    public static void initCounterTrading(RaoInput raoInput, ReportNode reportNode) {
+        checkCounterTradingPreconditions(raoInput);
+        reportCounterTradingMissingCounterparts(raoInput.getCrac(), reportNode);
+        Network network = raoInput.getNetwork();
+        for (CounterTradeRangeAction ra : raoInput.getCrac().getCounterTradeRangeActions()) {
+            initCounterTradeRangeAction(ra, network, raoInput, reportNode);
+        }
+        checkCounterTradingInjectionOverlap(raoInput.getCrac());
+    }
+
+    /**
+     * This method initializes both the GLSKs and the ordering for the counter trade remedial action
+     * Depending on the glsk provider provided in input.
+     * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables are available
+     */
+    static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
+        Map<String, Double> weights;
+        if (raoInput.getGlskProvider() == null) {
+            CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
+            weights = computeProportionalShares(ra.getAreaId(), network);
+        } else {
+            weights = getAreaWeights(ra, raoInput.getGlskProvider());
+        }
+        CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
+                weights,
+                network,
+                WEIGHT_TOLERANCE,
+                ra.getMinAdmissibleSetpoint(0),
+                ra.getMaxAdmissibleSetpoint(0)
+        );
+        ra.initCounterTrading(weights, counterTradeGeneratorOrdering);
+    }
+
+    private static Map<String, Double> getAreaWeights(CounterTradeRangeAction ra, ZonalData<SensitivityVariableSet> glskProvider) {
+        SensitivityVariableSet glsk = glskProvider.getData(ra.getAreaId());
+        if (glsk == null) {
+            throw new OpenRaoException(format("No GLSK found for area %s of counter-trading action %s", ra.getAreaId(), ra.getId()));
+        }
+        Map<String, Double> weights = new LinkedHashMap<>();
+        glsk.getVariablesById().forEach((id, variable) -> weights.put(id, variable.getWeight()));
+        return weights;
     }
 
     /**
@@ -184,7 +230,6 @@ public final class RaoUtil {
                 }
             }
         }
-
     }
 
     public static void initNetwork(Network network, String networkVariantId) {
@@ -259,6 +304,83 @@ public final class RaoUtil {
             throw new OpenRaoException(format("Objective function type %s requires a config with costly min margin parameters",
                 raoParameters.getObjectiveFunctionParameters().getType()));
         }
+    }
+
+    private static void checkCounterTradingPreconditions(RaoInput raoInput) {
+        raoInput.getCrac().getCounterTradeRangeActions().stream()
+            .filter(action -> action.getAreaId() == null)
+            .findFirst()
+            .ifPresent(action -> {
+                throw new OpenRaoException(format(
+                    "Counter trading action %s does not define an area.", action.getId()));
+            });
+        raoInput.getCrac().getCounterTradeRangeActions().stream()
+            .collect(Collectors.groupingBy(CounterTradeRangeAction::getAreaId, Collectors.counting()))
+            .entrySet().stream()
+            .filter(entry -> entry.getValue() > 1)
+            .findFirst()
+            .ifPresent(entry -> {
+                throw new OpenRaoException(format(
+                    "Several counter trading actions target area %s: only one counter trading action per area is supported", entry.getKey()));
+            });
+        raoInput.getCrac().getCounterTradeRangeActions().forEach(action ->
+                action.getUsageRules().stream()
+                        .map(UsageRule::getInstant)
+                        .filter(instant -> !instant.isPreventive())
+                        .findFirst()
+                        .ifPresent(instant -> {
+                            throw new OpenRaoException(format(
+                                    "Counter trading action %s is available at instant %s: only preventive counter trading actions are supported",
+                                    action.getId(), instant.getId()));
+                        }));
+    }
+
+    private static void reportCounterTradingMissingCounterparts(Crac crac, ReportNode reportNode) {
+        Set<String> counterTradeAreas = crac.getCounterTradeRangeActions().stream()
+            .map(CounterTradeRangeAction::getAreaId)
+            .collect(Collectors.toSet());
+        for (CounterTradeRangeAction ra : crac.getCounterTradeRangeActions()) {
+            boolean hasCounterpart = false;
+            for (ConnectedArea connectedArea : ra.getConnectedAreas()) {
+                if (counterTradeAreas.contains(connectedArea.getAreaId())) {
+                    hasCounterpart = true;
+                } else {
+                    CommonReports.reportCounterTradeNoCounterpart(reportNode, ra.getId(), ra.getAreaId(), connectedArea.getAreaId());
+                }
+            }
+            if (!hasCounterpart) {
+                CommonReports.reportCounterTradeNoConnectedArea(reportNode, ra.getAreaId());
+            }
+        }
+    }
+
+    // a generator redispatched by an injection range action must not belong to a counter-trading GLSK: composing the two
+    // is not supported yet, since the injection changes the proportions the GLSK was computed from
+    private static void checkCounterTradingInjectionOverlap(Crac crac) {
+        Set<String> counterTradedGeneratorIds = crac.getCounterTradeRangeActions().stream()
+            .flatMap(ra -> ra.getGlsk().getOrDefault(ra.getAreaId(), Map.of()).keySet().stream())
+            .collect(Collectors.toSet());
+        crac.getInjectionRangeActions().forEach(injectionRangeAction ->
+            injectionRangeAction.getInjectionDistributionKeysIds().keySet().stream()
+                .filter(counterTradedGeneratorIds::contains)
+                .findFirst()
+                .ifPresent(generatorId -> {
+                    throw new OpenRaoException(format(
+                        "Generator %s is both subject to injection range action %s and to the GLSK of a counter-trading action: this combination is not supported",
+                        generatorId, injectionRangeAction.getId()));
+                }));
+        // network actions are applied before range actions: a generator setpoint would break the frozen generator ordering
+        crac.getNetworkActions().forEach(networkAction ->
+            networkAction.getElementaryActions().stream()
+                .filter(GeneratorAction.class::isInstance)
+                .map(action -> ((GeneratorAction) action).getGeneratorId())
+                .filter(counterTradedGeneratorIds::contains)
+                .findFirst()
+                .ifPresent(generatorId -> {
+                    throw new OpenRaoException(format(
+                        "Generator %s is both subject to network action %s and to the GLSK of a counter-trading action: this combination is not supported",
+                        generatorId, networkAction.getId()));
+                }));
     }
 
     public static void checkCnecsThresholdsUnit(final RaoParameters raoParameters,
@@ -346,8 +468,8 @@ public final class RaoUtil {
 
             if (previousUsageStateOptional.isPresent()) {
                 Optional<RangeAction<?>> correspondingRa = optimizationContext.getRangeActionsPerState().get(previousUsageStateOptional.get()).stream()
-                    .filter(ra -> ra.getId().equals(rangeAction.getId()) || ra.getNetworkElementsIds().equals(rangeAction.getNetworkElementsIds()))
-                    .findAny();
+                        .filter(ra -> ra.getId().equals(rangeAction.getId()) || sameLever(ra, rangeAction))
+                        .findAny();
 
                 if (correspondingRa.isPresent()) {
                     return Pair.of(correspondingRa.get(), previousUsageStateOptional.get());
@@ -358,6 +480,14 @@ public final class RaoUtil {
         } else {
             throw new OpenRaoException("Linear optimization does not handle range actions which are neither PREVENTIVE nor CURATIVE.");
         }
+    }
+
+    // CT actions have no network element: two of them act on the same lever when they share the same area.
+    public static boolean sameLever(RangeAction<?> ra1, RangeAction<?> ra2) {
+        if (ra1 instanceof CounterTradeRangeAction ct1 && ra2 instanceof CounterTradeRangeAction ct2) {
+            return Objects.equals(ct1.getAreaId(), ct2.getAreaId());
+        }
+        return ra1.getNetworkElementsIds().equals(ra2.getNetworkElementsIds());
     }
 
     public static double getLargestCnecThreshold(Set<FlowCnec> flowCnecs, Unit unit) {
