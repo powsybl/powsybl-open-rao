@@ -110,9 +110,17 @@ class RaoUtilTest {
                 .withInitialSetpoint(0d)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput);
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
         assertNotNull(ra.getGlsk().get(ra.getAreaId()));
         assertNotNull(ra.getGeneratorOrdering());
+    }
+
+    @Test
+    void glskProviderWithoutAreaThrows() {
+        CounterTradeRangeAction ra = addCounterTradeAction("counterTradePt").withAreaId("PT").add();
+        addGlskProvider();
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP));
+        assertEquals("No GLSK found for area PT of counter-trading action counterTradePt", exception.getMessage());
     }
 
     @Test
@@ -572,6 +580,18 @@ class RaoUtilTest {
             .add();
         OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
         assertEquals("Generator FFR1AA1 _generator is both subject to injection range action redispatchFr"
+            + " and to the GLSK of a counter-trading action: this combination is not supported", exception.getMessage());
+    }
+
+    @Test
+    void testCounterTradingAndGeneratorNetworkActionOnSameGenerator() {
+        addCounterTradeAction("ctFr").withAreaId("FR").add();
+        crac.newNetworkAction().withId("setpointFr")
+            .newGeneratorAction().withNetworkElement("FFR1AA1 _generator").withActivePowerValue(100d).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+            .add();
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
+        assertEquals("Generator FFR1AA1 _generator is both subject to network action setpointFr"
             + " and to the GLSK of a counter-trading action: this combination is not supported", exception.getMessage());
     }
 

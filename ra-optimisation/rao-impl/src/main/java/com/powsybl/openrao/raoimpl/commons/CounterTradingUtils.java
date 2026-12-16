@@ -59,6 +59,9 @@ public final class CounterTradingUtils {
         return shares;
     }
 
+    /**
+     * the connectedAreas are defined on Countries. Thus, the Counter trade actions are between Countries as well
+     */
     private static Country toCountry(String areaId) {
         try {
             return Country.valueOf(areaId);

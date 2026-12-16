@@ -304,7 +304,7 @@ class GeneratorOrderingComputerTest {
         }
     }
 
-    // ---------- stageSensitivities ----------
+    // ---------- layerSensitivities ----------
     // With individual sensitivities 1 / 2 / 4, sigma[h] is the weight-averaged sensitivity of generators h..n-1.
 
     private static double sensitivity(String generatorId) {
@@ -317,36 +317,36 @@ class GeneratorOrderingComputerTest {
     }
 
     @Test
-    void stageSensitivitiesWithTailFromFirstStage() {
+    void stageSensitivitiesWithTailFromFirstLayer() {
         List<GlskGeneratorAllocation> up = threeGeneratorOrdering(1000).upwardOrder();
         double tail = 0.25 * 1 + 0.25 * 2 + 0.5 * 4;
 
-        double[] sigma = GeneratorOrderingComputer.stageSensitivities(up, 0, GeneratorOrderingComputerTest::sensitivity, tail);
-        assertEquals(1, sigma.length);
-        assertEquals(2.75, sigma[0], EPS);
+        double[] sensitivities = GeneratorOrderingComputer.layerSensitivities(up, 0, GeneratorOrderingComputerTest::sensitivity, tail);
+        assertEquals(1, sensitivities.length);
+        assertEquals(2.75, sensitivities[0], EPS);
     }
 
     @Test
-    void stageSensitivitiesWithIntermediateStage() {
+    void stageSensitivitiesWithIntermediateLayer() {
         List<GlskGeneratorAllocation> up = threeGeneratorOrdering(1000).upwardOrder();
         double tail = 0.25 * 2 + 0.5 * 4;
 
-        double[] sigma = GeneratorOrderingComputer.stageSensitivities(up, 1, GeneratorOrderingComputerTest::sensitivity, tail);
-        assertEquals(2, sigma.length);
-        assertEquals(2.75, sigma[0], EPS);
-        assertEquals(2.5 / 0.75, sigma[1], EPS);
+        double[] sensitivities = GeneratorOrderingComputer.layerSensitivities(up, 1, GeneratorOrderingComputerTest::sensitivity, tail);
+        assertEquals(2, sensitivities.length);
+        assertEquals(2.75, sensitivities[0], EPS);
+        assertEquals(2.5 / 0.75, sensitivities[1], EPS);
     }
 
     @Test
-    void stageSensitivitiesWithEmptyTail() {
+    void layerSensitivitiesWithEmptyTail() {
         List<GlskGeneratorAllocation> up = threeGeneratorOrdering(1000).upwardOrder();
 
-        double[] sigma = GeneratorOrderingComputer.stageSensitivities(up, 3, GeneratorOrderingComputerTest::sensitivity, 0);
-        assertEquals(4, sigma.length);
-        assertEquals(2.75, sigma[0], EPS);
-        assertEquals(2.5 / 0.75, sigma[1], EPS);
-        assertEquals(4, sigma[2], EPS);
-        assertEquals(0, sigma[3], EPS);
+        double[] sensitivities = GeneratorOrderingComputer.layerSensitivities(up, 3, GeneratorOrderingComputerTest::sensitivity, 0);
+        assertEquals(4, sensitivities.length);
+        assertEquals(2.75, sensitivities[0], EPS);
+        assertEquals(2.5 / 0.75, sensitivities[1], EPS);
+        assertEquals(4, sensitivities[2], EPS);
+        assertEquals(0, sensitivities[3], EPS);
     }
 
     @Test

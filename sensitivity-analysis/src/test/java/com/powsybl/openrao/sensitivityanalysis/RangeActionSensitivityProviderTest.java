@@ -422,6 +422,44 @@ class RangeActionSensitivityProviderTest {
     }
 
     @Test
+    void testCTFactorsWithGlskUpwardAndDownwardSaturation() {
+        CtTestSetup s = createSetup();
+        CounterTradeGeneratorOrdering ordering = GeneratorOrderingComputer.compute(
+                s.weights(), s.network(), 1e-3, -30000, 20000);
+        int kUp = ordering.upwardLastStage();
+        int kDown = ordering.downwardLastStage();
+        assertEquals(2, kUp);
+        assertEquals(1, kDown);
+
+        CounterTradeRangeAction ctRa = Mockito.mock(CounterTradeRangeAction.class);
+        Mockito.when(ctRa.getId()).thenReturn("ctRa");
+        Mockito.when(ctRa.getGeneratorOrdering()).thenReturn(ordering);
+        RangeActionSensitivityProvider provider = new RangeActionSensitivityProvider(
+                Set.of(ctRa), Set.of(s.flowCnec()), Set.of(Unit.MEGAWATT, Unit.AMPERE));
+        List<SensitivityFactor> factors = provider.getBasecaseFactors(s.network());
+
+        // the generator saturating first in both directions is registered once
+        Set<String> headIds = new HashSet<>();
+        ordering.upwardOrder().subList(0, kUp).forEach(a -> headIds.add(a.generatorId()));
+        ordering.downwardOrder().subList(0, kDown).forEach(a -> headIds.add(a.generatorId()));
+        assertEquals(2, headIds.size());
+
+        Map<String, List<SensitivityFactor>> byVariable = factors.stream()
+                .collect(Collectors.groupingBy(SensitivityFactor::getVariableId));
+        assertEquals(headIds.size() + 2, byVariable.size());
+        for (String id : headIds) {
+            byVariable.get(id).forEach(f -> assertFalse(f.isVariableSet()));
+        }
+
+        Set<String> upTailIds = ordering.upwardOrder().subList(kUp, ordering.upwardOrder().size()).stream()
+                .map(GlskGeneratorAllocation::generatorId).collect(Collectors.toSet());
+        Set<String> downTailIds = ordering.downwardOrder().subList(kDown, ordering.downwardOrder().size()).stream()
+                .map(GlskGeneratorAllocation::generatorId).collect(Collectors.toSet());
+        assertTailSet(provider, byVariable, upTailIds, s.weights());
+        assertTailSet(provider, byVariable, downTailIds, s.weights());
+    }
+
+    @Test
     void testLastStageAroundSaturationPoint() {
         CtTestSetup s = createSetup();
         assertEquals(0, GeneratorOrderingComputer.compute(s.weights(), s.network(), 1e-3, -100, 16249).upwardLastStage());
