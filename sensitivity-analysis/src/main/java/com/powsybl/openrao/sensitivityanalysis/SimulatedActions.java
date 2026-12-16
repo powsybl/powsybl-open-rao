@@ -8,19 +8,11 @@
 package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.action.Action;
-import com.powsybl.action.AreaInterchangeTargetAction;
 import com.powsybl.action.GeneratorAction;
-import com.powsybl.action.HvdcAction;
 import com.powsybl.action.LoadAction;
 import com.powsybl.action.PhaseTapChangerTapPositionAction;
-import com.powsybl.action.RatioTapChangerTapPositionAction;
-import com.powsybl.action.ShuntCompensatorPositionAction;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
-import com.powsybl.iidm.network.BoundaryLine;
-import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.ThreeWindingsTransformer;
-import com.powsybl.iidm.network.TwoWindingsTransformer;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,80 +20,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The actions are simulated by the computation provider in operator strategies, instead of being applied on the
- * network: any provider which implements the operator strategies of the sensitivity analysis API fits. Only what does
- * not depend on the provider is checked here.
+ * Actions simulated by a computation provider in operator strategies, instead of being applied on the network.
  *
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
 public final class SimulatedActions {
 
     private SimulatedActions() {
-    }
-
-    /**
-     * False e.g. for a connection action on a boundary line which is not a half of a tie line: it is not a branch.
-     */
-    public static boolean existsInNetwork(Action action, Network network) {
-        if (action instanceof TerminalsConnectionAction terminalsConnectionAction) {
-            // a paired boundary line is a half of a tie line: the sensitivity provider operates the tie line
-            BoundaryLine boundaryLine = network.getBoundaryLine(terminalsConnectionAction.getElementId());
-            return network.getBranch(terminalsConnectionAction.getElementId()) != null || network.getThreeWindingsTransformer(terminalsConnectionAction.getElementId()) != null
-                || boundaryLine != null && boundaryLine.isPaired();
-        }
-        if (action instanceof SwitchAction switchAction) {
-            return network.getSwitch(switchAction.getSwitchId()) != null;
-        }
-        if (action instanceof PhaseTapChangerTapPositionAction pstAction) {
-            return hasPhaseTapChanger(pstAction, network);
-        }
-        if (action instanceof RatioTapChangerTapPositionAction rtcAction) {
-            return hasRatioTapChanger(rtcAction, network);
-        }
-        if (action instanceof GeneratorAction generatorAction) {
-            return network.getGenerator(generatorAction.getGeneratorId()) != null;
-        }
-        if (action instanceof LoadAction loadAction) {
-            return network.getLoad(loadAction.getLoadId()) != null;
-        }
-        if (action instanceof HvdcAction hvdcAction) {
-            return network.getHvdcLine(hvdcAction.getHvdcId()) != null;
-        }
-        if (action instanceof ShuntCompensatorPositionAction shuntAction) {
-            return network.getShuntCompensator(shuntAction.getShuntCompensatorId()) != null;
-        }
-        if (action instanceof AreaInterchangeTargetAction areaAction) {
-            return network.getArea(areaAction.getAreaId()) != null;
-        }
-        return false;
-    }
-
-    private static boolean hasPhaseTapChanger(PhaseTapChangerTapPositionAction pstAction, Network network) {
-        TwoWindingsTransformer twoWindingsTransformer = network.getTwoWindingsTransformer(pstAction.getTransformerId());
-        if (twoWindingsTransformer != null) {
-            return twoWindingsTransformer.hasPhaseTapChanger();
-        }
-        ThreeWindingsTransformer threeWindingsTransformer = network.getThreeWindingsTransformer(pstAction.getTransformerId());
-        if (threeWindingsTransformer == null) {
-            return false;
-        }
-        return pstAction.getSide()
-            .map(side -> threeWindingsTransformer.getLeg(side).hasPhaseTapChanger())
-            .orElseGet(() -> threeWindingsTransformer.getLegStream().anyMatch(ThreeWindingsTransformer.Leg::hasPhaseTapChanger));
-    }
-
-    private static boolean hasRatioTapChanger(RatioTapChangerTapPositionAction rtcAction, Network network) {
-        TwoWindingsTransformer twoWindingsTransformer = network.getTwoWindingsTransformer(rtcAction.getTransformerId());
-        if (twoWindingsTransformer != null) {
-            return twoWindingsTransformer.hasRatioTapChanger();
-        }
-        ThreeWindingsTransformer threeWindingsTransformer = network.getThreeWindingsTransformer(rtcAction.getTransformerId());
-        if (threeWindingsTransformer == null) {
-            return false;
-        }
-        return rtcAction.getSide()
-            .map(side -> threeWindingsTransformer.getLeg(side).hasRatioTapChanger())
-            .orElseGet(() -> threeWindingsTransformer.getLegStream().anyMatch(ThreeWindingsTransformer.Leg::hasRatioTapChanger));
     }
 
     /**

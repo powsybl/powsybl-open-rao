@@ -9,7 +9,6 @@ package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.action.Action;
 import com.powsybl.action.PhaseTapChangerTapPositionAction;
-import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
@@ -21,6 +20,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,10 +29,10 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -214,27 +214,24 @@ class AppliedRemedialActionsTest {
     }
 
     @Test
-    void testToActions() {
-        NetworkAction switchPair = crac.newNetworkAction()
-            .withId("switch-pair")
-            .newSwitchPair().withSwitchToOpen("NNL3AA11 NNL3AA12 1").withSwitchToClose("NNL3AA13 NNL3AA14 1").add()
-            .add();
+    void testApplyOn() {
         State state = crac.getState("Contingency FR1 FR3", curativeInstant);
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         appliedRemedialActions.addAppliedNetworkAction(state, networkAction);
-        appliedRemedialActions.addAppliedNetworkAction(state, switchPair);
-        appliedRemedialActions.addAppliedRangeAction(state, pstRangeAction, 3.2);
+        appliedRemedialActions.addAppliedRangeAction(state, pstRangeAction, pstRangeAction.convertTapToAngle(3));
 
-        List<Action> actions = appliedRemedialActions.toActions(state, network);
-        assertEquals(4, actions.size());
+        // the remedial actions are applied on a virtual network: what differs from the network is what a sensitivity
+        // provider has to simulate
+        VirtualNetwork baseCase = VirtualNetwork.of(network);
+        List<Action> actions = appliedRemedialActions.applyOn(baseCase, state).toActions();
+        assertEquals(2, actions.size());
         assertEquals(1, actions.stream().filter(TerminalsConnectionAction.class::isInstance).count());
-        assertEquals(1, actions.stream().filter(PhaseTapChangerTapPositionAction.class::isInstance).count());
-        List<SwitchAction> switchActions = actions.stream().filter(SwitchAction.class::isInstance).map(SwitchAction.class::cast).toList();
-        assertEquals(2, switchActions.size());
-        assertEquals(Set.of("NNL3AA11 NNL3AA12 1", "NNL3AA13 NNL3AA14 1"), switchActions.stream().map(SwitchAction::getSwitchId).collect(Collectors.toSet()));
-        assertTrue(switchActions.stream().filter(a -> a.getSwitchId().equals("NNL3AA11 NNL3AA12 1")).allMatch(SwitchAction::isOpen));
-        assertTrue(switchActions.stream().filter(a -> a.getSwitchId().equals("NNL3AA13 NNL3AA14 1")).noneMatch(SwitchAction::isOpen));
+        assertEquals(3, actions.stream().filter(PhaseTapChangerTapPositionAction.class::isInstance).map(PhaseTapChangerTapPositionAction.class::cast)
+            .findFirst().orElseThrow().getTapPosition());
+        assertTrue(baseCase.toActions().isEmpty());
+        assertEquals(0, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition());
 
-        assertTrue(appliedRemedialActions.toActions(crac.getState("Contingency FR1 FR2", curativeInstant), network).isEmpty());
+        // nothing is applied on the other states
+        assertSame(baseCase, appliedRemedialActions.applyOn(baseCase, crac.getState("Contingency FR1 FR2", curativeInstant)));
     }
 }
