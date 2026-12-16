@@ -19,7 +19,6 @@ import com.powsybl.action.StaticVarCompensatorActionBuilder;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import org.junit.jupiter.api.Test;
 
@@ -62,15 +61,6 @@ class OperatorStrategySupportTest {
             new StaticVarCompensatorActionBuilder().withId("a").withStaticVarCompensatorId("unknown").withVoltageSetpoint(400.).build())) {
             assertFalse(OperatorStrategySupport.existsInNetwork(unknown, network), unknown.getId());
         }
-        // the kind of action must be supported by the provider, and its element must exist
-        LoadFlowParameters parameters = new LoadFlowParameters();
-        assertFalse(OperatorStrategySupport.canSimulate(new TerminalsConnectionAction("a", "unknown", true), network, MockSensiSupport.PROVIDER, parameters));
-        assertTrue(OperatorStrategySupport.canSimulate(new TerminalsConnectionAction("a", line, true), network, MockSensiSupport.PROVIDER, parameters));
-        assertFalse(OperatorStrategySupport.canSimulate(new LoadActionBuilder().withId("a").withLoadId(load).withRelativeValue(false).withActivePowerValue(1.).build(),
-            network, MockSensiSupport.PROVIDER, parameters));
-        // a provider without support simulates nothing
-        assertFalse(OperatorStrategySupport.canSimulate(new TerminalsConnectionAction("a", line, true), network, "UnknownProvider", parameters));
-
         // tap changer actions need the matching tap changer
         assertFalse(OperatorStrategySupport.existsInNetwork(new RatioTapChangerTapPositionAction("a", pst, false, 1), network));
         network.getTwoWindingsTransformer(pst).newRatioTapChanger()

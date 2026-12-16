@@ -26,7 +26,6 @@ import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.results.CnecMonitoringResult;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
-import com.powsybl.openrao.sensitivityanalysis.OperatorStrategySupport;
 import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 
 import java.util.ArrayList;
@@ -211,7 +210,6 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
                         List<Action> actions = new ArrayList<>(monitoredState.actions);
                         actions.addAll(simulateNetworkActions(network, monitoredState.actions, monitoredState.networkActionsToApply, scalableZonalData, state));
                         monitoredState.actions = SimulatedRemedialActions.keepLastActionPerTarget(actions);
-                        checkActionsCanBeSimulated(monitoredState.actions, network, state);
                         statesWithNetworkActions.add(monitoredState);
                         continue;
                     }
@@ -333,19 +331,7 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
                 .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(raState).stream().sorted(Comparator.comparing(NetworkAction::getId)).toList())
                 .withSetpoints(setpoints);
         }
-        List<Action> actions = SimulatedRemedialActions.keepLastActionPerTarget(virtualNetwork.toActions());
-        checkActionsCanBeSimulated(actions, network, state);
-        return actions;
-    }
-
-    private void checkActionsCanBeSimulated(List<Action> actions, Network network, State state) {
-        List<String> unsupportedActionIds = actions.stream()
-            .filter(action -> !OperatorStrategySupport.canSimulate(action, network, loadFlowProvider, loadFlowParameters))
-            .map(Action::getId)
-            .toList();
-        if (!unsupportedActionIds.isEmpty()) {
-            throw new OpenRaoException(String.format("actions %s of state %s cannot be simulated by %s", unsupportedActionIds, state.getId(), loadFlowProvider));
-        }
+        return SimulatedRemedialActions.keepLastActionPerTarget(virtualNetwork.toActions());
     }
 
     private MonitoringResult makeFailedMonitoringResultForStateWithNaNCnecResults(Crac crac, PhysicalParameter physicalParameter, State state, String failureReason) {
