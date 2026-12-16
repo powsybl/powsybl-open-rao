@@ -31,6 +31,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
@@ -51,6 +52,7 @@ public class CracJsonSerializerModule extends SimpleModule {
         this.addSerializer(PstRangeAction.class, new PstRangeActionSerializer());
         this.addSerializer(HvdcRangeAction.class, new HvdcRangeActionSerializer());
         this.addSerializer(InjectionRangeAction.class, new InjectionRangeActionSerializer());
+        this.addSerializer(RedispatchingRangeAction.class, new RedispatchingRangeActionSerializer());
         this.addSerializer(CounterTradeRangeAction.class, new CounterTradeRangeActionSerializer());
         this.addSerializer(ConnectedArea.class, new ConnectedAreaSerializer());
         this.addSerializer(OnInstant.class, new OnInstantSerializer());

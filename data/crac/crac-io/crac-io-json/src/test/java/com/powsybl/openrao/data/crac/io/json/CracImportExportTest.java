@@ -40,6 +40,8 @@ import com.powsybl.openrao.data.crac.api.range.StandardRange;
 import com.powsybl.openrao.data.crac.api.range.TapRange;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
@@ -247,7 +249,7 @@ class CracImportExportTest {
         assertEquals(7, crac.getFlowCnecs().size());
         assertEquals(1, crac.getAngleCnecs().size());
         assertEquals(1, crac.getVoltageCnecs().size());
-        assertEquals(9, crac.getRangeActions().size());
+        assertEquals(10, crac.getRangeActions().size());
         assertEquals(7, crac.getNetworkActions().size());
 
         // --------------------------
@@ -339,6 +341,30 @@ class CracImportExportTest {
         // ---------------------------------
 
         testCounterTradeRangeAction(crac, curativeInstant);
+
+        // ---------------------------------
+        // --- test RedispatchingRangeAction ---
+        // ---------------------------------
+
+        testRedispatchingAction(crac, preventiveInstant);
+    }
+
+    void testRedispatchingAction(Crac crac, Instant preventiveInstant) {
+        RedispatchingRangeAction action = crac.getRedispatchingRangeAction("redispatchingRangeId");
+        assertNotNull(action);
+        assertEquals("redispatchingRangeName", action.getName());
+        assertEquals("RTE", action.getOperator());
+        assertEquals("redispatchingGroup", action.getGroupId().orElseThrow());
+        assertEquals(60, action.getSpeed().orElseThrow());
+        assertEquals(10d, action.getActivationCost().orElseThrow());
+        assertEquals(20d, action.getVariationCost(VariationDirection.UP).orElseThrow());
+        assertTrue(action.getVariationCost(VariationDirection.DOWN).isEmpty());
+        assertEquals(Map.of("generator1Id", 0.25, "generator2Id", 0.75), action.getInjectionDistributionKeysIds());
+        assertEquals(0d, action.getInitialSetpoint());
+        assertEquals(1, action.getUsageRules().size());
+        assertTrue(action.getUsageRules().stream().allMatch(usageRule -> usageRule.getInstant().equals(preventiveInstant)));
+        assertEquals(-500d, action.getMinAdmissibleSetpoint(0d));
+        assertEquals(500d, action.getMaxAdmissibleSetpoint(0d));
     }
 
     private static void testCounterTradeRangeAction(Crac crac, Instant curativeInstant) {

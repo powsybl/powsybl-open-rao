@@ -1179,7 +1179,7 @@ public class RaoSteps {
         for (Map<String, String> tsInput : inputs) {
             OffsetDateTime offsetDateTime = getOffsetDateTimeFromBrusselsTimestamp(tsInput.get("Timestamp"));
             TECHNICAL_LOGS.info("**** Loading data for TS {} ****", offsetDateTime);
-            Network network = importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), false);
+            Network network = importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), null);
             CoreCcPreprocessor.applyCoreCcNetworkPreprocessing(network);
             LazyNetwork lazyNetwork = new LazyNetwork(network);
             // Crac
