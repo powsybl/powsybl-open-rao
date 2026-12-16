@@ -41,9 +41,6 @@ public final class SensitivityComputer {
 
     private NetworkConnectivity networkConnectivity;
 
-    // result of the next computation, when it has been computed with other ones (see computeOnStates)
-    private SystematicSensitivityResult precomputedResult;
-
     private SensitivityComputer() {
         // Should not be used
     }
@@ -54,11 +51,6 @@ public final class SensitivityComputer {
      */
     public void compute(VirtualNetwork network) {
         this.networkConnectivity = NetworkConnectivity.of(network);
-        if (precomputedResult != null) {
-            result = precomputedResult;
-            precomputedResult = null;
-            return;
-        }
         result = systematicSensitivityInterface.run(network);
     }
 
@@ -67,7 +59,7 @@ public final class SensitivityComputer {
      * the remedial actions the sensitivity provider simulates: much cheaper than one analysis per network when there
      * are few contingencies.
      *
-     * @return the result of each network, to give to the computer of this network with {@link #setPrecomputedResult};
+     * @return the result of each network, to give to the computer of this network with {@link #useResult};
      * empty if the networks cannot be computed together
      */
     public Optional<List<SystematicSensitivityResult>> computeTogether(List<VirtualNetwork> networks) {
@@ -75,11 +67,12 @@ public final class SensitivityComputer {
     }
 
     /**
-     * The next computation does not run any sensitivity analysis: its result is the given one, which must have been
-     * computed on the same state with {@link #computeOnStates}.
+     * Instead of {@link #compute}: no sensitivity analysis is run, the result is the one {@link #computeTogether} gave
+     * for this network.
      */
-    public void setPrecomputedResult(SystematicSensitivityResult precomputedResult) {
-        this.precomputedResult = precomputedResult;
+    public void useResult(VirtualNetwork network, SystematicSensitivityResult resultOfNetwork) {
+        this.networkConnectivity = NetworkConnectivity.of(network);
+        this.result = resultOfNetwork;
     }
 
     public FlowResult getBranchResult(Network network) {

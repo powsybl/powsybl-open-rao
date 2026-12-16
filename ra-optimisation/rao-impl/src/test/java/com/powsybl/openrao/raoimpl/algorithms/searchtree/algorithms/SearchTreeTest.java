@@ -50,6 +50,7 @@ import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -216,7 +217,12 @@ class SearchTreeTest {
         when(preventiveInstant.toString()).thenReturn("preventive");
         when(optimizedState.getInstant()).thenReturn(preventiveInstant);
         rootLeaf = Mockito.mock(Leaf.class);
-        when(searchTreeInput.getToolProvider()).thenReturn(Mockito.mock(ToolProvider.class));
+        // the leaves of a depth are mocks: their sensitivity analyses cannot be run together
+        ToolProvider toolProvider = Mockito.mock(ToolProvider.class);
+        SystematicSensitivityInterface sensitivityInterface = Mockito.mock(SystematicSensitivityInterface.class);
+        when(sensitivityInterface.runOnNetworks(any())).thenReturn(Optional.empty());
+        when(toolProvider.getSystematicSensitivityInterface(any(), any(), anyBoolean(), anyBoolean(), any(), any(), any(), any())).thenReturn(sensitivityInterface);
+        when(searchTreeInput.getToolProvider()).thenReturn(toolProvider);
         Instant outageInstant = Mockito.mock(Instant.class);
         when(outageInstant.isOutage()).thenReturn(true);
         when(searchTreeInput.getOutageInstant()).thenReturn(outageInstant);

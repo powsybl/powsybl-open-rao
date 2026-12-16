@@ -46,6 +46,7 @@ import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.RemedialActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
 import java.util.*;
@@ -214,6 +215,18 @@ public class Leaf implements OptimizationResult {
     void evaluate(final ObjectiveFunction objectiveFunction,
                   final SensitivityComputer sensitivityComputer,
                   final ReportNode reportNode) {
+        evaluate(objectiveFunction, sensitivityComputer, null, reportNode);
+    }
+
+    /**
+     * @param sensitivityResultComputedWithOtherLeaves the result of the sensitivity analysis of
+     *                                                 {@link #getEvaluationVirtualNetwork()} when it has already been
+     *                                                 run, together with the one of other leaves; null otherwise
+     */
+    void evaluate(final ObjectiveFunction objectiveFunction,
+                  final SensitivityComputer sensitivityComputer,
+                  final SystematicSensitivityResult sensitivityResultComputedWithOtherLeaves,
+                  final ReportNode reportNode) {
         RemedialActionActivationResult remedialActionActivationResult = new RemedialActionActivationResultImpl(
             raActivationResultFromParentLeaf,
             new NetworkActionsResultImpl(Map.of(optimizationPerimeter.getMainOptimizationState(), appliedNetworkActionsInPrimaryState))
@@ -227,7 +240,11 @@ public class Leaf implements OptimizationResult {
         // the situation of the leaf: the range action set-points inherited from the parent leaf on the main
         // optimization state, and the network actions of the leaf. The sensitivity analysis simulates the ones which
         // are not applied on the network.
-        sensitivityComputer.compute(getEvaluationVirtualNetwork());
+        if (sensitivityResultComputedWithOtherLeaves != null) {
+            sensitivityComputer.useResult(getEvaluationVirtualNetwork(), sensitivityResultComputedWithOtherLeaves);
+        } else {
+            sensitivityComputer.compute(getEvaluationVirtualNetwork());
+        }
         if (sensitivityComputer.getSensitivityResult().getSensitivityStatus() == ComputationStatus.FAILURE) {
             SearchTreeReports.reportFailedToEvaluateLeafSensiFailed(reportNode);
             status = Status.ERROR;
