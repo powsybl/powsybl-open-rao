@@ -35,10 +35,9 @@ public record CounterTradeGeneratorOrdering(
                                          int downwardLastStage,
                                          double maxDownwardMagnitude,
                                          Map<String, Double> initialTargetP,
-                                         Set<String> zeroWeightGeneratorIds,
-                                         Set<String> outOfRangeGeneratorIds) {
+                                         Set<String> zeroWeightGeneratorIds) {
         this(upwardOrder, downwardOrder, upwardLastStage, maxUpwardMagnitude, downwardLastStage, maxDownwardMagnitude,
-            initialTargetP, zeroWeightGeneratorIds, outOfRangeGeneratorIds, List.of(), false);
+            initialTargetP, zeroWeightGeneratorIds, Set.of(), List.of(), false);
     }
 
     /** A merit-order tranche cut to the generator's network limits; keptCapacity is 0 when it is dropped. */
