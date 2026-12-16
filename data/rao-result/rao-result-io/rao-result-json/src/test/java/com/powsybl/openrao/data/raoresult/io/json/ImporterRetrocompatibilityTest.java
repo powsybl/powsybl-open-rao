@@ -24,6 +24,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.data.raoresult.api.extension.AngleResult;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.api.extension.FlowResult;
@@ -274,6 +275,7 @@ class ImporterRetrocompatibilityTest {
         Metadata metadata = importedRaoResult.getExtension(Metadata.class);
         assertNotNull(metadata);
         assertEquals(ComputationStatus.DEFAULT, metadata.getComputationStatus());
+        assertEquals(TerminationReason.FINISHED, metadata.getTerminationReason());
 
         // --------------------------
         // --- test Costs results ---
@@ -897,6 +899,7 @@ class ImporterRetrocompatibilityTest {
         Metadata metadata = importedRaoResult.getExtension(Metadata.class);
         assertNotNull(metadata);
         assertEquals(ComputationStatus.PARTIAL_FAILURE, metadata.getComputationStatus());
+        assertEquals(TerminationReason.FINISHED, metadata.getTerminationReason());
         // Test computation status map
         assertEquals(ComputationStatus.DEFAULT, metadata.getComputationStatus(crac.getPreventiveState()));
         assertEquals(ComputationStatus.FAILURE, metadata.getComputationStatus(crac.getState("contingency1Id", curativeInstant)));
