@@ -10,7 +10,6 @@ package com.powsybl.openrao.sensitivityanalysis;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.contingency.ContingencyContextType;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -19,6 +18,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.sensitivityanalysis.rasensihandler.InjectionRangeActionSensiHandler;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
@@ -43,7 +43,6 @@ import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_L
 public class RangeActionSensitivityProvider extends LoadflowProvider {
     private final Set<RangeAction<?>> rangeActions;
     private final Map<String, SensitivityVariableSet> glsks;
-    private HvdcLinesState hvdcLinesState;
 
     RangeActionSensitivityProvider(Set<RangeAction<?>> rangeActions, Set<FlowCnec> cnecs, Set<Unit> units) {
         super(cnecs, units);
@@ -52,12 +51,7 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
     }
 
     @Override
-    public void setHvdcLinesState(HvdcLinesState hvdcLinesState) {
-        this.hvdcLinesState = hvdcLinesState;
-    }
-
-    @Override
-    public List<SensitivityFactor> getBasecaseFactors(Network network) {
+    public List<SensitivityFactor> getBasecaseFactors(VirtualNetwork network) {
         List<SensitivityFactor> factors = new ArrayList<>();
 
         Map<String, SensitivityVariableType> sensitivityVariables = new HashMap<>();
@@ -76,7 +70,7 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
     }
 
     @Override
-    public List<SensitivityFactor> getContingencyFactors(Network network, List<Contingency> contingencies) {
+    public List<SensitivityFactor> getContingencyFactors(VirtualNetwork network, List<Contingency> contingencies) {
         List<SensitivityFactor> factors = new ArrayList<>();
         for (Contingency contingency : contingencies) {
             String contingencyId = contingency.getId();
@@ -96,15 +90,12 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
         return factors;
     }
 
-    private void fillSensitivityVariablesAndGlskIds(Network network, Map<String, SensitivityVariableType> sensitivityVariables, Set<String> glskIds) {
-        // the state of the HVDC lines is given by SystematicSensitivityAdapter: it is only read in the network when
-        // the provider is used on its own
-        HvdcLinesState currentHvdcLinesState = hvdcLinesState != null ? hvdcLinesState : HvdcLinesState.fromNetwork(network);
+    private void fillSensitivityVariablesAndGlskIds(VirtualNetwork network, Map<String, SensitivityVariableType> sensitivityVariables, Set<String> glskIds) {
         for (RangeAction<?> ra : rangeActions) {
             if (ra instanceof PstRangeAction pstRangeAction) {
                 sensitivityVariables.put(pstRangeAction.getNetworkElementId(), SensitivityVariableType.TRANSFORMER_PHASE);
             } else if (ra instanceof HvdcRangeAction hvdcRangeAction) {
-                if (currentHvdcLinesState.isInAcEmulation(hvdcRangeAction.getNetworkElementId())) {
+                if (network.isInAcEmulation(hvdcRangeAction.getNetworkElementId())) {
                     continue;
                 }
                 sensitivityVariables.put(hvdcRangeAction.getNetworkElementId(), SensitivityVariableType.HVDC_LINE_ACTIVE_POWER);

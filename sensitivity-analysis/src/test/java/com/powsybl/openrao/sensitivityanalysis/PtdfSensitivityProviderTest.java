@@ -14,6 +14,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.sensitivity.SensitivityFactor;
@@ -61,7 +62,7 @@ class PtdfSensitivityProviderTest {
     @Test
     void getFactorsOnCommonCracInMegawatt() {
         PtdfSensitivityProvider ptdfSensitivityProvider = new PtdfSensitivityProvider(glskMock, crac.getFlowCnecs(), Collections.singleton(Unit.MEGAWATT));
-        List<SensitivityFactor> sensitivityFactors = ptdfSensitivityProvider.getBasecaseFactors(network);
+        List<SensitivityFactor> sensitivityFactors = ptdfSensitivityProvider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(16, sensitivityFactors.size());
         assertTrue(sensitivityFactors.stream().anyMatch(sensitivityFactor -> sensitivityFactor.getFunctionId().contains("FFR2AA1  DDE3AA1  1")
                                                                           && sensitivityFactor.getVariableId().contains("10YCB-GERMANY--8")));
@@ -69,7 +70,7 @@ class PtdfSensitivityProviderTest {
             sensitivityFactor.getFunctionType().equals(SensitivityFunctionType.BRANCH_ACTIVE_POWER_1) || sensitivityFactor.getFunctionType().equals(SensitivityFunctionType.BRANCH_ACTIVE_POWER_2)
         ));
 
-        sensitivityFactors = ptdfSensitivityProvider.getContingencyFactors(network, List.of(new Contingency(crac.getContingencies().iterator().next().getId(), new ArrayList<>())));
+        sensitivityFactors = ptdfSensitivityProvider.getContingencyFactors(VirtualNetwork.of(network), List.of(new Contingency(crac.getContingencies().iterator().next().getId(), new ArrayList<>())));
         assertEquals(12, sensitivityFactors.size()); // 12 and not 16 because in contingency FR1 FR2, monitor just side one of network elemeent "FFR2AA1  DDE3AA1  1".
         assertTrue(sensitivityFactors.stream().anyMatch(sensitivityFactor -> sensitivityFactor.getFunctionId().contains("FFR2AA1  DDE3AA1  1")
             && sensitivityFactor.getVariableId().contains("10YCB-GERMANY--8")));
@@ -78,7 +79,7 @@ class PtdfSensitivityProviderTest {
     @Test
     void getFactorsOnCommonCracInAmpere() {
         PtdfSensitivityProvider ptdfSensitivityProvider = new PtdfSensitivityProvider(glskMock, crac.getFlowCnecs(), Collections.singleton(Unit.AMPERE));
-        List<SensitivityFactor> sensitivityFactors = ptdfSensitivityProvider.getBasecaseFactors(network);
+        List<SensitivityFactor> sensitivityFactors = ptdfSensitivityProvider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(16, sensitivityFactors.size());
         assertTrue(sensitivityFactors.stream().anyMatch(sensitivityFactor -> sensitivityFactor.getFunctionId().contains("FFR2AA1  DDE3AA1  1")
             && sensitivityFactor.getVariableId().contains("10YCB-GERMANY--8")));
@@ -86,7 +87,7 @@ class PtdfSensitivityProviderTest {
             sensitivityFactor.getFunctionType().equals(SensitivityFunctionType.BRANCH_CURRENT_1) || sensitivityFactor.getFunctionType().equals(SensitivityFunctionType.BRANCH_CURRENT_2)
         ));
 
-        sensitivityFactors = ptdfSensitivityProvider.getContingencyFactors(network, List.of(new Contingency(crac.getContingencies().iterator().next().getId(), new ArrayList<>())));
+        sensitivityFactors = ptdfSensitivityProvider.getContingencyFactors(VirtualNetwork.of(network), List.of(new Contingency(crac.getContingencies().iterator().next().getId(), new ArrayList<>())));
         assertEquals(12, sensitivityFactors.size()); // 12 and not 16 because in contingency FR1 FR2, monitor just side one of network elemeent "FFR2AA1  DDE3AA1  1".
         assertTrue(sensitivityFactors.stream().anyMatch(sensitivityFactor -> sensitivityFactor.getFunctionId().contains("FFR2AA1  DDE3AA1  1")
             && sensitivityFactor.getVariableId().contains("10YCB-GERMANY--8")));

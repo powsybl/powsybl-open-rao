@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
@@ -54,17 +55,7 @@ public class MultipleSensitivityProvider implements CnecSensitivityProvider {
     }
 
     @Override
-    public void setHvdcLinesState(HvdcLinesState hvdcLinesState) {
-        cnecSensitivityProviders.forEach(provider -> provider.setHvdcLinesState(hvdcLinesState));
-    }
-
-    @Override
-    public void setNetworkConnectivity(NetworkConnectivity networkConnectivity) {
-        cnecSensitivityProviders.forEach(provider -> provider.setNetworkConnectivity(networkConnectivity));
-    }
-
-    @Override
-    public List<SensitivityFactor> getBasecaseFactors(Network network) {
+    public List<SensitivityFactor> getBasecaseFactors(VirtualNetwork network) {
         List<SensitivityFactor> factors = new ArrayList<>();
         for (CnecSensitivityProvider cnecSensitivityProvider : cnecSensitivityProviders) {
             factors.addAll(cnecSensitivityProvider.getBasecaseFactors(network));
@@ -73,7 +64,7 @@ public class MultipleSensitivityProvider implements CnecSensitivityProvider {
     }
 
     @Override
-    public List<SensitivityFactor> getContingencyFactors(Network network, List<Contingency> contingencies) {
+    public List<SensitivityFactor> getContingencyFactors(VirtualNetwork network, List<Contingency> contingencies) {
         List<SensitivityFactor> factors = new ArrayList<>();
         for (CnecSensitivityProvider cnecSensitivityProvider : cnecSensitivityProviders) {
             factors.addAll(cnecSensitivityProvider.getContingencyFactors(network, contingencies));
@@ -82,10 +73,10 @@ public class MultipleSensitivityProvider implements CnecSensitivityProvider {
     }
 
     @Override
-    public List<SensitivityFactor> getAllFactors(Network network) {
+    public List<SensitivityFactor> getAllFactors(VirtualNetwork network) {
         List<SensitivityFactor> factors = new ArrayList<>();
         factors.addAll(getBasecaseFactors(network));
-        factors.addAll(getContingencyFactors(network, getContingencies(network)));
+        factors.addAll(getContingencyFactors(network, getContingencies(network.getBaseNetwork())));
         return new ArrayList<>(factors);
     }
 

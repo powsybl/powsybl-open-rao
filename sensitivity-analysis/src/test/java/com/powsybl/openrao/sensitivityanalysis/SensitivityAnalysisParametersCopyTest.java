@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
@@ -61,7 +62,7 @@ class SensitivityAnalysisParametersCopyTest {
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", crac.getInstant("curative")), crac.getPstRangeAction("pst"), -3.1);
         SensitivityAnalysisParameters sharedParameters = new SensitivityAnalysisParameters();
 
-        SystematicSensitivityAdapter.runSensitivity(network, factorProvider, appliedRemedialActions, HvdcLinesState.fromNetwork(network), NetworkConnectivity.ofNetwork(network),
+        SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network), factorProvider, appliedRemedialActions,
             sharedParameters, "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
 
         assertEquals(SensitivityOperatorStrategiesCalculationMode.NONE, sharedParameters.getOperatorStrategiesCalculationMode());

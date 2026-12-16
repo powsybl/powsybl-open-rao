@@ -81,7 +81,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             // the remedial actions of the state which are not applied on the network are simulated by the analysis
             sensitivityComputer.compute(postOptimizationState);
             resetThreadCount(oldThreadCount);
-            flowResult.set(sensitivityComputer.getBranchResult(postOptimizationState.getBaseNetwork()));
+            flowResult.set(sensitivityComputer.getBranchResult());
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());
         } else {
             flowResult.set(previousResults);
@@ -193,7 +193,7 @@ public class PostPerimeterSensitivityAnalysis extends AbstractMultiPerimeterSens
             // the remedial actions of the state which are not applied on the network are simulated by the analysis
             sensitivityComputer.compute(virtualNetwork);
             PostPerimeterSensitivityAnalysis.this.resetThreadCount(oldThreadCount);
-            flowResult.set(sensitivityComputer.getBranchResult(virtualNetwork.getBaseNetwork()));
+            flowResult.set(sensitivityComputer.getBranchResult());
             sensitivityResult.set(sensitivityComputer.getSensitivityResult());
         } else {
             // we wait for the previous results to be computed with Future::get

@@ -114,7 +114,7 @@ public final class IteratingLinearOptimizer {
             }
 
             IteratingLinearOptimizationResultImpl currentResult = createResult(
-                sensitivityComputer.getBranchResult(input.network()),
+                sensitivityComputer.getBranchResult(),
                 sensitivityComputer.getSensitivityResult(),
                 currentRangeActionActivationResult,
                 input.appliedNetworkActionsInPrimaryState(),

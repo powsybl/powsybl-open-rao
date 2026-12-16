@@ -22,6 +22,11 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * The actions are simulated by the computation provider in operator strategies, instead of being applied on the
  * network: any provider which implements the operator strategies of the sensitivity analysis API fits. Only what does
@@ -29,9 +34,9 @@ import com.powsybl.iidm.network.TwoWindingsTransformer;
  *
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-public final class OperatorStrategySupport {
+public final class SimulatedActions {
 
-    private OperatorStrategySupport() {
+    private SimulatedActions() {
     }
 
     /**
@@ -97,5 +102,41 @@ public final class OperatorStrategySupport {
         return rtcAction.getSide()
             .map(side -> threeWindingsTransformer.getLeg(side).hasRatioTapChanger())
             .orElseGet(() -> threeWindingsTransformer.getLegStream().anyMatch(ThreeWindingsTransformer.Leg::hasRatioTapChanger));
+    }
+
+    /**
+     * When several actions have the same target, only the last one is kept (at the place of the last one): this is
+     * what applying them one after the other gives.
+     */
+    public static List<Action> keepLastActionPerTarget(List<Action> actions) {
+        Map<String, Action> actionsByTarget = new LinkedHashMap<>();
+        for (Action action : actions) {
+            String target = getTarget(action);
+            actionsByTarget.remove(target);
+            actionsByTarget.put(target, action);
+        }
+        return new ArrayList<>(actionsByTarget.values());
+    }
+
+    /**
+     * What an action sets: two actions with the same target override each other.
+     */
+    static String getTarget(Action action) {
+        if (action instanceof PhaseTapChangerTapPositionAction pstAction) {
+            return "PST:" + pstAction.getTransformerId() + ":" + pstAction.getSide().map(Enum::name).orElse("");
+        }
+        if (action instanceof GeneratorAction generatorAction) {
+            return "GENERATOR:" + generatorAction.getGeneratorId();
+        }
+        if (action instanceof LoadAction loadAction) {
+            return "LOAD:" + loadAction.getLoadId();
+        }
+        if (action instanceof SwitchAction switchAction) {
+            return "SWITCH:" + switchAction.getSwitchId();
+        }
+        if (action instanceof TerminalsConnectionAction terminalsConnectionAction) {
+            return "TERMINALS:" + terminalsConnectionAction.getElementId() + ":" + terminalsConnectionAction.getSide().map(Enum::name).orElse("");
+        }
+        return "ACTION:" + action.getId();
     }
 }

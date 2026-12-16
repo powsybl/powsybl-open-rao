@@ -7,16 +7,15 @@
 
 package com.powsybl.openrao.raoimpl.commons.adapter;
 
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.loopflowcomputation.LoopFlowComputation;
 import com.powsybl.openrao.raoimpl.commons.AbsolutePtdfSumsComputation;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.impl.EmptyFlowResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.FlowResultImpl;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
 import java.util.Map;
@@ -42,7 +41,7 @@ public final class BranchResultAdapterImpl implements BranchResultAdapter {
     }
 
     @Override
-    public FlowResult getResult(SystematicSensitivityResult systematicSensitivityResult, Network network, NetworkConnectivity networkConnectivity) {
+    public FlowResult getResult(SystematicSensitivityResult systematicSensitivityResult, VirtualNetwork network) {
         FlowResult ptdfs = null;
         Map<FlowCnec, Map<TwoSides, Double>> ptdfsMap = null;
         if (absolutePtdfSumsComputation != null) {
@@ -57,8 +56,7 @@ public final class BranchResultAdapterImpl implements BranchResultAdapter {
             commercialFlowsMap = loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(
                     systematicSensitivityResult,
                     loopFlowCnecs,
-                    network,
-                    networkConnectivity
+                    network
             ).getCommercialFlowsMap();
         } else {
             commercialFlows = fixedCommercialFlows;

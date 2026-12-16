@@ -114,7 +114,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
         // the remedial actions of the state which are not applied on the network are simulated by the analysis
         sensitivityComputer.compute(virtualNetwork);
         resetThreadCount(oldThreadCount);
-        FlowResult flowResult = sensitivityComputer.getBranchResult(virtualNetwork.getBaseNetwork());
+        FlowResult flowResult = sensitivityComputer.getBranchResult();
         SensitivityResult sensitivityResult = sensitivityComputer.getSensitivityResult();
         ObjectiveFunctionResult objectiveFunctionResult = objectiveFunction.evaluate(flowResult, RemedialActionActivationResultImpl.empty(rangeActionSetpointResult), reportNode);
         return new PrePerimeterSensitivityResultImpl(

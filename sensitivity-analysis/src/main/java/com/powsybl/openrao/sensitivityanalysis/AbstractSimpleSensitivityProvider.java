@@ -14,6 +14,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
 
@@ -32,7 +33,6 @@ public abstract class AbstractSimpleSensitivityProvider implements CnecSensitivi
     protected Map<String, ArrayList<FlowCnec>> cnecsPerContingencyId = new HashMap<>();
     protected boolean factorsInMegawatt = false;
     protected boolean factorsInAmpere = false;
-    private NetworkConnectivity networkConnectivity;
 
     AbstractSimpleSensitivityProvider(Set<FlowCnec> cnecs, Set<Unit> requestedUnits) {
         this.cnecs = cnecs;
@@ -47,19 +47,6 @@ public abstract class AbstractSimpleSensitivityProvider implements CnecSensitivi
             }
         }
         this.setRequestedUnits(requestedUnits);
-    }
-
-    @Override
-    public void setNetworkConnectivity(NetworkConnectivity networkConnectivity) {
-        this.networkConnectivity = networkConnectivity;
-    }
-
-    /**
-     * The connection of the network elements in the situation for which the factors are requested. The network is
-     * only read when it has not been given by the caller.
-     */
-    protected NetworkConnectivity getNetworkConnectivity(Network network) {
-        return networkConnectivity != null ? networkConnectivity : NetworkConnectivity.ofNetwork(network);
     }
 
     @Override
@@ -86,10 +73,10 @@ public abstract class AbstractSimpleSensitivityProvider implements CnecSensitivi
     }
 
     @Override
-    public List<SensitivityFactor> getAllFactors(Network network) {
+    public List<SensitivityFactor> getAllFactors(VirtualNetwork network) {
         List<SensitivityFactor> factors = new ArrayList<>();
         factors.addAll(getBasecaseFactors(network));
-        factors.addAll(getContingencyFactors(network, getContingencies(network)));
+        factors.addAll(getContingencyFactors(network, getContingencies(network.getBaseNetwork())));
         return new ArrayList<>(factors);
     }
 

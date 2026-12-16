@@ -11,6 +11,7 @@ import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Generator;
+import com.powsybl.iidm.network.Injection;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
@@ -18,6 +19,7 @@ import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.loopflowextension.LoopFlowThresholdImpl;
 import com.powsybl.openrao.data.refprog.referenceprogram.ReferenceProgram;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
@@ -68,6 +70,29 @@ class LoopFlowComputationImplTest {
         return terminal;
     }
 
+    /**
+     * A virtual network without any difference with the mocked network: the connection of an injection is the one of
+     * its mocked terminal.
+     */
+    private static VirtualNetwork virtualNetworkOf(Network network) {
+        VirtualNetwork virtualNetwork = Mockito.mock(VirtualNetwork.class);
+        Mockito.when(virtualNetwork.getBaseNetwork()).thenReturn(network);
+        Mockito.when(virtualNetwork.isInMainConnectedComponent(any())).thenAnswer(invocation -> {
+            String id = invocation.getArgument(0);
+            Injection<?> injection = network.getGenerator(id);
+            if (injection == null) {
+                injection = network.getLoad(id);
+            }
+            if (injection == null) {
+                injection = network.getBoundaryLine(id);
+            }
+            // if the bus is disconnected, then powsybl returns a null bus
+            Bus bus = injection.getTerminal().getBusView().getBus();
+            return bus != null && bus.isInMainConnectedComponent();
+        });
+        return virtualNetwork;
+    }
+
     @Test
     void calculateLoopFlowTest() {
         ZonalData<SensitivityVariableSet> glsk = ExampleGenerator.glskProvider();
@@ -83,7 +108,7 @@ class LoopFlowComputationImplTest {
         Mockito.doReturn(mockInjection(true)).when(load).getTerminal();
 
         LoopFlowComputation loopFlowComputation = new LoopFlowComputationImpl(glsk, referenceProgram, Unit.MEGAWATT);
-        LoopFlowResult loopFlowResult = loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(ptdfsAndFlows, crac.getFlowCnecs(), network);
+        LoopFlowResult loopFlowResult = loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(ptdfsAndFlows, crac.getFlowCnecs(), virtualNetworkOf(network));
 
         assertEquals(-50., loopFlowResult.getLoopFlow(crac.getFlowCnec("FR-BE1"), TwoSides.ONE, Unit.MEGAWATT), DOUBLE_TOLERANCE);
         assertEquals(200., loopFlowResult.getLoopFlow(crac.getFlowCnec("BE1-BE2"), TwoSides.ONE, Unit.MEGAWATT), DOUBLE_TOLERANCE);
@@ -112,7 +137,7 @@ class LoopFlowComputationImplTest {
         Mockito.doReturn(Map.of("gen1", new WeightedSensitivityVariable("gen1", 5f))).when(linearGlsk).getVariablesById();
         Mockito.doReturn(null).when(network).getGenerator("gen1");
         Mockito.doReturn(null).when(network).getLoad("gen1");
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
         assertEquals("gen1 is neither a generator nor a load nor a boundary line in the network. It is not a valid GLSK.", exception.getMessage());
 
         Mockito.doReturn(Map.of(
@@ -130,27 +155,27 @@ class LoopFlowComputationImplTest {
         Mockito.doReturn(mockInjection(false)).when(gen1).getTerminal();
         Mockito.doReturn(mockInjection(false)).when(load1).getTerminal();
         Mockito.doReturn(mockInjection(false)).when(bl1).getTerminal();
-        assertFalse(LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        assertFalse(LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
 
         Mockito.doReturn(mockInjection(true)).when(gen1).getTerminal();
         Mockito.doReturn(mockInjection(false)).when(load1).getTerminal();
         Mockito.doReturn(mockInjection(false)).when(bl1).getTerminal();
-        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
 
         Mockito.doReturn(mockInjection(false)).when(gen1).getTerminal();
         Mockito.doReturn(mockInjection(true)).when(load1).getTerminal();
         Mockito.doReturn(mockInjection(false)).when(bl1).getTerminal();
-        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
 
         Mockito.doReturn(mockInjection(false)).when(gen1).getTerminal();
         Mockito.doReturn(mockInjection(false)).when(load1).getTerminal();
         Mockito.doReturn(mockInjection(true)).when(bl1).getTerminal();
-        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
 
         Mockito.doReturn(mockInjection(false)).when(gen1).getTerminal();
         Mockito.doReturn(mockInjection(true)).when(load1).getTerminal();
         Mockito.doReturn(mockInjection(true)).when(bl1).getTerminal();
-        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        assertTrue(LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
 
         Mockito.doReturn(null).when(network).getGenerator("gen1");
         Mockito.doReturn(null).when(network).getLoad("gen1");
@@ -161,7 +186,7 @@ class LoopFlowComputationImplTest {
         Mockito.doReturn(null).when(network).getGenerator("bl1");
         Mockito.doReturn(null).when(network).getLoad("bl1");
         Mockito.doReturn(bl1).when(network).getBoundaryLine("bl1");
-        exception = assertThrows(OpenRaoException.class, () -> LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        exception = assertThrows(OpenRaoException.class, () -> LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
         String message = exception.getMessage();
         assertTrue(message.contains(" is neither a generator nor a load nor a boundary line in the network. It is not a valid GLSK."));
         assertTrue(message.contains("gen1") || message.contains("load1"));
@@ -188,11 +213,11 @@ class LoopFlowComputationImplTest {
 
         Mockito.doReturn(terminal).when(gen1).getTerminal();
         Mockito.doReturn(mockInjection(false)).when(load1).getTerminal();
-        assertFalse(LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        assertFalse(LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
 
         Mockito.doReturn(mockInjection(false)).when(gen1).getTerminal();
         Mockito.doReturn(terminal).when(load1).getTerminal();
-        assertFalse(LoopFlowComputationImpl.isInMainComponent(linearGlsk, network));
+        assertFalse(LoopFlowComputationImpl.isInMainComponent(linearGlsk, virtualNetworkOf(network)));
     }
 
     @Test
@@ -230,7 +255,7 @@ class LoopFlowComputationImplTest {
         Mockito.doReturn(mockInjection(false)).when(boundaryLine).getTerminal();
 
         LoopFlowComputation loopFlowComputation = new LoopFlowComputationImpl(glsk, referenceProgram, Unit.MEGAWATT);
-        LoopFlowResult loopFlowResult = loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(ptdfsAndFlows, crac.getFlowCnecs(), network);
+        LoopFlowResult loopFlowResult = loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(ptdfsAndFlows, crac.getFlowCnecs(), virtualNetworkOf(network));
 
         assertEquals(30., loopFlowResult.getLoopFlow(crac.getFlowCnec("FR-BE1"), TwoSides.ONE, Unit.MEGAWATT), DOUBLE_TOLERANCE);
         assertEquals(280., loopFlowResult.getLoopFlow(crac.getFlowCnec("BE1-BE2"), TwoSides.ONE, Unit.MEGAWATT), DOUBLE_TOLERANCE);

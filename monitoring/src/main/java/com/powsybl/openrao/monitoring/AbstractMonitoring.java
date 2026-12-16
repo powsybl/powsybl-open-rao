@@ -26,7 +26,7 @@ import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.results.CnecMonitoringResult;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
+import com.powsybl.openrao.sensitivityanalysis.SimulatedActions;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -209,7 +209,7 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
                         // the network actions are not applied on the network: they are added to the simulated actions
                         List<Action> actions = new ArrayList<>(monitoredState.actions);
                         actions.addAll(simulateNetworkActions(network, monitoredState.actions, monitoredState.networkActionsToApply, scalableZonalData, state));
-                        monitoredState.actions = SimulatedRemedialActions.keepLastActionPerTarget(actions);
+                        monitoredState.actions = SimulatedActions.keepLastActionPerTarget(actions);
                         statesWithNetworkActions.add(monitoredState);
                         continue;
                     }
@@ -331,7 +331,7 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
                 .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(raState).stream().sorted(Comparator.comparing(NetworkAction::getId)).toList())
                 .withSetpoints(setpoints);
         }
-        return SimulatedRemedialActions.keepLastActionPerTarget(virtualNetwork.toActions());
+        return SimulatedActions.keepLastActionPerTarget(virtualNetwork.toActions());
     }
 
     private MonitoringResult makeFailedMonitoringResultForStateWithNaNCnecResults(Crac crac, PhysicalParameter physicalParameter, State state, String failureReason) {

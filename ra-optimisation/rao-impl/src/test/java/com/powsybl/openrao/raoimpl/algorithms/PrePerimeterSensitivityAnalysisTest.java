@@ -79,7 +79,7 @@ class PrePerimeterSensitivityAnalysisTest {
         LoopFlowComputation loopFlowComputation = Mockito.mock(LoopFlowComputation.class);
         when(toolProvider.getLoopFlowComputation()).thenReturn(loopFlowComputation);
         LoopFlowResult loopFlowResult = Mockito.mock(LoopFlowResult.class);
-        when(loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(any(), any(), any(), any())).thenReturn(loopFlowResult);
+        when(loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(any(), any(), any(VirtualNetwork.class))).thenReturn(loopFlowResult);
         AbsolutePtdfSumsComputation absolutePtdfSumsComputation = Mockito.mock(AbsolutePtdfSumsComputation.class);
         ptdfPerCnec = new HashMap<>();
         crac.getFlowCnecs().forEach(flowCnec -> ptdfPerCnec.put(flowCnec, Map.of(TwoSides.ONE, 0.0, TwoSides.TWO, 0.0)));

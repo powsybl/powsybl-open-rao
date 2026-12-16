@@ -10,7 +10,7 @@ package com.powsybl.openrao.loopflowcomputation;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 
@@ -24,17 +24,15 @@ public interface LoopFlowComputation {
     LoopFlowResult calculateLoopFlows(Network network, String sensitivityProvider, SensitivityAnalysisParameters sensitivityAnalysisParameters, Set<FlowCnec> cnecs, Instant outageInstant);
 
     /**
-     * Same as {@link #buildLoopFlowsFromReferenceFlowAndPtdf(SystematicSensitivityResult, Set, Network, NetworkConnectivity)},
-     * the connection of the network elements being read in the network.
+     * Same as {@link #buildLoopFlowsFromReferenceFlowAndPtdf(SystematicSensitivityResult, Set, VirtualNetwork)}, on the
+     * network as it is.
      */
     default LoopFlowResult buildLoopFlowsFromReferenceFlowAndPtdf(SystematicSensitivityResult alreadyCalculatedPtdfAndFlows, Set<FlowCnec> cnecs, Network network) {
-        return buildLoopFlowsFromReferenceFlowAndPtdf(alreadyCalculatedPtdfAndFlows, cnecs, network, NetworkConnectivity.ofNetwork(network));
+        return buildLoopFlowsFromReferenceFlowAndPtdf(alreadyCalculatedPtdfAndFlows, cnecs, VirtualNetwork.of(network));
     }
 
     /**
-     * @param networkConnectivity connection of the network elements in the situation on which the PTDFs have been
-     *                            computed, so that it is not read in the network
+     * @param network the situation on which the PTDFs have been computed
      */
-    LoopFlowResult buildLoopFlowsFromReferenceFlowAndPtdf(SystematicSensitivityResult alreadyCalculatedPtdfAndFlows, Set<FlowCnec> cnecs, Network network,
-                                                          NetworkConnectivity networkConnectivity);
+    LoopFlowResult buildLoopFlowsFromReferenceFlowAndPtdf(SystematicSensitivityResult alreadyCalculatedPtdfAndFlows, Set<FlowCnec> cnecs, VirtualNetwork network);
 }

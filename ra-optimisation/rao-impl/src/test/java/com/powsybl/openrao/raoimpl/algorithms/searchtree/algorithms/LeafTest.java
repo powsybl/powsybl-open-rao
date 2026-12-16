@@ -358,7 +358,7 @@ class LeafTest {
         SensitivityResult expectedSensitivityResult = Mockito.mock(SensitivityResult.class);
         when(sensitivityComputer.getSensitivityResult()).thenReturn(expectedSensitivityResult);
         when(expectedSensitivityResult.getSensitivityStatus()).thenReturn(expectedSensitivityStatus);
-        when(sensitivityComputer.getBranchResult(network)).thenReturn(expectedFlowResult);
+        when(sensitivityComputer.getBranchResult()).thenReturn(expectedFlowResult);
         ObjectiveFunctionResult expectedObjectiveFunctionResult = Mockito.mock(ObjectiveFunctionResult.class);
         when(costEvaluatorMock.evaluate(any(), any(), any())).thenReturn(expectedObjectiveFunctionResult);
         when(expectedObjectiveFunctionResult.getFunctionalCost()).thenReturn(expectedCost / 2);
@@ -472,7 +472,7 @@ class LeafTest {
         FlowCnec flowCnec = Mockito.mock(FlowCnec.class);
 
         FlowResult flowResult = Mockito.mock(FlowResult.class);
-        when(sensitivityComputer.getBranchResult(network)).thenReturn(flowResult);
+        when(sensitivityComputer.getBranchResult()).thenReturn(flowResult);
         leaf.evaluate(costEvaluatorMock, sensitivityComputer, ReportNode.NO_OP);
 
         double expectedFlow = 3.;

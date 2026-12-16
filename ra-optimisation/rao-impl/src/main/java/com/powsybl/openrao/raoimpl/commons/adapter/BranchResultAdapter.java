@@ -7,9 +7,8 @@
 
 package com.powsybl.openrao.raoimpl.commons.adapter;
 
-import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
 /**
@@ -18,8 +17,7 @@ import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 public interface BranchResultAdapter {
 
     /**
-     * @param networkConnectivity connection of the network elements in the situation on which the sensitivity
-     *                            analysis has been run (it is not read in the network)
+     * @param network the situation on which the sensitivity analysis has been run
      */
-    FlowResult getResult(SystematicSensitivityResult systematicSensitivityResult, Network network, NetworkConnectivity networkConnectivity);
+    FlowResult getResult(SystematicSensitivityResult systematicSensitivityResult, VirtualNetwork network);
 }

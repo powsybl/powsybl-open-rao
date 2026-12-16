@@ -139,8 +139,8 @@ class IteratingLinearOptimizerTest {
         SystematicSensitivityResult sensi = Mockito.mock(SystematicSensitivityResult.class, "only sensi computation");
         when(systematicSensitivityInterface.run(Mockito.any(VirtualNetwork.class))).thenReturn(sensi);
         FlowResult flowResult = Mockito.mock(FlowResult.class);
-        when(branchResultAdapter.getResult(eq(sensi), eq(network), any())).thenReturn(flowResult);
-        when(sensitivityComputer.getBranchResult(network)).thenReturn(flowResult);
+        when(branchResultAdapter.getResult(eq(sensi), any())).thenReturn(flowResult);
+        when(sensitivityComputer.getBranchResult()).thenReturn(flowResult);
         when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult1);
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
         when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.DEFAULT);

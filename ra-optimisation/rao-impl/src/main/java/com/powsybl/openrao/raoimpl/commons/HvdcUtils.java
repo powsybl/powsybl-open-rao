@@ -35,7 +35,6 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.reports.CastorReports;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import com.powsybl.security.SecurityAnalysis;
 import com.powsybl.security.SecurityAnalysisParameters;
 import com.powsybl.security.SecurityAnalysisResult;
@@ -164,7 +163,7 @@ public final class HvdcUtils {
             );
 
             activePowerSetpoints = runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-                network,
+                VirtualNetwork.of(network),
                 crac.getPreventiveState(),
                 loadFlowAndSensitivityParameters.getLoadFlowProvider(),
                 loadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters().getLoadFlowParameters(),
@@ -215,41 +214,19 @@ public final class HvdcUtils {
     }
 
     /**
-     * Run load flow and update the active power setpoints of the HVDC line in AC emulation mode
+     * Computes the active power set-points of the HVDC lines in AC emulation.
      *
-     * @param network
-     * @param optimizationState used to get contingency to apply
-     * @param loadFlowProvider
-     * @param loadFlowParameters
-     * @param hvdcRangeActionsWithHvdcLineInAcEmulation
-     * @return A map of HVDC Range Action to their updated computed active power setpoints
+     * @param network           the situation: what differs from its base network is simulated by the computation. The
+     *                          base network is not modified: the set-points are only returned.
+     * @param optimizationState used to get the contingency to simulate
+     * @return the computed active power set-point of each HVDC range action
      */
     public static Map<HvdcRangeAction, Double> runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-        final Network network,
+        final VirtualNetwork network,
         final State optimizationState,
         final String loadFlowProvider,
         final LoadFlowParameters loadFlowParameters,
         final Set<HvdcRangeAction> hvdcRangeActionsWithHvdcLineInAcEmulation,
-        final ReportNode reportNode
-    ) {
-        // The set-points are not written in the network, which is never modified: they become the initial set-points
-        // of the range actions, from which the state of the HVDC lines is built.
-        return runLoadFlowAndUpdateHvdcActivePowerSetpoint(network, optimizationState, loadFlowProvider, loadFlowParameters,
-            hvdcRangeActionsWithHvdcLineInAcEmulation, SimulatedRemedialActions.none(), reportNode);
-    }
-
-    /**
-     * @param simulatedRemedialActions remedial actions of the situation which are not applied on the network: the
-     *                                 computation simulates them. The network is not modified: the set-points are
-     *                                 only returned.
-     */
-    public static Map<HvdcRangeAction, Double> runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-        final Network network,
-        final State optimizationState,
-        final String loadFlowProvider,
-        final LoadFlowParameters loadFlowParameters,
-        final Set<HvdcRangeAction> hvdcRangeActionsWithHvdcLineInAcEmulation,
-        final SimulatedRemedialActions simulatedRemedialActions,
         final ReportNode reportNode
     ) {
 
@@ -263,8 +240,7 @@ public final class HvdcUtils {
                 network,
                 optimizationState,
                 loadFlowProvider,
-                loadFlowParameters,
-                simulatedRemedialActions
+                loadFlowParameters
         );
 
         // Set active power set-points
@@ -303,21 +279,13 @@ public final class HvdcUtils {
      * power of the HVDC lines is read in its results. It requires a load-flow provider which is also a security
      * analysis provider able to monitor HVDC lines (OpenLoadFlow).
      *
+     * @param network the situation: what differs from its base network is simulated by the security analysis
      * @return A map of HVDC line IDs to their computed active power setpoints (NaN if it could not be computed)
      * @throws OpenRaoException If a required contingency is invalid or cannot be applied
      */
-    public static Map<String, Double> computeHvdcAngleDroopActivePowerControlValues(Network network, State state, String loadFlowProvider, LoadFlowParameters loadFlowParameters) {
-        return computeHvdcAngleDroopActivePowerControlValues(network, state, loadFlowProvider, loadFlowParameters, SimulatedRemedialActions.none());
-    }
-
-    /**
-     * @param simulatedRemedialActions remedial actions of the situation which are not applied on the network: the
-     *                                 security analysis simulates them
-     */
-    public static Map<String, Double> computeHvdcAngleDroopActivePowerControlValues(Network network, State state, String loadFlowProvider, LoadFlowParameters loadFlowParameters,
-                                                                                    SimulatedRemedialActions simulatedRemedialActions) {
+    public static Map<String, Double> computeHvdcAngleDroopActivePowerControlValues(VirtualNetwork network, State state, String loadFlowProvider, LoadFlowParameters loadFlowParameters) {
         if (HVDC_MONITORING_SECURITY_ANALYSIS_PROVIDER.equals(loadFlowProvider)) {
-            return computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(network, state, loadFlowProvider, loadFlowParameters, simulatedRemedialActions);
+            return computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(network.getBaseNetwork(), state, loadFlowProvider, loadFlowParameters, network.toActions());
         }
         // the network is never modified nor cloned: the computation needs a provider able to simulate the contingency
         // and the remedial actions, and to give the active power of the HVDC lines
@@ -327,7 +295,7 @@ public final class HvdcUtils {
 
     private static Map<String, Double> computeHvdcAngleDroopActivePowerControlValuesWithSecurityAnalysis(Network network, State state, String provider,
                                                                                                          LoadFlowParameters loadFlowParameters,
-                                                                                                         SimulatedRemedialActions simulatedRemedialActions) {
+                                                                                                         List<Action> actions) {
         Optional<Contingency> contingency = state.getContingency();
         if (contingency.isPresent() && !contingency.get().isValid(network)) {
             throw new OpenRaoException("Unable to apply contingency " + contingency.get().getId());
@@ -341,7 +309,6 @@ public final class HvdcUtils {
             .setSecurityAnalysisParameters(new SecurityAnalysisParameters().setLoadFlowParameters(loadFlowParameters))
             .setMonitors(List.of(new StateMonitor(ContingencyContext.all(), Set.of(), Set.of(), Set.of(), hvdcLineIds)));
         // the remedial actions which are not applied on the network are simulated in an operator strategy
-        List<Action> actions = simulatedRemedialActions.toPowsyblActions();
         String operatorStrategyId = "simulated-remedial-actions";
         if (!actions.isEmpty()) {
             ContingencyContext context = contingency.map(c -> ContingencyContext.specificContingency(c.getId())).orElseGet(ContingencyContext::none);

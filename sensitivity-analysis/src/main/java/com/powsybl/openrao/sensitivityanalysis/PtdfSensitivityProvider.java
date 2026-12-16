@@ -11,11 +11,11 @@ import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.contingency.ContingencyContextType;
 import com.powsybl.glsk.commons.ZonalData;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 import com.powsybl.sensitivity.SensitivityVariableType;
@@ -41,30 +41,28 @@ public class PtdfSensitivityProvider extends AbstractSimpleSensitivityProvider {
     }
 
     @Override
-    public List<SensitivityFactor> getBasecaseFactors(Network network) {
+    public List<SensitivityFactor> getBasecaseFactors(VirtualNetwork network) {
         List<SensitivityFactor> factors = new ArrayList<>();
 
-        NetworkConnectivity connectivity = getNetworkConnectivity(network);
         //According to ContingencyContext doc, contingencyId should be null for preContingency context
         ContingencyContext preContingencyContext = new ContingencyContext(null, ContingencyContextType.NONE);
 
         return getFactors(
             preContingencyContext,
-            cnecsPerContingencyId.getOrDefault(null, new ArrayList<>()).stream().filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
+            cnecsPerContingencyId.getOrDefault(null, new ArrayList<>()).stream().filter(cnec -> network.isConnected(cnec.getNetworkElementId()))
         );
     }
 
     @Override
-    public List<SensitivityFactor> getContingencyFactors(Network network, List<Contingency> contingencies) {
+    public List<SensitivityFactor> getContingencyFactors(VirtualNetwork network, List<Contingency> contingencies) {
         List<SensitivityFactor> factors = new ArrayList<>();
-        NetworkConnectivity connectivity = getNetworkConnectivity(network);
         for (Contingency contingency : contingencies) {
             String contingencyId = contingency.getId();
             ContingencyContext postContingencyContext = new ContingencyContext(contingencyId, ContingencyContextType.SPECIFIC);
             factors.addAll(
                 getFactors(
                     postContingencyContext,
-                    cnecsPerContingencyId.getOrDefault(contingencyId, new ArrayList<>()).stream().filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
+                    cnecsPerContingencyId.getOrDefault(contingencyId, new ArrayList<>()).stream().filter(cnec -> network.isConnected(cnec.getNetworkElementId()))
                 ));
         }
         return factors;

@@ -21,6 +21,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.HvdcRangeActionImpl;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
@@ -156,7 +157,7 @@ public class HvdcUtilsTest {
         RaoParameters raoParameters = new RaoParameters(ReportNode.NO_OP);
         raoParameters.addExtension(OpenRaoSearchTreeParameters.class, new OpenRaoSearchTreeParameters(ReportNode.NO_OP));
         Map<HvdcRangeAction, Double> hvdcRangeActionActivePowerSetpoint = runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-            network,
+            VirtualNetwork.of(network),
             crac.getPreventiveState(),
             "OpenLoadFlow",
             loadFlowParameters,
@@ -171,7 +172,7 @@ public class HvdcUtilsTest {
         // Auto state, after applying contingency
         State autoState = crac.getState("co1_be1_fr5", crac.getInstant(InstantKind.AUTO));
         hvdcRangeActionActivePowerSetpoint = runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-            network,
+            VirtualNetwork.of(network),
             autoState,
             "OpenLoadFlow",
             loadFlowParameters,
@@ -193,7 +194,7 @@ public class HvdcUtilsTest {
         loadFlowParameters.addExtension(OpenLoadFlowParameters.class, openLoadFlowParameters);
 
         Map<HvdcRangeAction, Double> hvdcRangeActionActivePowerSetpoint = runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-            network,
+            VirtualNetwork.of(network),
             crac.getPreventiveState(),
             "OpenLoadFlow",
             loadFlowParameters,

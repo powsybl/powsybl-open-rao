@@ -26,6 +26,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnecAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.sensitivity.*;
@@ -93,7 +94,7 @@ class SystematicSensitivityResultTest {
         setUpWith12Nodes();
         // When
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
-            rangeActionSensitivityProvider.getAllFactors(network),
+            rangeActionSensitivityProvider.getAllFactors(VirtualNetwork.of(network)),
             ptdfSensitivityProvider.getContingencies(network),
             new ArrayList<>(),
             SensitivityAnalysisParameters.load());
@@ -118,7 +119,7 @@ class SystematicSensitivityResultTest {
         setUpWith12Nodes();
         // When
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
-            rangeActionSensitivityProvider.getAllFactors(network),
+            rangeActionSensitivityProvider.getAllFactors(VirtualNetwork.of(network)),
             rangeActionSensitivityProvider.getContingencies(network),
             new ArrayList<>(),
             SensitivityAnalysisParameters.load());
@@ -150,7 +151,7 @@ class SystematicSensitivityResultTest {
         setUpWith12Nodes();
         // When
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
-            ptdfSensitivityProvider.getAllFactors(network),
+            ptdfSensitivityProvider.getAllFactors(VirtualNetwork.of(network)),
             ptdfSensitivityProvider.getContingencies(network),
             new ArrayList<>(),
             SensitivityAnalysisParameters.load());
@@ -223,14 +224,14 @@ class SystematicSensitivityResultTest {
         setUpForHvdc();
         Map<String, HvdcRangeAction> hvdcs = Map.of(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction);
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
-            rangeActionSensitivityProvider.getAllFactors(network),
+            rangeActionSensitivityProvider.getAllFactors(VirtualNetwork.of(network)),
             rangeActionSensitivityProvider.getContingencies(network),
             new ArrayList<>(),
             SensitivityAnalysisParameters.load());
         SystematicSensitivityResult result = new SystematicSensitivityResult()
             .completeData(sensitivityAnalysisResult, outageInstantOrder)
             .postTreatIntensities()
-            .postTreatHvdcs(HvdcLinesState.fromNetwork(network), hvdcs);
+            .postTreatHvdcs(network, hvdcs);
 
         assertEquals(30., result.getReferenceFlow(nStateCnec, TwoSides.ONE), EPSILON);
         assertEquals(40., result.getReferenceIntensity(nStateCnec, TwoSides.ONE), EPSILON);
@@ -247,14 +248,14 @@ class SystematicSensitivityResultTest {
         Map<String, HvdcRangeAction> hvdcs = Map.of(hvdcRangeAction.getNetworkElementId(), hvdcRangeAction);
         network.getHvdcLine("BBE2AA11 FFR3AA11 1").setConvertersMode(HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER);
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
-            rangeActionSensitivityProvider.getAllFactors(network),
+            rangeActionSensitivityProvider.getAllFactors(VirtualNetwork.of(network)),
             rangeActionSensitivityProvider.getContingencies(network),
             new ArrayList<>(),
             SensitivityAnalysisParameters.load());
         SystematicSensitivityResult result = new SystematicSensitivityResult()
             .completeData(sensitivityAnalysisResult, outageInstantOrder)
             .postTreatIntensities()
-            .postTreatHvdcs(HvdcLinesState.fromNetwork(network), hvdcs);
+            .postTreatHvdcs(network, hvdcs);
 
         assertEquals(30., result.getReferenceFlow(nStateCnec, TwoSides.ONE), EPSILON);
         assertEquals(40., result.getReferenceIntensity(nStateCnec, TwoSides.ONE), EPSILON);
@@ -393,7 +394,7 @@ class SystematicSensitivityResultTest {
         // A first call to complete data with a sensitivity analysis N and N-1 succeed.
         // Simulate the first call to completeData of the sensi computation pre 2P.
         SensitivityAnalysisResult sensitivityAnalysisResult = SensitivityAnalysis.find().run(network,
-            rangeActionSensitivityProvider.getAllFactors(network),
+            rangeActionSensitivityProvider.getAllFactors(VirtualNetwork.of(network)),
             rangeActionSensitivityProvider.getContingencies(network),
             new ArrayList<>(),
             SensitivityAnalysisParameters.load());
@@ -459,7 +460,7 @@ class SystematicSensitivityResultTest {
     @Test
     void testCompleteDataWithMissingOperatorStrategyState() {
         setUpWith12Nodes();
-        List<SensitivityFactor> factors = rangeActionSensitivityProvider.getAllFactors(network);
+        List<SensitivityFactor> factors = rangeActionSensitivityProvider.getAllFactors(VirtualNetwork.of(network));
         // the provider reports the contingency "Contingency FR1 FR3" but none of the two operator strategy states
         SensitivityAnalysisResult sensitivityAnalysisResult = new SensitivityAnalysisResult(factors,
             List.of(new SensitivityAnalysisResult.SensitivityStateStatus(SensitivityState.postContingency("Contingency FR1 FR3"), SensitivityAnalysisResult.Status.SUCCESS)),
