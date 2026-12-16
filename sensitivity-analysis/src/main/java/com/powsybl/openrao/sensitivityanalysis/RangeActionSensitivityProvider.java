@@ -60,10 +60,6 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
     public List<SensitivityFactor> getBasecaseFactors(Network network) {
         List<SensitivityFactor> factors = new ArrayList<>();
 
-        if (afterContingencyOnly) {
-            return factors;
-        }
-
         Map<String, SensitivityVariableType> sensitivityVariables = new HashMap<>();
         Set<String> glskIds = new HashSet<>();
         fillSensitivityVariablesAndGlskIds(network, sensitivityVariables, glskIds);

@@ -29,7 +29,6 @@ import com.powsybl.sensitivity.SensitivityVariableType;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -123,28 +122,6 @@ class RangeActionSensitivityProviderTest {
         assertTrue(contingencyList.stream().anyMatch(contingency -> contingency.getId().equals("contingency-generator")));
         assertTrue(contingencyList.stream().anyMatch(contingency -> contingency.getId().equals("contingency-hvdc")));
         assertTrue(contingencyList.stream().anyMatch(contingency -> contingency.getId().equals("contingency-busbar-section")));
-    }
-
-    @Test
-    void testDisableFactorForBaseCase() {
-        Network network = NetworkImportsUtil.import12NodesNetwork();
-        Crac crac = CommonCracCreation.createWithPreventivePstRange();
-        RangeActionSensitivityProvider provider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Stream.of(Unit.MEGAWATT, Unit.AMPERE).collect(Collectors.toSet()));
-
-        // factors with basecase and contingency
-        assertEquals(4, provider.getBasecaseFactors(network).size());
-        assertEquals(4, provider.getContingencyFactors(network, List.of(new Contingency("Contingency FR1 FR3", new ArrayList<>()))).size());
-
-        provider.disableFactorsForBaseCaseSituation();
-
-        // factors after disabling basecase
-        assertEquals(0, provider.getBasecaseFactors(network).size());
-        assertEquals(4, provider.getContingencyFactors(network, List.of(new Contingency("Contingency FR1 FR3", new ArrayList<>()))).size());
-
-        provider.enableFactorsForBaseCaseSituation();
-        // factors are enabled back
-        assertEquals(4, provider.getBasecaseFactors(network).size());
-
     }
 
     @Test
