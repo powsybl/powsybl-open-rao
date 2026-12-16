@@ -30,9 +30,7 @@ import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RelativeMarginsParameters;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
-import com.powsybl.openrao.sensitivityanalysis.ActionPool;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.SensitivityProviderSupport;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
@@ -61,7 +59,6 @@ public final class ToolProvider {
     // the CRAC whose remedial actions may be simulated by the sensitivity analyses (may be null)
     private Crac crac;
     // actions declared to every sensitivity analysis, built at the first one
-    private ActionPool actionPool;
 
     private ToolProvider() {
         // Should not be used
@@ -133,7 +130,6 @@ public final class ToolProvider {
             .withParameters(getSensitivityWithLoadFlowParameters(raoParameters))
             .withRangeActionSensitivities(rangeActions, cnecs, Collections.singleton(Unit.MEGAWATT))
             .withAppliedRemedialActions(appliedRemedialActions)
-            .withActionPool(getActionPool())
             .withOutageInstant(outageInstant)
             .withComputationManager(computationManager)
             .withLoadflow(cnecs, computationUnits);
@@ -150,15 +146,6 @@ public final class ToolProvider {
         }
 
         return builder.build();
-    }
-
-    private synchronized ActionPool getActionPool() {
-        if (actionPool == null) {
-            boolean usesActionPool = crac != null
-                && SensitivityProviderSupport.find(getSensitivityProvider(raoParameters)).usesActionPool(getSensitivityWithLoadFlowParameters(raoParameters));
-            actionPool = usesActionPool ? ActionPool.of(crac.getNetworkActions(), crac.getRangeActions(), network) : ActionPool.empty();
-        }
-        return actionPool;
     }
 
     Set<String> getEicForObjectiveFunction() {

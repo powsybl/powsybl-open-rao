@@ -15,9 +15,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
-import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.MdcAwareForkJoinPool;
@@ -36,7 +34,6 @@ import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.OperatorStrategySupport;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
 import java.nio.charset.StandardCharsets;
@@ -59,8 +56,6 @@ import java.util.concurrent.ForkJoinTask;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.TECHNICAL_LOGS;
-import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityProvider;
-import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
 
 /**
  * The "tree" is one of the core object of the search-tree algorithm.
@@ -127,7 +122,6 @@ public class SearchTree {
         // build from inputs
         this.purelyVirtual = input.getOptimizationPerimeter().getOptimizedFlowCnecs().isEmpty();
         this.bloomer = new SearchTreeBloomer(input, parameters, this::getBloomingVirtualNetwork);
-        checkRemedialActionsCanBeSimulated();
         this.leavesPrePerimeterVirtualNetwork = input.getVirtualNetwork();
         this.initialNumberOfConnectedComponent = null;
         if (!parameters.getNetworkActionParameters().isAllowElectricalIslandCreation()) {
@@ -489,30 +483,6 @@ public class SearchTree {
             shouldRangeActionBeRemoved ? input.getPreOptimizationAppliedRemedialActions() : getPreviousDepthAppliedRemedialActionsBeforeNewLeafEvaluation(previousDepthOptimalLeaf),
             parameters.getNetworkActionParameters().isAllowElectricalIslandCreation(),
             initialNumberOfConnectedComponent);
-    }
-
-    /**
-     * The remedial actions of the leaves are simulated by the sensitivity analyses, never applied on the network: the
-     * sensitivity provider must support all the remedial actions of the perimeter.
-     */
-    private void checkRemedialActionsCanBeSimulated() {
-        if (input.getToolProvider() == null || input.getToolProvider().getRaoParameters() == null) {
-            // outside of a RAO (unit tests): nothing to check against
-            return;
-        }
-        RaoParameters raoParameters = input.getToolProvider().getRaoParameters();
-        String sensitivityProvider = getSensitivityProvider(raoParameters);
-        for (NetworkAction networkAction : input.getOptimizationPerimeter().getNetworkActions()) {
-            if (!OperatorStrategySupport.canSimulate(List.of(networkAction), input.getNetwork(), sensitivityProvider, getSensitivityWithLoadFlowParameters(raoParameters))) {
-                throw new OpenRaoException(String.format("The sensitivity provider %s cannot simulate the network action %s", sensitivityProvider, networkAction.getId()));
-            }
-        }
-        for (RangeAction<?> rangeAction : input.getOptimizationPerimeter().getRangeActions()) {
-            Map<RangeAction<?>, Double> setpoint = Map.of(rangeAction, input.getVirtualNetwork().getSetpoint(rangeAction));
-            if (!OperatorStrategySupport.canSimulate(setpoint, input.getNetwork(), sensitivityProvider, getSensitivityWithLoadFlowParameters(raoParameters))) {
-                throw new OpenRaoException(String.format("The sensitivity provider %s cannot simulate the range action %s", sensitivityProvider, rangeAction.getId()));
-            }
-        }
     }
 
     private void optimizeLeaf(final Leaf leaf, final ReportNode reportNode) {
