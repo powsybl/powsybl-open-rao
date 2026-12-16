@@ -32,6 +32,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -114,19 +115,19 @@ class AppliedRemedialActionsTest {
 
     @Test
     void testAppliedRangeActionWithSetpointEqualToBaseCase() {
+        State state = crac.getState("Contingency FR1 FR2", curativeInstant);
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
-        appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR2", curativeInstant), pstRangeAction, 0.0);
-        // should not be taken into account, as PST setpoint is the same as in the base case
-        appliedRemedialActions.setBaseCaseSetpoint(pstRangeAction, 0.0);
+        appliedRemedialActions.addAppliedRangeAction(state, pstRangeAction, 0.0);
 
-        assertTrue(appliedRemedialActions.isEmpty());
-        assertEquals(0, appliedRemedialActions.getStatesWithRa().size());
-        assertTrue(appliedRemedialActions.copy().isEmpty());
-
-        // without a known base case set-point, the range action is considered as applied
-        AppliedRemedialActions withoutBaseCase = new AppliedRemedialActions();
-        withoutBaseCase.addAppliedRangeAction(crac.getState("Contingency FR1 FR2", curativeInstant), pstRangeAction, 0.0);
-        assertFalse(withoutBaseCase.isEmpty());
+        // a remedial action is applied on the state...
+        assertFalse(appliedRemedialActions.isEmpty());
+        assertEquals(Set.of(state), appliedRemedialActions.getStatesWithRa());
+        // ... but it changes nothing on a network whose PST is already at this set-point
+        VirtualNetwork baseCase = VirtualNetwork.of(network);
+        assertTrue(appliedRemedialActions.applyOn(baseCase, state).toActions().isEmpty());
+        // ... and it does on a network whose PST has another set-point
+        VirtualNetwork otherTap = baseCase.withSetpoints(Map.of(pstRangeAction, pstRangeAction.convertTapToAngle(3)));
+        assertNotEquals(otherTap.toActions(), appliedRemedialActions.applyOn(otherTap, state).toActions());
     }
 
     @Test

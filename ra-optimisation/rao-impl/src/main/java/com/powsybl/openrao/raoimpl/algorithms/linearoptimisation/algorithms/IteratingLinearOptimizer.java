@@ -277,11 +277,8 @@ public final class IteratingLinearOptimizer {
 
             optimizationContext.getRangeActionsPerState().entrySet().stream()
                 .filter(e -> !e.getKey().equals(optimizationContext.getMainOptimizationState())) // remove preventive state
-                .forEach(e -> e.getValue().forEach(ra -> {
-                    appliedRemedialActions.addAppliedRangeAction(e.getKey(), ra, rangeActionActivationResult.getOptimizedSetpoint(ra, e.getKey()));
-                    // set-point of the range action in the base case, i.e. the one of the main optimization state
-                    appliedRemedialActions.setBaseCaseSetpoint(ra, rangeActionActivationResult.getOptimizedSetpoint(ra, optimizationContext.getMainOptimizationState()));
-                }));
+                .forEach(e -> e.getValue().forEach(ra ->
+                    appliedRemedialActions.addAppliedRangeAction(e.getKey(), ra, rangeActionActivationResult.getOptimizedSetpoint(ra, e.getKey()))));
             return appliedRemedialActions;
         } else {
             return null;

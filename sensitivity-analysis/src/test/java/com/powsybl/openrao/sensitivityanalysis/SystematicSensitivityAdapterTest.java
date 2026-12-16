@@ -211,6 +211,26 @@ class SystematicSensitivityAdapterTest {
     }
 
     @Test
+    void testAppliedRaWhichChangesNothing() {
+        // the PST is already at the set-point applied after the contingency: the state is not one with remedial
+        // actions, its results are the ones of the contingency
+        Network network = NetworkImportsUtil.import12NodesNetwork();
+        Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
+        State curativeState = crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID));
+        RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
+        AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
+        appliedRemedialActions.addAppliedRangeAction(curativeState, crac.getPstRangeAction("pst"), 0.0);
+
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network), factorProvider, appliedRemedialActions,
+            new SensitivityAnalysisParameters(), "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
+
+        // "standard results" of the MockSensiProvider, and not the "alternative" ones of an operator strategy
+        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus());
+        assertEquals(-20, result.getReferenceFlow(crac.getFlowCnec("cnec2stateCurativeContingency1"), ONE), DOUBLE_TOLERANCE);
+        assertEquals(25, result.getReferenceFlow(crac.getFlowCnec("cnec2stateCurativeContingency1"), TWO), DOUBLE_TOLERANCE);
+    }
+
+    @Test
     void testOnlyStatesWithRa() {
         // all the CNECs are on the state with RA: nothing to run without RA
         Network network = NetworkImportsUtil.import12NodesNetwork();

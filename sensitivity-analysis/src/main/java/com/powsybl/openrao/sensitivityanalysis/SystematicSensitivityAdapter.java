@@ -82,7 +82,7 @@ final class SystematicSensitivityAdapter {
                                                       Instant outageInstant,
                                                       ComputationManager computationManager) {
         String loadFlowModel = sensitivityComputationParameters.getLoadFlowParameters().isDc() ? "DC" : "AC";
-        StatesWithRemedialActions statesWithRemedialActions = StatesWithRemedialActions.of(cnecSensitivityProvider, appliedRemedialActions);
+        StatesWithRemedialActions statesWithRemedialActions = StatesWithRemedialActions.of(network, cnecSensitivityProvider, appliedRemedialActions);
 
         TECHNICAL_LOGS.debug("Systematic sensitivity analysis ({}) [start]", loadFlowModel);
         AnalysisPlan plan;
@@ -102,36 +102,60 @@ final class SystematicSensitivityAdapter {
     }
 
     /**
-     * The states on which remedial actions are applied.
+     * The states on which remedial actions change the situation.
      *
-     * @param appliedRemedialActions    null if there is none
-     * @param statesByContingency       the states of each contingency on which remedial actions are applied, in the
-     *                                  order of their instants
+     * @param statesByContingency       these states, by contingency and in the order of their instants
+     * @param actionsByState            what differs from the base network once the remedial actions of the state and
+     *                                  the ones of the previous states of its contingency are applied
      * @param outageResultContingencies the contingencies after which a result without the remedial actions applied
      *                                  after them is expected, null if it is all of them
      */
-    private record StatesWithRemedialActions(AppliedRemedialActions appliedRemedialActions, Map<Contingency, List<State>> statesByContingency,
+    private record StatesWithRemedialActions(Map<Contingency, List<State>> statesByContingency, Map<State, List<Action>> actionsByState,
                                              Set<Contingency> outageResultContingencies) {
 
-        private static final StatesWithRemedialActions NONE = new StatesWithRemedialActions(null, Map.of(), null);
+        private static final StatesWithRemedialActions NONE = new StatesWithRemedialActions(Map.of(), Map.of(), null);
 
-        static StatesWithRemedialActions of(CnecSensitivityProvider cnecSensitivityProvider, AppliedRemedialActions appliedRemedialActions) {
+        /**
+         * The remedial actions of the successive states of a contingency are applied on a virtual network. A state
+         * whose remedial actions change nothing (a range action left at the set-point it already has, a network action
+         * without impact) is not a state with remedial actions: its results are the ones of the previous instant.
+         */
+        static StatesWithRemedialActions of(VirtualNetwork network, CnecSensitivityProvider cnecSensitivityProvider, AppliedRemedialActions appliedRemedialActions) {
             if (appliedRemedialActions == null || appliedRemedialActions.isEmpty()) {
                 return NONE;
             }
+            Map<Contingency, List<State>> candidateStatesByContingency = new HashMap<>();
+            appliedRemedialActions.getStatesWithRa().forEach(state -> candidateStatesByContingency.computeIfAbsent(getContingency(state), contingency -> new ArrayList<>()).add(state));
+
+            List<Action> baseCaseActions = network.toActions();
+            Map<Contingency, List<State>> statesByContingency = new HashMap<>();
+            Map<State, List<Action>> actionsByState = new HashMap<>();
+            candidateStatesByContingency.forEach((contingency, states) -> {
+                states.sort(Comparator.comparingInt(state -> state.getInstant().getOrder()));
+                VirtualNetwork stateNetwork = network;
+                List<Action> previousActions = baseCaseActions;
+                for (State state : states) {
+                    stateNetwork = appliedRemedialActions.applyOn(stateNetwork, state);
+                    List<Action> stateActions = stateNetwork.toActions();
+                    if (!stateActions.equals(previousActions)) {
+                        statesByContingency.computeIfAbsent(contingency, c -> new ArrayList<>()).add(state);
+                        actionsByState.put(state, stateActions);
+                        previousActions = stateActions;
+                    }
+                }
+            });
+            if (actionsByState.isEmpty()) {
+                return NONE;
+            }
+
             // Information : for contingencies with auto RA but no curative RA, SystematicSensitivityResult::getCnecStateResult will
             // retrieve sensi information for curative state from auto state to take into account auto RAs.
             // (When auto AND curative RAs are applied, they will both be included in statesWithRa and both sensis
             // are computed.)
-            Set<State> statesWithRa = appliedRemedialActions.getStatesWithRa();
             Set<State> statesWithoutRa = cnecSensitivityProvider.getFlowCnecs().stream().map(Cnec::getState).collect(Collectors.toSet());
-            statesWithoutRa.removeAll(statesWithRa);
-            TECHNICAL_LOGS.debug("{} state(s) without RA, {} state(s) with RA", statesWithoutRa.size(), statesWithRa.size());
-
-            Map<Contingency, List<State>> statesByContingency = new HashMap<>();
-            statesWithRa.forEach(state -> statesByContingency.computeIfAbsent(getContingency(state), contingency -> new ArrayList<>()).add(state));
-            statesByContingency.values().forEach(states -> states.sort(Comparator.comparingInt(state -> state.getInstant().getOrder())));
-            return new StatesWithRemedialActions(appliedRemedialActions, statesByContingency,
+            statesWithoutRa.removeAll(actionsByState.keySet());
+            TECHNICAL_LOGS.debug("{} state(s) without RA, {} state(s) with RA", statesWithoutRa.size(), actionsByState.size());
+            return new StatesWithRemedialActions(statesByContingency, actionsByState,
                 statesWithoutRa.stream().flatMap(state -> state.getContingency().stream()).collect(Collectors.toSet()));
         }
 
@@ -208,15 +232,12 @@ final class SystematicSensitivityAdapter {
                         instantOrderByState.put(new SensitivityState(contingency.getId(), operatorStrategyId), outageInstant.getOrder());
                     }
                 }
-                // multi-curative: one operator strategy per state. The remedial actions of the successive states of
-                // the contingency are applied on a virtual network: what differs from the base network is what the
-                // strategy simulates.
+                // multi-curative: one operator strategy per state, which simulates what differs from the base network
+                // once the remedial actions of the successive states of the contingency are applied
                 List<Action> baseCaseActionsNotSimulated = new ArrayList<>(distinctBaseCaseActions);
                 baseCaseActionsNotSimulated.removeAll(contingencyActions);
-                VirtualNetwork stateNetwork = network;
                 for (State state : statesWithRaByContingency.getOrDefault(contingency, List.of())) {
-                    stateNetwork = statesWithRemedialActions.appliedRemedialActions().applyOn(stateNetwork, state);
-                    List<Action> stateActions = new ArrayList<>(stateNetwork.toActions());
+                    List<Action> stateActions = new ArrayList<>(statesWithRemedialActions.actionsByState().get(state));
                     stateActions.removeAll(baseCaseActionsNotSimulated);
                     actions.addAll(stateActions);
                     String operatorStrategyId = "OS-" + contingency.getId() + "-" + state.getInstant().getOrder();

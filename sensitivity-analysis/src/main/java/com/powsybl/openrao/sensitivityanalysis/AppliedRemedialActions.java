@@ -27,7 +27,6 @@ public class AppliedRemedialActions {
 
     private final Map<State, AppliedRemedialActionsPerState> appliedRa = new HashMap<>();
     // set-points of the range actions in the base case (i.e. without the remedial actions of this object)
-    private final Map<RangeAction<?>, Double> baseCaseSetpoints = new HashMap<>();
 
     private static final class AppliedRemedialActionsPerState {
         private final Set<NetworkAction> networkActions = new HashSet<>();
@@ -77,25 +76,17 @@ public class AppliedRemedialActions {
         }
     }
 
-    /**
-     * Declares the set-point of a range action in the base case. It makes it possible to detect that an applied range
-     * action does not change anything compared to the base case, without reading the set-point in the network.
-     */
-    public void setBaseCaseSetpoint(RangeAction<?> rangeAction, double setpoint) {
-        baseCaseSetpoints.put(rangeAction, setpoint);
-    }
-
     public boolean isEmpty() {
         return getStatesWithRa().isEmpty();
     }
 
+    /**
+     * The states on which at least one remedial action is applied. Whether these remedial actions change anything is
+     * only known once they are applied on a situation, see {@link #applyOn}.
+     */
     public Set<State> getStatesWithRa() {
-        // state with at least one network action applied
-        // or state with at least one range action whose setpoint is different from the one of the base case
-        // (a range action whose base case set-point is unknown is considered as different)
         return appliedRa.entrySet().stream()
-            .filter(stateE -> !stateE.getValue().networkActions.isEmpty() || stateE.getValue().rangeActions.entrySet().stream()
-                .anyMatch(raE -> !baseCaseSetpoints.containsKey(raE.getKey()) || Math.abs(baseCaseSetpoints.get(raE.getKey()) - raE.getValue()) > 1e-6))
+            .filter(stateE -> !stateE.getValue().networkActions.isEmpty() || !stateE.getValue().rangeActions.isEmpty())
             .map(Map.Entry::getKey)
             .collect(Collectors.toSet());
     }
@@ -122,7 +113,6 @@ public class AppliedRemedialActions {
             ara.addAppliedNetworkActions(state, appliedRaOnState.networkActions);
             ara.addAppliedRangeActions(state, appliedRaOnState.rangeActions);
         });
-        ara.baseCaseSetpoints.putAll(baseCaseSetpoints);
         return ara;
     }
 
