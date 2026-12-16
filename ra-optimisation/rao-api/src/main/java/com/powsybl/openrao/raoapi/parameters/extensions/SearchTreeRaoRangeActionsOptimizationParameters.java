@@ -21,6 +21,7 @@ import static com.powsybl.openrao.raoapi.RaoParametersCommons.PST_MODEL;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.PST_SENSITIVITY_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.RA_RANGE_SHRINKING;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.RELATIVE_MIP_GAP;
+import static com.powsybl.openrao.raoapi.RaoParametersCommons.SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.SOLVER;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.SOLVER_SPECIFIC_PARAMETERS;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.ST_RANGE_ACTIONS_OPTIMIZATION_SECTION;
@@ -34,6 +35,7 @@ import static com.powsybl.openrao.raoapi.RaoParametersCommons.ST_RANGE_ACTIONS_O
 public class SearchTreeRaoRangeActionsOptimizationParameters {
 
     // Default values
+    private static final boolean DEFAULT_SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS = true;
     private static final int DEFAULT_MAX_MIP_ITERATIONS = 10;
     private static final double DEFAULT_PST_SENSITIVITY_THRESHOLD = 1e-6;
     private static final PstModel DEFAULT_PST_MODEL = PstModel.CONTINUOUS;
@@ -41,6 +43,7 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
     private static final double DEFAULT_INJECTION_RA_SENSITIVITY_THRESHOLD = 1e-6;
     private static final RaRangeShrinking DEFAULT_RA_RANGE_SHRINKING = RaRangeShrinking.DISABLED;
     // Attributes
+    private boolean separatePreventiveAndCurativeOptimizations = DEFAULT_SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS;
     private int maxMipIterations = DEFAULT_MAX_MIP_ITERATIONS;
     private double pstSensitivityThreshold = DEFAULT_PST_SENSITIVITY_THRESHOLD;
     private PstModel pstModel = DEFAULT_PST_MODEL;
@@ -114,6 +117,14 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
     }
 
     // Getters and setters
+    public boolean getSeparatePreventiveAndCurativeOptimizations() {
+        return separatePreventiveAndCurativeOptimizations;
+    }
+
+    public void setSeparatePreventiveAndCurativeOptimizations(boolean separatePreventiveAndCurativeOptimizations) {
+        this.separatePreventiveAndCurativeOptimizations = separatePreventiveAndCurativeOptimizations;
+    }
+
     public int getMaxMipIterations() {
         return maxMipIterations;
     }
@@ -184,6 +195,8 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
         SearchTreeRaoRangeActionsOptimizationParameters parameters = new SearchTreeRaoRangeActionsOptimizationParameters();
         platformConfig.getOptionalModuleConfig(ST_RANGE_ACTIONS_OPTIMIZATION_SECTION)
             .ifPresent(config -> {
+                parameters.setSeparatePreventiveAndCurativeOptimizations(config.getBooleanProperty(SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS,
+                    DEFAULT_SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS));
                 parameters.setMaxMipIterations(config.getIntProperty(MAX_MIP_ITERATIONS, DEFAULT_MAX_MIP_ITERATIONS));
                 parameters.setPstSensitivityThreshold(config.getDoubleProperty(PST_SENSITIVITY_THRESHOLD, DEFAULT_PST_SENSITIVITY_THRESHOLD));
                 parameters.setPstModel(config.getEnumProperty(PST_MODEL, PstModel.class, DEFAULT_PST_MODEL));
@@ -216,6 +229,13 @@ public class SearchTreeRaoRangeActionsOptimizationParameters {
             return parameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters().getLinearOptimizationSolver();
         }
         return new LinearOptimizationSolver();
+    }
+
+    public static boolean getSeparatePreventiveAndCurativeOptimizations(RaoParameters parameters) {
+        if (parameters.hasExtension(OpenRaoSearchTreeParameters.class)) {
+            return parameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters().getSeparatePreventiveAndCurativeOptimizations();
+        }
+        return DEFAULT_SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS;
     }
 
     public static int getMaxMipIterations(RaoParameters parameters) {

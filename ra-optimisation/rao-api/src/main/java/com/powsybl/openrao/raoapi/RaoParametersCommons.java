@@ -27,9 +27,10 @@ public final class RaoParametersCommons {
         3.4: add marmot-parameters
         3.5: add curative remedial actions synchronization parameters in marmot parameters && add allow-electrical-island-creation, remove pst-regulation-parameters
         3.6: add optional pre-solve-parameters block (max-preventive-search-tree-depth, max-curative-search-tree-depth, preventive-solution-usage, curative-solution-usage)
+        3.7: add separate-preventive-and-curative-optimizations
     */
 
-    public static final String RAO_PARAMETERS_VERSION = "3.6";
+    public static final String RAO_PARAMETERS_VERSION = "3.7";
 
     // header
     public static final String VERSION = "version";
@@ -48,6 +49,7 @@ public final class RaoParametersCommons {
     public static final String RANGE_ACTIONS_OPTIMIZATION_SECTION = "rao-range-actions-optimization";
     public static final String ST_RANGE_ACTIONS_OPTIMIZATION_SECTION = "search-tree-range-actions-optimization";
 
+    public static final String SEPARATE_PREVENTIVE_AND_CURATIVE_OPTIMIZATIONS = "separate-preventive-and-curative-optimizations";
     public static final String MAX_MIP_ITERATIONS = "max-mip-iterations";
     public static final String PST_RA_MIN_IMPACT_THRESHOLD = "pst-ra-min-impact-threshold";
     public static final String PST_SENSITIVITY_THRESHOLD = "pst-sensitivity-threshold";

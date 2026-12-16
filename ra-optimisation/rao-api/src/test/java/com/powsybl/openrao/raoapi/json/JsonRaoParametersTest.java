@@ -79,6 +79,7 @@ class JsonRaoParametersTest extends AbstractSerDeTest {
         searchTreeParameters.getObjectiveFunctionParameters().setCurativeMinObjImprovement(983, ReportNode.NO_OP);
         parameters.getObjectiveFunctionParameters().setEnforceCurativeSecurity(true);
         // RangeActionsOptimization parameters
+        searchTreeParameters.getRangeActionsOptimizationParameters().setSeparatePreventiveAndCurativeOptimizations(true);
         searchTreeParameters.getRangeActionsOptimizationParameters().setMaxMipIterations(30);
         parameters.getRangeActionsOptimizationParameters().setPstRAMinImpactThreshold(10);
         searchTreeParameters.getRangeActionsOptimizationParameters().setPstSensitivityThreshold(0.2);
