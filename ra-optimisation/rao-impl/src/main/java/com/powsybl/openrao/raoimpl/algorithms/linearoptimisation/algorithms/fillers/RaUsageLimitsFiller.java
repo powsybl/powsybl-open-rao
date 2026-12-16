@@ -128,7 +128,7 @@ public class RaUsageLimitsFiller implements ProblemFiller {
 
     @Override
     /*
-     * If the Pst is HYBRID, it is the fist MIP iteration -> update the maxElementaryActionsConstraint.
+     * If the PST is HYBRID and it is the fist MIP iteration -> update the maxElementaryActionsConstraint.
      * after the very first MIP iteration with the HYBRID pst model, the tap variable are added to the linear problem.
      * We don't need to use an approximated tap value using the setpoint variation variable, we can just use the total tap variation variable
      */
@@ -209,7 +209,7 @@ public class RaUsageLimitsFiller implements ProblemFiller {
      * a distance smaller than 0.3 * getAverageAbsoluteTapToAngleConversionFactor from a feasible setpoint in the MIP)
      */
     private double getInitialSetpointRelaxation(RangeAction<?> rangeAction) {
-        if (rangeAction instanceof PstRangeAction pstRangeAction && pstModel.equals(PstModel.APPROXIMATED_INTEGERS)) {
+        if (rangeAction instanceof PstRangeAction pstRangeAction && (pstModel.equals(PstModel.APPROXIMATED_INTEGERS) || pstModel.equals(PstModel.HYBRID) && iteration > 1)) {
             // The BestTapFinder is accurate at 35% of the setpoint difference between 2 taps. Using 30% here to be safe.
             return 0.3 * FillersUtil.getAverageAbsoluteTapToAngleConversionFactor(pstRangeAction);
         } else {
