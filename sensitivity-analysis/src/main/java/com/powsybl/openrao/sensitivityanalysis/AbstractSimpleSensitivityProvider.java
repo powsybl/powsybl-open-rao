@@ -32,7 +32,6 @@ public abstract class AbstractSimpleSensitivityProvider implements CnecSensitivi
     protected Map<String, ArrayList<FlowCnec>> cnecsPerContingencyId = new HashMap<>();
     protected boolean factorsInMegawatt = false;
     protected boolean factorsInAmpere = false;
-    protected boolean afterContingencyOnly = false;
     private NetworkConnectivity networkConnectivity;
 
     AbstractSimpleSensitivityProvider(Set<FlowCnec> cnecs, Set<Unit> requestedUnits) {
@@ -105,16 +104,6 @@ public abstract class AbstractSimpleSensitivityProvider implements CnecSensitivi
             .map(cnec -> cnec.getState().getContingency().get())
             .distinct()
             .toList();
-    }
-
-    @Override
-    public void disableFactorsForBaseCaseSituation() {
-        this.afterContingencyOnly = true;
-    }
-
-    @Override
-    public void enableFactorsForBaseCaseSituation() {
-        this.afterContingencyOnly = false;
     }
 
     protected Set<SensitivityFunctionType> getSensitivityFunctionTypes(Set<TwoSides> sides) {

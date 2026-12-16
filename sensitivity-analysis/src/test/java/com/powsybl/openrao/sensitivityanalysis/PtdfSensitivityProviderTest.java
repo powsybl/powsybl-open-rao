@@ -93,21 +93,6 @@ class PtdfSensitivityProviderTest {
     }
 
     @Test
-    void testDisableFactorForBaseCase() {
-        PtdfSensitivityProvider ptdfSensitivityProvider = new PtdfSensitivityProvider(glskMock, crac.getFlowCnecs(), Collections.singleton(Unit.MEGAWATT));
-
-        // factors with basecase and contingency
-        assertEquals(16, ptdfSensitivityProvider.getBasecaseFactors(network).size());
-        assertEquals(16, ptdfSensitivityProvider.getContingencyFactors(network, List.of(new Contingency("Contingency FR1 FR3", new ArrayList<>()))).size());
-
-        ptdfSensitivityProvider.disableFactorsForBaseCaseSituation();
-
-        // factors after disabling basecase
-        assertEquals(0, ptdfSensitivityProvider.getBasecaseFactors(network).size());
-        assertEquals(16, ptdfSensitivityProvider.getContingencyFactors(network, List.of(new Contingency("Contingency FR1 FR3", new ArrayList<>()))).size());
-    }
-
-    @Test
     void testDoHandleAmpere() {
         // Simple test to check that we can handle PDTF Sensitivity in both Ampere and MW.
         PtdfSensitivityProvider ptdfSensitivityProvider = new PtdfSensitivityProvider(glskMock, crac.getFlowCnecs(), Set.of(Unit.AMPERE, Unit.MEGAWATT));

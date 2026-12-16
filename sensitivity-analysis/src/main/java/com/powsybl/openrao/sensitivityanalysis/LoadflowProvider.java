@@ -57,9 +57,6 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
     @Override
     public List<SensitivityFactor> getBasecaseFactors(Network network) {
         List<SensitivityFactor> factors = new ArrayList<>();
-        if (afterContingencyOnly) {
-            return factors;
-        }
         Map<String, SensitivityVariableType> sensitivityVariables = new LinkedHashMap<>();
         addDefaultSensitivityVariable(network, sensitivityVariables);
 

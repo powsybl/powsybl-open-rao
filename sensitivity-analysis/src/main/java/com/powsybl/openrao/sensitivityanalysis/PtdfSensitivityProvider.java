@@ -44,10 +44,6 @@ public class PtdfSensitivityProvider extends AbstractSimpleSensitivityProvider {
     public List<SensitivityFactor> getBasecaseFactors(Network network) {
         List<SensitivityFactor> factors = new ArrayList<>();
 
-        if (afterContingencyOnly) {
-            return factors;
-        }
-
         NetworkConnectivity connectivity = getNetworkConnectivity(network);
         //According to ContingencyContext doc, contingencyId should be null for preContingency context
         ContingencyContext preContingencyContext = new ContingencyContext(null, ContingencyContextType.NONE);

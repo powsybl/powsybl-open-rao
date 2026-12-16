@@ -9,6 +9,7 @@ package com.powsybl.openrao.sensitivityanalysis;
 
 import com.google.auto.service.AutoService;
 import com.powsybl.contingency.Contingency;
+import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.contingency.ContingencyContextType;
 import com.powsybl.contingency.strategy.OperatorStrategy;
 import com.powsybl.iidm.network.Network;
@@ -19,9 +20,11 @@ import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityAnalysisRunParameters;
 import com.powsybl.sensitivity.SensitivityFactorReader;
 import com.powsybl.sensitivity.SensitivityFunctionType;
+import com.powsybl.sensitivity.SensitivityOperatorStrategiesCalculationMode;
 import com.powsybl.sensitivity.SensitivityResultWriter;
 import com.powsybl.sensitivity.SensitivityVariableType;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -31,8 +34,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @AutoService(SensitivityAnalysisProvider.class)
 public final class MockSensiProvider implements SensitivityAnalysisProvider {
-    int counter = 0;
-    private Network lastNetwork;
 
     @Override
     public CompletableFuture<Void> run(Network network,
@@ -51,72 +52,57 @@ public final class MockSensiProvider implements SensitivityAnalysisProvider {
         if (network.getNameOrId().equals("Mock_Exception")) {
             throw new OpenRaoException("Mocked exception");
         }
-        if (network.getNameOrId().equals("Second_Run_Exception")) {
-            if (network != lastNetwork) {
-                // the provider is a singleton: count the runs per network so that tests stay independent
-                lastNetwork = network;
-                counter = 0;
-            }
-            counter++;
-            if (counter == 2) {
-                throw new OpenRaoException("Mocked exception on second round");
-            }
-        }
+        // the base case and the contingencies give the "standard" results, or the "alternative" ones if the PST is not
+        // at its neutral tap; an operator strategy always gives the "alternative" ones
         TwoWindingsTransformer pst = network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1");
+        boolean neutralTap = pst == null || pst.getPhaseTapChanger().getTapPosition() == 0;
         List<Contingency> contingencies = sensitivityAnalysisRunParameters.getContingencies();
         List<OperatorStrategy> operatorStrategies = sensitivityAnalysisRunParameters.getOperatorStrategies();
-        boolean hasSpecificOperatorStrategies = operatorStrategies.stream()
-            .anyMatch(os -> os.getContingencyContext().getContextType() == ContingencyContextType.SPECIFIC);
-        if ((pst == null || pst.getPhaseTapChanger().getTapPosition() == 0) && !hasSpecificOperatorStrategies) {
-            // used for most of the tests
-            writeResultsIfPstIsAtNeutralTap(sensitivityFactorReader, sensitivityResultWriter, contingencies, network, operatorStrategies);
-        } else {
-            // used for tests with already applied RangeActions in Curative states (via PST tap or operator strategies)
-            writeResultsIfPstIsNotAtNeutralTap(sensitivityFactorReader, sensitivityResultWriter, contingencies, operatorStrategies);
-        }
-    }
+        boolean onlyOperatorStrategies = sensitivityAnalysisRunParameters.getSensitivityAnalysisParameters().getOperatorStrategiesCalculationMode()
+            == SensitivityOperatorStrategiesCalculationMode.ONLY_OPERATOR_STRATEGIES;
 
-    private void writeResultsIfPstIsAtNeutralTap(SensitivityFactorReader factorReader, SensitivityResultWriter sensitivityResultWriter, List<Contingency> contingencies,
-                                                 Network network, List<OperatorStrategy> operatorStrategies) {
         AtomicReference<Integer> factorIndex = new AtomicReference<>(0);
-        factorReader.read((functionType, functionId, variableType, variableId, variableSet, contingencyContext) -> {
+        sensitivityFactorReader.read((functionType, functionId, variableType, variableId, variableSet, contingencyContext) -> {
             if (contingencyContext.getContextType() == ContingencyContextType.NONE || contingencyContext.getContextType() == ContingencyContextType.ALL) {
-                handleNoneAndAllContingencyContextsAtNeutralTap(sensitivityResultWriter, functionType, variableType, factorIndex);
+                if (neutralTap) {
+                    handleNoneAndAllContingencyContextsAtNeutralTap(sensitivityResultWriter, functionType, variableType, factorIndex);
+                } else {
+                    handleNoneAndAllContingencyContextNotAtNeutralTap(sensitivityResultWriter, functionType, variableType, factorIndex);
+                }
             }
             factorIndex.set(factorIndex.get() + 1);
         });
 
         for (int contingencyIndex = 0; contingencyIndex < contingencies.size(); contingencyIndex++) {
             int finalContingencyIndex = contingencyIndex;
-            int operatorStrategyIndex = findOperatorStrategyIndex(operatorStrategies, contingencies.get(contingencyIndex).getId());
-            AtomicReference<Integer> factorIndexContingency = new AtomicReference<>(0);
-            factorReader.read((functionType, functionId, variableType, variableId, variableSet, contingencyContext) -> {
-                if (contingencyContext.getContextType() == ContingencyContextType.SPECIFIC && contingencyContext.getContingencyId().equals(contingencies.get(finalContingencyIndex).getId())) {
-                    handleSpecificConditionContextAtNeutralTap(
-                        sensitivityResultWriter,
-                        contingencies,
-                        network,
-                        functionType,
-                        variableType,
-                        factorIndexContingency,
-                        finalContingencyIndex,
-                        operatorStrategyIndex
-                    );
+            String contingencyId = contingencies.get(contingencyIndex).getId();
+            List<Integer> operatorStrategyIndexes = new ArrayList<>();
+            if (!onlyOperatorStrategies) {
+                operatorStrategyIndexes.add(-1);
+            }
+            for (int i = 0; i < operatorStrategies.size(); i++) {
+                ContingencyContext context = operatorStrategies.get(i).getContingencyContext();
+                if (context.getContextType() == ContingencyContextType.ALL
+                    || context.getContextType() == ContingencyContextType.SPECIFIC && contingencyId.equals(context.getContingencyId())) {
+                    operatorStrategyIndexes.add(i);
                 }
-                factorIndexContingency.set(factorIndexContingency.get() + 1);
-            });
-        }
-    }
-
-    private static int findOperatorStrategyIndex(List<OperatorStrategy> operatorStrategies, String contingencyId) {
-        for (int i = 0; i < operatorStrategies.size(); i++) {
-            var ctx = operatorStrategies.get(i).getContingencyContext();
-            if (ctx.getContextType() == ContingencyContextType.ALL
-                    || ctx.getContextType() == ContingencyContextType.SPECIFIC && contingencyId.equals(ctx.getContingencyId())) {
-                return i;
+            }
+            for (int operatorStrategyIndex : operatorStrategyIndexes) {
+                AtomicReference<Integer> factorIndexContingency = new AtomicReference<>(0);
+                sensitivityFactorReader.read((functionType, functionId, variableType, variableId, variableSet, contingencyContext) -> {
+                    if (contingencyContext.getContextType() == ContingencyContextType.SPECIFIC && contingencyContext.getContingencyId().equals(contingencyId)) {
+                        if (operatorStrategyIndex == -1 && neutralTap) {
+                            handleSpecificConditionContextAtNeutralTap(sensitivityResultWriter, contingencies, network, functionType, variableType,
+                                factorIndexContingency, finalContingencyIndex, operatorStrategyIndex);
+                        } else {
+                            handleSpecificContingencyContextNotAtNeutralTap(sensitivityResultWriter, functionType, variableType, factorIndexContingency,
+                                finalContingencyIndex, operatorStrategyIndex);
+                        }
+                    }
+                    factorIndexContingency.set(factorIndexContingency.get() + 1);
+                });
             }
         }
-        return -1;
     }
 
     private static void handleSpecificConditionContextAtNeutralTap(SensitivityResultWriter sensitivityResultWriter,
@@ -245,29 +231,6 @@ public final class MockSensiProvider implements SensitivityAnalysisProvider {
             }
         } else {
             throw new AssertionError();
-        }
-    }
-
-    private void writeResultsIfPstIsNotAtNeutralTap(SensitivityFactorReader factorReader, SensitivityResultWriter resultWriter, List<Contingency> contingencies,
-                                                    List<OperatorStrategy> operatorStrategies) {
-        AtomicReference<Integer> factorIndex = new AtomicReference<>(0);
-        factorReader.read((functionType, functionId, variableType, variableId, variableSet, contingencyContext) -> {
-            if (contingencyContext.getContextType() == ContingencyContextType.NONE || contingencyContext.getContextType() == ContingencyContextType.ALL) {
-                handleNoneAndAllContingencyContextNotAtNeutralTap(resultWriter, functionType, variableType, factorIndex);
-            }
-            factorIndex.set(factorIndex.get() + 1);
-        });
-
-        for (int contingencyIndex = 0; contingencyIndex < contingencies.size(); contingencyIndex++) {
-            int finalContingencyIndex = contingencyIndex;
-            int operatorStrategyIndex = findOperatorStrategyIndex(operatorStrategies, contingencies.get(contingencyIndex).getId());
-            AtomicReference<Integer> factorIndexContingency = new AtomicReference<>(0);
-            factorReader.read((functionType, functionId, variableType, variableId, variableSet, contingencyContext) -> {
-                if (contingencyContext.getContextType() == ContingencyContextType.SPECIFIC && contingencyContext.getContingencyId().equals(contingencies.get(finalContingencyIndex).getId())) {
-                    handleSpecificContingencyContextNotAtNeutralTap(resultWriter, functionType, variableType, factorIndexContingency, finalContingencyIndex, operatorStrategyIndex);
-                }
-                factorIndexContingency.set(factorIndexContingency.get() + 1);
-            });
         }
     }
 

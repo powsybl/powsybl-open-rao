@@ -29,10 +29,6 @@ public interface CnecSensitivityProvider extends ContingenciesProvider {
 
     void setRequestedUnits(Set<Unit> requestedUnits);
 
-    void disableFactorsForBaseCaseSituation();
-
-    void enableFactorsForBaseCaseSituation();
-
     List<SensitivityFactor> getBasecaseFactors(Network network);
 
     List<SensitivityFactor> getContingencyFactors(Network network, List<Contingency> contingencies);
