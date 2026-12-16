@@ -21,6 +21,7 @@ import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
+import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
@@ -30,62 +31,14 @@ import java.util.Collection;
 import java.util.Map;
 
 /**
- * Actions OpenLoadFlow can simulate in the operator strategies of a sensitivity analysis.
+ * Whether a computation provider can simulate actions on a network, instead of having them applied on it: the kind
+ * of action is the matter of its {@link SensitivityProviderSupport}, the rest does not depend on the provider.
  *
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
 public final class OperatorStrategySupport {
 
-    private static final String PROVIDER_WITH_OPERATOR_STRATEGIES = "OpenLoadFlow";
-
     private OperatorStrategySupport() {
-    }
-
-    /**
-     * @param hvdcAcEmulation whether the load flow models the AC emulation of the HVDC lines
-     */
-    public record Mode(boolean dc, boolean distributedSlack, boolean hvdcAcEmulation) {
-
-        public Mode(boolean dc, boolean distributedSlack) {
-            this(dc, distributedSlack, true);
-        }
-
-        public static Mode of(SensitivityAnalysisParameters parameters) {
-            return new Mode(parameters.getLoadFlowParameters().isDc(), parameters.getLoadFlowParameters().isDistributedSlack(),
-                parameters.getLoadFlowParameters().isHvdcAcEmulation());
-        }
-
-        @Override
-        public String toString() {
-            return (dc ? "DC" : "AC") + (distributedSlack ? " with distributed slack" : "");
-        }
-    }
-
-    /**
-     * In AC, OpenLoadFlow applies the actions before running a load flow: the actions of the load flow are supported.
-     * In DC, it only accepts the Woodbury (fast DC) actions and the ones which change injections.
-     */
-    public static boolean isSupported(Action action, Mode mode) {
-        if (action instanceof PhaseTapChangerTapPositionAction || action instanceof TerminalsConnectionAction || action instanceof SwitchAction
-            || action instanceof GeneratorAction || action instanceof LoadAction) {
-            return true;
-        }
-        if (action instanceof HvdcAction hvdcAction) {
-            if (hvdcAction.isAcEmulationEnabled().orElse(false) || hvdcAction.getDroop().isPresent() || hvdcAction.getP0().isPresent()) {
-                // activating or tuning the AC emulation is not supported
-                return false;
-            }
-            boolean deactivatesAcEmulation = hvdcAction.isAcEmulationEnabled().isPresent();
-            if (!deactivatesAcEmulation && hvdcAction.getActivePowerSetpoint().isEmpty()) {
-                return false;
-            }
-            // in DC, the AC emulation cannot be deactivated by an action if the load flow models it
-            return !(deactivatesAcEmulation && mode.dc() && mode.hvdcAcEmulation());
-        }
-        if (action instanceof ShuntCompensatorPositionAction) {
-            return !mode.dc();
-        }
-        return false;
     }
 
     /**
@@ -158,11 +111,8 @@ public final class OperatorStrategySupport {
      * network. Only the structure of the network is read.
      */
     public static boolean canSimulate(Collection<NetworkAction> networkActions, Network network, String sensitivityProvider, SensitivityAnalysisParameters parameters) {
-        if (!PROVIDER_WITH_OPERATOR_STRATEGIES.equals(sensitivityProvider)) {
-            return false;
-        }
-        Mode mode = Mode.of(parameters);
-        return AppliedRemedialActions.toPowsyblActions(networkActions, network).stream().allMatch(action -> isSupported(action, network, mode));
+        return AppliedRemedialActions.toPowsyblActions(networkActions, network).stream()
+            .allMatch(action -> canSimulate(action, network, sensitivityProvider, parameters.getLoadFlowParameters()));
     }
 
     /**
@@ -171,21 +121,20 @@ public final class OperatorStrategySupport {
      * depend on it.
      */
     public static boolean canSimulate(Map<RangeAction<?>, Double> setpoints, Network network, String sensitivityProvider, SensitivityAnalysisParameters parameters) {
-        if (!PROVIDER_WITH_OPERATOR_STRATEGIES.equals(sensitivityProvider)) {
-            return false;
-        }
-        Mode mode = Mode.of(parameters);
         try {
             return setpoints.entrySet().stream()
                 .flatMap(e -> e.getKey().toActions(e.getValue(), network).stream())
-                .allMatch(action -> isSupported(action, network, mode));
+                .allMatch(action -> canSimulate(action, network, sensitivityProvider, parameters.getLoadFlowParameters()));
         } catch (OpenRaoException | UnsupportedOperationException e) {
             // the range action cannot be converted to actions
             return false;
         }
     }
 
-    public static boolean isSupported(Action action, Network network, Mode mode) {
-        return isSupported(action, mode) && existsInNetwork(action, network);
+    /**
+     * Whether the provider can simulate this action on this network
+     */
+    public static boolean canSimulate(Action action, Network network, String provider, LoadFlowParameters parameters) {
+        return SensitivityProviderSupport.find(provider).canSimulate(action, parameters) && existsInNetwork(action, network);
     }
 }

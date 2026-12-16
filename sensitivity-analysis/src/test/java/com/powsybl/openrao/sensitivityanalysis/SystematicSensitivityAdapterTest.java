@@ -17,6 +17,7 @@ import com.powsybl.contingency.BranchContingency;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.SwitchContingency;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -315,10 +317,9 @@ class SystematicSensitivityAdapterTest {
     }
 
     @Test
-    void testFallbackPathFailureOnStateWithRa() {
-        // the provider fails on the second run, i.e. on the state with RA
+    void testFailureOnStateWithRaWhichCannotBeSimulated() {
+        // the remedial actions of the state with RA cannot be simulated: only this state fails
         Network network = NetworkImportsUtil.import12NodesNetwork();
-        network.setName("Second_Run_Exception");
         Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
         RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
         RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
@@ -363,37 +364,37 @@ class SystematicSensitivityAdapterTest {
         // PST range action: supported in DC and AC
         AppliedRemedialActions pstApplied = new AppliedRemedialActions();
         pstApplied.addAppliedRangeAction(curativeState, crac.getPstRangeAction("pst"), -3.1);
-        OperatorStrategySupport.Mode dc = new OperatorStrategySupport.Mode(true, false);
-        OperatorStrategySupport.Mode ac = new OperatorStrategySupport.Mode(false, false);
-        Optional<List<Action>> converted = SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network, dc);
+        LoadFlowParameters dc = new LoadFlowParameters().setDc(true);
+        LoadFlowParameters ac = new LoadFlowParameters().setDc(false);
+        Optional<List<Action>> converted = SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network, "MockSensi", dc, Map.of());
         assertTrue(converted.isPresent());
         assertEquals(1, converted.get().size());
         assertTrue(converted.get().get(0) instanceof PhaseTapChangerTapPositionAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network, ac).isPresent());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network, "MockSensi", ac, Map.of()).isPresent());
 
         // network action with a ratio tap changer elementary action: not supported, even in AC
         NetworkAction rtcNetworkAction = Mockito.mock(NetworkAction.class);
         when(rtcNetworkAction.getElementaryActions()).thenReturn(Set.of(new RatioTapChangerTapPositionAction("rtc", "BBE2AA1  BBE3AA1  1", false, 1)));
         AppliedRemedialActions rtcApplied = new AppliedRemedialActions();
         rtcApplied.addAppliedNetworkAction(curativeState, rtcNetworkAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network, dc).isEmpty());
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network, ac).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network, "MockSensi", dc, Map.of()).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network, "MockSensi", ac, Map.of()).isEmpty());
 
-        // network action on an element OpenLoadFlow cannot find: never supported
+        // network action on an element which is not in the network: never supported
         NetworkAction unknownElementAction = Mockito.mock(NetworkAction.class);
         when(unknownElementAction.getElementaryActions()).thenReturn(Set.of(new TerminalsConnectionAction("unknown", "unknown", true)));
         AppliedRemedialActions unknownElementApplied = new AppliedRemedialActions();
         unknownElementApplied.addAppliedNetworkAction(curativeState, unknownElementAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network, dc).isEmpty());
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network, ac).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network, "MockSensi", dc, Map.of()).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network, "MockSensi", ac, Map.of()).isEmpty());
 
         // range action that cannot be converted: never supported
         RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
         when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
         AppliedRemedialActions unsupportedApplied = new AppliedRemedialActions();
         unsupportedApplied.addAppliedRangeAction(curativeState, unsupportedRangeAction, 10.);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network, dc).isEmpty());
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network, ac).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network, "MockSensi", dc, Map.of()).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network, "MockSensi", ac, Map.of()).isEmpty());
     }
 
     @Test

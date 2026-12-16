@@ -19,13 +19,12 @@ import com.powsybl.action.StaticVarCompensatorActionBuilder;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
-import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,61 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
 class OperatorStrategySupportTest {
-
-    private static final OperatorStrategySupport.Mode DC = new OperatorStrategySupport.Mode(true, false);
-    private static final OperatorStrategySupport.Mode DC_DISTRIBUTED_SLACK = new OperatorStrategySupport.Mode(true, true);
-    private static final OperatorStrategySupport.Mode AC = new OperatorStrategySupport.Mode(false, true);
-
-    @Test
-    void testMode() {
-        SensitivityAnalysisParameters parameters = new SensitivityAnalysisParameters();
-        parameters.getLoadFlowParameters().setDc(true).setDistributedSlack(true);
-        assertEquals(DC_DISTRIBUTED_SLACK, OperatorStrategySupport.Mode.of(parameters));
-        assertEquals("DC with distributed slack", DC_DISTRIBUTED_SLACK.toString());
-        assertEquals("AC with distributed slack", AC.toString());
-        assertEquals("DC", DC.toString());
-    }
-
-    @Test
-    void testIsSupported() {
-        Action pstTap = new PhaseTapChangerTapPositionAction("pst", "transformer", false, 3);
-        Action terminals = new TerminalsConnectionAction("line", "line", true);
-        Action switchAction = new SwitchAction("switch", "switch", true);
-        Action generator = new GeneratorActionBuilder().withId("gen").withGeneratorId("gen").withActivePowerRelativeValue(false).withActivePowerValue(100.).build();
-        Action load = new LoadActionBuilder().withId("load").withLoadId("load").withRelativeValue(false).withActivePowerValue(100.).build();
-        Action ratioTap = new RatioTapChangerTapPositionAction("rtc", "transformer", false, 3);
-        Action shunt = new ShuntCompensatorPositionActionBuilder().withId("shunt").withShuntCompensatorId("shunt").withSectionCount(2).build();
-        Action area = new AreaInterchangeTargetAction("area", "area", 100.);
-        Action hvdcSetpoint = new HvdcActionBuilder().withId("hvdc1").withHvdcId("hvdc").withActivePowerSetpoint(100.).build();
-        Action hvdcDisableAcEmulation = new HvdcActionBuilder().withId("hvdc2").withHvdcId("hvdc").withAcEmulationEnabled(false).build();
-        Action hvdcEnableAcEmulation = new HvdcActionBuilder().withId("hvdc3").withHvdcId("hvdc").withAcEmulationEnabled(true).build();
-        Action hvdcNoEffect = new HvdcActionBuilder().withId("hvdc4").withHvdcId("hvdc").withDroop(100.).build();
-        Action svc = new StaticVarCompensatorActionBuilder().withId("svc").withStaticVarCompensatorId("svc").withVoltageSetpoint(400.).build();
-
-        // always supported
-        // (injections included: in DC with distributed slack, OpenLoadFlow distributes the slack they induce)
-        for (Action action : List.of(pstTap, terminals, switchAction, generator, load)) {
-            for (OperatorStrategySupport.Mode mode : List.of(DC, DC_DISTRIBUTED_SLACK, AC)) {
-                assertTrue(OperatorStrategySupport.isSupported(action, mode), action.getId());
-            }
-        }
-        // HVDC set-point: an injection change, supported in all modes
-        for (OperatorStrategySupport.Mode mode : List.of(DC, DC_DISTRIBUTED_SLACK, AC)) {
-            assertTrue(OperatorStrategySupport.isSupported(hvdcSetpoint, mode));
-        }
-        // deactivation of the AC emulation: not in DC when the load flow models the AC emulation
-        assertTrue(OperatorStrategySupport.isSupported(hvdcDisableAcEmulation, AC));
-        assertFalse(OperatorStrategySupport.isSupported(hvdcDisableAcEmulation, DC));
-        assertTrue(OperatorStrategySupport.isSupported(hvdcDisableAcEmulation, new OperatorStrategySupport.Mode(true, false, false)));
-        // shunt: only in AC
-        assertTrue(OperatorStrategySupport.isSupported(shunt, AC));
-        assertFalse(OperatorStrategySupport.isSupported(shunt, DC));
-        // never supported
-        for (Action action : List.of(ratioTap, area, hvdcEnableAcEmulation, hvdcNoEffect, svc)) {
-            assertFalse(OperatorStrategySupport.isSupported(action, DC), action.getId());
-            assertFalse(OperatorStrategySupport.isSupported(action, AC), action.getId());
-        }
-    }
 
     @Test
     void testExistsInNetwork() {
@@ -118,8 +62,14 @@ class OperatorStrategySupportTest {
             new StaticVarCompensatorActionBuilder().withId("a").withStaticVarCompensatorId("unknown").withVoltageSetpoint(400.).build())) {
             assertFalse(OperatorStrategySupport.existsInNetwork(unknown, network), unknown.getId());
         }
-        assertFalse(OperatorStrategySupport.isSupported(new TerminalsConnectionAction("a", "unknown", true), network, DC));
-        assertTrue(OperatorStrategySupport.isSupported(new TerminalsConnectionAction("a", line, true), network, DC));
+        // the kind of action must be supported by the provider, and its element must exist
+        LoadFlowParameters parameters = new LoadFlowParameters();
+        assertFalse(OperatorStrategySupport.canSimulate(new TerminalsConnectionAction("a", "unknown", true), network, MockSensiSupport.PROVIDER, parameters));
+        assertTrue(OperatorStrategySupport.canSimulate(new TerminalsConnectionAction("a", line, true), network, MockSensiSupport.PROVIDER, parameters));
+        assertFalse(OperatorStrategySupport.canSimulate(new LoadActionBuilder().withId("a").withLoadId(load).withRelativeValue(false).withActivePowerValue(1.).build(),
+            network, MockSensiSupport.PROVIDER, parameters));
+        // a provider without support simulates nothing
+        assertFalse(OperatorStrategySupport.canSimulate(new TerminalsConnectionAction("a", line, true), network, "UnknownProvider", parameters));
 
         // tap changer actions need the matching tap changer
         assertFalse(OperatorStrategySupport.existsInNetwork(new RatioTapChangerTapPositionAction("a", pst, false, 1), network));
