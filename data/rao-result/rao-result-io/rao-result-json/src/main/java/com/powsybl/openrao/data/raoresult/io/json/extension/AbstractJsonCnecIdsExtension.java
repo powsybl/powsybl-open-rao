@@ -13,7 +13,6 @@ import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.powsybl.openrao.data.raoresult.api.extension.AbstractCnecIdsExtension;
-import com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonConstants;
 import com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonUtils;
 
 import java.io.IOException;
@@ -26,6 +25,7 @@ import java.util.Set;
  * @author Roxane Chen {@literal <roxane.chen at rte-france.com>}
  */
 public abstract class AbstractJsonCnecIdsExtension<E extends AbstractCnecIdsExtension> implements RaoResultJsonUtils.ExtensionSerializer<E> {
+    protected static final String FLOW_CNEC_ID = "flowCnecId";
 
     @Override
     public void serialize(E extension, JsonGenerator jsonGenerator, SerializerProvider serializerProvider) throws IOException {
@@ -34,7 +34,7 @@ public abstract class AbstractJsonCnecIdsExtension<E extends AbstractCnecIdsExte
         jsonGenerator.writeStartArray();
         for (String consideredCnec : sortedListofFlowCnecIds) {
             jsonGenerator.writeStartObject();
-            jsonGenerator.writeStringField(RaoResultJsonConstants.FLOWCNEC_ID, consideredCnec);
+            jsonGenerator.writeStringField(FLOW_CNEC_ID, consideredCnec);
             jsonGenerator.writeEndObject();
         }
         jsonGenerator.writeEndArray();
@@ -44,7 +44,7 @@ public abstract class AbstractJsonCnecIdsExtension<E extends AbstractCnecIdsExte
     public E deserializeAndUpdate(JsonParser jsonParser, DeserializationContext deserializationContext, E extension) throws IOException {
         Set<String> criticalCnecsIdSet = new HashSet<>();
         while (jsonParser.nextToken() != JsonToken.END_ARRAY) {
-            if (jsonParser.nextFieldName().equals(RaoResultJsonConstants.FLOWCNEC_ID)) {
+            if (jsonParser.nextFieldName().equals(FLOW_CNEC_ID)) {
                 criticalCnecsIdSet.add(jsonParser.nextTextValue());
             }
             jsonParser.nextToken();
