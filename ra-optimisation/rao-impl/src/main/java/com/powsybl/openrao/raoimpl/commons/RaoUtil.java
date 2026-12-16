@@ -102,11 +102,21 @@ public final class RaoUtil {
      */
     static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
         Map<String, Double> weights;
+        // TODO: temporary, until merit-order GLSKs can be read from the GLSK provider. A merit-order ordering
+        //  already set on the action (functional tests) must not be overwritten by the proportional one below.
+        CounterTradeGeneratorOrdering existingOrdering = ra.getGeneratorOrdering();
+        boolean keepMeritOrder = existingOrdering != null && existingOrdering.meritOrder();
         if (raoInput.getGlskProvider() == null) {
             CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
             weights = computeProportionalShares(ra.getAreaId(), network);
         } else {
             weights = getAreaWeights(ra, raoInput.getGlskProvider());
+        }
+        // set ordering
+        if (keepMeritOrder) {
+            // network-limit warnings were already raised when the merit-order ordering was computed
+            ra.initCounterTrading(weights, existingOrdering);
+            return;
         }
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,
