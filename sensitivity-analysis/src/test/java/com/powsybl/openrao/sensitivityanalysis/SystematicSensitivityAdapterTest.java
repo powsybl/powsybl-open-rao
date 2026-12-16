@@ -9,7 +9,6 @@ package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.action.Action;
 import com.powsybl.action.PhaseTapChangerTapPositionAction;
-import com.powsybl.action.RatioTapChangerTapPositionAction;
 import com.powsybl.action.SwitchAction;
 import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.computation.local.LocalComputationManager;
@@ -21,28 +20,18 @@ import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
-import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import static com.powsybl.iidm.network.TwoSides.ONE;
 import static com.powsybl.iidm.network.TwoSides.TWO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * @author Sebastien Murgey {@literal <sebastien.murgey at rte-france.com>}
@@ -222,104 +211,6 @@ class SystematicSensitivityAdapterTest {
     }
 
     @Test
-    void testWithAppliedRaNotSupportedByOperatorStrategies() {
-        // range action not convertible to actions: the remedial actions are never applied on the network, its state fails
-        Network network = NetworkImportsUtil.import12NodesNetwork();
-        String workingVariantId = network.getVariantManager().getWorkingVariantId();
-        Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
-        Instant curativeInstant = crac.getInstant(CURATIVE_INSTANT_ID);
-        RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
-
-        RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
-        when(unsupportedRangeAction.getCurrentSetpoint(any(Network.class))).thenReturn(0.);
-        when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
-        AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
-        State unsupportedState = crac.getState("Contingency FR1 FR3", curativeInstant);
-        appliedRemedialActions.addAppliedRangeAction(unsupportedState, unsupportedRangeAction, -3.1);
-
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
-            factorProvider,
-            appliedRemedialActions,
-            new SensitivityAnalysisParameters(),
-            "MockSensi",
-            crac.getOutageInstant(),
-            LocalComputationManager.getDefault()
-        );
-
-        // after initial state or contingency without CRA, "standard results" of the MockSensiProvider are expected
-        assertEquals(10, result.getReferenceFlow(crac.getFlowCnec("cnec2basecase"), ONE), DOUBLE_TOLERANCE);
-        assertEquals(-15, result.getReferenceFlow(crac.getFlowCnec("cnec2basecase"), TWO), DOUBLE_TOLERANCE);
-        assertEquals(-20, result.getReferenceFlow(crac.getFlowCnec("cnec1stateCurativeContingency2"), ONE), DOUBLE_TOLERANCE);
-        assertEquals(25, result.getReferenceFlow(crac.getFlowCnec("cnec1stateCurativeContingency2"), TWO), DOUBLE_TOLERANCE);
-
-        // the state whose CRA cannot be simulated fails, and its range action is not applied on the network
-        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(unsupportedState));
-        verify(unsupportedRangeAction, never()).apply(any(Network.class), anyDouble());
-
-        // the network is left untouched
-        assertEquals(workingVariantId, network.getVariantManager().getWorkingVariantId());
-        assertEquals(1, network.getVariantManager().getVariantIds().size());
-        assertEquals(0, network.getTwoWindingsTransformer("BBE2AA1  BBE3AA1  1").getPhaseTapChanger().getTapPosition());
-    }
-
-    @Test
-    void testWithAppliedRaPartlySupportedByOperatorStrategies() {
-        Network network = NetworkImportsUtil.import12NodesNetwork();
-        Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
-        Instant curativeInstant = crac.getInstant(CURATIVE_INSTANT_ID);
-        RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
-
-        RangeAction<?> supportedRangeAction = Mockito.mock(RangeAction.class);
-        when(supportedRangeAction.getCurrentSetpoint(any(Network.class))).thenReturn(0.);
-        when(supportedRangeAction.toActions(anyDouble(), any())).thenReturn(List.of(new PhaseTapChangerTapPositionAction("pst", "BBE2AA1  BBE3AA1  1", false, -3)));
-        RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
-        when(unsupportedRangeAction.getCurrentSetpoint(any(Network.class))).thenReturn(0.);
-        when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
-        State supportedState = crac.getState("Contingency FR1 FR3", curativeInstant);
-        State unsupportedState = crac.getState("Contingency FR1 FR2", curativeInstant);
-        AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
-        appliedRemedialActions.addAppliedRangeAction(supportedState, supportedRangeAction, -3.1);
-        appliedRemedialActions.addAppliedRangeAction(unsupportedState, unsupportedRangeAction, -3.1);
-
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
-            factorProvider,
-            appliedRemedialActions,
-            new SensitivityAnalysisParameters(),
-            "MockSensi",
-            crac.getOutageInstant(),
-            LocalComputationManager.getDefault()
-        );
-
-        // nothing is applied on the network: the supported state is simulated, the unsupported one fails
-        verify(supportedRangeAction, never()).apply(any(Network.class), anyDouble());
-        verify(unsupportedRangeAction, never()).apply(any(Network.class), anyDouble());
-        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus(supportedState));
-        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE, result.getStatus(unsupportedState));
-        // operator strategy state: "alternative" results of the MockSensiProvider
-        assertEquals(-40, result.getReferenceFlow(crac.getFlowCnec("cnec2stateCurativeContingency1"), ONE), DOUBLE_TOLERANCE);
-        assertEquals(1, network.getVariantManager().getVariantIds().size());
-    }
-
-    @Test
-    void testFailureOnStateWithRaWhichCannotBeSimulated() {
-        // the remedial actions of the state with RA cannot be simulated: only this state fails
-        Network network = NetworkImportsUtil.import12NodesNetwork();
-        Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
-        RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
-        RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
-        when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
-        AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
-        appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID)), unsupportedRangeAction, -3.1);
-
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network), factorProvider, appliedRemedialActions,
-            new SensitivityAnalysisParameters(), "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
-
-        assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.PARTIAL_FAILURE, result.getStatus());
-        assertEquals(10, result.getReferenceFlow(crac.getFlowCnec("cnec2basecase"), ONE), DOUBLE_TOLERANCE);
-        assertEquals(network.getVariantManager().getWorkingVariantId(), network.getVariantManager().getVariantIds().iterator().next());
-    }
-
-    @Test
     void testOnlyStatesWithRa() {
         // all the CNECs are on the state with RA: nothing to run without RA
         Network network = NetworkImportsUtil.import12NodesNetwork();
@@ -335,42 +226,6 @@ class SystematicSensitivityAdapterTest {
 
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus());
         assertEquals(-40, result.getReferenceFlow(crac.getFlowCnec("cnec2stateCurativeContingency1"), ONE), DOUBLE_TOLERANCE);
-    }
-
-    @Test
-    void testConvertToOperatorStrategyActions() {
-        Network network = NetworkImportsUtil.import12NodesNetwork();
-        Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
-        State curativeState = crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID));
-
-        // PST range action: converted to an action
-        AppliedRemedialActions pstApplied = new AppliedRemedialActions();
-        pstApplied.addAppliedRangeAction(curativeState, crac.getPstRangeAction("pst"), -3.1);
-        Optional<List<Action>> converted = SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, VirtualNetwork.of(network));
-        assertTrue(converted.isPresent());
-        assertEquals(1, converted.get().size());
-        assertTrue(converted.get().get(0) instanceof PhaseTapChangerTapPositionAction);
-
-        // network action with a ratio tap changer elementary action, on a transformer without ratio tap changer
-        NetworkAction rtcNetworkAction = Mockito.mock(NetworkAction.class);
-        when(rtcNetworkAction.getElementaryActions()).thenReturn(Set.of(new RatioTapChangerTapPositionAction("rtc", "BBE2AA1  BBE3AA1  1", false, 1)));
-        AppliedRemedialActions rtcApplied = new AppliedRemedialActions();
-        rtcApplied.addAppliedNetworkAction(curativeState, rtcNetworkAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, VirtualNetwork.of(network)).isEmpty());
-
-        // network action on an element which is not in the network
-        NetworkAction unknownElementAction = Mockito.mock(NetworkAction.class);
-        when(unknownElementAction.getElementaryActions()).thenReturn(Set.of(new TerminalsConnectionAction("unknown", "unknown", true)));
-        AppliedRemedialActions unknownElementApplied = new AppliedRemedialActions();
-        unknownElementApplied.addAppliedNetworkAction(curativeState, unknownElementAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, VirtualNetwork.of(network)).isEmpty());
-
-        // range action that cannot be converted to actions
-        RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
-        when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
-        AppliedRemedialActions unsupportedApplied = new AppliedRemedialActions();
-        unsupportedApplied.addAppliedRangeAction(curativeState, unsupportedRangeAction, 10.);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, VirtualNetwork.of(network)).isEmpty());
     }
 
     @Test
