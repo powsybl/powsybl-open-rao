@@ -290,8 +290,8 @@ class AutomatonSimulatorTest {
 
     @Test
     void testGatherCnecs() {
-        assertEquals(2, automatonSimulator.gatherFlowCnecsForAutoRangeAction(ra2, autoState, network).size());
-        assertEquals(1, automatonSimulator.gatherFlowCnecsForAutoRangeAction(ra3, autoState, network).size());
+        assertEquals(2, automatonSimulator.gatherFlowCnecsForAutoRangeAction(ra2, autoState).size());
+        assertEquals(1, automatonSimulator.gatherFlowCnecsForAutoRangeAction(ra3, autoState).size());
     }
 
     @Test
@@ -313,12 +313,12 @@ class AutomatonSimulatorTest {
     void testBuildRangeActionsGroupsOrderedBySpeed() {
         PrePerimeterResult rangeActionSensitivity = Mockito.mock(PrePerimeterResult.class);
 
-        assertEquals(List.of(List.of(hvdcRa1, hvdcRa2)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, network, 1, ReportNode.NO_OP));
-        assertEquals(List.of(List.of(ra2)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, network, 2, ReportNode.NO_OP));
-        assertEquals(List.of(List.of(ara1, ara2)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, network, 3, ReportNode.NO_OP));
-        assertEquals(List.of(List.of(ra3)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, network, 4, ReportNode.NO_OP));
-        assertTrue(automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, network, 5, ReportNode.NO_OP).isEmpty());
-        assertEquals(List.of(List.of(ara5, ara6)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, network, 6, ReportNode.NO_OP));
+        assertEquals(List.of(List.of(hvdcRa1, hvdcRa2)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, 1, ReportNode.NO_OP));
+        assertEquals(List.of(List.of(ra2)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, 2, ReportNode.NO_OP));
+        assertEquals(List.of(List.of(ara1, ara2)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, 3, ReportNode.NO_OP));
+        assertEquals(List.of(List.of(ra3)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, 4, ReportNode.NO_OP));
+        assertTrue(automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, 5, ReportNode.NO_OP).isEmpty());
+        assertEquals(List.of(List.of(ara5, ara6)), automatonSimulator.buildRangeActionsGroupsForSpeed(rangeActionSensitivity, autoState, 6, ReportNode.NO_OP));
     }
 
     @Test
@@ -327,7 +327,7 @@ class AutomatonSimulatorTest {
         when(mockedPreAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(any(), any(), any(), any(), any())).thenReturn(mockedPrePerimeterResult);
         AutomatonSimulator.TopoAutomatonSimulationResult topoAutomatonSimulationResult = new AutomatonSimulator.TopoAutomatonSimulationResult(mockedPrePerimeterResult, Set.of());
         Pair<PrePerimeterResult, Map<HvdcRangeAction, Double>> result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
-            List.of(hvdcRa1), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
+            List.of(hvdcRa1), mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
         // check that angle-droop control was disabled on HVDC
         // the network is not modified: the AC emulation is deactivated in the state of the network only
@@ -344,7 +344,7 @@ class AutomatonSimulatorTest {
 
         // run a second time => no influence + sensitivity not run
         result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
-            List.of(hvdcRa1), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
+            List.of(hvdcRa1), mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
         assertTrue(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertTrue(network.getHvdcLine("BBE2AA12 FFR3AA12 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
@@ -362,7 +362,7 @@ class AutomatonSimulatorTest {
 
         // Test on 2 aligned HVDC RAs
         Pair<PrePerimeterResult, Map<HvdcRangeAction, Double>> result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
-            List.of(hvdcRa1, hvdcRa2), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
+            List.of(hvdcRa1, hvdcRa2), mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
         // the network is not modified: the AC emulation is deactivated in the state of the network only
         assertTrue(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
@@ -384,7 +384,7 @@ class AutomatonSimulatorTest {
         network.getHvdcLine("BBE2AA11 FFR3AA11 1").removeExtension(HvdcAngleDroopActivePowerControl.class);
         automatonSimulator = createAutomatonSimulator();
         Pair<PrePerimeterResult, Map<HvdcRangeAction, Double>> result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
-            List.of(hvdcRa1), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
+            List.of(hvdcRa1), mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
         assertTrue(topoAutomatonSimulationResult.getActivatedNetworkActions().isEmpty());
         assertEquals(prePerimeterResult, result.getLeft());
@@ -400,7 +400,7 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.TopoAutomatonSimulationResult topoAutomatonSimulationResult = new AutomatonSimulator.TopoAutomatonSimulationResult(mockedPrePerimeterResult, Set.of());
 
         Pair<PrePerimeterResult, Map<HvdcRangeAction, Double>> result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
-            List.of(ra2), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
+            List.of(ra2), mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
         assertTrue(topoAutomatonSimulationResult.getActivatedNetworkActions().isEmpty());
         assertEquals(prePerimeterResult, result.getLeft());
@@ -424,7 +424,7 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.TopoAutomatonSimulationResult topoAutomatonSimulationResult = new AutomatonSimulator.TopoAutomatonSimulationResult(mockedPrePerimeterResult, Set.of());
 
         Pair<PrePerimeterResult, Map<HvdcRangeAction, Double>> result = automatonSimulator.disableHvdcAngleDroopActivePowerControl(
-            List.of(hvdcRa1), network, mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
+            List.of(hvdcRa1), mockedPreAutoPerimeterSensitivityAnalysis, prePerimeterResult, Map.of(), autoState, topoAutomatonSimulationResult, ReportNode.NO_OP
         );
         assertTrue(network.getHvdcLine("BBE2AA11 FFR3AA11 1").getExtension(HvdcAngleDroopActivePowerControl.class).isEnabled());
         assertTrue(result.getRight().isEmpty());
@@ -492,7 +492,6 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.RangeAutomatonSimulationResult shiftResult = automatonSimulator.shiftRangeActionsUntilFlowCnecsSecure(
             List.of(ara1, ara2),
             Set.of(cnec),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             mockedPrePerimeterResult,
             Map.of(),
@@ -529,7 +528,6 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.RangeAutomatonSimulationResult shiftResult = automatonSimulator.shiftRangeActionsUntilFlowCnecsSecure(
             List.of(ara1, ara2),
             Set.of(cnec),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             mockedPrePerimeterResult,
             Map.of(),
@@ -562,7 +560,6 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.RangeAutomatonSimulationResult shiftResult = automatonSimulator.shiftRangeActionsUntilFlowCnecsSecure(
             List.of(ara1, ara2),
             Set.of(cnec),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             mockedPrePerimeterResult,
             Map.of(),
@@ -605,7 +602,6 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.RangeAutomatonSimulationResult shiftResult = automatonSimulator.shiftRangeActionsUntilFlowCnecsSecure(
             List.of(ara1, ara2),
             Set.of(cnec, cnecNullSensi),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             mockedPrePerimeterResult,
             Map.of(),
@@ -639,7 +635,6 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.RangeAutomatonSimulationResult result = automatonSimulator.simulateRangeAutomatons(
             autoState,
             Set.of(curativeState),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             mockedPrePerimeterResult,
             3,
@@ -668,7 +663,6 @@ class AutomatonSimulatorTest {
         network.getVariantManager().setWorkingVariant(workingVariantId);
         AutomatonSimulator.TopoAutomatonSimulationResult result = automatonSimulator.simulateTopologicalAutomatons(
             autoState,
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             0,
             Set.of(),
@@ -682,7 +676,7 @@ class AutomatonSimulatorTest {
 
         // NA already activated (the automatons are not applied on the network: the simulator is told about it), do not activate NA again
         when(mockedPrePerimeterResult.getMargin(cnec2, Unit.AMPERE)).thenReturn(-100.);
-        result = automatonSimulator.simulateTopologicalAutomatons(autoState, network, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(na), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
+        result = automatonSimulator.simulateTopologicalAutomatons(autoState, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(na), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
         assertNotNull(result);
         assertNotNull(result.getPerimeterResult());
         assertEquals(Set.of(na), result.getActivatedNetworkActions());
@@ -691,7 +685,7 @@ class AutomatonSimulatorTest {
         when(mockedPrePerimeterResult.getMargin(cnec2, Unit.AMPERE)).thenReturn(0.);
         network.getVariantManager().cloneVariant(initialVariantId, workingVariantId, true);
         network.getVariantManager().setWorkingVariant(workingVariantId);
-        result = automatonSimulator.simulateTopologicalAutomatons(autoState, network, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
+        result = automatonSimulator.simulateTopologicalAutomatons(autoState, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
         assertNotNull(result);
         assertNotNull(result.getPerimeterResult());
         assertEquals(Set.of(na), result.getActivatedNetworkActions());
@@ -700,7 +694,7 @@ class AutomatonSimulatorTest {
         when(mockedPrePerimeterResult.getMargin(cnec2, Unit.AMPERE)).thenReturn(1.);
         network.getVariantManager().cloneVariant(initialVariantId, workingVariantId, true);
         network.getVariantManager().setWorkingVariant(workingVariantId);
-        result = automatonSimulator.simulateTopologicalAutomatons(autoState, network, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
+        result = automatonSimulator.simulateTopologicalAutomatons(autoState, mockedPreAutoPerimeterSensitivityAnalysis, 0, Set.of(), mockedPrePerimeterResult, Map.of(), ReportNode.NO_OP);
         assertNotNull(result);
         assertNotNull(result.getPerimeterResult());
         assertEquals(Set.of(), result.getActivatedNetworkActions());
@@ -711,7 +705,6 @@ class AutomatonSimulatorTest {
         when(mockedPrePerimeterResult.getSensitivityStatus()).thenReturn(ComputationStatus.FAILURE);
         AutomatonSimulator.TopoAutomatonSimulationResult result = automatonSimulator.simulateTopologicalAutomatons(
             autoState,
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             0,
             Set.of(),
@@ -731,7 +724,6 @@ class AutomatonSimulatorTest {
         AutomatonSimulator.RangeAutomatonSimulationResult result = automatonSimulator.simulateRangeAutomatons(
             autoState,
             Set.of(),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             mockedPrePerimeterResult,
             3,
@@ -776,7 +768,7 @@ class AutomatonSimulatorTest {
         SensitivityResult mockedSensitivityResult = mock(SensitivityResult.class);
         when(mockedPrePerimeterResult.getSensitivityResult()).thenReturn(mockedSensitivityResult);
 
-        AutomatonPerimeterResultImpl result = automatonSimulator.simulateAutomatonState(autoState, Set.of(curativeState), network);
+        AutomatonPerimeterResultImpl result = automatonSimulator.simulateAutomatonState(autoState, Set.of(curativeState));
         assertNotNull(result);
         assertEquals(Set.of(), result.getActivatedNetworkActions());
         assertEquals(Set.of(), result.getActivatedRangeActions(autoState));
@@ -791,7 +783,7 @@ class AutomatonSimulatorTest {
         Instant curativeInstant = Mockito.mock(Instant.class);
         when(curativeState.getInstant()).thenReturn(curativeInstant);
         when(curativeState.getContingency()).thenReturn(Optional.of(crac.getContingency("contingency1")));
-        AutomatonPerimeterResultImpl result = automatonSimulator.simulateAutomatonState(autoState, Set.of(curativeState), network);
+        AutomatonPerimeterResultImpl result = automatonSimulator.simulateAutomatonState(autoState, Set.of(curativeState));
         assertNotNull(result);
         assertEquals(ComputationStatus.FAILURE, result.getComputationStatus());
         assertEquals(Set.of(), result.getActivatedRangeActions(autoState));
@@ -811,7 +803,6 @@ class AutomatonSimulatorTest {
         automatonSimulator.shiftRangeActionsUntilFlowCnecsSecure(
             List.of(hvdcRa1, hvdcRa2),
             Set.of(cnec1, cnec2),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             prePerimeterResult,
             Map.of(),
@@ -829,7 +820,6 @@ class AutomatonSimulatorTest {
         automatonSimulator.shiftRangeActionsUntilFlowCnecsSecure(
             List.of(hvdcRa1, hvdcRa2),
             Set.of(cnec1, cnec2),
-            network,
             mockedPreAutoPerimeterSensitivityAnalysis,
             prePerimeterResult,
             Map.of(),

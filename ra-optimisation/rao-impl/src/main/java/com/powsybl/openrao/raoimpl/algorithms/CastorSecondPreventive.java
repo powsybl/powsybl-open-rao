@@ -179,9 +179,7 @@ public class CastorSecondPreventive {
 
         // Run 2nd automaton simulation and update results
         final ReportNode secondAutomatonSimulationReportNode = CastorReports.reportSecondAutomatonSimulation(secondPreventiveReportNode);
-        Map<State, PostPerimeterResult> newPostContingencyResults = castorContingencyScenarios.optimizeContingencyScenarios(
-            network,
-            secondPreventiveRaoResult.postPraSensitivityAnalysisOutput,
+        Map<State, PostPerimeterResult> newPostContingencyResults = castorContingencyScenarios.optimizeContingencyScenarios(secondPreventiveRaoResult.postPraSensitivityAnalysisOutput,
             secondPreventiveRaoResult.postPraVirtualNetwork,
             true,
             secondAutomatonSimulationReportNode
@@ -390,7 +388,7 @@ public class CastorSecondPreventive {
             statesToOptimize
         );
 
-        OptimizationResult result = runSearchTree(network, initialVirtualNetwork, optPerimeter, objectiveFunction,
+        OptimizationResult result = runSearchTree(initialVirtualNetwork, optPerimeter, objectiveFunction,
             initialOutput, prePerimeterResult, appliedCras, toolProvider, crac.getOutageInstant(), searchTreeParameters,
             true, secondPreventiveReportNode);
         if (!preSolveCombination.isEmpty()) {
@@ -435,7 +433,7 @@ public class CastorSecondPreventive {
             preSolveStatesToOptimize
         );
 
-        OptimizationResult preSolveResult = runSearchTree(network, initialVirtualNetwork, preSolveOptPerimeter, preSolveObjectiveFunction,
+        OptimizationResult preSolveResult = runSearchTree(initialVirtualNetwork, preSolveOptPerimeter, preSolveObjectiveFunction,
             presolve.getInitialOutput(), preSolvePrePerimeterResult, appliedCras, presolve.getToolProvider(), crac.getOutageInstant(), preSolveSearchTreeParameters, false, reportNode);
         CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());
         return preSolveResult.getActivatedNetworkActions();

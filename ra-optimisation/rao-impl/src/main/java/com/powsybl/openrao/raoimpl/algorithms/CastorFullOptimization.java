@@ -317,9 +317,7 @@ class CastorFullOptimization {
         CastorContingencyScenarios castorContingencyScenarios = new CastorContingencyScenarios(crac, raoParameters, context, curativeTreeParameters);
         context.setCastorContingencyScenarios(castorContingencyScenarios);
 
-        context.setPostContingencyResults(castorContingencyScenarios.optimizeContingencyScenarios(
-            network,
-            context.getPreCurativeSensitivityAnalysisOutput(),
+        context.setPostContingencyResults(castorContingencyScenarios.optimizeContingencyScenarios(context.getPreCurativeSensitivityAnalysisOutput(),
             context.getPostPraVirtualNetwork(),
             false,
             postContingencyPerimeterOptimReportNode
@@ -624,7 +622,7 @@ class CastorFullOptimization {
             raoParameters,
             statesToOptimize
         );
-        OptimizationResult optResult = runSearchTree(network, context.getInitialVirtualNetwork(), optPerimeter, objectiveFunction,
+        OptimizationResult optResult = runSearchTree(context.getInitialVirtualNetwork(), optPerimeter, objectiveFunction,
             initialResult, initialResult, new AppliedRemedialActions(), context.getMainSolve().getToolProvider(), crac.getOutageInstant(), searchTreeParameters,
             true, preventivePerimeterOptimReportNode);
         if (!preSolveCombination.isEmpty()) {
@@ -662,7 +660,7 @@ class CastorFullOptimization {
             preSolveStatesToOptimize
         );
 
-        OptimizationResult preSolveResult = runSearchTree(network, context.getInitialVirtualNetwork(), preSolveOptPerimeter, preSolveObjectiveFunction,
+        OptimizationResult preSolveResult = runSearchTree(context.getInitialVirtualNetwork(), preSolveOptPerimeter, preSolveObjectiveFunction,
             preSolveInitialOutput, preSolveInitialOutput, new AppliedRemedialActions(), presolve.getToolProvider(), crac.getOutageInstant(),
             preSolveSearchTreeParameters, false, reportNode);
         CastorReports.reportDcPreSolveProposal(reportNode, preSolveResult.getActivatedNetworkActions());

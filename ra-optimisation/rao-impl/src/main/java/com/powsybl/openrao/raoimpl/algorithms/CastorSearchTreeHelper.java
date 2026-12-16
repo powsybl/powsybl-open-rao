@@ -8,7 +8,6 @@
 package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
@@ -69,8 +68,7 @@ final class CastorSearchTreeHelper {
     /**
      * @param virtualNetwork state of the network before the optimization of the perimeter (it is not read in the network)
      */
-    static OptimizationResult runSearchTree(final Network network,
-                                            final VirtualNetwork virtualNetwork,
+    static OptimizationResult runSearchTree(final VirtualNetwork virtualNetwork,
                                             final OptimizationPerimeter optPerimeter,
                                             final ObjectiveFunction objectiveFunction,
                                             final FlowResult initialFlowResult,
