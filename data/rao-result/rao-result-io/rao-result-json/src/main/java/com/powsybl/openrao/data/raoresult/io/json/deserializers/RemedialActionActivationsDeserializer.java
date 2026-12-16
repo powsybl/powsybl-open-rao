@@ -96,7 +96,7 @@ final class RemedialActionActivationsDeserializer {
                         tap = jsonParser.getIntValue();
                     }
                     default ->
-                        throw new OpenRaoException( "Unexpected field in remedialActionActivations: " + jsonParser.currentName());
+                        throw new OpenRaoException("Unexpected field in remedialActionActivations: " + jsonParser.currentName());
                 }
             }
             switch (remedialAction) {
