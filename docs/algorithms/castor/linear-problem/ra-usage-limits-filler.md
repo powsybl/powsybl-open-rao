@@ -106,7 +106,7 @@ $$
 In **HYBRID mode**, a first solver iteration uses this angle-based approximation to find a good starting point quickly; then replaces it with the `APPROXIMATED_INTEGERS` constraint above, which enforces the limit exactly during a second solve.
 
 $$
-\forall tso \in \mathcal{TSO}, \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)}\sum_{\substack{\forall r \in \mathcal{RA}^{PST} \\ r \text{'s operator is } tso }} c_{angle->Tap} * \Delta^{+}(r,s')  + c_{angle->Tap} * \Delta^{-}(r,s') *   \leq nEA^{max}(tso)
+\forall tso \in \mathcal{TSO}, \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)}\sum_{\substack{\forall r \in \mathcal{RA}^{PST} \\ r \text{'s operator is } tso }} c_{angle->Tap} * (\Delta^{+}(r,s') + \Delta^{-}(r,s'))   \leq nEA^{max}(tso)
 $$
 
 $$c_{angle->Tap} = \frac{t_{max} - t_{min}}{\theta_{max} - \theta_{min}}$$
