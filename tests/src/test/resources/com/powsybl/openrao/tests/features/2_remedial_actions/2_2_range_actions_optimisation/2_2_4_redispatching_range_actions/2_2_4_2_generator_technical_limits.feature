@@ -18,7 +18,7 @@ Feature: 2.3.2: Generator unit technical limits
   - "BBE1AA1 _generator" is initially shut down but it can be started up by the RAO.
     Given network file is "4_time_coupled/6Nodes_Pmax2500.xiidm"
     Given crac file is "2_remedial_actions/2_3_redispatching/crac_2_3_2_1.json"
-    Given configuration file is "common/rao_parameters_min_cost_megawatt_dc.json"
+    Given configuration file is "2_remedial_actions/2_3_redispatching/rao_parameters_min_cost_megawatt_dc.json"
     When I launch rao
     Then 1 remedial actions are used in preventive
     Then the setpoint of RangeAction "redispatchingAction" should be 3000.0 MW in preventive
