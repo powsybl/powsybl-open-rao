@@ -24,10 +24,14 @@
 | RA layer quantity               | $X_k$             | The amount of counter-trade quantity assigned at layer $k$                                                           | Real positive value | One variable for every layer for each CounterTradeRangeAction | MW   | 0                 | m_k               |
 | RA layer activation             | $Y_k$             | Binary variable that indicates whether the layer $k$ is saturated                                                    | Binary              | One variable for every layer for each CounterTradeRangeAction | None | 0                 | 1                 |
 
+The counter-trade exchanges can be done on the borders with the *connectedAreas* of the action, which are Countries which share a border with the Country of the action.
+Counter trade exchanges are now considered only between neighboring Countries.
+In addition, a Country that does not define a counter-trade action cannot exchange counter-trading with its neighbors.
+
 ## Defined constraints
 
 Counter trade actions are modeled as linear range actions and are defined for each area where they are defined.
-We notice that they are only optimized at the preventive state, so for ease of notation the $s$ index for the state will be skipped.
+We notice that they are only optimized at the preventive perimeter, so for ease of notation the $s$ index for the state will be skipped.
 Since counter trading must handle the possibility of generator's saturation, a specific modelization using "layers" is used and presented below.
 
 A counter trade exchange on an area is the net sum of the exchanges on all of its borders. Hence, for each zone, the value $A(r)$ is the sum of the values of all its borders:
@@ -105,6 +109,8 @@ In the layered model below, $A(i)$ is not a decision variable: it is a linear ex
 
 The GLSK consists of a list of proportional coefficients $\lambda_i$ for the generators of the zone, such that $\sum_i \lambda_i = 1$.
 Generators with $\lambda_i = 0$ receive no CT volume and are removed from $\mathcal{G}(z)$ beforehand, so that $\lambda_i > 0$ for all $i \in \mathcal{G}(z)$.
+
+The GLSK is read from the GLSK provider of the RAO input. When none is given, a default proportional GLSK is built for each counter-trading area and a warning is logged: it covers the generators of the area's country that are connected to the main synchronous component, with $\lambda_i = \max(10^{-5}, |P_i^0|) / \sum_j \max(10^{-5}, |P_j^0|)$, where $P_i^0$ is the initial targetP of generator $i$.
 
 The generators are sorted by ascending $v_i/\lambda_i$, and layer $k$ is associated with generator $k$: with this ordering, generator $k$ cannot be saturated unless generator $k-1$ is saturated as well.
 The first layer corresponds to the quantity that can be assigned proportionally to all generators, without saturating any of them. Each successive layer $k$ corresponds to the additional quantity of CT that can be assigned to generators $k, \dots, n$, given that all generators $1, \dots, k-1$ are saturated with the previous layers.

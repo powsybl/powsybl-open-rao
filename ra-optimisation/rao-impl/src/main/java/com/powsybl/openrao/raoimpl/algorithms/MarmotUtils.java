@@ -286,7 +286,6 @@ public final class MarmotUtils {
                                                       final ReportNode reportNode) {
         Network network = raoInput.getNetwork();
         Crac crac = raoInput.getCrac();
-        network.getVariantManager().setWorkingVariant("InitialState");
         State preventiveState = crac.getPreventiveState();
         Set<NetworkAction> networkActionsToBeApplied = networkActionsResult.getActivatedNetworkActionsPerState().get(preventiveState);
         if (networkActionsToBeApplied.isEmpty()) {
@@ -296,25 +295,6 @@ public final class MarmotUtils {
             networkActionsToBeApplied.forEach(networkAction -> networkAction.apply(network));
             MarmotUtils.releaseNetwork(raoInput.getNetwork());
         }
-    }
-
-    // Use releaseNetwork : we don't want to delete networks.
-    public static TemporalData<LazyNetwork> cloneNetworks(TemporalData<Network> networks) {
-        TemporalData<LazyNetwork> lazyNetworks = new TemporalDataImpl<>();
-        networks.getDataPerTimestamp().forEach((timestamp, network) -> {
-            lazyNetworks.put(timestamp, new LazyNetwork(network));
-            MarmotUtils.releaseNetworkWithoutOverwrite(network);
-        });
-        return lazyNetworks;
-    }
-
-    public static TemporalData<RaoInput> merge(TemporalData<LazyNetwork> networks, TemporalData<Crac> cracs) {
-        Map<OffsetDateTime, RaoInput> raoInputs = new HashMap<>();
-        for (OffsetDateTime timestamp : networks.getTimestamps()) {
-            raoInputs.put(timestamp, RaoInput.build(networks.getData(timestamp).orElseThrow(), cracs.getData(timestamp).orElseThrow()).build());
-            MarmotUtils.releaseNetworkWithoutOverwrite(networks.getData(timestamp).orElseThrow());
-        }
-        return new TemporalDataImpl<>(raoInputs);
     }
 
     public static <N extends Network> void releaseAllWithoutOverwrite(TemporalData<N> networks) {

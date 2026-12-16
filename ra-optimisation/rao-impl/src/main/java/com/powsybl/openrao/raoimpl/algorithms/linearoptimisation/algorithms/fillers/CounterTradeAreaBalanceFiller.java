@@ -98,10 +98,11 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         boolean hasBorder = false;
         for (ConnectedArea connected : ra.getConnectedAreas()) {
             String neighbour = connected.getAreaId();
-            if (!counterTradeActionsByArea.containsKey(neighbour)) {
+            CounterTradeRangeAction neighbourRa = counterTradeActionsByArea.get(neighbour);
+            if (neighbourRa == null) {
                 continue; // no CT on the other side: border fixed to 0, no variable
             }
-            OpenRaoMPVariable borderVar = getOrCreateBorderVariable(linearProblem, area, neighbour, state, alreadyCreatedBorders, counterTradeActionsByArea);
+            OpenRaoMPVariable borderVar = getOrCreateBorderVariable(linearProblem, ra, neighbourRa, state, alreadyCreatedBorders, counterTradeActionsByArea);
             balance.setCoefficient(borderVar, borderSign(area, neighbour));
             hasBorder = true;
         }
@@ -144,6 +145,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         for (int stage = 0; stage <= lastStage; stage++) {
             reachableCapacity += order.get(stage).layerCapacity();
         }
+        reachableCapacity = Math.min(reachableCapacity, maxMagnitude);
         // UP:   sum(stageDispatch) <= reachableCapacity * isUpward
         // DOWN: sum(stageDispatch) <= reachableCapacity * (1 - isUpward)
         OpenRaoMPConstraint exclusivity = linearProblem.addCounterTradeExclusivityConstraint(
@@ -234,7 +236,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
             }
             double tailSensitivity = tailWeight * sensitivityResult.getSensitivityValue(cnec, side, tailId, unit);
 
-            stageSensitivities = GeneratorOrderingComputer.stageSensitivities(order, lastStage,
+            stageSensitivities = GeneratorOrderingComputer.layerSensitivities(order, lastStage,
                     generatorId -> sensitivityResult.getSensitivityValue(cnec, side, generatorId, unit),
                     tailSensitivity);
         }
@@ -257,18 +259,20 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         }
     }
 
-    private OpenRaoMPVariable getOrCreateBorderVariable(LinearProblem linearProblem, String areaId, String neighbourId,
-                                                        State state, Set<String> alreadyCreatedBorders,
-                                                        Map<String, CounterTradeRangeAction> counterTradeActionsByArea) {
+    private OpenRaoMPVariable getOrCreateBorderVariable(LinearProblem linearProblem, CounterTradeRangeAction ra,
+                                                        CounterTradeRangeAction neighbourRa, State state,
+                                                        Set<String> alreadyCreatedBorders) {
+        String areaId = ra.getAreaId();
+        String neighbourId = neighbourRa.getAreaId();
         if (!alreadyCreatedBorders.add(borderKey(areaId, neighbourId))) {
             return linearProblem.getCounterTradeBorderExchangeVariable(areaId, neighbourId, state);
         }
-        // the exchange cannot exceed what the receiving side is allowed to increase
-        String fromArea = borderSign(areaId, neighbourId) > 0 ? areaId : neighbourId;
-        String toArea = fromArea.equals(areaId) ? neighbourId : areaId;
-        double ub = Math.max(0, counterTradeActionsByArea.get(fromArea).getMaxAdmissibleSetpoint(0));
-        double lb = -Math.max(0, counterTradeActionsByArea.get(toArea).getMaxAdmissibleSetpoint(0));
-        return linearProblem.addCounterTradeBorderExchangeVariable(lb, ub, areaId, neighbourId, state);
+        boolean areaFirst = areaId.compareTo(neighbourId) < 0;
+        CounterTradeGeneratorOrdering first = (areaFirst ? ra : neighbourRa).getGeneratorOrdering();
+        CounterTradeGeneratorOrdering second = (areaFirst ? neighbourRa : ra).getGeneratorOrdering();
+        double upper = Math.min(first.maxUpwardMagnitude(), second.maxDownwardMagnitude());
+        double lower = -Math.min(first.maxDownwardMagnitude(), second.maxUpwardMagnitude());
+        return linearProblem.addCounterTradeBorderExchangeVariable(lower, upper, areaId, neighbourId, state);
     }
 
     private static String borderKey(String areaId, String neighbourId) {

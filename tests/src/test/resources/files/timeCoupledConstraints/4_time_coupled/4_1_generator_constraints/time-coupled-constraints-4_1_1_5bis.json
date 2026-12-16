@@ -1,0 +1,20 @@
+{
+  "type": "OpenRAO Time-Coupled Constraints",
+  "version": "1.1",
+  "generatorConstraints": [
+    {
+      "generatorId": "RO_RA_00002_DDE1AA1_GENERATOR",
+      "leadTime": 1.0,
+      "lagTime": 1.0,
+      "upwardPowerGradient": 10.0,
+      "downwardPowerGradient": -10.0
+    },
+    {
+      "generatorId": "RO_RA_00001_BBE1AA1_GENERATOR",
+      "leadTime": 1.0,
+      "lagTime": 1.0,
+      "upwardPowerGradient": 10.0,
+      "downwardPowerGradient": -10.0
+    }
+  ]
+}
