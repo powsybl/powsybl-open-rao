@@ -23,6 +23,7 @@
 | RA activation                   | $\delta(r,s)$     | Binary variable that indicates whether the range action $r$ is activated at state $s$                                | Binary              | One variable for every element of (CounterTradeRangeActions)  | None | 0                 | 1                 |
 | RA layer quantity               | $X_k$             | The amount of counter-trade quantity assigned at layer $k$                                                           | Real positive value | One variable for every layer for each CounterTradeRangeAction | MW   | 0                 | m_k               |
 | RA layer activation             | $Y_k$             | Binary variable that indicates whether the layer $k$ is saturated                                                    | Binary              | One variable for every layer for each CounterTradeRangeAction | None | 0                 | 1                 |
+| Generator dispatch              | $A(i)$            | Volume dispatched to generator $i$ in a given direction; linear expression of the $X_k$, not a decision variable     | Real positive value | One expression for every generator and direction of each CounterTradeRangeAction | MW   | 0                 | $v_i$             |
 
 The counter-trade exchanges can be done on the borders with the *connectedAreas* of the action, which are Countries which share a border with the Country of the action.
 Counter trade exchanges are now considered only between neighboring Countries.
@@ -77,9 +78,11 @@ The maximal upward and downward variations of generator $i$ from its initial set
 
 $$
 \begin{equation}
-v_i^+ := max_P^i - g_{init}^i, \qquad v_i^- := g_{init}^i - min_P^i.
+v_i^+ := P_{\max}(i) - P_i^0, \qquad v_i^- := P_i^0 - P_{\min}(i),
 \end{equation}
 $$
+
+where $P_{\min}(i)$ and $P_{\max}(i)$ are the minimum and maximum powers of generator $i$, and $P_i^0$ is its initial targetP.
 
 Let $A(i) \geq 0$ be the volume dispatched to generator $i$ in direction $d$: an increase of its set-point for $d = +$, a decrease for $d = -$. Then:
 

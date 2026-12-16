@@ -20,6 +20,7 @@ import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
 import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
+import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -88,6 +89,7 @@ public final class RaoUtil {
 
     public static void initCounterTrading(RaoInput raoInput, ReportNode reportNode) {
         checkCounterTradingPreconditions(raoInput);
+        reportCounterTradingMissingCounterparts(raoInput.getCrac(), reportNode);
         Network network = raoInput.getNetwork();
         for (CounterTradeRangeAction ra : raoInput.getCrac().getCounterTradeRangeActions()) {
             initCounterTradeRangeAction(ra, network, raoInput, reportNode);
@@ -96,9 +98,9 @@ public final class RaoUtil {
     }
 
     /**
-     * This method initializes both the glsks and the ordering for the counter trade remedial action
+     * This method initializes both the GLSKs and the ordering for the counter trade remedial action
      * Depending on the glsk provider provided in input.
-     * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables will be available
+     * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables are available
      */
     static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
         Map<String, Double> weights;
@@ -331,6 +333,25 @@ public final class RaoUtil {
                                     "Counter trading action %s is available at instant %s: only preventive counter trading actions are supported",
                                     action.getId(), instant.getId()));
                         }));
+    }
+
+    private static void reportCounterTradingMissingCounterparts(Crac crac, ReportNode reportNode) {
+        Set<String> counterTradeAreas = crac.getCounterTradeRangeActions().stream()
+            .map(CounterTradeRangeAction::getAreaId)
+            .collect(Collectors.toSet());
+        for (CounterTradeRangeAction ra : crac.getCounterTradeRangeActions()) {
+            boolean hasCounterpart = false;
+            for (ConnectedArea connectedArea : ra.getConnectedAreas()) {
+                if (counterTradeAreas.contains(connectedArea.getAreaId())) {
+                    hasCounterpart = true;
+                } else {
+                    CommonReports.reportCounterTradeNoCounterpart(reportNode, ra.getId(), ra.getAreaId(), connectedArea.getAreaId());
+                }
+            }
+            if (!hasCounterpart) {
+                CommonReports.reportCounterTradeNoConnectedArea(reportNode, ra.getAreaId());
+            }
+        }
     }
 
     // a generator redispatched by an injection range action must not belong to a counter-trading GLSK: composing the two

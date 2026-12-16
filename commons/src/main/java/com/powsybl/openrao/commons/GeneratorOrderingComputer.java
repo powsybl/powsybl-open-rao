@@ -76,7 +76,7 @@ public final class GeneratorOrderingComputer {
             } else if (Double.isNaN(generator.getTargetP())) {
                 OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} has no target active power (NaN), it is ignored", generatorId);
                 excludedIds.add(generatorId);
-            } else if (weight <= tolerance) {
+            } else if (Double.isNaN(weight) || weight <= tolerance) {
                 OpenRaoLoggerProvider.TECHNICAL_LOGS.debug("Counter-trade: generator {} is ignored because its GLSK weight {} is below the tolerance {}",
                         generatorId, weight, tolerance);
                 excludedIds.add(generatorId);
@@ -88,6 +88,13 @@ public final class GeneratorOrderingComputer {
                 nonZeroWeights.put(generatorId, weight);
             }
         });
+        if (nonZeroWeights.isEmpty()) {
+            return new CounterTradeGeneratorOrdering(
+                    List.of(), List.of(),
+                    0, maxUpwardMagnitude,
+                    0, max(0, -maxDownwardMagnitude),
+                    initialTargetP, excludedIds);
+        }
         double keptTotal = nonZeroWeights.values().stream().mapToDouble(Double::doubleValue).sum();
         nonZeroWeights.replaceAll((id, w) -> w / keptTotal);
         // non-null: missing generators were filtered into excludedIds above.

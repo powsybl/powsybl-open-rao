@@ -250,6 +250,28 @@ public final class CommonReports {
         BUSINESS_WARNS.warn("No GLSK provided for counter trading action {}: area {} uses the default GLSK (connected generators weighted by |targetP|)", raId, areaId);
     }
 
+    public static void reportCounterTradeNoConnectedArea(final ReportNode parentNode, final String areaId) {
+        parentNode.newReportNode()
+            .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoConnectedArea")
+            .withUntypedValue("areaId", areaId)
+            .withSeverity(WARN_SEVERITY)
+            .add();
+
+        BUSINESS_WARNS.warn("Counter-trade area {} has no connected area with a counter-trade action: its setpoint is forced to 0", areaId);
+    }
+
+    public static void reportCounterTradeNoCounterpart(final ReportNode parentNode, final String raId, final String areaId, final String neighbourId) {
+        parentNode.newReportNode()
+            .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoCounterpart")
+            .withUntypedValue("raId", raId)
+            .withUntypedValue("areaId", areaId)
+            .withUntypedValue("neighbourId", neighbourId)
+            .withSeverity(WARN_SEVERITY)
+            .add();
+
+        BUSINESS_WARNS.warn("Counter-trade range action {} has no counterpart on the {} border. The exchanges on the {}-{} border will be fixed to 0.", raId, neighbourId, areaId, neighbourId);
+    }
+
     public static void reportHvdcAcEmulationDisabledButNetworkContainsAcHvdcLines(final ReportNode parentNode) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportHvdcAcEmulationDisabledButNetworkContainsAcHvdcLines")
