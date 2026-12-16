@@ -20,7 +20,6 @@ import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.refprog.referenceprogram.ReferenceProgram;
-import com.powsybl.openrao.sensitivityanalysis.HvdcLinesState;
 import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
@@ -65,8 +64,7 @@ public class LoopFlowComputationImpl implements LoopFlowComputation {
                 .withOutageInstant(outageInstant)
                 .build();
 
-        // only PTDFs are computed: the state of the HVDC lines is not needed, and therefore not read in the network
-        SystematicSensitivityResult ptdfsAndRefFlows = systematicSensitivityInterface.run(network, new HvdcLinesState(Set.of(), Set.of()));
+        SystematicSensitivityResult ptdfsAndRefFlows = systematicSensitivityInterface.run(network);
 
         return buildLoopFlowsFromReferenceFlowAndPtdf(ptdfsAndRefFlows, flowCnecs, network);
     }

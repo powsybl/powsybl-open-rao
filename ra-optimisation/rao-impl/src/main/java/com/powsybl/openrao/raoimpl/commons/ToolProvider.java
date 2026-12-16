@@ -32,7 +32,7 @@ import com.powsybl.openrao.raoapi.parameters.RelativeMarginsParameters;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.sensitivityanalysis.ActionPool;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.SensitivityRunCustomizer;
+import com.powsybl.openrao.sensitivityanalysis.SensitivityProviderSupport;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
@@ -155,7 +155,7 @@ public final class ToolProvider {
     private synchronized ActionPool getActionPool() {
         if (actionPool == null) {
             boolean usesActionPool = crac != null
-                && SensitivityRunCustomizer.findAll().usesActionPool(getSensitivityProvider(raoParameters), getSensitivityWithLoadFlowParameters(raoParameters));
+                && SensitivityProviderSupport.find(getSensitivityProvider(raoParameters)).usesActionPool(getSensitivityWithLoadFlowParameters(raoParameters));
             actionPool = usesActionPool ? ActionPool.of(crac.getNetworkActions(), crac.getRangeActions(), network) : ActionPool.empty();
         }
         return actionPool;

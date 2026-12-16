@@ -170,47 +170,11 @@ public final class SystematicSensitivityInterface {
     }
 
     /**
-     * Run the systematic sensitivity analysis on the given network and crac, and associates the
-     * SystematicSensitivityResult to the given network variant.
-     */
-    /**
-     * Same as {@link #run(Network, HvdcLinesState)}, the state of the HVDC lines being read in the network.
-     * It must only be used when the network is known to be in the situation on which the analysis is run.
+     * Runs the analysis on the network as it is: the state of the HVDC lines and the connection of the network
+     * elements are read in it.
      */
     public SystematicSensitivityResult run(Network network) {
-        return run(network, HvdcLinesState.fromNetwork(network));
-    }
-
-    /**
-     * @param hvdcLinesState state of the HVDC lines in the situation on which the analysis is run (it is not read in
-     *                       the network)
-     */
-    public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState) {
-        return run(network, hvdcLinesState, NetworkConnectivity.ofNetwork(network));
-    }
-
-    /**
-     * @param hvdcLinesState      state of the HVDC lines in the situation on which the analysis is run (it is not
-     *                            read in the network)
-     * @param networkConnectivity connection of the network elements in the situation on which the analysis is run (it
-     *                            is not read in the network)
-     */
-    public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity) {
-        return run(network, hvdcLinesState, networkConnectivity, SimulatedRemedialActions.none());
-    }
-
-    /**
-     * @param baseCaseRemedialActions remedial actions of the situation on which the analysis is run which are NOT
-     *                               applied on the network: the sensitivity provider simulates them. The state of
-     *                               the HVDC lines and the connectivity must take them into account.
-     */
-    public SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity,
-                                           SimulatedRemedialActions baseCaseRemedialActions) {
-        SystematicSensitivityResult result = runWithConfig(network, hvdcLinesState, networkConnectivity, baseCaseRemedialActions);
-        if (!result.isSuccess()) {
-            BUSINESS_WARNS.warn("Sensitivity analysis failed.");
-        }
-        return result;
+        return run(network, HvdcLinesState.fromNetwork(network), NetworkConnectivity.ofNetwork(network), SimulatedRemedialActions.none());
     }
 
     /**
@@ -222,38 +186,36 @@ public final class SystematicSensitivityInterface {
     }
 
     /**
-     * Same as {@link #runOnSituations}, for virtual networks which have the same base network
+     * @param baseCaseRemedialActions remedial actions of the situation on which the analysis is run which are NOT
+     *                               applied on the network: the sensitivity provider simulates them. The state of
+     *                               the HVDC lines and the connectivity must take them into account.
+     */
+    private SystematicSensitivityResult run(Network network, HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity,
+                                            SimulatedRemedialActions baseCaseRemedialActions) {
+        SystematicSensitivityResult result = runWithConfig(network, hvdcLinesState, networkConnectivity, baseCaseRemedialActions);
+        if (!result.isSuccess()) {
+            BUSINESS_WARNS.warn("Sensitivity analysis failed.");
+        }
+        return result;
+    }
+
+    /**
+     * Runs one sensitivity analysis for several virtual networks with the same base network, which only differ by the
+     * remedial actions the sensitivity provider simulates: the provider prepares its model, the factors and the
+     * contingencies only once.
+     *
+     * @return the result of each network, the one {@link #run(VirtualNetwork)} gives for it alone; empty if the
+     * networks cannot be run together (they have then to be run one by one)
      */
     public Optional<List<SystematicSensitivityResult>> runOnNetworks(List<VirtualNetwork> networks) {
-        if (networks.isEmpty()) {
+        if (networks.size() < 2 || cnecSensitivityProvider.getFlowCnecs().isEmpty() || appliedRemedialActions != null && !appliedRemedialActions.isEmpty()) {
             return Optional.empty();
         }
-        return runOnSituations(networks.get(0).getBaseNetwork(), networks.stream()
-            .map(network -> new Situation(HvdcLinesState.of(network), NetworkConnectivity.of(network), SimulatedRemedialActions.ofActions(network.toActions())))
-            .toList());
-    }
-
-    /**
-     * A situation on which the analysis is run: see {@link #run(Network, HvdcLinesState, NetworkConnectivity, SimulatedRemedialActions)}
-     */
-    public record Situation(HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity, SimulatedRemedialActions simulatedRemedialActions) {
-    }
-
-    /**
-     * Runs one sensitivity analysis for several situations of the network, which only differ by the remedial actions the
-     * sensitivity provider simulates: the provider prepares its model, the factors and the contingencies only once.
-     *
-     * @return the result of each situation, the one {@link #run(Network, HvdcLinesState, NetworkConnectivity, SimulatedRemedialActions)}
-     * gives for it alone; empty if the situations cannot be run together (they have then to be run one by one)
-     */
-    public Optional<List<SystematicSensitivityResult>> runOnSituations(Network network, List<Situation> situations) {
-        if (situations.size() < 2 || cnecSensitivityProvider.getFlowCnecs().isEmpty() || appliedRemedialActions != null && !appliedRemedialActions.isEmpty()) {
-            return Optional.empty();
-        }
-        List<SystematicSensitivityAdapter.Situation> adapterSituations = situations.stream()
-            .map(situation -> new SystematicSensitivityAdapter.Situation(situation.hvdcLinesState(), situation.networkConnectivity(), situation.simulatedRemedialActions()))
+        List<SystematicSensitivityAdapter.Situation> situations = networks.stream()
+            .map(network -> new SystematicSensitivityAdapter.Situation(HvdcLinesState.of(network), NetworkConnectivity.of(network),
+                SimulatedRemedialActions.ofActions(network.toActions())))
             .toList();
-        return Optional.ofNullable(SystematicSensitivityAdapter.runSensitivityOnSituations(network, cnecSensitivityProvider, adapterSituations,
+        return Optional.ofNullable(SystematicSensitivityAdapter.runSensitivityOnSituations(networks.get(0).getBaseNetwork(), cnecSensitivityProvider, situations,
             parameters, sensitivityProvider, outageInstant, computationManager, actionPool));
     }
 

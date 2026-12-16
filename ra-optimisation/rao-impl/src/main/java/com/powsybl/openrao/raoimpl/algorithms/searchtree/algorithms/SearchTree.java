@@ -42,7 +42,6 @@ import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -114,9 +113,6 @@ public class SearchTree {
 
     // above this number of contingencies in the perimeter, each leaf has its own sensitivity analysis
     private static final int MAX_CONTINGENCIES_TO_EVALUATE_LEAVES_TOGETHER = 5;
-
-    // leaves of the depth which is being explored, evaluated together (see preEvaluateLeaves)
-    private final Map<NetworkActionCombination, PreEvaluatedLeaf> preEvaluatedLeaves = Collections.synchronizedMap(new IdentityHashMap<>());
 
     public SearchTree(final SearchTreeInput input,
                       final SearchTreeParameters parameters,
@@ -281,10 +277,10 @@ public class SearchTree {
         }
         AtomicInteger remainingLeaves = new AtomicInteger(numberOfCombinations);
         String workingVariantId = input.getNetwork().getVariantManager().getWorkingVariantId();
-        preEvaluateLeaves(naCombinationsSorted, reportNode);
+        Map<NetworkActionCombination, PreEvaluatedLeaf> leavesEvaluatedTogether = evaluateLeavesTogether(naCombinationsSorted, reportNode);
         List<ForkJoinTask<Object>> tasks = naCombinationsSorted.stream().map(naCombination -> {
                 final ReportNode leafOptimizationReportNode = SearchTreeReports.reportLeafOptimization(reportNode, verbose, naCombination.getConcatenatedId());
-                return leavesExecutor.submit(() -> optimizeOneLeaf(workingVariantId, naCombination, remainingLeaves, leafOptimizationReportNode));
+                return leavesExecutor.submit(() -> optimizeOneLeaf(workingVariantId, naCombination, leavesEvaluatedTogether.get(naCombination), remainingLeaves, leafOptimizationReportNode));
             }
         ).toList();
         for (ForkJoinTask<Object> task : tasks) {
@@ -299,7 +295,7 @@ public class SearchTree {
     /**
      * A leaf which has been created, and whose sensitivity analysis has been run, with the other leaves of its depth.
      */
-    private record PreEvaluatedLeaf(Leaf leaf, boolean shouldRangeActionBeRemoved, SystematicSensitivityResult sensitivityResult) {
+    record PreEvaluatedLeaf(Leaf leaf, boolean shouldRangeActionBeRemoved, SystematicSensitivityResult sensitivityResult) {
     }
 
     /**
@@ -308,11 +304,13 @@ public class SearchTree {
      * same for all the leaves: the leaves of the depth are evaluated in one analysis, each one being a situation with
      * its own simulated remedial actions. The leaves are then processed as usual, in parallel and in the same order,
      * with their sensitivity result already available.
+     *
+     * @return the leaves which have been evaluated together; the other ones are evaluated one by one
      */
-    private void preEvaluateLeaves(Collection<NetworkActionCombination> naCombinations, ReportNode reportNode) {
-        preEvaluatedLeaves.clear();
+    private Map<NetworkActionCombination, PreEvaluatedLeaf> evaluateLeavesTogether(Collection<NetworkActionCombination> naCombinations, ReportNode reportNode) {
+        Map<NetworkActionCombination, PreEvaluatedLeaf> leavesEvaluatedTogether = new IdentityHashMap<>();
         if (naCombinations.size() < 2 || !areLeavesEvaluatedTogether()) {
-            return;
+            return leavesEvaluatedTogether;
         }
         Map<Boolean, List<NetworkActionCombination>> combinationsByRangeActionRemoval = new LinkedHashMap<>();
         Map<NetworkActionCombination, Leaf> leaves = new IdentityHashMap<>();
@@ -325,31 +323,20 @@ public class SearchTree {
                 // the leaf cannot be created: it is reported when the leaf is processed
             }
         }
-        combinationsByRangeActionRemoval.forEach((shouldRangeActionBeRemoved, combinations) ->
-            preEvaluateLeaves(combinations, shouldRangeActionBeRemoved, leaves, reportNode));
-    }
-
-    private void preEvaluateLeaves(List<NetworkActionCombination> combinations, boolean shouldRangeActionBeRemoved,
-                                   Map<NetworkActionCombination, Leaf> leaves, ReportNode reportNode) {
-        if (combinations.size() < 2) {
-            return;
-        }
-        List<VirtualNetwork> evaluationVirtualNetworks = new ArrayList<>();
-        for (NetworkActionCombination combination : combinations) {
-            VirtualNetwork evaluationVirtualNetwork = leaves.get(combination).getEvaluationVirtualNetwork();
-            if (evaluationVirtualNetwork == null) {
+        combinationsByRangeActionRemoval.forEach((shouldRangeActionBeRemoved, combinations) -> {
+            if (combinations.size() < 2) {
                 return;
             }
-            evaluationVirtualNetworks.add(evaluationVirtualNetwork);
-        }
-        SensitivityComputer sensitivityComputer = getSensitivityComputerForEvaluation(shouldRangeActionBeRemoved, reportNode);
-        Optional<List<SystematicSensitivityResult>> results = sensitivityComputer.computeTogether(evaluationVirtualNetworks);
-        if (results.isPresent()) {
-            for (int i = 0; i < combinations.size(); i++) {
-                NetworkActionCombination combination = combinations.get(i);
-                preEvaluatedLeaves.put(combination, new PreEvaluatedLeaf(leaves.get(combination), shouldRangeActionBeRemoved, results.get().get(i)));
-            }
-        }
+            List<VirtualNetwork> evaluationVirtualNetworks = combinations.stream().map(combination -> leaves.get(combination).getEvaluationVirtualNetwork()).toList();
+            SensitivityComputer sensitivityComputer = getSensitivityComputerForEvaluation(shouldRangeActionBeRemoved, reportNode);
+            sensitivityComputer.computeTogether(evaluationVirtualNetworks).ifPresent(results -> {
+                for (int i = 0; i < combinations.size(); i++) {
+                    NetworkActionCombination combination = combinations.get(i);
+                    leavesEvaluatedTogether.put(combination, new PreEvaluatedLeaf(leaves.get(combination), shouldRangeActionBeRemoved, results.get(i)));
+                }
+            });
+        });
+        return leavesEvaluatedTogether;
     }
 
     /**
@@ -373,6 +360,7 @@ public class SearchTree {
 
     private Object optimizeOneLeaf(final String workingVariantId,
                                    final NetworkActionCombination naCombination,
+                                   final PreEvaluatedLeaf leafEvaluatedWithOtherLeaves,
                                    final AtomicInteger remainingLeaves,
                                    final ReportNode reportNode) throws InterruptedException {
         // every leaf reads the same network, which is never modified
@@ -383,7 +371,7 @@ public class SearchTree {
                 boolean shouldRangeActionBeRemoved = bloomer.shouldRangeActionsBeRemovedToApplyNa(naCombination, optimalLeaf);
                 // the set-points of the range actions the leaf starts from are not applied on the network: the leaf
                 // simulates them
-                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, reportNode);
+                optimizeNextLeafAndUpdate(naCombination, shouldRangeActionBeRemoved, leafEvaluatedWithOtherLeaves, reportNode);
 
             } else {
                 SearchTreeReports.reportSkippingOptimization(reportNode, verbose, naCombination.getConcatenatedId());
@@ -442,17 +430,20 @@ public class SearchTree {
         RaoUtil.warmUpNetwork(network);
     }
 
+    /**
+     * @param leafEvaluatedWithOtherLeaves the leaf of the combination when it has already been created and its
+     *                                     sensitivity analysis run, with the other leaves of the depth; null otherwise
+     */
     void optimizeNextLeafAndUpdate(final NetworkActionCombination naCombination,
                                    final boolean shouldRangeActionBeRemoved,
+                                   final PreEvaluatedLeaf leafEvaluatedWithOtherLeaves,
                                    final ReportNode reportNode) {
         Leaf leaf;
-        SystematicSensitivityResult precomputedSensitivityResult = null;
+        SystematicSensitivityResult sensitivityResultComputedWithOtherLeaves = null;
         try {
-            PreEvaluatedLeaf preEvaluatedLeaf = preEvaluatedLeaves.remove(naCombination);
-            if (preEvaluatedLeaf != null && preEvaluatedLeaf.shouldRangeActionBeRemoved() == shouldRangeActionBeRemoved) {
-                // the leaf has been created and its sensitivity analysis run with the other leaves of the depth
-                leaf = preEvaluatedLeaf.leaf();
-                precomputedSensitivityResult = preEvaluatedLeaf.sensitivityResult();
+            if (leafEvaluatedWithOtherLeaves != null && leafEvaluatedWithOtherLeaves.shouldRangeActionBeRemoved() == shouldRangeActionBeRemoved) {
+                leaf = leafEvaluatedWithOtherLeaves.leaf();
+                sensitivityResultComputedWithOtherLeaves = leafEvaluatedWithOtherLeaves.sensitivityResult();
             } else {
                 // We get initial range action results from the previous optimal leaf
                 leaf = createChildLeaf(naCombination, shouldRangeActionBeRemoved);
@@ -465,10 +456,7 @@ public class SearchTree {
         }
         // We evaluate the leaf with taking the results of the previous optimal leaf if we do not want to update some results
         SensitivityComputer sensitivityComputer = getSensitivityComputerForEvaluation(shouldRangeActionBeRemoved, reportNode);
-        if (precomputedSensitivityResult != null) {
-            sensitivityComputer.setPrecomputedResult(precomputedSensitivityResult);
-        }
-        leaf.evaluate(input.getObjectiveFunction(), sensitivityComputer, reportNode);
+        leaf.evaluate(input.getObjectiveFunction(), sensitivityComputer, sensitivityResultComputedWithOtherLeaves, reportNode);
 
         SearchTreeReports.reportEvaluatedLeaf(reportNode, verbose, leaf);
         if (!leaf.getStatus().equals(Leaf.Status.ERROR)) {

@@ -339,10 +339,8 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
     }
 
     private void checkActionsCanBeSimulated(List<Action> actions, Network network, State state) {
-        OperatorStrategySupport.Mode mode = new OperatorStrategySupport.Mode(
-            loadFlowParameters.isDc(), loadFlowParameters.isDistributedSlack(), loadFlowParameters.isHvdcAcEmulation());
         List<String> unsupportedActionIds = actions.stream()
-            .filter(action -> !OperatorStrategySupport.isSupported(action, network, mode))
+            .filter(action -> !OperatorStrategySupport.canSimulate(action, network, loadFlowProvider, loadFlowParameters))
             .map(Action::getId)
             .toList();
         if (!unsupportedActionIds.isEmpty()) {
