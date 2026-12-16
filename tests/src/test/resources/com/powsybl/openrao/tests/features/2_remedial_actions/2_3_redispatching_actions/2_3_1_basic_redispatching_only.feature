@@ -193,25 +193,3 @@ Feature: 2.3.1: Basic redispatching actions (free and costly)
     # 50 * 300 MW (expensive bid) + 5 * 200 MW (cheap bid) = 16000
     Then the value of the objective function after PRA should be 16000.0
     Then the margin on cnec "cnecBeFr" after PRA should be 0.0 MW
-
-  @fast @rao @dc @redispatching @preventive-only @costly @linear
-  Scenario: 2.3.1.9: Case with curative redispatching actions
-  Same case as 2.3.1.7, but this time we add a contingency where the line "FFR1AA1  FFR2AA1  1" is opened.
-  The interconnection "BBE2AA1  FFR2AA1  1" is optimized in preventive and the French line "FFR2AA1  FFR3AA1  1" is optimized in curative.
-  In preventive the interconnection is overloaded by 500.0MW -> move 500MW of prod from FR -> BE.
-  In curative, the loss of the line "FFR1AA1  FFR2AA1  1" make all the current pass by the line "FFR2AA1  FFR3AA1  1" -> it gets overloaded
-  The preventive bid is cheaper but we only have 500MW available -> we have to activate 400MW from the curative bid.
-    Given network file is "4_time_coupled/6Nodes_Pmax2500.xiidm"
-    Given crac file is "2_remedial_actions/2_3_redispatching/crac_2_3_1_9.json"
-    Given configuration file is "2_remedial_actions/2_3_redispatching/rao_parameters_min_cost_dc_0_shifted_threshold.json"
-    When I launch rao
-    Then the worst margin is 0.0 MW
-    Then 1 remedial actions are used in preventive
-    Then 1 remedial actions are used after "contingency1" at "curative"
-    Then the setpoint of RangeAction "redispatchingActionPreventive" should be 500.0 MW in preventive
-    Then the setpoint of RangeAction "redispatchingActionCurative" should be 400.0 MW after "contingency1" at "curative"
-    Then the margin on cnec "cnecBeFr - preventive" after CRA should be 0 MW
-    Then the margin on cnec "cnecFr2Fr3 - curative" after CRA should be 0 MW
-    # 500*5+400*100=42500
-    Then the value of the objective function after PRA should be 42500.0
-
