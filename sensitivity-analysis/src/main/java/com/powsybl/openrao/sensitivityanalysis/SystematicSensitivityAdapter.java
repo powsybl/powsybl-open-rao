@@ -24,6 +24,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.sensitivity.*;
 import com.powsybl.sensitivity.json.JsonSensitivityAnalysisParameters;
 
@@ -57,29 +58,13 @@ final class SystematicSensitivityAdapter {
 
     private static final String BASE_CASE_OPERATOR_STRATEGY_ID = "OS-base-case";
 
-    static SystematicSensitivityResult runSensitivity(Network network,
+    static SystematicSensitivityResult runSensitivity(VirtualNetwork network,
                                                       CnecSensitivityProvider cnecSensitivityProvider,
-                                                      HvdcLinesState hvdcLinesState,
-                                                      NetworkConnectivity networkConnectivity,
                                                       SensitivityAnalysisParameters sensitivityComputationParameters,
                                                       String sensitivityProvider,
                                                       Instant outageInstant,
                                                       ComputationManager computationManager) {
-        return runSensitivity(network, cnecSensitivityProvider, null, SimulatedRemedialActions.none(), hvdcLinesState, networkConnectivity,
-            sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager);
-    }
-
-    static SystematicSensitivityResult runSensitivity(Network network,
-                                                      CnecSensitivityProvider cnecSensitivityProvider,
-                                                      AppliedRemedialActions appliedRemedialActions,
-                                                      HvdcLinesState hvdcLinesState,
-                                                      NetworkConnectivity networkConnectivity,
-                                                      SensitivityAnalysisParameters sensitivityComputationParameters,
-                                                      String sensitivityProvider,
-                                                      Instant outageInstant,
-                                                      ComputationManager computationManager) {
-        return runSensitivity(network, cnecSensitivityProvider, appliedRemedialActions, SimulatedRemedialActions.none(), hvdcLinesState, networkConnectivity,
-            sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager);
+        return runSensitivity(network, cnecSensitivityProvider, null, sensitivityComputationParameters, sensitivityProvider, outageInstant, computationManager);
     }
 
     /**
@@ -87,34 +72,27 @@ final class SystematicSensitivityAdapter {
      * contingencies and the states on which remedial actions are applied are the scenarios of a single
      * {@link AnalysisPlan}.
      *
-     * @param appliedRemedialActions  remedial actions applied after some contingencies (may be null)
-     * @param baseCaseRemedialActions remedial actions of the situation on which the analysis is run which are NOT
-     *                                applied on the network: the sensitivity provider simulates them (the HVDC state
-     *                                and the connectivity given here must take them into account)
+     * @param network                the situation on which the analysis is run: what differs from its base network is
+     *                               simulated by the sensitivity provider, the base network is not modified
+     * @param appliedRemedialActions remedial actions applied after some contingencies (may be null)
      */
-    static SystematicSensitivityResult runSensitivity(Network network,
+    static SystematicSensitivityResult runSensitivity(VirtualNetwork network,
                                                       CnecSensitivityProvider cnecSensitivityProvider,
                                                       AppliedRemedialActions appliedRemedialActions,
-                                                      SimulatedRemedialActions baseCaseRemedialActions,
-                                                      HvdcLinesState hvdcLinesState,
-                                                      NetworkConnectivity networkConnectivity,
                                                       SensitivityAnalysisParameters sensitivityComputationParameters,
                                                       String sensitivityProvider,
                                                       Instant outageInstant,
                                                       ComputationManager computationManager) {
-        cnecSensitivityProvider.setHvdcLinesState(hvdcLinesState);
-        cnecSensitivityProvider.setNetworkConnectivity(networkConnectivity);
         String loadFlowModel = sensitivityComputationParameters.getLoadFlowParameters().isDc() ? "DC" : "AC";
-        StatesWithRemedialActions statesWithRemedialActions = StatesWithRemedialActions.of(cnecSensitivityProvider, appliedRemedialActions, network,
-            hvdcLinesState);
+        StatesWithRemedialActions statesWithRemedialActions = StatesWithRemedialActions.of(cnecSensitivityProvider, appliedRemedialActions, network);
 
         TECHNICAL_LOGS.debug("Systematic sensitivity analysis ({}) [start]", loadFlowModel);
         AnalysisPlan plan;
         SensitivityAnalysisResult sensiResult;
         try {
-            plan = AnalysisPlan.of(network, cnecSensitivityProvider, statesWithRemedialActions, baseCaseRemedialActions.toPowsyblActions(), outageInstant);
+            plan = AnalysisPlan.of(network, cnecSensitivityProvider, statesWithRemedialActions, outageInstant);
             TECHNICAL_LOGS.debug("{} contingencies, {} operator strategies", plan.contingencies().size(), plan.operatorStrategies().size());
-            sensiResult = run(sensitivityProvider, network, plan.factors(), plan.toRunParameters(sensitivityComputationParameters, computationManager));
+            sensiResult = run(sensitivityProvider, network.getBaseNetwork(), plan.factors(), plan.toRunParameters(sensitivityComputationParameters, computationManager));
         } catch (PowsyblException | OpenRaoException | CompletionException e) {
             TECHNICAL_LOGS.error(String.format("Systematic sensitivity analysis failed: %s", e.getMessage()));
             return new SystematicSensitivityResult(SystematicSensitivityResult.SensitivityComputationStatus.FAILURE);
@@ -125,7 +103,7 @@ final class SystematicSensitivityAdapter {
         if (!statesWithRemedialActions.unsupported().isEmpty()) {
             failStatesWithUnsupportedRemedialActions(result, network, cnecSensitivityProvider, sensitivityProvider, statesWithRemedialActions.unsupported());
         }
-        return result.postTreatIntensities().postTreatHvdcs(hvdcLinesState, cnecSensitivityProvider.getHvdcs());
+        return result.postTreatIntensities().postTreatHvdcs(network.getBaseNetwork(), cnecSensitivityProvider.getHvdcs());
     }
 
     /**
@@ -142,8 +120,7 @@ final class SystematicSensitivityAdapter {
 
         private static final StatesWithRemedialActions NONE = new StatesWithRemedialActions(Map.of(), Set.of(), null);
 
-        static StatesWithRemedialActions of(CnecSensitivityProvider cnecSensitivityProvider, AppliedRemedialActions appliedRemedialActions, Network network,
-                                            HvdcLinesState hvdcLinesState) {
+        static StatesWithRemedialActions of(CnecSensitivityProvider cnecSensitivityProvider, AppliedRemedialActions appliedRemedialActions, VirtualNetwork network) {
             if (appliedRemedialActions == null || appliedRemedialActions.isEmpty()) {
                 return NONE;
             }
@@ -162,7 +139,7 @@ final class SystematicSensitivityAdapter {
             Set<Contingency> unsupportedContingencies = new HashSet<>();
             for (State state : statesWithRa) {
                 Contingency contingency = getContingency(state);
-                convertToOperatorStrategyActions(state, appliedRemedialActions, network, hvdcLinesState.acEmulationSetpoints()).ifPresentOrElse(
+                convertToOperatorStrategyActions(state, appliedRemedialActions, network).ifPresentOrElse(
                     actions -> actionsPerState.put(state, actions),
                     () -> unsupportedContingencies.add(contingency));
             }
@@ -210,10 +187,12 @@ final class SystematicSensitivityAdapter {
                                 Map<SensitivityState, Integer> instantOrderByState,
                                 SensitivityOperatorStrategiesCalculationMode calculationMode) {
 
-        static AnalysisPlan of(Network network, CnecSensitivityProvider cnecSensitivityProvider, StatesWithRemedialActions statesWithRemedialActions,
-                               List<Action> baseCaseActions, Instant outageInstant) {
+        static AnalysisPlan of(VirtualNetwork network, CnecSensitivityProvider cnecSensitivityProvider, StatesWithRemedialActions statesWithRemedialActions,
+                               Instant outageInstant) {
+            // what differs from the base network: at most one action per target
+            List<Action> baseCaseActions = network.toActions();
             Map<Contingency, List<State>> statesWithRaByContingency = statesWithRemedialActions.getStatesByContingency();
-            List<Contingency> contingencies = cnecSensitivityProvider.getContingencies(network).stream()
+            List<Contingency> contingencies = cnecSensitivityProvider.getContingencies(network.getBaseNetwork()).stream()
                 .filter(contingency -> statesWithRemedialActions.hasOutageResult(contingency) || statesWithRaByContingency.containsKey(contingency))
                 .toList();
             // the factors must be got before the variable sets
@@ -260,7 +239,7 @@ final class SystematicSensitivityAdapter {
                     List<Action> stateActions = statesWithRemedialActions.actionsPerState().get(state);
                     actions.addAll(stateActions);
                     accumulatedActions.addAll(stateActions);
-                    accumulatedActions = SimulatedRemedialActions.keepLastActionPerTarget(accumulatedActions);
+                    accumulatedActions = SimulatedActions.keepLastActionPerTarget(accumulatedActions);
                     String operatorStrategyId = "OS-" + contingency.getId() + "-" + state.getInstant().getOrder();
                     operatorStrategies.add(new OperatorStrategy(operatorStrategyId, ContingencyContext.specificContingency(contingency.getId()), new TrueCondition(),
                         accumulatedActions.stream().map(Action::getId).distinct().toList()));
@@ -293,13 +272,6 @@ final class SystematicSensitivityAdapter {
         }
     }
 
-    /**
-     * A situation on which a sensitivity analysis is run: the remedial actions which are not applied on the network
-     * and are simulated by the sensitivity provider, the state of the HVDC lines and the connectivity with them.
-     */
-    record Situation(HvdcLinesState hvdcLinesState, NetworkConnectivity networkConnectivity, SimulatedRemedialActions simulatedRemedialActions) {
-    }
-
     private record FactorKey(SensitivityFunctionType functionType, String functionId, SensitivityVariableType variableType, String variableId,
                              boolean variableSet, ContingencyContextType contingencyContextType, String contingencyId) {
         static FactorKey of(SensitivityFactor factor) {
@@ -311,21 +283,19 @@ final class SystematicSensitivityAdapter {
     private static final String SITUATION_OPERATOR_STRATEGY_PREFIX = "situation-";
 
     /**
-     * Runs one sensitivity analysis for several situations of the same network, which only differ by their simulated
-     * remedial actions: each situation has its own operator strategies, so that the model of the sensitivity provider,
-     * the factors and the contingencies are prepared only once. The result of each situation is the one
-     * {@link #runSensitivity} gives for it alone.
+     * Runs one sensitivity analysis for several virtual networks with the same base network: each one has its own
+     * operator strategies, so that the model of the sensitivity provider, the factors and the contingencies are
+     * prepared only once. The result of each network is the one {@link #runSensitivity} gives for it alone.
      *
-     * @return the result of each situation, or null if the situations cannot be run together (they are then run one by
-     * one)
+     * @return the result of each network, or null if they cannot be run together (they are then run one by one)
      */
-    static List<SystematicSensitivityResult> runSensitivityOnSituations(Network network,
-                                                                        CnecSensitivityProvider cnecSensitivityProvider,
-                                                                        List<Situation> situations,
-                                                                        SensitivityAnalysisParameters sensitivityComputationParameters,
-                                                                        String sensitivityProvider,
-                                                                        Instant outageInstant,
-                                                                        ComputationManager computationManager) {
+    static List<SystematicSensitivityResult> runSensitivityOnNetworks(List<VirtualNetwork> networks,
+                                                                      CnecSensitivityProvider cnecSensitivityProvider,
+                                                                      SensitivityAnalysisParameters sensitivityComputationParameters,
+                                                                      String sensitivityProvider,
+                                                                      Instant outageInstant,
+                                                                      ComputationManager computationManager) {
+        Network baseNetwork = networks.get(0).getBaseNetwork();
         Map<FactorKey, SensitivityFactor> factors = new LinkedHashMap<>();
         Map<String, Contingency> contingencies = new LinkedHashMap<>();
         Map<String, SensitivityVariableSet> variableSets = new LinkedHashMap<>();
@@ -335,16 +305,13 @@ final class SystematicSensitivityAdapter {
         List<Map<SensitivityState, Integer>> instantOrdersOfSituations = new ArrayList<>();
         SensitivityAnalysisResult sensiResult;
         try {
-            for (int i = 0; i < situations.size(); i++) {
-                Situation situation = situations.get(i);
-                if (situation.simulatedRemedialActions().isEmpty()) {
+            for (int i = 0; i < networks.size(); i++) {
+                VirtualNetwork network = networks.get(i);
+                AnalysisPlan plan = AnalysisPlan.of(network, cnecSensitivityProvider, StatesWithRemedialActions.NONE, outageInstant);
+                if (network.getBaseNetwork() != baseNetwork || plan.calculationMode() != SensitivityOperatorStrategiesCalculationMode.ONLY_OPERATOR_STRATEGIES) {
+                    // every state of every network must be an operator strategy: they are told apart by their ids
                     return null;
                 }
-                cnecSensitivityProvider.setHvdcLinesState(situation.hvdcLinesState());
-                cnecSensitivityProvider.setNetworkConnectivity(situation.networkConnectivity());
-                // every state of the plan of a situation with simulated remedial actions is an operator strategy
-                AnalysisPlan plan = AnalysisPlan.of(network, cnecSensitivityProvider, StatesWithRemedialActions.NONE,
-                    situation.simulatedRemedialActions().toPowsyblActions(), outageInstant);
 
                 Set<FactorKey> situationFactorKeys = new HashSet<>();
                 for (SensitivityFactor factor : plan.factors()) {
@@ -370,8 +337,8 @@ final class SystematicSensitivityAdapter {
             }
             SensitivityAnalysisParameters runParameters = copy(sensitivityComputationParameters)
                 .setOperatorStrategiesCalculationMode(SensitivityOperatorStrategiesCalculationMode.ONLY_OPERATOR_STRATEGIES);
-            TECHNICAL_LOGS.debug("Systematic sensitivity analysis of {} situations with simulated remedial actions [start]", situations.size());
-            sensiResult = run(sensitivityProvider, network, new ArrayList<>(factors.values()),
+            TECHNICAL_LOGS.debug("Systematic sensitivity analysis of {} situations with simulated remedial actions [start]", networks.size());
+            sensiResult = run(sensitivityProvider, baseNetwork, new ArrayList<>(factors.values()),
                 new SensitivityAnalysisRunParameters()
                     .setParameters(runParameters)
                     .setContingencies(new ArrayList<>(contingencies.values()))
@@ -379,25 +346,22 @@ final class SystematicSensitivityAdapter {
                     .setActions(new ArrayList<>(actions.values()))
                     .setVariableSets(new ArrayList<>(variableSets.values()))
                     .setComputationManager(computationManager));
-            TECHNICAL_LOGS.debug("Systematic sensitivity analysis of {} situations with simulated remedial actions [end]", situations.size());
+            TECHNICAL_LOGS.debug("Systematic sensitivity analysis of {} situations with simulated remedial actions [end]", networks.size());
         } catch (PowsyblException | OpenRaoException | CompletionException e) {
-            TECHNICAL_LOGS.debug("Systematic sensitivity analysis of {} situations together failed, they are run one by one: {}", situations.size(), e.getMessage());
+            TECHNICAL_LOGS.debug("Systematic sensitivity analysis of {} situations together failed, they are run one by one: {}", networks.size(), e.getMessage());
             return null;
         }
 
         List<SystematicSensitivityResult> results = new ArrayList<>();
-        for (int i = 0; i < situations.size(); i++) {
+        for (int i = 0; i < networks.size(); i++) {
             final int situationIndex = i;
-            Situation situation = situations.get(i);
             Set<FactorKey> situationFactorKeys = factorsOfSituations.get(i);
-            cnecSensitivityProvider.setHvdcLinesState(situation.hvdcLinesState());
-            cnecSensitivityProvider.setNetworkConnectivity(situation.networkConnectivity());
             results.add(new SystematicSensitivityResult()
                 .completeData(sensiResult, instantOrdersOfSituations.get(i),
                     state -> new SensitivityState(state.contingencyId(), getSituationOperatorStrategyId(situationIndex, state.operatorStrategyId())),
                     factor -> situationFactorKeys.contains(FactorKey.of(factor)))
                 .postTreatIntensities()
-                .postTreatHvdcs(situation.hvdcLinesState(), cnecSensitivityProvider.getHvdcs()));
+                .postTreatHvdcs(baseNetwork, cnecSensitivityProvider.getHvdcs()));
         }
         return results;
     }
@@ -411,16 +375,15 @@ final class SystematicSensitivityAdapter {
      */
     static Optional<List<Action>> convertToOperatorStrategyActions(State state,
                                                                    AppliedRemedialActions appliedRemedialActions,
-                                                                   Network network,
-                                                                   Map<String, Double> hvdcAcEmulationSetpoints) {
+                                                                   VirtualNetwork network) {
         List<Action> actions;
         try {
-            actions = appliedRemedialActions.toActions(state, network, hvdcAcEmulationSetpoints);
+            actions = appliedRemedialActions.toActions(state, network.getBaseNetwork(), network.getHvdcSetpoints());
         } catch (OpenRaoException | UnsupportedOperationException e) {
             TECHNICAL_LOGS.debug("Remedial actions applied on state {} cannot be converted to actions: {}", state.getId(), e.getMessage());
             return Optional.empty();
         }
-        Optional<Action> unknownElementAction = actions.stream().filter(action -> !OperatorStrategySupport.existsInNetwork(action, network)).findFirst();
+        Optional<Action> unknownElementAction = actions.stream().filter(action -> !SimulatedActions.existsInNetwork(action, network.getBaseNetwork())).findFirst();
         if (unknownElementAction.isPresent()) {
             TECHNICAL_LOGS.debug("Action {} of type {} applied on state {} operates an element which is not in the network",
                 unknownElementAction.get().getId(), unknownElementAction.get().getType(), state.getId());
@@ -434,7 +397,7 @@ final class SystematicSensitivityAdapter {
      * by the sensitivity provider fail.
      */
     private static void failStatesWithUnsupportedRemedialActions(SystematicSensitivityResult result,
-                                                                 Network network,
+                                                                 VirtualNetwork network,
                                                                  CnecSensitivityProvider cnecSensitivityProvider,
                                                                  String sensitivityProvider,
                                                                  Set<State> statesWithRa) {

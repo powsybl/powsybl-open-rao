@@ -9,6 +9,7 @@ package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.sensitivity.SensitivityFactor;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -48,11 +49,11 @@ class MultipleSensitivityProviderTest {
 
         // with one provider
         multipleSensitivityProvider.addProvider(provider1);
-        assertEquals(1, multipleSensitivityProvider.getBasecaseFactors(network).size());
+        assertEquals(1, multipleSensitivityProvider.getBasecaseFactors(VirtualNetwork.of(network)).size());
 
         // with two provider
         multipleSensitivityProvider.addProvider(provider2);
-        assertEquals(3, multipleSensitivityProvider.getBasecaseFactors(network).size());
+        assertEquals(3, multipleSensitivityProvider.getBasecaseFactors(VirtualNetwork.of(network)).size());
     }
 
     @Test
@@ -77,10 +78,10 @@ class MultipleSensitivityProviderTest {
 
         // with one provider
         multipleSensitivityProvider.addProvider(provider1);
-        assertEquals(1, multipleSensitivityProvider.getContingencyFactors(network, List.of(new Contingency("co", new ArrayList<>()))).size());
+        assertEquals(1, multipleSensitivityProvider.getContingencyFactors(VirtualNetwork.of(network), List.of(new Contingency("co", new ArrayList<>()))).size());
 
         // with two provider
         multipleSensitivityProvider.addProvider(provider2);
-        assertEquals(3, multipleSensitivityProvider.getContingencyFactors(network, List.of(new Contingency("co", new ArrayList<>()))).size());
+        assertEquals(3, multipleSensitivityProvider.getContingencyFactors(VirtualNetwork.of(network), List.of(new Contingency("co", new ArrayList<>()))).size());
     }
 }

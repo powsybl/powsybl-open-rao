@@ -21,6 +21,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
 import com.powsybl.sensitivity.SensitivityVariableSet;
@@ -55,7 +56,7 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
     }
 
     @Override
-    public List<SensitivityFactor> getBasecaseFactors(Network network) {
+    public List<SensitivityFactor> getBasecaseFactors(VirtualNetwork network) {
         List<SensitivityFactor> factors = new ArrayList<>();
         Map<String, SensitivityVariableType> sensitivityVariables = new LinkedHashMap<>();
         addDefaultSensitivityVariable(network, sensitivityVariables);
@@ -71,7 +72,7 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
     }
 
     @Override
-    public List<SensitivityFactor> getContingencyFactors(Network network, List<Contingency> contingencies) {
+    public List<SensitivityFactor> getContingencyFactors(VirtualNetwork network, List<Contingency> contingencies) {
         List<SensitivityFactor> factors = new ArrayList<>();
         for (Contingency contingency : contingencies) {
             String contingencyId = contingency.getId();
@@ -98,18 +99,16 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
         return new HashMap<>();
     }
 
-    void addDefaultSensitivityVariable(Network network, Map<String, SensitivityVariableType> sensitivityVariables) {
+    void addDefaultSensitivityVariable(VirtualNetwork network, Map<String, SensitivityVariableType> sensitivityVariables) {
         if (!Objects.isNull(defaultSensitivityVariable)) {
             sensitivityVariables.put(defaultSensitivityVariable.getLeft(), defaultSensitivityVariable.getRight());
             return;
         }
 
-        NetworkConnectivity connectivity = getNetworkConnectivity(network);
-
         // First try to get a PST angle
-        Optional<TwoWindingsTransformer> optionalPst = network.getTwoWindingsTransformerStream()
+        Optional<TwoWindingsTransformer> optionalPst = network.getBaseNetwork().getTwoWindingsTransformerStream()
             .filter(twoWindingsTransformer -> twoWindingsTransformer.getPhaseTapChanger() != null
-                && connectivity.isConnectedToMainSynchronousComponent(twoWindingsTransformer.getId()))
+                && network.isConnectedToMainSynchronousComponent(twoWindingsTransformer.getId()))
             .findAny();
 
         if (optionalPst.isPresent()) {
@@ -119,8 +118,8 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
         }
 
         // If no one found, pick a Generator injection
-        Optional<Generator> optionalGen = network.getGeneratorStream()
-            .filter(generator -> connectivity.isConnectedToMainSynchronousComponent(generator.getId()))
+        Optional<Generator> optionalGen = network.getBaseNetwork().getGeneratorStream()
+            .filter(generator -> network.isConnectedToMainSynchronousComponent(generator.getId()))
             .findAny();
 
         if (optionalGen.isPresent()) {
@@ -128,20 +127,19 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
             defaultSensitivityVariable = Pair.of(optionalGen.get().getId(), SensitivityVariableType.INJECTION_ACTIVE_POWER);
             return;
         }
-        throw new OpenRaoException(String.format("Unable to create sensitivity factors. Did not find any varying element in network '%s'.", network.getId()));
+        throw new OpenRaoException(String.format("Unable to create sensitivity factors. Did not find any varying element in network '%s'.", network.getBaseNetwork().getId()));
     }
 
-    List<Pair<String, SensitivityFunctionType>> getSensitivityFunctions(Network network, String contingencyId) {
+    List<Pair<String, SensitivityFunctionType>> getSensitivityFunctions(VirtualNetwork network, String contingencyId) {
         Set<FlowCnec> flowCnecs;
         //function reference is NaN in OLF for disconnected lines, so we remove them
-        NetworkConnectivity connectivity = getNetworkConnectivity(network);
         if (Objects.isNull(contingencyId)) {
             flowCnecs = cnecsPerContingencyId.getOrDefault(null, new ArrayList<>()).stream()
-                .filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
+                .filter(cnec -> network.isConnected(cnec.getNetworkElementId()))
                 .collect(Collectors.toSet());
         } else {
             flowCnecs = cnecsPerContingencyId.getOrDefault(contingencyId, new ArrayList<>()).stream()
-                .filter(cnec -> connectivity.isConnected(cnec.getNetworkElementId()))
+                .filter(cnec -> network.isConnected(cnec.getNetworkElementId()))
                 .collect(Collectors.toSet());
         }
 
@@ -151,7 +149,7 @@ public class LoadflowProvider extends AbstractSimpleSensitivityProvider {
         );
 
         List<Pair<String, SensitivityFunctionType>> sensitivityFunctions = new ArrayList<>();
-        networkElementsAndSides.forEach((neId, sides) -> sensitivityFunctions.addAll(cnecToSensitivityFunctions(network, neId, sides)));
+        networkElementsAndSides.forEach((neId, sides) -> sensitivityFunctions.addAll(cnecToSensitivityFunctions(network.getBaseNetwork(), neId, sides)));
         return sensitivityFunctions;
     }
 

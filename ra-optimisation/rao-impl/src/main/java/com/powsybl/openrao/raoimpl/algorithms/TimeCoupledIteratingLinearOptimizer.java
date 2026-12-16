@@ -416,7 +416,7 @@ public final class TimeCoupledIteratingLinearOptimizer {
         Map<OffsetDateTime, FlowResult> flowResults = new HashMap<>();
         for (OffsetDateTime timestamp : sensitivityComputers.getTimestamps()) {
             Network network = networks.getData(timestamp).orElseThrow();
-            FlowResult flowResult = sensitivityComputers.getData(timestamp).orElseThrow().getBranchResult(network);
+            FlowResult flowResult = sensitivityComputers.getData(timestamp).orElseThrow().getBranchResult();
             flowResults.put(timestamp, flowResult);
         }
         return new GlobalLinearOptimizationResult(

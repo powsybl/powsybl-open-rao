@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-class OperatorStrategySupportTest {
+class SimulatedActionsTest {
 
     @Test
     void testExistsInNetwork() {
@@ -41,12 +41,12 @@ class OperatorStrategySupportTest {
         String load = "BBE1AA11_load";
         String hvdc = "BBE2AA11 FFR3AA11 1";
 
-        assertTrue(OperatorStrategySupport.existsInNetwork(new TerminalsConnectionAction("a", line, true), network));
-        assertTrue(OperatorStrategySupport.existsInNetwork(new PhaseTapChangerTapPositionAction("a", pst, false, 1), network));
-        assertTrue(OperatorStrategySupport.existsInNetwork(
+        assertTrue(SimulatedActions.existsInNetwork(new TerminalsConnectionAction("a", line, true), network));
+        assertTrue(SimulatedActions.existsInNetwork(new PhaseTapChangerTapPositionAction("a", pst, false, 1), network));
+        assertTrue(SimulatedActions.existsInNetwork(
             new GeneratorActionBuilder().withId("a").withGeneratorId(generator).withActivePowerRelativeValue(false).withActivePowerValue(1.).build(), network));
-        assertTrue(OperatorStrategySupport.existsInNetwork(new LoadActionBuilder().withId("a").withLoadId(load).withRelativeValue(false).withActivePowerValue(1.).build(), network));
-        assertTrue(OperatorStrategySupport.existsInNetwork(new HvdcActionBuilder().withId("a").withHvdcId(hvdc).withActivePowerSetpoint(1.).build(), network));
+        assertTrue(SimulatedActions.existsInNetwork(new LoadActionBuilder().withId("a").withLoadId(load).withRelativeValue(false).withActivePowerValue(1.).build(), network));
+        assertTrue(SimulatedActions.existsInNetwork(new HvdcActionBuilder().withId("a").withHvdcId(hvdc).withActivePowerSetpoint(1.).build(), network));
 
         for (Action unknown : List.of(
             new TerminalsConnectionAction("a", "unknown", true),
@@ -59,17 +59,17 @@ class OperatorStrategySupportTest {
             new ShuntCompensatorPositionActionBuilder().withId("a").withShuntCompensatorId("unknown").withSectionCount(1).build(),
             new AreaInterchangeTargetAction("a", "unknown", 1.),
             new StaticVarCompensatorActionBuilder().withId("a").withStaticVarCompensatorId("unknown").withVoltageSetpoint(400.).build())) {
-            assertFalse(OperatorStrategySupport.existsInNetwork(unknown, network), unknown.getId());
+            assertFalse(SimulatedActions.existsInNetwork(unknown, network), unknown.getId());
         }
         // tap changer actions need the matching tap changer
-        assertFalse(OperatorStrategySupport.existsInNetwork(new RatioTapChangerTapPositionAction("a", pst, false, 1), network));
+        assertFalse(SimulatedActions.existsInNetwork(new RatioTapChangerTapPositionAction("a", pst, false, 1), network));
         network.getTwoWindingsTransformer(pst).newRatioTapChanger()
             .setTapPosition(0)
             .beginStep().setRho(1.).setR(0.).setX(0.).setG(0.).setB(0.).endStep()
             .beginStep().setRho(1.1).setR(0.).setX(0.).setG(0.).setB(0.).endStep()
             .add();
-        assertTrue(OperatorStrategySupport.existsInNetwork(new RatioTapChangerTapPositionAction("a", pst, false, 1), network));
+        assertTrue(SimulatedActions.existsInNetwork(new RatioTapChangerTapPositionAction("a", pst, false, 1), network));
         network.getTwoWindingsTransformer(pst).getPhaseTapChanger().remove();
-        assertFalse(OperatorStrategySupport.existsInNetwork(new PhaseTapChangerTapPositionAction("a", pst, false, 1), network));
+        assertFalse(SimulatedActions.existsInNetwork(new PhaseTapChangerTapPositionAction("a", pst, false, 1), network));
     }
 }

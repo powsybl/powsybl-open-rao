@@ -34,7 +34,6 @@ import com.powsybl.openrao.raoimpl.reports.MostLimitingElementsReports;
 import com.powsybl.openrao.raoimpl.reports.OptimizationSummaryReports;
 import com.powsybl.openrao.raoimpl.result.api.*;
 import com.powsybl.openrao.raoimpl.result.impl.*;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedRemedialActions;
 import org.apache.commons.lang3.tuple.Pair;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -659,12 +658,11 @@ public final class AutomatonSimulator {
 
         if (!hvdcRasWithControl.isEmpty()) {
             activePowerSetpoints = runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-                network,
+                getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPoints),
                 automatonState,
                 getLoadFlowProvider(raoParameters),
                 getSensitivityWithLoadFlowParameters(raoParameters).getLoadFlowParameters(),
                 hvdcRasWithControl,
-                SimulatedRemedialActions.ofActions(getCurrentState(topoSimulationResult.getActivatedNetworkActions(), setPoints).toActions()),
                 simulationReportNode
             );
         }

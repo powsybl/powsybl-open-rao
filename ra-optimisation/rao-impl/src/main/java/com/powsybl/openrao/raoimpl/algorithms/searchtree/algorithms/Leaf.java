@@ -251,7 +251,7 @@ public class Leaf implements OptimizationResult {
             return;
         }
         preOptimSensitivityResult = sensitivityComputer.getSensitivityResult();
-        preOptimFlowResult = sensitivityComputer.getBranchResult(network);
+        preOptimFlowResult = sensitivityComputer.getBranchResult();
         preOptimObjectiveFunctionResult = objectiveFunction.evaluate(preOptimFlowResult, remedialActionActivationResult, reportNode);
         status = Status.EVALUATED;
     }

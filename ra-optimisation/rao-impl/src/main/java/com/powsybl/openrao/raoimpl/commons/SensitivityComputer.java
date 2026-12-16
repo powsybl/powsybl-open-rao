@@ -9,7 +9,6 @@ package com.powsybl.openrao.raoimpl.commons;
 
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -22,7 +21,6 @@ import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 import com.powsybl.openrao.raoimpl.result.impl.SensitivityResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityInterface;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
@@ -39,7 +37,8 @@ public final class SensitivityComputer {
     private BranchResultAdapter branchResultAdapter;
     private SystematicSensitivityResult result;
 
-    private NetworkConnectivity networkConnectivity;
+    // the situation on which the sensitivity analysis has been run
+    private VirtualNetwork network;
 
     private SensitivityComputer() {
         // Should not be used
@@ -50,7 +49,7 @@ public final class SensitivityComputer {
      * network, are simulated by the sensitivity provider.
      */
     public void compute(VirtualNetwork network) {
-        this.networkConnectivity = NetworkConnectivity.of(network);
+        this.network = network;
         result = systematicSensitivityInterface.run(network);
     }
 
@@ -71,13 +70,12 @@ public final class SensitivityComputer {
      * for this network.
      */
     public void useResult(VirtualNetwork network, SystematicSensitivityResult resultOfNetwork) {
-        this.networkConnectivity = NetworkConnectivity.of(network);
+        this.network = network;
         this.result = resultOfNetwork;
     }
 
-    public FlowResult getBranchResult(Network network) {
-        // the connectivity is the one of the situation on which the sensitivity analysis has been run
-        return branchResultAdapter.getResult(result, network, networkConnectivity != null ? networkConnectivity : NetworkConnectivity.ofNetwork(network));
+    public FlowResult getBranchResult() {
+        return branchResultAdapter.getResult(result, network);
     }
 
     public SensitivityResult getSensitivityResult() {

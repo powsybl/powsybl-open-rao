@@ -8,6 +8,8 @@
 package com.powsybl.openrao.sensitivityanalysis;
 
 import com.powsybl.contingency.Contingency;
+import com.powsybl.iidm.network.HvdcLine;
+import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
@@ -209,28 +211,38 @@ public class SystematicSensitivityResult {
             });
     }
 
-    public SystematicSensitivityResult postTreatHvdcs(HvdcLinesState hvdcLinesState, Map<String, HvdcRangeAction> hvdcRangeActions) {
-        postTreatHvdcsOnState(hvdcLinesState, hvdcRangeActions, nStateResult);
-        postContingencyResults.values().forEach(stringStateResultMap ->
-            stringStateResultMap.values().forEach(stateResult -> postTreatHvdcsOnState(hvdcLinesState, hvdcRangeActions, stateResult))
-        );
+    /**
+     * The sensitivity provider orientates the sensitivities to the HVDC set-points with the converters mode of the
+     * lines in the network: OpenRAO always considers them from side 1 to side 2.
+     */
+    public SystematicSensitivityResult postTreatHvdcs(Network network, Map<String, HvdcRangeAction> hvdcRangeActions) {
+        Set<String> linesWithInvertedConverters = hvdcRangeActions.keySet().stream()
+            .filter(hvdcLineId -> {
+                HvdcLine hvdcLine = network.getHvdcLine(hvdcLineId);
+                return hvdcLine != null && hvdcLine.getConvertersMode() == HvdcLine.ConvertersMode.SIDE_1_INVERTER_SIDE_2_RECTIFIER;
+            })
+            .collect(Collectors.toSet());
+        if (!linesWithInvertedConverters.isEmpty()) {
+            postTreatHvdcsOnState(linesWithInvertedConverters, nStateResult);
+            postContingencyResults.values().forEach(stringStateResultMap ->
+                stringStateResultMap.values().forEach(stateResult -> postTreatHvdcsOnState(linesWithInvertedConverters, stateResult))
+            );
+        }
         return this;
     }
 
-    private void postTreatHvdcsOnState(HvdcLinesState hvdcLinesState, Map<String, HvdcRangeAction> hvdcRangeActions, StateResult stateResult) {
-        hvdcRangeActions.forEach((networkElementId, hvdcRangeAction) -> {
-            if (hvdcLinesState.hasInvertedConverters(networkElementId)) {
-                stateResult.getFlowSensitivities().forEach((cnecId, cnecFlowSensis) -> {
-                    if (cnecFlowSensis.containsKey(networkElementId)) {
-                        cnecFlowSensis.put(networkElementId, invertMapValues(cnecFlowSensis.get(networkElementId)));
-                    }
-                });
-                stateResult.getIntensitySensitivities().forEach((cnecId, cnecIntensitySensis) -> {
-                    if (cnecIntensitySensis.containsKey(networkElementId)) {
-                        cnecIntensitySensis.put(networkElementId, invertMapValues(cnecIntensitySensis.get(networkElementId)));
-                    }
-                });
-            }
+    private void postTreatHvdcsOnState(Set<String> linesWithInvertedConverters, StateResult stateResult) {
+        linesWithInvertedConverters.forEach(networkElementId -> {
+            stateResult.getFlowSensitivities().forEach((cnecId, cnecFlowSensis) -> {
+                if (cnecFlowSensis.containsKey(networkElementId)) {
+                    cnecFlowSensis.put(networkElementId, invertMapValues(cnecFlowSensis.get(networkElementId)));
+                }
+            });
+            stateResult.getIntensitySensitivities().forEach((cnecId, cnecIntensitySensis) -> {
+                if (cnecIntensitySensis.containsKey(networkElementId)) {
+                    cnecIntensitySensis.put(networkElementId, invertMapValues(cnecIntensitySensis.get(networkElementId)));
+                }
+            });
         });
     }
 

@@ -21,6 +21,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.sensitivity.SensitivityFactor;
@@ -132,7 +133,7 @@ class RangeActionSensitivityProviderTest {
         RangeActionSensitivityProvider provider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
         // Common Crac contains 6 CNEC (2 network elements) and 1 range action
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(8, factorList.size());
         assertEquals(2, factorList.stream().filter(factor ->
             factor.getFunctionType() == SensitivityFunctionType.BRANCH_ACTIVE_POWER_1
@@ -157,7 +158,7 @@ class RangeActionSensitivityProviderTest {
             crac.getFlowCnecs(), Stream.of(Unit.MEGAWATT, Unit.AMPERE).collect(Collectors.toSet()));
 
         // Common Crac contains 6 CNEC and 1 range action
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(4, factorList.size());
         assertEquals(2, factorList.stream().filter(factor ->
             factor.getFunctionType() == SensitivityFunctionType.BRANCH_ACTIVE_POWER_1
@@ -175,7 +176,7 @@ class RangeActionSensitivityProviderTest {
         RangeActionSensitivityProvider provider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
         // Common Crac contains 6 CNEC and 1 range action
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(8, factorList.size());
         assertEquals(2, factorList.stream().filter(factor ->
             factor.getFunctionType() == SensitivityFunctionType.BRANCH_ACTIVE_POWER_1
@@ -210,7 +211,7 @@ class RangeActionSensitivityProviderTest {
 
         RangeActionSensitivityProvider provider = new RangeActionSensitivityProvider(Set.of(mockHvdcRangeAction), Set.of(flowCnec), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
 
         assertEquals(4, factorList.size());
 
@@ -257,7 +258,7 @@ class RangeActionSensitivityProviderTest {
 
         RangeActionSensitivityProvider provider = new RangeActionSensitivityProvider(Set.of(mockHvdcRangeAction), Set.of(flowCnec), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> provider.getBasecaseFactors(network));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> provider.getBasecaseFactors(VirtualNetwork.of(network)));
         assertEquals("Range action type of null not implemented yet", exception.getMessage());
     }
 
@@ -276,7 +277,7 @@ class RangeActionSensitivityProviderTest {
         RangeAction<?> ctRa = Mockito.mock(CounterTradeRangeAction.class);
         RangeActionSensitivityProvider provider = new RangeActionSensitivityProvider(Set.of(ctRa), Set.of(flowCnec), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
-        List<SensitivityFactor> factors = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factors = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(2, factors.size());
         for (SensitivityFactor factor : factors) {
             // By default if no RA, then use a transformer for computing at least flows.

@@ -7,17 +7,16 @@
 
 package com.powsybl.openrao.raoimpl.commons.adapter;
 
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.loopflowcomputation.LoopFlowComputation;
 import com.powsybl.openrao.loopflowcomputation.LoopFlowResult;
 import com.powsybl.openrao.raoimpl.commons.AbsolutePtdfSumsComputation;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.impl.FlowResultImpl;
-import com.powsybl.openrao.sensitivityanalysis.NetworkConnectivity;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,8 +41,7 @@ import static org.mockito.Mockito.when;
 class FlowResultAdapterImplTest {
     private static final double DOUBLE_TOLERANCE = 0.01;
 
-    private Network network;
-    private NetworkConnectivity networkConnectivity;
+    private VirtualNetwork network;
     private FlowCnec cnec1;
     private FlowCnec cnec2;
     private SystematicSensitivityResult systematicSensitivityResult;
@@ -57,8 +55,7 @@ class FlowResultAdapterImplTest {
         when(cnec1.getMonitoredSides()).thenReturn(Collections.singleton(TWO));
         systematicSensitivityResult = Mockito.mock(SystematicSensitivityResult.class);
         branchResultAdpaterBuilder = BranchResultAdapterImpl.create();
-        network = Mockito.mock(Network.class);
-        networkConnectivity = Mockito.mock(NetworkConnectivity.class);
+        network = VirtualNetwork.of(Mockito.mock(com.powsybl.iidm.network.Network.class));
     }
 
     @Test
@@ -70,7 +67,7 @@ class FlowResultAdapterImplTest {
         when(systematicSensitivityResult.getReferenceIntensity(cnec1, ONE)).thenReturn(58.);
         when(systematicSensitivityResult.getReferenceFlow(cnec2, TWO)).thenReturn(500.);
         when(systematicSensitivityResult.getReferenceIntensity(cnec2, TWO)).thenReturn(235.);
-        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network, networkConnectivity);
+        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network);
 
         assertEquals(200., flowResult.getFlow(cnec1, ONE, Unit.MEGAWATT), DOUBLE_TOLERANCE);
         assertEquals(58., flowResult.getFlow(cnec1, ONE, Unit.AMPERE), DOUBLE_TOLERANCE);
@@ -86,7 +83,7 @@ class FlowResultAdapterImplTest {
             .withPtdfsResults(fixedPtdfFlowResult)
             .build();
 
-        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network, networkConnectivity);
+        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network);
 
         assertEquals(20., flowResult.getPtdfZonalSum(cnec1, ONE), DOUBLE_TOLERANCE);
     }
@@ -100,7 +97,7 @@ class FlowResultAdapterImplTest {
                 .withCommercialFlowsResults(commercialFlowFlowResult)
                 .build();
 
-        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network, networkConnectivity);
+        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network);
 
         assertEquals(20., flowResult.getPtdfZonalSum(cnec1, ONE), DOUBLE_TOLERANCE);
         assertEquals(300., flowResult.getCommercialFlow(cnec2, TWO, Unit.MEGAWATT), DOUBLE_TOLERANCE);
@@ -117,11 +114,11 @@ class FlowResultAdapterImplTest {
                 .build();
 
         LoopFlowResult loopFlowResult = Mockito.mock(LoopFlowResult.class);
-        when(loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(systematicSensitivityResult, Set.of(cnec2), network, networkConnectivity))
+        when(loopFlowComputation.buildLoopFlowsFromReferenceFlowAndPtdf(systematicSensitivityResult, Set.of(cnec2), network))
                 .thenReturn(loopFlowResult);
         when(loopFlowResult.getCommercialFlow(cnec2, TWO, Unit.MEGAWATT)).thenReturn(300.);
         when(loopFlowResult.getCommercialFlowsMap()).thenReturn(Map.of(cnec2, Map.of(TWO, Map.of(Unit.MEGAWATT, 300.))));
-        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network, networkConnectivity);
+        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network);
 
         assertEquals(20., flowResult.getPtdfZonalSum(cnec1, ONE), DOUBLE_TOLERANCE);
         assertEquals(300., flowResult.getCommercialFlow(cnec2, TWO, Unit.MEGAWATT), DOUBLE_TOLERANCE);
@@ -137,7 +134,7 @@ class FlowResultAdapterImplTest {
         BranchResultAdapter branchResultAdapter = branchResultAdpaterBuilder
                 .withPtdfsResults(absolutePtdfSumsComputation, Set.of(cnec1, cnec2))
                 .build();
-        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network, networkConnectivity);
+        FlowResult flowResult = branchResultAdapter.getResult(systematicSensitivityResult, network);
         assertEquals(1.63, flowResult.getPtdfZonalSum(cnec1, ONE), DOUBLE_TOLERANCE);
         assertEquals(0.57, flowResult.getPtdfZonalSum(cnec2, TWO), DOUBLE_TOLERANCE);
         assertEquals(ptdfZonalSums, flowResult.getPtdfZonalSums());

@@ -23,6 +23,7 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
@@ -30,7 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -76,11 +76,8 @@ class SystematicSensitivityAdapterTest {
         Instant outageInstant = crac.getInstant(OUTAGE_INSTANT_ID);
         RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
-            network,
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
             factorProvider,
-            HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             outageInstant,
@@ -119,11 +116,8 @@ class SystematicSensitivityAdapterTest {
         Instant outageInstant = crac.getInstant(OUTAGE_INSTANT_ID);
         RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
-            network,
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
             factorProvider,
-            HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             outageInstant,
@@ -178,12 +172,9 @@ class SystematicSensitivityAdapterTest {
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", curativeInstant), crac.getPstRangeAction("pst"), -3.1);
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
-            network,
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
             factorProvider,
             appliedRemedialActions,
-            HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),
@@ -246,12 +237,9 @@ class SystematicSensitivityAdapterTest {
         State unsupportedState = crac.getState("Contingency FR1 FR3", curativeInstant);
         appliedRemedialActions.addAppliedRangeAction(unsupportedState, unsupportedRangeAction, -3.1);
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
-            network,
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
             factorProvider,
             appliedRemedialActions,
-            HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),
@@ -293,12 +281,9 @@ class SystematicSensitivityAdapterTest {
         appliedRemedialActions.addAppliedRangeAction(supportedState, supportedRangeAction, -3.1);
         appliedRemedialActions.addAppliedRangeAction(unsupportedState, unsupportedRangeAction, -3.1);
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
-            network,
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
             factorProvider,
             appliedRemedialActions,
-            HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),
@@ -326,8 +311,7 @@ class SystematicSensitivityAdapterTest {
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", crac.getInstant(CURATIVE_INSTANT_ID)), unsupportedRangeAction, -3.1);
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(network, factorProvider, appliedRemedialActions,
-            HvdcLinesState.fromNetwork(network), NetworkConnectivity.ofNetwork(network),
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network), factorProvider, appliedRemedialActions,
             new SensitivityAnalysisParameters(), "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
 
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.PARTIAL_FAILURE, result.getStatus());
@@ -346,8 +330,7 @@ class SystematicSensitivityAdapterTest {
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         appliedRemedialActions.addAppliedRangeAction(curativeState, crac.getPstRangeAction("pst"), -3.1);
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(network, factorProvider, appliedRemedialActions,
-            HvdcLinesState.fromNetwork(network), NetworkConnectivity.ofNetwork(network),
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network), factorProvider, appliedRemedialActions,
             new SensitivityAnalysisParameters(), "MockSensi", crac.getOutageInstant(), LocalComputationManager.getDefault());
 
         assertEquals(SystematicSensitivityResult.SensitivityComputationStatus.SUCCESS, result.getStatus());
@@ -363,7 +346,7 @@ class SystematicSensitivityAdapterTest {
         // PST range action: converted to an action
         AppliedRemedialActions pstApplied = new AppliedRemedialActions();
         pstApplied.addAppliedRangeAction(curativeState, crac.getPstRangeAction("pst"), -3.1);
-        Optional<List<Action>> converted = SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, network, Map.of());
+        Optional<List<Action>> converted = SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, pstApplied, VirtualNetwork.of(network));
         assertTrue(converted.isPresent());
         assertEquals(1, converted.get().size());
         assertTrue(converted.get().get(0) instanceof PhaseTapChangerTapPositionAction);
@@ -373,21 +356,21 @@ class SystematicSensitivityAdapterTest {
         when(rtcNetworkAction.getElementaryActions()).thenReturn(Set.of(new RatioTapChangerTapPositionAction("rtc", "BBE2AA1  BBE3AA1  1", false, 1)));
         AppliedRemedialActions rtcApplied = new AppliedRemedialActions();
         rtcApplied.addAppliedNetworkAction(curativeState, rtcNetworkAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, network, Map.of()).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, rtcApplied, VirtualNetwork.of(network)).isEmpty());
 
         // network action on an element which is not in the network
         NetworkAction unknownElementAction = Mockito.mock(NetworkAction.class);
         when(unknownElementAction.getElementaryActions()).thenReturn(Set.of(new TerminalsConnectionAction("unknown", "unknown", true)));
         AppliedRemedialActions unknownElementApplied = new AppliedRemedialActions();
         unknownElementApplied.addAppliedNetworkAction(curativeState, unknownElementAction);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, network, Map.of()).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unknownElementApplied, VirtualNetwork.of(network)).isEmpty());
 
         // range action that cannot be converted to actions
         RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
         when(unsupportedRangeAction.toActions(anyDouble(), any())).thenThrow(new UnsupportedOperationException("toActions method not implemented"));
         AppliedRemedialActions unsupportedApplied = new AppliedRemedialActions();
         unsupportedApplied.addAppliedRangeAction(curativeState, unsupportedRangeAction, 10.);
-        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, network, Map.of()).isEmpty());
+        assertTrue(SystematicSensitivityAdapter.convertToOperatorStrategyActions(curativeState, unsupportedApplied, VirtualNetwork.of(network)).isEmpty());
     }
 
     @Test
@@ -397,11 +380,8 @@ class SystematicSensitivityAdapterTest {
         Crac crac = CommonCracCreation.createWithPreventivePstRange(Set.of(ONE, TWO));
         Instant outageInstant = crac.getInstant(OUTAGE_INSTANT_ID);
         RangeActionSensitivityProvider factorProvider = new RangeActionSensitivityProvider(crac.getRangeActions(), crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
-            network,
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
             factorProvider,
-            HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             outageInstant,
@@ -434,12 +414,9 @@ class SystematicSensitivityAdapterTest {
         AppliedRemedialActions appliedRemedialActions = new AppliedRemedialActions();
         appliedRemedialActions.addAppliedRangeAction(crac.getState("Contingency FR1 FR3", curativeInstant), crac.getPstRangeAction("pst"), -3.1);
 
-        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(
-            network,
+        SystematicSensitivityResult result = SystematicSensitivityAdapter.runSensitivity(VirtualNetwork.of(network),
             factorProvider,
             appliedRemedialActions,
-            HvdcLinesState.fromNetwork(network),
-            NetworkConnectivity.ofNetwork(network),
             new SensitivityAnalysisParameters(),
             "MockSensi",
             crac.getOutageInstant(),

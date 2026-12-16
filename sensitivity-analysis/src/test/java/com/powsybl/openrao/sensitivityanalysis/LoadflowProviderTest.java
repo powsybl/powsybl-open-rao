@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.data.crac.impl.utils.NetworkImportsUtil;
 import com.powsybl.sensitivity.SensitivityFactor;
@@ -38,7 +39,7 @@ class LoadflowProviderTest {
         LoadflowProvider provider = new LoadflowProvider(crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
         // Common Crac contains 6 CNEC (2 network element) and 1 range action
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(4, factorList.size());
         assertEquals(2, factorList.stream().filter(factor ->
             factor.getFunctionType() == SensitivityFunctionType.BRANCH_ACTIVE_POWER_1
@@ -55,7 +56,7 @@ class LoadflowProviderTest {
         LoadflowProvider provider = new LoadflowProvider(crac.getFlowCnecs(), Set.of(Unit.MEGAWATT, Unit.AMPERE));
 
         // Common Crac contains 6 CNEC (2 network element) and 1 range action
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(8, factorList.size());
         assertEquals(2, factorList.stream().filter(factor ->
             factor.getFunctionType() == SensitivityFunctionType.BRANCH_ACTIVE_POWER_1
@@ -80,7 +81,7 @@ class LoadflowProviderTest {
         LoadflowProvider provider = new LoadflowProvider(Set.of(crac.getFlowCnec("cnec1basecase")), Set.of(Unit.AMPERE));
 
         // When nominalV on side 1 & side 2 are not the same, only use side 1 factor
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(1, factorList.size());
         assertEquals(SensitivityFunctionType.BRANCH_CURRENT_1, factorList.get(0).getFunctionType());
         assertEquals(SensitivityVariableType.TRANSFORMER_PHASE, factorList.get(0).getVariableType());
@@ -93,7 +94,7 @@ class LoadflowProviderTest {
         LoadflowProvider provider = new LoadflowProvider(crac.getFlowCnecs(), Collections.singleton(Unit.MEGAWATT));
 
         // Common Crac contains 6 CNEC (2 network element) and 1 range action
-        List<SensitivityFactor> factorList = provider.getBasecaseFactors(network);
+        List<SensitivityFactor> factorList = provider.getBasecaseFactors(VirtualNetwork.of(network));
         assertEquals(2, factorList.size());
         assertEquals(2, factorList.stream().filter(factor ->
             factor.getFunctionType() == SensitivityFunctionType.BRANCH_ACTIVE_POWER_1
@@ -101,7 +102,7 @@ class LoadflowProviderTest {
 
         // Common Crac contains 6 CNEC (2 network element) and 1 range action
         String contingencyId = crac.getContingencies().iterator().next().getId();
-        factorList = provider.getContingencyFactors(network, List.of(new Contingency(contingencyId, new ArrayList<>())));
+        factorList = provider.getContingencyFactors(VirtualNetwork.of(network), List.of(new Contingency(contingencyId, new ArrayList<>())));
         assertEquals(2, factorList.size());
         assertEquals(2, factorList.stream().filter(factor ->
             factor.getFunctionType() == SensitivityFunctionType.BRANCH_ACTIVE_POWER_1

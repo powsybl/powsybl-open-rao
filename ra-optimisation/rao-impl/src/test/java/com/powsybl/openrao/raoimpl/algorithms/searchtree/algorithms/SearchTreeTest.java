@@ -146,7 +146,7 @@ class SearchTreeTest {
         hvdcUtilsMock = mockStatic(HvdcUtils.class);
         hvdcUtilsMock
             .when(() -> HvdcUtils.runLoadFlowAndUpdateHvdcActivePowerSetpoint(
-                any(Network.class),
+                any(VirtualNetwork.class),
                 any(State.class),
                 any(String.class),
                 any(LoadFlowParameters.class),
@@ -311,7 +311,7 @@ class SearchTreeTest {
         SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
         when(sensitivityComputer.getSensitivityResult()).thenReturn(sensitivityResult);
         when(sensitivityResult.getSensitivityStatus()).thenReturn(ComputationStatus.DEFAULT);
-        when(sensitivityComputer.getBranchResult(network)).thenReturn(null);
+        when(sensitivityComputer.getBranchResult()).thenReturn(null);
         Mockito.doNothing().when(sensitivityComputer).compute(Mockito.any());
         ObjectiveFunction objectiveFunction = Mockito.mock(ObjectiveFunction.class);
         when(objectiveFunction.evaluate(any(), any(), any())).thenReturn(null);
