@@ -296,12 +296,11 @@ public final class TimeCoupledIteratingLinearOptimizer {
         List<OffsetDateTime> timestamps = problemFillers.getTimestamps();
         timestamps.forEach(timestamp -> {
             List<ProblemFiller> problemFillersForTimestamp = problemFillers.getData(timestamp).orElseThrow();
-            problemFillersForTimestamp.forEach(problemFiller -> problemFiller.fill(
-                linearProblem,
-                flowResults.getData(timestamp).orElseThrow(),
-                sensitivityResults.getData(timestamp).orElseThrow(),
-                new RangeActionActivationResultImpl(setPoints.getData(timestamp).orElseThrow())
-            ));
+            FlowResult flowResult = flowResults.getData(timestamp).orElseThrow();
+            SensitivityResult sensitivityResult = sensitivityResults.getData(timestamp).orElseThrow();
+            // one linearization point per timestamp, shared by all its fillers, so that the CNEC filter computes once per timestamp
+            RangeActionActivationResult linearizationPoint = new RangeActionActivationResultImpl(setPoints.getData(timestamp).orElseThrow());
+            problemFillersForTimestamp.forEach(problemFiller -> problemFiller.fill(linearProblem, flowResult, sensitivityResult, linearizationPoint));
         });
         // For now, the Power Gradient Constraint filler is the only time-coupled filler and does not use any input but the linear problem
         // A global time-coupled flow/sensitivity/set-point result does not exist anyway
