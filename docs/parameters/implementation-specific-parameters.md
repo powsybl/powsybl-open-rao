@@ -110,8 +110,10 @@ These parameters (`range-actions-optimization`) tune the [linear optimizer](../a
 - **Usage**: allows the linear problem to skip flow CNECs that provably cannot change its optimal value.
   - **DISABLED**: all flow CNECs are added to the linear problem.
   - **SAFE_BOUNDS**: flow CNECs that cannot constrain the optimum, according to safe bounds on their flow, are not
-    added to the linear problem. This keeps the optimal value of the MIP unchanged; however, the range action
-    set-points may differ between equally good optima.
+    added to the linear problem.
+
+  See [how CNECs are omitted from the linear problem](../algorithms/castor/linear-problem.md#omitting-flow-cnecs-that-cannot-be-limiting)
+  for details.
 
 ##### linear-optimization-solver
 These are parameters that tune the solver used to solve the MIP problem.
