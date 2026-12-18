@@ -5,7 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-package com.powsybl.openrao.sensitivityanalysis;
+package com.powsybl.openrao.monitoring;
 
 import com.powsybl.action.Action;
 import com.powsybl.action.GeneratorAction;
@@ -20,11 +20,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Actions simulated by a computation provider in operator strategies, instead of being applied on the network.
+ * Actions simulated by a computation provider in operator strategies, instead of being applied on the network, when
+ * they are not all given by a virtual network (the rebalancing actions of the monitoring are added to them).
  *
  * @author Geoffroy Jamgotchian {@literal <geoffroy.jamgotchian at rte-france.com>}
  */
-public final class SimulatedActions {
+final class SimulatedActions {
 
     private SimulatedActions() {
     }
@@ -33,7 +34,7 @@ public final class SimulatedActions {
      * When several actions have the same target, only the last one is kept (at the place of the last one): this is
      * what applying them one after the other gives.
      */
-    public static List<Action> keepLastActionPerTarget(List<Action> actions) {
+    static List<Action> keepLastActionPerTarget(List<Action> actions) {
         Map<String, Action> actionsByTarget = new LinkedHashMap<>();
         for (Action action : actions) {
             String target = getTarget(action);
@@ -46,7 +47,7 @@ public final class SimulatedActions {
     /**
      * What an action sets: two actions with the same target override each other.
      */
-    static String getTarget(Action action) {
+    private static String getTarget(Action action) {
         if (action instanceof PhaseTapChangerTapPositionAction pstAction) {
             return "PST:" + pstAction.getTransformerId() + ":" + pstAction.getSide().map(Enum::name).orElse("");
         }

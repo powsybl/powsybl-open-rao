@@ -80,10 +80,6 @@ public class SearchTree {
      * attribute defined in constructor of the search tree class
      */
 
-    /**
-     * System property to set to false to always apply the network actions of the leaves on the network
-     */
-
     private final SearchTreeInput input;
     private final SearchTreeParameters parameters;
     private final boolean verbose;

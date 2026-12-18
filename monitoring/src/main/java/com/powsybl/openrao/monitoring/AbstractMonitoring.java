@@ -26,7 +26,6 @@ import com.powsybl.openrao.data.crac.api.virtualnetwork.VirtualNetwork;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.results.CnecMonitoringResult;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
-import com.powsybl.openrao.sensitivityanalysis.SimulatedActions;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -331,7 +330,8 @@ public abstract class AbstractMonitoring<I extends Cnec<?>> {
                 .withNetworkActions(raoResult.getActivatedNetworkActionsDuringState(raState).stream().sorted(Comparator.comparing(NetworkAction::getId)).toList())
                 .withSetpoints(setpoints);
         }
-        return SimulatedActions.keepLastActionPerTarget(virtualNetwork.toActions());
+        // at most one action per target
+        return virtualNetwork.toActions();
     }
 
     private MonitoringResult makeFailedMonitoringResultForStateWithNaNCnecResults(Crac crac, PhysicalParameter physicalParameter, State state, String failureReason) {
