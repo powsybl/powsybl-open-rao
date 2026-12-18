@@ -21,6 +21,7 @@ import com.powsybl.openrao.raoapi.parameters.RangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.Solver;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.cnecfiltering.FlowCnecFilter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemIdGenerator;
@@ -146,7 +147,8 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             Unit.MEGAWATT,
             false,
             PstModel.CONTINUOUS,
-            null);
+            null,
+            FlowCnecFilter.NONE);
     }
 
     void setUpMultiCurativeIn2P() {
@@ -209,7 +211,8 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             Unit.MEGAWATT,
             false,
             PstModel.CONTINUOUS,
-            null);
+            null,
+            FlowCnecFilter.NONE);
     }
 
     @Test

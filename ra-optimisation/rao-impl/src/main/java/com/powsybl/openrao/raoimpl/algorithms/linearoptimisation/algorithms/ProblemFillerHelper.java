@@ -11,6 +11,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.cnecfiltering.FlowCnecFilter;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.ContinuousRangeActionGroupFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.CostCoreProblemFiller;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.DiscretePstGroupFiller;
@@ -62,7 +63,8 @@ public final class ProblemFillerHelper {
                 parameters.getFlowUnit(),
                 parameters.getRaRangeShrinking(),
                 getPstModel(parameters.getRangeActionParametersExtension()),
-                timestamp
+                timestamp,
+                FlowCnecFilter.NONE
             );
             problemFillers.add(costCoreProblemFiller);
         } else {
@@ -74,7 +76,8 @@ public final class ProblemFillerHelper {
                 parameters.getFlowUnit(),
                 parameters.getRaRangeShrinking(),
                 getPstModel(parameters.getRangeActionParametersExtension()),
-                timestamp
+                timestamp,
+                FlowCnecFilter.NONE
             );
             problemFillers.add(marginCoreProblemFiller);
         }
@@ -87,7 +90,8 @@ public final class ProblemFillerHelper {
                 parameters.getFlowUnit(),
                 parameters.getMinMarginParameters(),
                 parameters.getMaxMinRelativeMarginParameters(),
-                timestamp
+                timestamp,
+                FlowCnecFilter.NONE
             );
             problemFillers.add(maxMinRelativeMarginFiller);
         } else {
@@ -96,7 +100,8 @@ public final class ProblemFillerHelper {
                 parameters.getFlowUnit(),
                 parameters.getObjectiveFunction().costOptimization(),
                 parameters.getMinMarginParameters(),
-                timestamp
+                timestamp,
+                FlowCnecFilter.NONE
             );
             problemFillers.add(maxMinMarginFiller);
         }
