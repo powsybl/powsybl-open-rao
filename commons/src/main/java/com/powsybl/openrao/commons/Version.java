@@ -7,6 +7,8 @@
 
 package com.powsybl.openrao.commons;
 
+import org.jspecify.annotations.NonNull;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,6 +25,7 @@ public record Version(int major, int minor) {
         throw new IllegalArgumentException("Invalid pattern for a version string.");
     }
 
+    @NonNull
     public String toString() {
         return major + "." + minor;
     }
