@@ -61,9 +61,25 @@ public class MaxMinRelativeMarginFiller extends MaxMinMarginFiller {
         updateMinimumNegativeMarginDefinition(linearProblem);
         Set<FlowCnec> validFlowCnecs = FillersUtil.getFlowCnecsComputationStatusOk(optimizedCnecs, sensitivityResult);
         buildMinimumRelativeMarginVariable(linearProblem, validFlowCnecs);
-        FlowResult flowResultToUse = ptdfApproximationLevel.shouldUpdatePtdfWithPstChange() ? flowResult : preOptimFlowResult;
-        buildMinimumRelativeMarginConstraints(linearProblem, validFlowCnecs, flowResultToUse);
+        buildMinimumRelativeMarginConstraints(linearProblem, validFlowCnecs, selectPtdfFlowResult(ptdfApproximationLevel, flowResult, preOptimFlowResult));
         fillObjectiveWithMinRelMargin(linearProblem);
+    }
+
+    /**
+     * Flow result whose PTDF zonal sums are used in the relative margin constraints: the one of the linearization point
+     * when PTDFs are updated with PST changes, the pre-optimization one otherwise.
+     */
+    public static FlowResult selectPtdfFlowResult(PtdfApproximation ptdfApproximation, FlowResult linearizationFlowResult, FlowResult preOptimFlowResult) {
+        return ptdfApproximation.shouldUpdatePtdfWithPstChange() ? linearizationFlowResult : preOptimFlowResult;
+    }
+
+    /**
+     * Coefficient dividing the margin of a CNEC side in the relative margin constraints.
+     * If PTDF computation failed for some reason, instead of ignoring the CNEC completely, its PTDF is set to the lowest value.
+     */
+    public static double getRelativeMarginCoefficient(FlowResult flowResult, FlowCnec cnec, TwoSides side, double ptdfSumLowerBound) {
+        double ptdfZonalSum = flowResult.getPtdfZonalSum(cnec, side);
+        return Double.isNaN(ptdfZonalSum) ? ptdfSumLowerBound : Math.max(ptdfZonalSum, ptdfSumLowerBound);
     }
 
     private void updateMinimumNegativeMarginDefinition(LinearProblem linearProblem) {
@@ -125,9 +141,7 @@ public class MaxMinRelativeMarginFiller extends MaxMinMarginFiller {
         OpenRaoMPVariable minRelMarginSignBinaryVariable = linearProblem.getMinimumRelativeMarginSignBinaryVariable(Optional.ofNullable(timestamp));
         OpenRaoMPVariable flowVariable = linearProblem.getFlowVariable(cnec, side, Optional.ofNullable(timestamp));
 
-        // If PTDF computation failed for some reason, instead of ignoring the CNEC completely, set its PTDF to the lowest value
-        double relMarginCoef = Double.isNaN(flowResult.getPtdfZonalSum(cnec, side)) ?
-            ptdfSumLowerBound : Math.max(flowResult.getPtdfZonalSum(cnec, side), ptdfSumLowerBound);
+        double relMarginCoef = getRelativeMarginCoefficient(flowResult, cnec, side, ptdfSumLowerBound);
 
         Optional<Double> minFlow = cnec.getLowerBound(side, unit);
         Optional<Double> maxFlow = cnec.getUpperBound(side, unit);
