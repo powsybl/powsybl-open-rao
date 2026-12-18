@@ -74,6 +74,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
@@ -135,7 +136,8 @@ class FastRao {
 
             // Run initial sensi (for initial values, and to know which cnecs to put in the first rao)
             PrePerimeterResult initialResultWithoutUpdatedRangeActionSetpointResult = prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(raoInput.getNetwork(), reportNode);
-            RangeActionSetpointResult initialRangeActionSetpointResult = RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(raoInput.getNetwork(), crac.getRangeActions());
+            RangeActionSetpointResult initialRangeActionSetpointResult = new RangeActionSetpointResultImpl(crac.getRangeActions().stream()
+                .collect(Collectors.toMap(Function.identity(), rangeAction -> rangeAction.getInitialSetpoint())));
             PrePerimeterResult initialResult = new PrePerimeterSensitivityResultImpl(
                 initialResultWithoutUpdatedRangeActionSetpointResult.getFlowResult(),
                 initialResultWithoutUpdatedRangeActionSetpointResult.getSensitivityResult(),
