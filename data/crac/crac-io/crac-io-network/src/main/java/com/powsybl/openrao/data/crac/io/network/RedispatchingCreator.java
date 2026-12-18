@@ -16,7 +16,9 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
+import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.InjectionRangeActionCosts;
 import com.powsybl.openrao.data.crac.io.network.parameters.RedispatchingRangeActions;
 
@@ -47,7 +49,17 @@ class RedispatchingCreator {
             try {
                 addInjectionCombinationActionForInstant(id, injections, instant);
             } catch (OpenRaoImportException e) {
-                creationContext.getCreationReport().removed(e.getMessage());
+                String injectionsIds = String.join("+", injections.stream().sorted().toList());
+                creationContext.addElementaryCreationContext(
+                    StandardElementaryCreationContext.notImported(
+                        injectionsIds,
+                        injectionsIds,
+                        e.getImportStatus(),
+                        e.getMessage()
+                    ),
+                    "Redispatching range action",
+                    "injections"
+                );
             }
         }));
         if (!parameters.includeAllInjections()) {
@@ -64,7 +76,16 @@ class RedispatchingCreator {
                         try {
                             addGeneratorActionForInstant(generator, instant);
                         } catch (OpenRaoImportException e) {
-                            creationContext.getCreationReport().removed(e.getMessage());
+                            creationContext.addElementaryCreationContext(
+                                StandardElementaryCreationContext.notImported(
+                                    generator.getId(),
+                                    generator.getNameOrId(),
+                                    e.getImportStatus(),
+                                    e.getMessage()
+                                ),
+                                "Redispatching range action",
+                                "generator"
+                            );
                         }
                     }));
         network.getLoadStream()
@@ -76,7 +97,16 @@ class RedispatchingCreator {
                             try {
                                 addLoadActionForInstant(load, instant);
                             } catch (OpenRaoImportException e) {
-                                creationContext.getCreationReport().removed(e.getMessage());
+                                creationContext.addElementaryCreationContext(
+                                    StandardElementaryCreationContext.notImported(
+                                        load.getId(),
+                                        load.getNameOrId(),
+                                        e.getImportStatus(),
+                                        e.getMessage()
+                                    ),
+                                    "Redispatching range action",
+                                    "load"
+                                );
                             }
                         }
                     ));
@@ -111,7 +141,7 @@ class RedispatchingCreator {
             instant,
             parameters.getCombinationRange(combinationId, instant),
             false,
-            parameters.getCombinationCosts(combinationId, instant));
+            parameters.getCombinationCosts(combinationId, instant), "");
 
         consideredInjections.forEach(injection -> injection.connect(SwitchPredicates.IS_OPEN));
 
@@ -129,7 +159,7 @@ class RedispatchingCreator {
             instant,
             parameters.getRaRange(generator, instant),
             false,
-            parameters.getRaCosts(generator, instant));
+            parameters.getRaCosts(generator, instant), "");
 
         // connect the generator
         generator.connect(SwitchPredicates.IS_OPEN);
@@ -137,6 +167,7 @@ class RedispatchingCreator {
         checkNumberOfActions();
     }
 
+    // TODO: why not use Utils.addInjectionRangeAction
     private void addLoadActionForInstant(Load load, Instant instant) {
         load.setP0(Math.round(load.getP0()));
         double initialP = load.getP0();
@@ -153,6 +184,7 @@ class RedispatchingCreator {
         double minP = Math.min(initialP, parameters.getRaRange(load, instant).getMin().orElseThrow());
         double maxP = Math.max(initialP, parameters.getRaRange(load, instant).getMax().orElseThrow());
         InjectionRangeActionCosts costs = parameters.getRaCosts(load, instant);
+        String injectionRangeActionId = "RD_LOAD_" + load.getId() + "_" + instant.getId();
         crac.newInjectionRangeAction()
             .withId("RD_LOAD_" + load.getId() + "_" + instant.getId())
             .withNetworkElementAndKey(1.0, load.getId())
@@ -165,6 +197,10 @@ class RedispatchingCreator {
             .withVariationCost(costs.upVariationCost(), VariationDirection.UP)
             .withActivationCost(costs.activationCost())
             .add();
+
+        ElementaryCreationContext elementaryCreationContext = StandardElementaryCreationContext.imported(
+            load.getId(), load.getNameOrId(), injectionRangeActionId, false, "");
+        creationContext.addElementaryCreationContext(elementaryCreationContext, "Injection range action", "load");
         creationContext.addInjectionUsedInAction(instant, load.getId());
 
         // connect the load

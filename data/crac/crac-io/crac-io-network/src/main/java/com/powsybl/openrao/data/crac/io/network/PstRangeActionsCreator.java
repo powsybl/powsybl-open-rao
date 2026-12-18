@@ -14,6 +14,8 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.range.RangeType;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeActionAdder;
 import com.powsybl.openrao.data.crac.io.commons.PstHelper;
+import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.iidm.IidmPstHelper;
 import com.powsybl.openrao.data.crac.io.network.parameters.PstRangeActions;
 
@@ -51,8 +53,9 @@ class PstRangeActionsCreator {
 
     private void addPstRangeActionForInstant(TwoWindingsTransformer twt, Instant instant) {
         PstHelper pstHelper = new IidmPstHelper(twt.getId(), network);
+        String pstRangeActionId = "PST_RA_" + twt.getId() + "_" + instant.getId();
         PstRangeActionAdder pstAdder = crac.newPstRangeAction()
-            .withId("PST_RA_" + twt.getId() + "_" + instant.getId())
+            .withId(pstRangeActionId)
             .withNetworkElement(twt.getId())
             .withInitialTap(pstHelper.getInitialTap())
             .newTapRange().withRangeType(RangeType.ABSOLUTE).withMinTap(pstHelper.getLowTapPosition()).withMaxTap(pstHelper.getHighTapPosition()).add()
@@ -79,6 +82,10 @@ class PstRangeActionsCreator {
                 .add());
 
         pstAdder.add();
+
+        ElementaryCreationContext pstRangeActionCreationContext = StandardElementaryCreationContext.imported(
+            twt.getId(), twt.getNameOrId(), pstRangeActionId, false, "");
+        creationContext.addElementaryCreationContext(pstRangeActionCreationContext, "PST range action", "two-windings transformer");
     }
 
 }

@@ -18,6 +18,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnecAdder;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.CriticalElements;
 import com.powsybl.openrao.data.crac.io.network.parameters.NetworkCracCreationParameters;
 import org.jspecify.annotations.Nullable;
@@ -71,7 +72,16 @@ class CnecCreator {
                         }
                     }
                 } catch (OpenRaoImportException e) {
-                    creationContext.getCreationReport().removed(e.getMessage());
+                    creationContext.addElementaryCreationContext(
+                        StandardElementaryCreationContext.notImported(
+                            branch.getId(),
+                            branch.getNameOrId(),
+                            e.getImportStatus(),
+                            e.getMessage()
+                        ),
+                        "FlowCNEC",
+                        "branch"
+                    );
                 }
             }
         }
@@ -101,9 +111,10 @@ class CnecCreator {
         if (!optimized && !monitored) {
             return;
         }
+        String flowCnecId = branch.getNameOrId() + "_" + crac.getPreventiveInstant().getId();
         FlowCnecAdder adder = crac.newFlowCnec()
             .withNetworkElement(branch.getId())
-            .withId(branch.getNameOrId() + "_" + crac.getPreventiveInstant().getId())
+            .withId(flowCnecId)
             .withInstant(crac.getPreventiveInstant().getId())
             .withOptimized(optimized)
             .withMonitored(monitored)
@@ -114,6 +125,17 @@ class CnecCreator {
         );
         try {
             adder.add();
+            creationContext.addElementaryCreationContext(
+                StandardElementaryCreationContext.imported(
+                    branch.getId(),
+                    branch.getNameOrId(),
+                    flowCnecId,
+                    false,
+                    ""
+                ),
+                "FlowCNEC",
+                "branch"
+            );
         } catch (OpenRaoException e) {
             throw new OpenRaoImportException(ImportStatus.OTHER, String.format("Branch %s (preventive): %s", branch.getId(), e.getMessage()));
         }
@@ -123,10 +145,11 @@ class CnecCreator {
         if (!optimized && !monitored) {
             return;
         }
+        String flowCnecId = branch.getNameOrId() + "_" + contingency.getName().orElse(contingency.getId()) + "_" + instant.getId();
         FlowCnecAdder adder = crac.newFlowCnec()
             .withNetworkElement(branch.getId())
             .withContingency(contingency.getId())
-            .withId(branch.getNameOrId() + "_" + contingency.getName().orElse(contingency.getId()) + "_" + instant.getId())
+            .withId(flowCnecId)
             .withInstant(instant.getId())
             .withOptimized(optimized)
             .withMonitored(monitored)
@@ -143,6 +166,17 @@ class CnecCreator {
         );
         try {
             adder.add();
+            creationContext.addElementaryCreationContext(
+                StandardElementaryCreationContext.imported(
+                    branch.getId(),
+                    branch.getNameOrId(),
+                    flowCnecId,
+                    false,
+                    ""
+                ),
+                "FlowCNEC",
+                "branch"
+            );
         } catch (OpenRaoException e) {
             throw new OpenRaoImportException(
                 ImportStatus.OTHER,

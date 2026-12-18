@@ -13,6 +13,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
+import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.network.parameters.BalancingRangeAction;
 
 import java.util.Set;
@@ -40,7 +41,16 @@ class BalancingRangeActionCreator {
                 try {
                     addBalancingRangeActionForInstant(instant);
                 } catch (OpenRaoImportException e) {
-                    creationContext.getCreationReport().removed(e.getMessage());
+                    creationContext.addElementaryCreationContext(
+                        StandardElementaryCreationContext.notImported(
+                            network.getId(),
+                            network.getId(),
+                            e.getImportStatus(),
+                            e.getMessage()
+                        ),
+                        "Balancing range action",
+                        "network"
+                    );
                 }
             });
     }
@@ -67,6 +77,6 @@ class BalancingRangeActionCreator {
             instant,
             parameters.getRaRange(instant),
             true,
-            parameters.getRaCosts(instant));
+            parameters.getRaCosts(instant), "");
     }
 }
