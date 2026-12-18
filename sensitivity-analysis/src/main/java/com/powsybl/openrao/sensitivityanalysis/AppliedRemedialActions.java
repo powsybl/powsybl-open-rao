@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.networkaction.SwitchPair;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -114,7 +115,8 @@ public class AppliedRemedialActions {
         // or state with at least one range action whose setpoint is different from the one in the network
         return appliedRa.entrySet().stream()
             .filter(stateE -> !stateE.getValue().networkActions.isEmpty() || stateE.getValue().rangeActions.entrySet().stream()
-                .anyMatch(raE -> Math.abs(raE.getKey().getCurrentSetpoint(network) - raE.getValue()) > 1e-6))
+                .anyMatch(raE -> (raE.getKey() instanceof RedispatchingRangeAction && raE.getValue() > 0) ||
+                    (!(raE.getKey() instanceof RedispatchingRangeAction) && Math.abs(raE.getKey().getCurrentSetpoint(network) - raE.getValue()) > 1e-6)))
             .map(Map.Entry::getKey)
             .collect(Collectors.toSet());
     }
