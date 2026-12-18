@@ -24,8 +24,9 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Optional;
+
+import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.RangeActionSetpointBounds.RANGE_ACTION_SETPOINT_EPSILON;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -91,9 +92,9 @@ public class CostCoreProblemFiller extends AbstractCoreProblemFiller {
             } else {
                 // range action have been activated in a previous instant
                 // getRangeActionSetpointVariable from previous instant
-                List<Double> minAndMaxAbsoluteAndRelativeSetpoints = getMinAndMaxAbsoluteAndRelativeSetpoints(rangeAction, linearProblem.infinity());
-                minSetPoint = minAndMaxAbsoluteAndRelativeSetpoints.get(0);
-                maxSetPoint = minAndMaxAbsoluteAndRelativeSetpoints.get(1);
+                RangeActionSetpointBounds.SetpointRanges ranges = RangeActionSetpointBounds.getSetpointRanges(rangeAction, linearProblem.infinity());
+                minSetPoint = ranges.minAbsolute();
+                maxSetPoint = ranges.maxAbsolute();
             }
 
             activationConstraint.setCoefficient(variationBinaryVariable, maxSetPoint - minSetPoint + RANGE_ACTION_SETPOINT_EPSILON);
