@@ -8,7 +8,6 @@
 package com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.MeasurementRounding;
 import com.powsybl.openrao.commons.OpenRaoException;
@@ -81,7 +80,6 @@ public class Leaf implements OptimizationResult {
     private final OptimizationPerimeter optimizationPerimeter;
     private final Set<NetworkAction> appliedNetworkActionsInPrimaryState;
     private final AppliedRemedialActions appliedRemedialActionsInSecondaryStates; // for 2nd prev
-    private Network network;
     private VirtualNetwork virtualNetwork;
     private final RangeActionActivationResult raActivationResultFromParentLeaf;
     private final RangeActionSetpointResult prePerimeterSetpoints;
@@ -117,7 +115,6 @@ public class Leaf implements OptimizationResult {
          Integer initialNumberOfConnectedComponent) {
 
         this.optimizationPerimeter = optimizationPerimeter;
-        this.network = prePerimeterVirtualNetwork.getBaseNetwork();
         this.raActivationResultFromParentLeaf = raActivationResultFromParentLeaf;
         this.prePerimeterSetpoints = prePerimeterSetpoints;
         if (!Objects.isNull(newCombinationToApply)) {
@@ -763,7 +760,6 @@ public class Leaf implements OptimizationResult {
      * Releases data used in optimization to make leaf lighter
      */
     public void finalizeOptimization() {
-        this.network = null;
         this.optimizationDataPresent = false;
     }
 }

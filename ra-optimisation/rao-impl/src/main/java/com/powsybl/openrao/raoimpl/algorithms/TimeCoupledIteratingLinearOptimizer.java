@@ -8,7 +8,6 @@
 package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.commons.TemporalDataImpl;
@@ -168,7 +167,6 @@ public final class TimeCoupledIteratingLinearOptimizer {
 
             GlobalLinearOptimizationResult newResult = createResultFromData(
                 sensitivityComputers,
-                input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::network),
                 rangeActionActivationPerTimestamp,
                 input.iteratingLinearOptimizerInputs().map(IteratingLinearOptimizerInput::appliedNetworkActionsInPrimaryState),
                 input.objectiveFunction(),
@@ -423,14 +421,12 @@ public final class TimeCoupledIteratingLinearOptimizer {
     }
 
     private static GlobalLinearOptimizationResult createResultFromData(final TemporalData<SensitivityComputer> sensitivityComputers,
-                                                                       final TemporalData<Network> networks,
                                                                        final TemporalData<RangeActionActivationResult> rangeActionActivation,
                                                                        final TemporalData<NetworkActionsResult> preventiveTopologicalActions,
                                                                        final ObjectiveFunction objectiveFunction,
                                                                        final ReportNode reportNode) {
         Map<OffsetDateTime, FlowResult> flowResults = new HashMap<>();
         for (OffsetDateTime timestamp : sensitivityComputers.getTimestamps()) {
-            Network network = networks.getData(timestamp).orElseThrow();
             FlowResult flowResult = sensitivityComputers.getData(timestamp).orElseThrow().getBranchResult();
             flowResults.put(timestamp, flowResult);
         }
