@@ -72,9 +72,7 @@ set-point in the constraints above. This coefficient is computed as 30% of the a
 ### Maximum number of remedial actions
 
 $$
-\begin{equation}
 \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)} \sum_{r \in \mathcal{RA}(s')} \delta (r,s') \leq nRA^{max}(s)
-\end{equation}
 $$
 
 <br>
@@ -82,9 +80,7 @@ $$
 ### Maximum number of PSTs per TSO
 
 $$
-\begin{equation}
 \forall tso \in \mathcal{TSO}, \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)} \sum_{\substack{r \in \mathcal{RA}(tso,s') \\ r \text{ is a PST}}} \delta(r, s') \leq nPST^{max}(tso,s)
-\end{equation}
 $$
 
 <br>
@@ -92,17 +88,33 @@ $$
 ### Maximum number of RAs per TSO
 
 $$
-\begin{equation}
 \forall tso \in \mathcal{TSO}, \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)} \sum_{r \in \mathcal{RA}(tso,s')} \delta (r,s') \leq nRA^{max}(tso,s)
-\end{equation}
 $$
 
 ### Maximum number of elementary actions per TSO
 
-_️⚠️ Only if [APPROXIMATED_INTEGERS](../../../parameters/implementation-specific-parameters.md#pst-model) mode._
+This constraint is only available if the PST model is either [APPROXIMATED_INTEGERS](../../../parameters/implementation-specific-parameters.md#pst-model) or [HYBRID](../../../parameters/implementation-specific-parameters.md#pst-model).
+
+
+In **APPROXIMATED_INTEGERS mode**: 
 
 $$
-\begin{equation}
 \forall tso \in \mathcal{TSO}, \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)}\sum_{\substack{\forall r \in \mathcal{RA}^{PST} \\ r \text{'s operator is } tso }} \Delta_{total} t^{+} (r, s')  + \Delta_{total} t^{-} (r, s')  \leq nEA^{max}(tso)
-\end{equation}
 $$
+
+
+In **HYBRID mode**, a first solver iteration uses this angle-based approximation to find a good starting point quickly; then replaces it with the `APPROXIMATED_INTEGERS` constraint above, which enforces the limit exactly during a second solve.
+
+$$
+\forall tso \in \mathcal{TSO}, \forall s \in \mathcal{S}, \sum_{s' \in \mathcal{S}^{considered}(s)}\sum_{\substack{\forall r \in \mathcal{RA}^{PST} \\ r \text{'s operator is } tso }} c_{angle->tap}(r) * (\Delta^{+}(r,s') + \Delta^{-}(r,s'))   \leq nEA^{max}(tso)
+$$
+
+$$c_{angle->tap}(r) = \frac{t_{max}(r) - t_{min}(r)}{\theta_{max}(r) - \theta_{min}(r)}$$
+
+
+Here, $t_{min}(r)$ and $t_{max}(r)$ are the minimum and maximum tap positions of the pst r, and $\theta_{min}(r)$ and
+$\theta_{max}(r)$ are the corresponding minimum and maximum angles.
+
+See [PST model](../../../../parameters/implementation-specific-parameters.md#pst-model) for the model selection details
+and [Using integer variables for PST taps](../discrete-pst-tap-filler.md) for discrete PST modeling.
+

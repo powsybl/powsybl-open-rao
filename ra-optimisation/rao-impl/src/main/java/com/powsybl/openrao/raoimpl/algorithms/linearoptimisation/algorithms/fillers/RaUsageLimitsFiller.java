@@ -11,6 +11,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPVariable;
@@ -21,6 +22,9 @@ import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import com.powsybl.openrao.raoimpl.result.api.SensitivityResult;
 
 import java.util.*;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -36,24 +40,27 @@ public class RaUsageLimitsFiller implements ProblemFiller {
     private final Map<State, Set<RangeAction<?>>> rangeActions;
     private final RangeActionSetpointResult prePerimeterRangeActionSetpoints;
     private final RangeActionLimitationParameters rangeActionLimitationParameters;
-    private final boolean arePstSetpointsApproximated;
+    private final PstModel pstModel;
     private static final double RANGE_ACTION_SETPOINT_EPSILON = 1e-4;
     private final boolean costOptimization;
+    private int iteration = 0;
 
     public RaUsageLimitsFiller(Map<State, Set<RangeAction<?>>> rangeActions,
                                RangeActionSetpointResult prePerimeterRangeActionSetpoints,
                                RangeActionLimitationParameters rangeActionLimitationParameters,
-                               boolean arePstSetpointsApproximated,
+                               PstModel pstModel,
                                boolean costOptimization) {
         this.rangeActions = rangeActions;
         this.prePerimeterRangeActionSetpoints = prePerimeterRangeActionSetpoints;
         this.rangeActionLimitationParameters = rangeActionLimitationParameters;
-        this.arePstSetpointsApproximated = arePstSetpointsApproximated;
+        this.pstModel = pstModel;
         this.costOptimization = costOptimization;
     }
 
     @Override
     public void fill(LinearProblem linearProblem, FlowResult flowResult, SensitivityResult sensitivityResult, RangeActionActivationResult rangeActionActivationResult) {
+
+        iteration++;
 
         List<Map.Entry<State, Set<RangeAction<?>>>> sortedEntries = rangeActions.entrySet().stream()
             .sorted(Comparator.comparingInt(entry -> entry.getKey().getInstant().getOrder()))
@@ -120,24 +127,80 @@ public class RaUsageLimitsFiller implements ProblemFiller {
     }
 
     @Override
+    /*
+     * If the PST is HYBRID and it is the fist MIP iteration -> update the maxElementaryActionsConstraint.
+     * after the very first MIP iteration with the HYBRID pst model, the tap variable are added to the linear problem.
+     * We don't need to use an approximated tap value using the setpoint variation variable, we can just use the total tap variation variable
+     */
     public void updateBetweenMipIteration(LinearProblem linearProblem, RangeActionActivationResult rangeActionActivationResult) {
-        rangeActions.forEach((state, rangeActionSet) -> {
+        if (pstModel != PstModel.HYBRID || iteration > 1) {
+            return;
+        }
+
+        List<Map.Entry<State, Set<RangeAction<?>>>> sortedEntries = rangeActions.entrySet().stream()
+            .sorted(Comparator.comparingInt(entry -> entry.getKey().getInstant().getOrder()))
+            .collect(Collectors.toList());
+
+        for (Map.Entry<State, Set<RangeAction<?>>> entry : sortedEntries) {
+            State state = entry.getKey();
             Map<String, Integer> maxElementaryActionsPerTso = rangeActionLimitationParameters.getMaxElementaryActionsPerTso(state);
-            Map<String, Set<PstRangeAction>> pstRangeActionsPerTso = new HashMap<>();
-            rangeActionSet.stream()
-                .filter(PstRangeAction.class::isInstance)
-                .filter(rangeAction -> maxElementaryActionsPerTso.containsKey(rangeAction.getOperator()))
-                .map(PstRangeAction.class::cast)
-                .forEach(pstRangeAction -> pstRangeActionsPerTso.computeIfAbsent(pstRangeAction.getOperator(), tso -> new HashSet<>()).add(pstRangeAction));
-        });
+            if (maxElementaryActionsPerTso.isEmpty()) {
+                continue;
+            }
+
+            Map<State, Set<RangeAction<?>>> stateAndRangeActionsToConsider = getAllRangeActionOfStateToConsider(state);
+            for (String tso : maxElementaryActionsPerTso.keySet()) {
+                Map<State, Set<PstRangeAction>> pstRangeActionsPerState = getPstRangeActionsPerStateFromOperator(stateAndRangeActionsToConsider, tso);
+                if (!hasPstRangeActions(pstRangeActionsPerState)) {
+                    continue;
+                }
+                OpenRaoMPConstraint maxElementaryActionsConstraint = linearProblem.getTsoMaxElementaryActionsConstraint(tso, state);
+                pstRangeActionsPerState.forEach((state1, pstSet) -> pstSet.forEach(pstRangeAction -> {
+                    if (isPstIncludedInMaxElementaryActionsConstraint(state, state1, pstRangeAction, tso, stateAndRangeActionsToConsider)) {
+                        setMaxElementaryActionsConstraintCoefficient(linearProblem, maxElementaryActionsConstraint, pstRangeAction, state1, false, 0);
+                        setMaxElementaryActionsConstraintCoefficient(linearProblem, maxElementaryActionsConstraint, pstRangeAction, state1, true, 1);
+                    }
+                }));
+            }
+        }
     }
 
-    private double getAverageAbsoluteTapToAngleConversionFactor(PstRangeAction pstRangeAction) {
-        int minTap = pstRangeAction.getTapToAngleConversionMap().keySet().stream().min(Integer::compareTo).orElseThrow();
-        int maxTap = pstRangeAction.getTapToAngleConversionMap().keySet().stream().max(Integer::compareTo).orElseThrow();
-        double minAngle = pstRangeAction.getTapToAngleConversionMap().values().stream().min(Double::compareTo).orElseThrow();
-        double maxAngle = pstRangeAction.getTapToAngleConversionMap().values().stream().max(Double::compareTo).orElseThrow();
-        return Math.abs((maxAngle - minAngle) / (maxTap - minTap));
+    private Map<State, Set<PstRangeAction>> getPstRangeActionsPerStateFromOperator(Map<State, Set<RangeAction<?>>> stateAndRangeActionsToConsider, String tso) {
+        return stateAndRangeActionsToConsider.entrySet().stream()
+            .flatMap(entry -> entry.getValue().stream()
+                .filter(PstRangeAction.class::isInstance)
+                .map(PstRangeAction.class::cast)
+                .filter(pstRangeAction -> tso.equals(pstRangeAction.getOperator()))
+                .map(pstRangeAction -> Map.entry(entry.getKey(), pstRangeAction)))
+            .collect(Collectors.groupingBy(
+                Map.Entry::getKey,
+                Collectors.mapping(Map.Entry::getValue, Collectors.toSet())
+            ));
+    }
+
+    private boolean hasPstRangeActions(Map<State, Set<PstRangeAction>> pstRangeActionsPerState) {
+        return pstRangeActionsPerState.values().stream().anyMatch(pstSet -> !pstSet.isEmpty());
+    }
+
+    private boolean isPstIncludedInMaxElementaryActionsConstraint(State state, State pstState, PstRangeAction pstRangeAction, String tso,
+                                                                   Map<State, Set<RangeAction<?>>> stateAndRangeActionsToConsider) {
+        Set<RangeAction<?>> rangeActionsInConstraintState = stateAndRangeActionsToConsider.get(state);
+        return rangeActionsInConstraintState != null && rangeActionsInConstraintState.contains(pstRangeAction)
+            || rangeActionLimitationParameters.getMaxElementaryActionsPerTso(pstState).containsKey(tso);
+    }
+
+    private void setMaxElementaryActionsConstraintCoefficient(LinearProblem linearProblem,
+                                                               OpenRaoMPConstraint maxElementaryActionsConstraint,
+                                                               PstRangeAction pstRangeAction,
+                                                               State state,
+                                                               boolean useTapVariation,
+                                                               double coefficient) {
+        for (LinearProblem.VariationDirectionExtension direction : LinearProblem.VariationDirectionExtension.values()) {
+            OpenRaoMPVariable variationVariable = useTapVariation
+                ? linearProblem.getTotalPstRangeActionTapVariationVariable(pstRangeAction, state, direction)
+                : linearProblem.getRangeActionVariationVariable(pstRangeAction, state, direction);
+            maxElementaryActionsConstraint.setCoefficient(variationVariable, coefficient);
+        }
     }
 
     /**
@@ -146,9 +209,9 @@ public class RaUsageLimitsFiller implements ProblemFiller {
      * a distance smaller than 0.3 * getAverageAbsoluteTapToAngleConversionFactor from a feasible setpoint in the MIP)
      */
     private double getInitialSetpointRelaxation(RangeAction<?> rangeAction) {
-        if (rangeAction instanceof PstRangeAction pstRangeAction && arePstSetpointsApproximated) {
+        if (rangeAction instanceof PstRangeAction pstRangeAction && (pstModel.equals(PstModel.APPROXIMATED_INTEGERS) || pstModel.equals(PstModel.HYBRID) && iteration > 1)) {
             // The BestTapFinder is accurate at 35% of the setpoint difference between 2 taps. Using 30% here to be safe.
-            return 0.3 * getAverageAbsoluteTapToAngleConversionFactor(pstRangeAction);
+            return 0.3 * FillersUtil.getAverageAbsoluteTapToAngleConversionFactor(pstRangeAction);
         } else {
             return RANGE_ACTION_SETPOINT_EPSILON;
         }
@@ -209,23 +272,14 @@ public class RaUsageLimitsFiller implements ProblemFiller {
     }
 
     private void addMaxRaPerTsoConstraint(LinearProblem linearProblem, State state) {
-        Map<String, Integer> maxRaPerTso = rangeActionLimitationParameters.getMaxRangeActionPerTso(state);
-        Map<State, Set<RangeAction<?>>> stateAndRangeActionsToConsider = getAllRangeActionOfStateToConsider(state);
-
-        if (maxRaPerTso.isEmpty()) {
-            return;
-        }
-
-        maxRaPerTso.forEach((tso, maxRaForTso) -> {
-            OpenRaoMPConstraint maxRaPerTsoConstraint = linearProblem.addMaxRaPerTsoConstraint(0, maxRaForTso, tso, state);
-            stateAndRangeActionsToConsider
-                .forEach((state1, raSet) -> {
-                    if (rangeActionLimitationParameters.getMaxRangeActionPerTso(state1).containsKey(tso)) {
-                        raSet.stream().filter(ra -> tso.equals(ra.getOperator()))
-                            .forEach(ra -> maxRaPerTsoConstraint.setCoefficient(linearProblem.getRangeActionVariationBinary(ra, state1), 1));
-                    }
-                });
-        });
+        addMaxPerTsoConstraint(
+            linearProblem,
+            state,
+            rangeActionLimitationParameters.getMaxRangeActionPerTso(state),
+            rangeActionLimitationParameters::getMaxRangeActionPerTso,
+            rangeAction -> true,
+            (tso, maxRaForTso) -> linearProblem.addMaxRaPerTsoConstraint(0, maxRaForTso, tso, state)
+        );
     }
 
     /**
@@ -236,17 +290,38 @@ public class RaUsageLimitsFiller implements ProblemFiller {
      */
     private void addMaxPstPerTsoConstraint(LinearProblem linearProblem, State state) {
         Map<String, Integer> maxPstPerTso = rangeActionLimitationParameters.getMaxPstPerTso(state);
-        Map<State, Set<RangeAction<?>>> stateAndRangeActionsToConsider = getAllRangeActionOfStateToConsider(state);
-
         if (maxPstPerTso == null) {
             return;
         }
-        maxPstPerTso.forEach((tso, maxPstForTso) -> {
-            OpenRaoMPConstraint maxPstPerTsoConstraint = linearProblem.addMaxPstPerTsoConstraint(0, maxPstForTso, tso, state);
-            stateAndRangeActionsToConsider.forEach((state1, raSet) -> {
-                if (rangeActionLimitationParameters.getMaxPstPerTso(state1).containsKey(tso)) {
-                    raSet.stream().filter(ra -> ra instanceof PstRangeAction && tso.equals(ra.getOperator()))
-                        .forEach(ra -> maxPstPerTsoConstraint.setCoefficient(linearProblem.getRangeActionVariationBinary(ra, state1), 1));
+        addMaxPerTsoConstraint(
+            linearProblem,
+            state,
+            maxPstPerTso,
+            rangeActionLimitationParameters::getMaxPstPerTso,
+            PstRangeAction.class::isInstance,
+            (tso, maxPstForTso) -> linearProblem.addMaxPstPerTsoConstraint(0, maxPstForTso, tso, state)
+        );
+    }
+
+    private void addMaxPerTsoConstraint(LinearProblem linearProblem,
+                                        State state,
+                                        Map<String, Integer> maxPerTso,
+                                        Function<State, Map<String, Integer>> maxPerTsoForState,
+                                        Predicate<RangeAction<?>> isRelevantRangeAction,
+                                        BiFunction<String, Integer, OpenRaoMPConstraint> addConstraint) {
+        if (maxPerTso == null || maxPerTso.isEmpty()) {
+            return;
+        }
+
+        Map<State, Set<RangeAction<?>>> stateAndRangeActionsToConsider = getAllRangeActionOfStateToConsider(state);
+        maxPerTso.forEach((tso, maxActions) -> {
+            OpenRaoMPConstraint constraint = addConstraint.apply(tso, maxActions);
+            stateAndRangeActionsToConsider.forEach((state1, rangeActionSet) -> {
+                if (maxPerTsoForState.apply(state1).containsKey(tso)) {
+                    rangeActionSet.stream()
+                        .filter(isRelevantRangeAction)
+                        .filter(rangeAction -> tso.equals(rangeAction.getOperator()))
+                        .forEach(rangeAction -> constraint.setCoefficient(linearProblem.getRangeActionVariationBinary(rangeAction, state1), 1));
                 }
             });
         });
@@ -270,39 +345,22 @@ public class RaUsageLimitsFiller implements ProblemFiller {
         for (Map.Entry<String, Integer> maxElementaryActionsForTso : maxElementaryActionsPerTso.entrySet()) {
             String tso = maxElementaryActionsForTso.getKey();
             int maxElementaryActions = maxElementaryActionsForTso.getValue();
-            Map<State, Set<PstRangeAction>> pstRangeActionPerStateFromOperator =
-                stateAndRangeActionsToConsider.entrySet().stream()
-                    .flatMap(entry -> entry.getValue().stream()
-                        .filter(PstRangeAction.class::isInstance)
-                        .map(PstRangeAction.class::cast)
-                        .filter(rangeAction -> tso.equals(rangeAction.getOperator()))
-                        .map(pstRangeAction -> Map.entry(entry.getKey(), pstRangeAction)))
-                    .collect(Collectors.groupingBy(
-                        Map.Entry::getKey,
-                        Collectors.mapping(Map.Entry::getValue, Collectors.toSet())
-                    ));
-
-            if (!pstRangeActionPerStateFromOperator.values().stream().allMatch(Set::isEmpty)) {
+            Map<State, Set<PstRangeAction>> pstRangeActionsPerState = getPstRangeActionsPerStateFromOperator(stateAndRangeActionsToConsider, tso);
+            if (hasPstRangeActions(pstRangeActionsPerState)) {
                 OpenRaoMPConstraint maxElementaryActionsConstraint = linearProblem.addTsoMaxElementaryActionsConstraint(0, maxElementaryActions, tso, state);
-                pstRangeActionPerStateFromOperator.forEach((state1, pstSet) ->
+                pstRangeActionsPerState.forEach((state1, pstSet) ->
                     pstSet.forEach(pstRangeAction -> {
                         // The total variation of a PST at a previous instant is considered if:
                         // - the previous instant was under a max-elementary-action-constraint
                         // - said PST is considered during the studied instant
                         // (we need the total variation at all previous instants of the same kind to properly define the max elementary action constraint)
-                        if (stateAndRangeActionsToConsider.get(state).contains(pstRangeAction) || rangeActionLimitationParameters.getMaxElementaryActionsPerTso(state1).containsKey(tso)) {
-                            OpenRaoMPVariable totalPstRangeActionTapUpwardVariationVariable = linearProblem.getTotalPstRangeActionTapVariationVariable(
-                                pstRangeAction,
-                                state1,
-                                LinearProblem.VariationDirectionExtension.UPWARD
-                            );
-                            OpenRaoMPVariable totalPstRangeActionTapDownwardVariationVariable = linearProblem.getTotalPstRangeActionTapVariationVariable(
-                                pstRangeAction,
-                                state1,
-                                LinearProblem.VariationDirectionExtension.DOWNWARD
-                            );
-                            maxElementaryActionsConstraint.setCoefficient(totalPstRangeActionTapUpwardVariationVariable, 1);
-                            maxElementaryActionsConstraint.setCoefficient(totalPstRangeActionTapDownwardVariationVariable, 1);
+                        if (isPstIncludedInMaxElementaryActionsConstraint(state, state1, pstRangeAction, tso, stateAndRangeActionsToConsider)) {
+                            if (pstModel.equals(PstModel.APPROXIMATED_INTEGERS) || pstModel.equals(PstModel.HYBRID) && iteration > 1) {
+                                setMaxElementaryActionsConstraintCoefficient(linearProblem, maxElementaryActionsConstraint, pstRangeAction, state1, true, 1);
+                            } else if (pstModel.equals(PstModel.HYBRID) && iteration == 1) {
+                                double coefficient = 1 / FillersUtil.getAverageAbsoluteTapToAngleConversionFactor(pstRangeAction);
+                                setMaxElementaryActionsConstraintCoefficient(linearProblem, maxElementaryActionsConstraint, pstRangeAction, state1, false, coefficient);
+                            }
                         }
                     })
                 );

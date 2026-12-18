@@ -55,8 +55,7 @@ These parameters (`range-actions-optimization`) tune the [linear optimizer](../a
     integer variables (tap positions) and can be harder to solve.  
     See [Using integer variables for PST taps](../algorithms/castor/linear-problem/discrete-pst-tap-filler.md).
   - **HYBRID**: First optimizes continuous angle set-points, then rebuilds and resolves the problem with approximated
-  integer tap positions anchored around the continuous solution. The discrete refinement is performed before checking convergence. 
-  This option is incompatible with PST gradient constraint and maximum elementary-action limits; use **APPROXIMATED_INTEGERS** for those cases.
+  integer tap positions anchored around the continuous solution. The discrete refinement is performed before checking convergence.
 
 ##### pst-sensitivity-threshold
 - **Expected value**: numeric value, unit: [flow unit](business-parameters.md#objective-function-parameters) / ° (per degree)

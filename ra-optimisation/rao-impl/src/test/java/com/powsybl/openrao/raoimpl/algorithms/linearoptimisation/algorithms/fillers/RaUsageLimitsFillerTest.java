@@ -219,7 +219,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
         linearProblem = new LinearProblemBuilder()
             .withProblemFiller(coreProblemFiller)
@@ -242,7 +242,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
         linearProblem = new LinearProblemBuilder()
             .withProblemFiller(coreProblemFiller)
@@ -281,7 +281,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            true,
+            PstModel.APPROXIMATED_INTEGERS,
             false);
         linearProblem = new LinearProblemBuilder()
             .withProblemFiller(coreProblemFiller)
@@ -320,7 +320,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
         linearProblem = new LinearProblemBuilder()
             .withProblemFiller(coreProblemFiller)
@@ -351,7 +351,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
         linearProblem = new LinearProblemBuilder()
             .withProblemFiller(coreProblemFiller)
@@ -372,7 +372,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -399,7 +399,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -422,7 +422,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -444,7 +444,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -485,7 +485,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -532,7 +532,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerState,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            true,
+            PstModel.APPROXIMATED_INTEGERS,
             false);
 
         Map<State, Set<PstRangeAction>> pstRangeActionsPerState = new HashMap<>();
@@ -585,7 +585,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         Map<State, Set<RangeAction<?>>> rangeActionsPerStateBeforeCo1Curative1 = raUsageLimitsFiller.getAllRangeActionOfStateToConsider(co1Curative1);
@@ -619,7 +619,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -675,7 +675,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -717,7 +717,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -788,7 +788,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -841,7 +841,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -910,7 +910,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            false,
+            PstModel.CONTINUOUS,
             false);
 
         linearProblem = new LinearProblemBuilder()
@@ -965,7 +965,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            true,
+            PstModel.APPROXIMATED_INTEGERS,
             false);
 
         Map<State, Set<PstRangeAction>> pstRangeActionsPerState = Map.of(
@@ -1054,7 +1054,7 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
             rangeActionsPerStateMultiCurative,
             prePerimeterRangeActionSetpointResult,
             raLimitationParameters,
-            true,
+            PstModel.APPROXIMATED_INTEGERS,
             false);
 
         Map<State, Set<PstRangeAction>> pstRangeActionsPerState = Map.of(
@@ -1102,6 +1102,111 @@ class RaUsageLimitsFillerTest extends AbstractFillerTest {
         // pst2 not available in curative2, how much pst2 moved in curative1 should not impact the elementary limit in curative2
         assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst2, co1Curative1, LinearProblem.VariationDirectionExtension.UPWARD)));
         assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst2, co1Curative1, LinearProblem.VariationDirectionExtension.DOWNWARD)));
+    }
+
+    @Test
+    void testMaxElementaryActionPerTsoUsageLimitHybrid() {
+        setUpMultiCurativeIn2P();
+
+        when(prePerimeterRangeActionSetpointResult.getTap(pst1)).thenReturn(1);
+        when(prePerimeterRangeActionSetpointResult.getTap(pst2)).thenReturn(1);
+        when(pst1.getCurrentTapPosition(network)).thenReturn(-1);
+        when(pst2.getCurrentTapPosition(network)).thenReturn(0);
+
+        RangeActionLimitationParameters raLimitationParameters = new RangeActionLimitationParameters();
+        raLimitationParameters.setMaxElementaryActionsPerTso(co1Curative1, Map.of("opA", 14));
+        raLimitationParameters.setMaxElementaryActionsPerTso(co1Curative2, Map.of("opA", 16));
+
+        RaUsageLimitsFiller raUsageLimitsFiller = new RaUsageLimitsFiller(
+            rangeActionsPerStateMultiCurative,
+            prePerimeterRangeActionSetpointResult,
+            raLimitationParameters,
+            PstModel.HYBRID,
+            false);
+
+        Map<State, Set<PstRangeAction>> pstRangeActionsPerState = Map.of(
+            co1Curative1, Set.of(pst1, pst2),
+            co1Curative2, Set.of(pst1, pst3),
+            preventiveState, Set.of()
+        );
+
+        OptimizationPerimeter optimizationPerimeter = Mockito.mock(OptimizationPerimeter.class);
+        when(optimizationPerimeter.getMainOptimizationState()).thenReturn(preventiveState);
+        when(optimizationPerimeter.getRangeActionsPerState()).thenReturn(rangeActionsPerStateMultiCurative);
+
+        DiscretePstTapFiller discretePstTapFiller = new DiscretePstTapFiller(
+            optimizationPerimeter,
+            pstRangeActionsPerState,
+            prePerimeterRangeActionSetpointResult,
+            new RangeActionsOptimizationParameters(),
+            false,
+            true
+        );
+        ContinuousRangeActionGroupFiller continuousFiller = new ContinuousRangeActionGroupFiller(Map.of());
+        DiscretePstGroupFiller discreteGroupFiller = new DiscretePstGroupFiller(state, Map.of());
+
+        HybridPstProblemFiller hybridFiller = new HybridPstProblemFiller(optimizationPerimeter, (new RaoParameters(ReportNode.NO_OP)).getRangeActionsOptimizationParameters(),
+            false, continuousFiller, discretePstTapFiller, discreteGroupFiller);
+
+        linearProblem = new LinearProblemBuilder()
+            .withProblemFiller(coreProblemFiller)
+            .withProblemFiller(hybridFiller)
+            .withProblemFiller(raUsageLimitsFiller)
+            .withSolver(Solver.SCIP)
+            .withInitialRangeActionActivationResult(prePerimeterRangeActionActivationResult)
+            .build();
+
+        linearProblem.fill(flowResult, sensitivityResult);
+
+        OpenRaoMPConstraint constraintOpACo1Curative1FirstFill = linearProblem.getTsoMaxElementaryActionsConstraint("opA", co1Curative1);
+        for (LinearProblem.VariationDirectionExtension direction : LinearProblem.VariationDirectionExtension.values()) {
+            assertEquals(2d / 6.9d, constraintOpACo1Curative1FirstFill.getCoefficient(linearProblem.getRangeActionVariationVariable(
+                pst1, co1Curative1, direction)), DOUBLE_TOLERANCE);
+            assertEquals(1d / 3d, constraintOpACo1Curative1FirstFill.getCoefficient(linearProblem.getRangeActionVariationVariable(
+                pst2, co1Curative1, direction)), DOUBLE_TOLERANCE);
+        }
+
+        OpenRaoMPConstraint constraintOpACo1Curative2FirstFill = linearProblem.getTsoMaxElementaryActionsConstraint("opA", co1Curative2);
+        for (LinearProblem.VariationDirectionExtension direction : LinearProblem.VariationDirectionExtension.values()) {
+            assertEquals(2d / 6.9d, constraintOpACo1Curative2FirstFill.getCoefficient(linearProblem.getRangeActionVariationVariable(
+                pst1, co1Curative1, direction)), DOUBLE_TOLERANCE);
+            assertEquals(2d / 6.9d, constraintOpACo1Curative2FirstFill.getCoefficient(linearProblem.getRangeActionVariationVariable(
+                pst1, co1Curative2, direction)), DOUBLE_TOLERANCE);
+            assertEquals(1d / 3d, constraintOpACo1Curative2FirstFill.getCoefficient(linearProblem.getRangeActionVariationVariable(
+                pst2, co1Curative1, direction)), DOUBLE_TOLERANCE);
+        }
+
+        linearProblem.updateBetweenMipIteration(prePerimeterRangeActionActivationResult);
+
+        // recheck the constraint after updating the problem after a first mip iteration
+        OpenRaoMPConstraint constraintOpACo1Curative2 = linearProblem.getTsoMaxElementaryActionsConstraint("opA", co1Curative2);
+        assertEquals(0, constraintOpACo1Curative2.lb());
+        assertEquals(16, constraintOpACo1Curative2.ub());
+
+        // Check that we use the total tap variation variable
+        for (LinearProblem.VariationDirectionExtension direction : LinearProblem.VariationDirectionExtension.values()) {
+            assertEquals(1, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst1, co1Curative1, direction)));
+            assertEquals(1, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst1, co1Curative2, direction)));
+            assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getRangeActionVariationVariable(pst1, co1Curative1, direction)));
+            assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getRangeActionVariationVariable(pst1, co1Curative2, direction)));
+            assertEquals(1, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst2, co1Curative1, direction)));
+            assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getRangeActionVariationVariable(pst2, co1Curative1, direction)));
+        }
+
+        linearProblem.reset();
+
+        // Check that after second fill we don't use the RangeActionVariationVariable anymore
+        linearProblem.fill(flowResult, sensitivityResult);
+        constraintOpACo1Curative2 = linearProblem.getTsoMaxElementaryActionsConstraint("opA", co1Curative2);
+        for (LinearProblem.VariationDirectionExtension direction : LinearProblem.VariationDirectionExtension.values()) {
+            assertEquals(1, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst1, co1Curative1, direction)));
+            assertEquals(1, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst1, co1Curative2, direction)));
+            assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getRangeActionVariationVariable(pst1, co1Curative1, direction)));
+            assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getRangeActionVariationVariable(pst1, co1Curative2, direction)));
+            assertEquals(1, constraintOpACo1Curative2.getCoefficient(linearProblem.getTotalPstRangeActionTapVariationVariable(pst2, co1Curative1, direction)));
+            assertEquals(0, constraintOpACo1Curative2.getCoefficient(linearProblem.getRangeActionVariationVariable(pst2, co1Curative1, direction)));
+        }
+
     }
 
 }

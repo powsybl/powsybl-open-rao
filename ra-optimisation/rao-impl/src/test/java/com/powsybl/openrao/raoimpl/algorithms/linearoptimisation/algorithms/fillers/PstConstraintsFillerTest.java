@@ -47,7 +47,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -90,33 +92,51 @@ class PstConstraintsFillerTest {
         );
     }
 
-    private void createCoreProblemFillers() {
-        raoInputs.getDataPerTimestamp().forEach((timestamp, raoInput) -> {
-            Crac crac = raoInput.getCrac();
-            State preventiveState = crac.getPreventiveState();
-            OptimizationPerimeter optimizationPerimeter = new PreventiveOptimizationPerimeter(
-                preventiveState, crac.getFlowCnecs(), Set.of(), crac.getNetworkActions(preventiveState), crac.getRangeActions(preventiveState)
-            );
-            RangeActionsOptimizationParameters rangeActionsOptimizationParameters = raoParameters.getRangeActionsOptimizationParameters();
-            RangeActionSetpointResult rangeActionSetpointResult = new RangeActionSetpointResultImpl(initialSetpoints);
-            // since PSTs are not costly, MarginCoreProblemFiller is used instead of CostCore
-            MarginCoreProblemFiller marginCoreProblemFiller = new MarginCoreProblemFiller(
-                optimizationPerimeter, rangeActionSetpointResult,
-                rangeActionsOptimizationParameters, null, Unit.MEGAWATT, false,
-                SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS, timestamp
-            );
-            linearProblemBuilder.withProblemFiller(marginCoreProblemFiller);
-            Map<State, Set<PstRangeAction>> pstRangeActions = Map.of(preventiveState, crac.getPstRangeActions());
-            // create the tap variables
-            DiscretePstTapFiller discretePstTapFiller = new DiscretePstTapFiller(optimizationPerimeter, pstRangeActions, rangeActionSetpointResult, rangeActionsOptimizationParameters, false, false);
-            linearProblemBuilder.withProblemFiller(discretePstTapFiller);
-        });
+    private void createCoreProblemFillers(SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel) {
+        raoInputs.getDataPerTimestamp().forEach((timestamp, raoInput) -> createCoreProblemFillers(timestamp, raoInput, pstModel));
     }
 
-    private void createPstConstraintsFiller(Set<PstConstraints> pstConstraints) {
+    private void createCoreProblemFillers(OffsetDateTime timestamp,
+                                          RaoInput raoInput,
+                                          SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel) {
+        Crac crac = raoInput.getCrac();
+        State preventiveState = crac.getPreventiveState();
+        OptimizationPerimeter optimizationPerimeter = new PreventiveOptimizationPerimeter(
+            preventiveState, crac.getFlowCnecs(), Set.of(), crac.getNetworkActions(preventiveState), crac.getRangeActions(preventiveState)
+        );
+        RangeActionsOptimizationParameters rangeActionsOptimizationParameters = raoParameters.getRangeActionsOptimizationParameters();
+        RangeActionSetpointResult rangeActionSetpointResult = new RangeActionSetpointResultImpl(initialSetpoints);
+        // since PSTs are not costly, MarginCoreProblemFiller is used instead of CostCore
+        MarginCoreProblemFiller marginCoreProblemFiller = new MarginCoreProblemFiller(
+            optimizationPerimeter, rangeActionSetpointResult,
+            rangeActionsOptimizationParameters, null, Unit.MEGAWATT, false,
+            pstModel, timestamp
+        );
+        linearProblemBuilder.withProblemFiller(marginCoreProblemFiller);
+        Map<State, Set<PstRangeAction>> pstRangeActions = Map.of(preventiveState, crac.getPstRangeActions());
+        DiscretePstTapFiller discretePstTapFiller = new DiscretePstTapFiller(optimizationPerimeter, pstRangeActions, rangeActionSetpointResult, rangeActionsOptimizationParameters, false, false);
+        if (pstModel == SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID) {
+            Set<RangeAction<?>> rangeActionsForContinuousFiller = crac.getPstRangeActions().stream()
+                .map(pstRangeAction -> (RangeAction<?>) pstRangeAction)
+                .collect(Collectors.toSet());
+            HybridPstProblemFiller hybridPstProblemFiller = new HybridPstProblemFiller(
+                optimizationPerimeter,
+                rangeActionsOptimizationParameters,
+                false,
+                new ContinuousRangeActionGroupFiller(Map.of(preventiveState, rangeActionsForContinuousFiller)),
+                discretePstTapFiller,
+                new DiscretePstGroupFiller(preventiveState, pstRangeActions)
+            );
+            linearProblemBuilder.withProblemFiller(hybridPstProblemFiller);
+        } else {
+            linearProblemBuilder.withProblemFiller(discretePstTapFiller);
+        }
+    }
+
+    private void createPstConstraintsFiller(Set<PstConstraints> pstConstraints, SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel) {
         TemporalData<State> preventiveStates = raoInputs.map(raoInput -> raoInput.getCrac().getPreventiveState());
         TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp = raoInputs.map(raoInput -> raoInput.getCrac().getPstRangeActions());
-        PstConstraintsFiller pstConstraintsFiller = new PstConstraintsFiller(preventiveStates, pstRangeActionsPerTimestamp, pstConstraints);
+        PstConstraintsFiller pstConstraintsFiller = new PstConstraintsFiller(preventiveStates, pstRangeActionsPerTimestamp, pstConstraints, pstModel);
         linearProblemBuilder.withProblemFiller(pstConstraintsFiller);
     }
 
@@ -132,6 +152,12 @@ class PstConstraintsFillerTest {
     }
 
     private void setUpLinearProblemWithPstConstraints(List<String> cracFileNames, Set<PstConstraints> pstConstraints) throws IOException {
+        setUpLinearProblemWithPstConstraints(cracFileNames, pstConstraints, SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS);
+    }
+
+    private void setUpLinearProblemWithPstConstraints(List<String> cracFileNames,
+                                                      Set<PstConstraints> pstConstraints,
+                                                      SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel) throws IOException {
         Network network = Network.read("TestCase12Nodes2PSTs.uct", getClass().getResourceAsStream("/network/TestCase12Nodes2PSTs.uct"));
         Map<OffsetDateTime, RaoInput> raoInputPerTimestamp = new HashMap<>();
         for (String cracFileName : cracFileNames) {
@@ -141,12 +167,46 @@ class PstConstraintsFillerTest {
         raoInputs = new TemporalDataImpl<>(raoInputPerTimestamp);
         raoParameters = JsonRaoParameters.read(getClass().getResourceAsStream("/parameters/RaoParameters_approximated_integers.json"), ReportNode.NO_OP);
         createInitialSetpoints();
-        createCoreProblemFillers();
-        createPstConstraintsFiller(pstConstraints);
+        createCoreProblemFillers(pstModel);
+        createPstConstraintsFiller(pstConstraints, pstModel);
         buildAndFillLinearProblem();
     }
 
     // Tests
+    @Test
+    void testApproximatedIntegerPstModelAllowsPstConstraints() {
+        assertDoesNotThrow(() -> createPstConstraintsFiller(
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.APPROXIMATED_INTEGERS
+        ));
+    }
+
+    @Test
+    void testHybridPstModelAllowsPstConstraints() {
+        assertDoesNotThrow(() -> createPstConstraintsFiller(
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID
+        ));
+    }
+
+    @Test
+    void testContinuousPstModelIsRejectedForPstConstraints() {
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> createPstConstraintsFiller(
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS
+        ));
+        assertEquals("The PST Model must be set to APPROXIMATED_INTEGERS or HYBRID in the parameters for the PST time-coupled constraints.", exception.getMessage());
+    }
+
+    private PstConstraintsFiller createPstConstraintsFiller(SearchTreeRaoRangeActionsOptimizationParameters.PstModel pstModel) {
+        TemporalData<State> preventiveStates = new TemporalDataImpl<>(Map.of(
+            hourlyTimestamps.get(0), Mockito.mock(State.class),
+            hourlyTimestamps.get(1), Mockito.mock(State.class)
+        ));
+        TemporalData<Set<PstRangeAction>> pstRangeActionsPerTimestamp = new TemporalDataImpl<>(Map.of(
+            hourlyTimestamps.get(0), Set.of(),
+            hourlyTimestamps.get(1), Set.of()
+        ));
+        return new PstConstraintsFiller(preventiveStates, pstRangeActionsPerTimestamp, Set.of(), pstModel);
+    }
+
     @Test
     void testPstConstrainedOnConsecutiveTimestampsOnly() throws IOException {
         PstConstraints pstConstraints = PstConstraints.create()
@@ -203,6 +263,59 @@ class PstConstraintsFillerTest {
         // both tap gradient constraints are created for both PSTs
         checkTapGradientConstraint("pst_be", hourlyTimestamps.get(0), hourlyTimestamps.get(1), -1, 1);
         checkTapGradientConstraint("pst_de", hourlyTimestamps.get(0), hourlyTimestamps.get(1), -5, 5);
+    }
+
+    @Test
+    void testHybridPstGradientConstraintSwitchesFromAngleVariationsToTaps() throws IOException {
+        PstConstraints pstConstraints = PstConstraints.create()
+            .withPstId("pst_be")
+            .withUpwardTapGradient(10)
+            .withDownwardTapGradient(-8)
+            .build();
+        setUpLinearProblemWithPstConstraints(
+            List.of("crac-both-psts-202601090000.json", "crac-both-psts-202601090100.json"),
+            Set.of(pstConstraints),
+            SearchTreeRaoRangeActionsOptimizationParameters.PstModel.HYBRID
+        );
+
+        PstRangeAction pstRangeAction = getPstRangeAction(hourlyTimestamps.get(0), "pst_be");
+        PstRangeAction nextPstRangeAction = getPstRangeAction(hourlyTimestamps.get(1), "pst_be");
+        State state = getPreventiveState(hourlyTimestamps.get(0));
+        State nextState = getPreventiveState(hourlyTimestamps.get(1));
+        OpenRaoMPConstraint tapGradientConstraint = linearProblem.getPstTapGradientConstraint(pstRangeAction, state, nextState);
+
+        assertEquals(-8, tapGradientConstraint.lb(), DOUBLE_EPSILON);
+        assertEquals(10, tapGradientConstraint.ub(), DOUBLE_EPSILON);
+        assertEquals(-2.569, tapGradientConstraint.getCoefficient(linearProblem.getRangeActionSetpointVariable(pstRangeAction, state)), DOUBLE_EPSILON);
+        assertEquals(2.569, tapGradientConstraint.getCoefficient(linearProblem.getRangeActionSetpointVariable(nextPstRangeAction, nextState)), DOUBLE_EPSILON);
+        assertThrows(OpenRaoException.class, () -> linearProblem.getTapVariable(pstRangeAction, state));
+
+        linearProblem.updateBetweenMipIteration(new RangeActionActivationResultImpl(new RangeActionSetpointResultImpl(initialSetpoints)));
+
+        assertEquals(-8.0, tapGradientConstraint.lb(), DOUBLE_EPSILON);
+        assertEquals(10.0, tapGradientConstraint.ub(), DOUBLE_EPSILON);
+        assertEquals(0.0, tapGradientConstraint.getCoefficient(linearProblem.getRangeActionVariationVariable(
+            pstRangeAction, state, LinearProblem.VariationDirectionExtension.UPWARD)), DOUBLE_EPSILON);
+        assertEquals(0.0, tapGradientConstraint.getCoefficient(linearProblem.getRangeActionVariationVariable(
+            nextPstRangeAction, nextState, LinearProblem.VariationDirectionExtension.UPWARD)), DOUBLE_EPSILON);
+        assertEquals(-1.0, tapGradientConstraint.getCoefficient(linearProblem.getTapVariable(pstRangeAction, state)), DOUBLE_EPSILON);
+        assertEquals(1.0, tapGradientConstraint.getCoefficient(linearProblem.getTapVariable(nextPstRangeAction, nextState)), DOUBLE_EPSILON);
+
+        linearProblem.reset();
+        FlowResult flowResult = Mockito.mock(FlowResult.class);
+        when(flowResult.getFlow(any(), any(), any())).thenReturn(0.0);
+        SensitivityResult sensitivityResult = Mockito.mock(SensitivityResult.class);
+        when(sensitivityResult.getSensitivityStatus(any())).thenReturn(ComputationStatus.DEFAULT);
+        linearProblem.fill(flowResult, sensitivityResult);
+
+        tapGradientConstraint = linearProblem.getPstTapGradientConstraint(pstRangeAction, state, nextState);
+        assertEquals(0.0, tapGradientConstraint.getCoefficient(linearProblem.getRangeActionVariationVariable(
+            pstRangeAction, state, LinearProblem.VariationDirectionExtension.UPWARD)), DOUBLE_EPSILON);
+        assertEquals(0.0, tapGradientConstraint.getCoefficient(linearProblem.getRangeActionVariationVariable(
+            nextPstRangeAction, nextState, LinearProblem.VariationDirectionExtension.UPWARD)), DOUBLE_EPSILON);
+        assertEquals(-1.0, tapGradientConstraint.getCoefficient(linearProblem.getTapVariable(pstRangeAction, state)), DOUBLE_EPSILON);
+        assertEquals(1.0, tapGradientConstraint.getCoefficient(linearProblem.getTapVariable(nextPstRangeAction, nextState)), DOUBLE_EPSILON);
+
     }
 
     @Test

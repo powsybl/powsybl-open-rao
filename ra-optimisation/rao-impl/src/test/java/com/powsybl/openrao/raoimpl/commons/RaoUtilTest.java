@@ -345,12 +345,13 @@ class RaoUtilTest {
     }
 
     @Test
-    void testElementaryActionsLimitWithNonDiscretePsts() {
+    void testElementaryActionsLimitWithContinuousPstModel() {
         raoParameters.addExtension(OpenRaoSearchTreeParameters.class, new OpenRaoSearchTreeParameters(ReportNode.NO_OP));
         raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getRangeActionsOptimizationParameters().setPstModel(SearchTreeRaoRangeActionsOptimizationParameters.PstModel.CONTINUOUS);
         raoInput.getCrac().newRaUsageLimits(PREVENTIVE_INSTANT_ID).withMaxElementaryActionPerTso(Map.of("TSO", 2)).add();
         OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.checkParameters(raoParameters, raoInput, ReportNode.NO_OP));
-        assertEquals("The PSTs must be approximated as integers to use the limitations of elementary actions as a constraint in the RAO.", exception.getMessage());
+        assertEquals("The PST modes cannot be CONTINUOUS to use the limitations of elementary actions as a constraint in the RAO, " +
+            "it has to be either APPROXIMATED_INTEGERS or HYBRID.", exception.getMessage());
     }
 
     @Test
