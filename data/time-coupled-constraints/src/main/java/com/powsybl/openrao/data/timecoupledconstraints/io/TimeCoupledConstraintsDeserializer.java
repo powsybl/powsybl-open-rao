@@ -43,7 +43,7 @@ public class TimeCoupledConstraintsDeserializer extends StdDeserializer<TimeCoup
                     List.of(jsonParser.readValueAs(PstConstraints[].class)).forEach(timeCoupledConstraints::addPstConstraints);
                 }
                 default ->
-                    throw new OpenRaoException("Unexpected field '%s' in JSON time-coupled constraints.".formatted(jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unexpected field '%s' in JSON time-coupled constraints.", jsonParser.currentName()));
             }
         }
         return timeCoupledConstraints;

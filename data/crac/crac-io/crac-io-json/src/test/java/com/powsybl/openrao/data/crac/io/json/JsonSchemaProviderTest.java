@@ -61,7 +61,7 @@ class JsonSchemaProviderTest {
     void validateCrac(String version) throws IOException {
         String majorVersion = version.substring(1, 2);
         String minorVersion = version.substring(3);
-        String cracFile = "/retrocompatibility/v%s/crac-v%s.%s.json".formatted(majorVersion, majorVersion, minorVersion);
+        String cracFile = String.format("/retrocompatibility/v%s/crac-v%s.%s.json", majorVersion, majorVersion, minorVersion);
         Assertions.assertTrue(JsonSchemaProvider.isCracFile(JsonSchemaProviderTest.class.getResourceAsStream(cracFile)));
         Assertions.assertTrue(
             JsonSchemaProvider.getValidationErrors(
@@ -81,7 +81,7 @@ class JsonSchemaProviderTest {
     }
 
     private static ObjectNode fixture(String version) throws IOException {
-        String resource = "/retrocompatibility/v%s/crac-v%s.json".formatted(version.substring(0, 1), version);
+        String resource = String.format("/retrocompatibility/v%s/crac-v%s.json", version.substring(0, 1), version);
         try (InputStream input = JsonSchemaProviderTest.class.getResourceAsStream(resource)) {
             return (ObjectNode) MAPPER.readTree(input);
         }

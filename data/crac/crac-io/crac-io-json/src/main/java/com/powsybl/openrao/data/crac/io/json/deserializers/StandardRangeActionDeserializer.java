@@ -128,7 +128,7 @@ public final class StandardRangeActionDeserializer {
             || JsonSerializationConstants.getPrimaryVersionNumber(version) == 2 && JsonSerializationConstants.getSubVersionNumber(version) < 4) {
             OnConstraintArrayDeserializer.deserialize(jsonParser, standardRangeActionAdder, version);
         } else {
-            throw new OpenRaoException("Unsupported field %s in CRAC version >= 2.4".formatted(keyword));
+            throw new OpenRaoException(String.format("Unsupported field %s in CRAC version >= 2.4", keyword));
         }
     }
 

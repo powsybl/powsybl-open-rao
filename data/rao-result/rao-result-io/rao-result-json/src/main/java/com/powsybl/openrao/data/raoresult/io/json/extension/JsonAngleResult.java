@@ -66,7 +66,7 @@ public class JsonAngleResult implements RaoResultJsonUtils.ExtensionSerializer<A
                         jsonParser.nextToken();
                         angleCnec = crac.getAngleCnec(jsonParser.getValueAsString());
                         if (angleCnec == null) {
-                            throw new OpenRaoException("AngleCNEC %s does not exist in the CRAC.".formatted(jsonParser.getValueAsString()));
+                            throw new OpenRaoException(String.format("AngleCNEC %s does not exist in the CRAC.", jsonParser.getValueAsString()));
                         }
                     }
                     case "initial" -> deserializeForInstant(jsonParser, angleResultBuilder, angleCnec, null, crac);
@@ -137,7 +137,7 @@ public class JsonAngleResult implements RaoResultJsonUtils.ExtensionSerializer<A
                     }
                 }
             } else {
-                throw new OpenRaoException("Unsupported unit for angle values: %s.".formatted(jsonParser.currentName()));
+                throw new OpenRaoException(String.format("Unsupported unit for angle values: %s.", jsonParser.currentName()));
             }
         }
     }

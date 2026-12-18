@@ -97,7 +97,7 @@ public class RangeActionActivationResultImpl implements RangeActionActivationRes
         } else if (rangeAction instanceof StandardRangeAction<?> standardRangeAction) {
             return standardRangeAction.getInitialSetpoint();
         }
-        throw new OpenRaoException("Unsupported range action type for range action %s.".formatted(rangeAction.getId()));
+        throw new OpenRaoException(String.format("Unsupported range action type for range action %s.", rangeAction.getId()));
     }
 
     private synchronized void computeSetpointsPerStatePerPst() {

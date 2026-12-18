@@ -82,14 +82,16 @@ public class NcCnecCreator {
         String rejectedLinksAssessedElementContingency = "";
 
         if (!nativeAssessedElement.normalEnabled()) {
-            throw new OpenRaoImportException(ImportStatus.NOT_FOR_RAO, "AssessedElement %s ignored because it is not enabled".formatted(nativeAssessedElement.mrid()));
+            throw new OpenRaoImportException(ImportStatus.NOT_FOR_RAO, String.format("AssessedElement %s ignored because it is not enabled", nativeAssessedElement.mrid()));
         }
 
         if (!nativeAssessedElement.inBaseCase() && !nativeAssessedElement.isCombinableWithContingency() && nativeAssessedElementWithContingencies.isEmpty()) {
             throw new OpenRaoImportException(
                 ImportStatus.INCONSISTENCY_IN_DATA,
-                "AssessedElement %s ignored because the assessed element is not in base case and not combinable with contingencies, but no explicit link to a contingency was found"
-                    .formatted(nativeAssessedElement.mrid())
+                String.format(
+                    "AssessedElement %s ignored because the assessed element is not in base case and not combinable with contingencies, but no explicit link to a contingency was found",
+                    nativeAssessedElement.mrid()
+                )
             );
         }
 

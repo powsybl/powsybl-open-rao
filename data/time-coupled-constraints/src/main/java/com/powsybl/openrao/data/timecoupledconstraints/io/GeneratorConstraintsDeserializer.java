@@ -67,7 +67,7 @@ public class GeneratorConstraintsDeserializer extends StdDeserializer<GeneratorC
                     builder.withStartUpAllowed(jsonParser.getValueAsBoolean());
                 }
                 default ->
-                    throw new OpenRaoException("Unexpected field '%s' in JSON generator constraints.".formatted(jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unexpected field '%s' in JSON generator constraints.", jsonParser.currentName()));
             }
         }
         return builder.build();

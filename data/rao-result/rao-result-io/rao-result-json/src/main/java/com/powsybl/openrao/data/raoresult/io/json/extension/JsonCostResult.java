@@ -108,7 +108,7 @@ public class JsonCostResult implements RaoResultJsonUtils.ExtensionSerializer<Co
                     costResultBuilder.addVirtualCostResult(instant, jsonParser.currentName(), jsonParser.getDoubleValue());
                 }
             } else {
-                throw new OpenRaoException("Unexpected field in '%s': '%s'.".formatted(jsonParser.currentName(), getExtensionName()));
+                throw new OpenRaoException(String.format("Unexpected field in '%s': '%s'.", jsonParser.currentName(), getExtensionName()));
             }
         }
     }

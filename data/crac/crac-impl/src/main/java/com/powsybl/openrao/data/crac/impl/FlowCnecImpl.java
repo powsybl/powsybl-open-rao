@@ -218,7 +218,7 @@ public class FlowCnecImpl extends AbstractCnec<FlowCnec> implements FlowCnec {
     private double getRawBound(BranchThreshold threshold, double thresholdValue) {
         if (threshold.getUnit().equals(Unit.PERCENT_IMAX)) {
             TwoSides side = threshold.getSide();
-            double iMax = getIMax(side).orElseThrow(() -> new OpenRaoException("Failed to retrieve iMax on side %s for FlowCNEC %s.".formatted(side, getId())));
+            double iMax = getIMax(side).orElseThrow(() -> new OpenRaoException(String.format("Failed to retrieve iMax on side %s for FlowCNEC %s.", side, getId())));
             return iMax * thresholdValue;
         } else {
             return thresholdValue;
