@@ -530,23 +530,6 @@ public final class CastorReports {
                 name -> Math.round(costResult.getVirtualCost(instant, name) * 100.0) / 100.0));
     }
 
-    public static void reportNotEnoughTimeToRunSecondPreventiveRao(final ReportNode parentNode,
-                                                                   final java.time.Instant targetEndInstant,
-                                                                   final long estimatedPreventiveRaoTimeInSeconds) {
-        parentNode.newReportNode()
-            .withMessageTemplate("openrao.searchtreerao.reportNotEnoughTimeToRunSecondPreventiveRao")
-            .withUntypedValue("targetEndInstant", Objects.toString(targetEndInstant))
-            .withUntypedValue("estimatedPreventiveRaoTimeInSeconds", estimatedPreventiveRaoTimeInSeconds)
-            .withSeverity(INFO_SEVERITY)
-            .add();
-
-        BUSINESS_LOGS.info(
-            "There is not enough time to run a 2nd preventive RAO (target end time: {}, estimated time needed based on first preventive RAO: {} seconds)",
-            targetEndInstant,
-            estimatedPreventiveRaoTimeInSeconds
-        );
-    }
-
     public static void reportCostNotIncreasedDuringRao(final ReportNode parentNode) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportCostNotIncreasedDuringRao")

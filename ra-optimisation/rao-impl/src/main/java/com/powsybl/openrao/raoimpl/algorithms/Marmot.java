@@ -291,7 +291,7 @@ class Marmot {
                                                               final RaoStopCondition raoStopCondition) {
         OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
         final ReportNode raoRunReportNode = MarmotReports.reportMarmotRunningRaoForTimestamp(reportNode, timestamp);
-        RaoResult raoResult = new FastRao().run(raoInput, raoParameters, null, raoRunReportNode, raoStopCondition).join();
+        RaoResult raoResult = new FastRao().run(raoInput, raoParameters, raoRunReportNode, raoStopCondition).join();
         handleNetworkVariantAfterTopologicalOptimization(raoInput.getNetwork());
         CriticalCnecsResult criticalCnecsResult = raoResult.getExtension(CriticalCnecsResult.class);
         Set<FlowCnec> critcalCnecs = (criticalCnecsResult != null) ?
