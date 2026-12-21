@@ -8,6 +8,7 @@
 package com.powsybl.openrao.data.raoresult.api;
 
 import com.google.auto.service.AutoService;
+import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.io.Importer;
 
@@ -30,6 +31,11 @@ public class MockRaoResultImporter implements Importer {
 
     @Override
     public RaoResult importData(InputStream inputStream, Crac crac) {
+        return new MockRaoResult();
+    }
+
+    @Override
+    public RaoResult importData(InputStream inputStream, TemporalData<Crac> cracs) {
         return new MockRaoResult();
     }
 }

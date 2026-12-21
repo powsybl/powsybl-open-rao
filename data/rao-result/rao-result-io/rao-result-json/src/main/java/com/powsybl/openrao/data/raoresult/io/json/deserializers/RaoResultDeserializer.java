@@ -14,6 +14,8 @@ import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.powsybl.commons.extensions.Extension;
 import com.powsybl.commons.json.JsonUtil;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.TemporalData;
+import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
@@ -25,6 +27,7 @@ import com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import static com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonConstants.*;
@@ -37,7 +40,7 @@ public class RaoResultDeserializer extends JsonDeserializer<RaoResult> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RaoResultDeserializer.class);
 
-    private Crac crac;
+    private TemporalData<Crac> cracs;
 
     private final boolean checkHeaderOnly;
 
@@ -46,7 +49,13 @@ public class RaoResultDeserializer extends JsonDeserializer<RaoResult> {
     }
 
     public RaoResultDeserializer(Crac crac) {
-        this.crac = crac;
+        this.cracs = new TemporalDataImpl<>();
+        this.cracs.put(crac.getTimestamp().orElse(OffsetDateTime.MIN), crac);
+        this.checkHeaderOnly = false;
+    }
+
+    public RaoResultDeserializer(TemporalData<Crac> cracs) {
+        this.cracs = cracs;
         this.checkHeaderOnly = false;
     }
 
@@ -62,6 +71,9 @@ public class RaoResultDeserializer extends JsonDeserializer<RaoResult> {
         if (checkHeaderOnly) {
             return null;
         }
+
+        // FIXME: update to effectively support multiple CRACs
+        Crac crac = cracs.getDataPerTimestamp().values().iterator().next();
 
         RaoResultImpl extensionHolder = RaoResultImpl.builder(crac).build(); // used to deserialize extensions
         RaoResultImpl.RaoResultImplBuilder raoResultBuilder = RaoResultImpl.builder(crac);
@@ -160,17 +172,17 @@ public class RaoResultDeserializer extends JsonDeserializer<RaoResult> {
 
                 case DeprecatedRaoResultJsonConstants.HVDCRANGEACTION_RESULTS:
                     checkDeprecatedField(jsonParser, RAO_RESULT_TYPE, jsonFileVersion, "1.1");
-                    importRangeAction(jsonParser, raoResultBuilder, jsonFileVersion);
+                    importRangeAction(jsonParser, raoResultBuilder, jsonFileVersion, crac);
                     break;
 
                 case STANDARDRANGEACTION_RESULTS, PSTRANGEACTION_RESULTS:
                     checkDeprecatedField(jsonParser, RAO_RESULT_TYPE, jsonFileVersion, "1.2");
-                    importRangeAction(jsonParser, raoResultBuilder, jsonFileVersion);
+                    importRangeAction(jsonParser, raoResultBuilder, jsonFileVersion, crac);
                     break;
 
                 case RANGEACTION_RESULTS:
                     if (version.major() == 1) {
-                        importRangeAction(jsonParser, raoResultBuilder, jsonFileVersion);
+                        importRangeAction(jsonParser, raoResultBuilder, jsonFileVersion, crac);
                         break;
                     } else {
                         throw new OpenRaoException(String.format("Cannot deserialize RaoResult: unexpected field (%s)", RANGEACTION_RESULTS));
@@ -226,7 +238,7 @@ public class RaoResultDeserializer extends JsonDeserializer<RaoResult> {
         return jsonFileVersion;
     }
 
-    private void importRangeAction(JsonParser jsonParser, RaoResultImpl.RaoResultImplBuilder raoResultBuilder, String jsonFileVersion) throws IOException {
+    private void importRangeAction(JsonParser jsonParser, RaoResultImpl.RaoResultImplBuilder raoResultBuilder, String jsonFileVersion, Crac crac) throws IOException {
         jsonParser.nextToken();
         RangeActionResultArrayDeserializer.deserialize(jsonParser, raoResultBuilder, crac, jsonFileVersion);
     }

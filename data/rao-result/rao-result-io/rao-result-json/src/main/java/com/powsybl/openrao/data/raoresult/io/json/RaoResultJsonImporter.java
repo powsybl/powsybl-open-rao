@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.google.auto.service.AutoService;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.io.Importer;
@@ -53,6 +54,19 @@ public class RaoResultJsonImporter implements Importer {
             ObjectMapper objectMapper = createObjectMapper();
             SimpleModule module = new SimpleModule();
             module.addDeserializer(RaoResult.class, new RaoResultDeserializer(crac));
+            objectMapper.registerModule(module);
+            return objectMapper.readValue(inputStream, RaoResult.class);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public RaoResult importData(InputStream inputStream, TemporalData<Crac> cracs) {
+        try {
+            ObjectMapper objectMapper = createObjectMapper();
+            SimpleModule module = new SimpleModule();
+            module.addDeserializer(RaoResult.class, new RaoResultDeserializer(cracs));
             objectMapper.registerModule(module);
             return objectMapper.readValue(inputStream, RaoResult.class);
         } catch (IOException e) {

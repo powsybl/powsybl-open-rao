@@ -7,6 +7,7 @@
 
 package com.powsybl.openrao.data.raoresult.api.io;
 
+import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 
@@ -31,4 +32,13 @@ public interface Importer {
      * @return the model
      */
     RaoResult importData(InputStream inputStream, Crac crac);
+
+    /**
+     * Create a RaoResult.
+     *
+     * @param inputStream RaoResult data
+     * @param cracs       the cracs on which the RaoResult data is based
+     * @return the model
+     */
+    RaoResult importData(InputStream inputStream, TemporalData<Crac> cracs);
 }

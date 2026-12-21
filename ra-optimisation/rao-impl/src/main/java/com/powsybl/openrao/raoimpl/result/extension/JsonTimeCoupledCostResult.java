@@ -7,44 +7,26 @@
 
 package com.powsybl.openrao.raoimpl.result.extension;
 
-import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.SerializerProvider;
 import com.google.auto.service.AutoService;
+import com.powsybl.openrao.commons.TemporalData;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 import com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonUtils;
 import com.powsybl.openrao.data.raoresult.io.json.extension.JsonCostResult;
 
 import java.io.IOException;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
 @AutoService(RaoResultJsonUtils.ExtensionSerializer.class)
-public class JsonTimeCoupledCostResult implements RaoResultJsonUtils.ExtensionSerializer<TimeCoupledCostResult> {
-    @Override
-    public void serialize(TimeCoupledCostResult extension, JsonGenerator jsonGenerator, SerializerProvider serializerProvider) throws IOException {
-        jsonGenerator.writeStartObject();
-        for (OffsetDateTime timestamp : extension.getTimestamps()) {
-            jsonGenerator.writeFieldName(DateTimeFormatter.ISO_DATE_TIME.format(timestamp));
-            new JsonCostResult().serialize(extension.getCostResult(timestamp), jsonGenerator, serializerProvider);
-        }
-        jsonGenerator.writeEndObject();
-    }
-
+public class JsonTimeCoupledCostResult extends JsonAbstractTimeCoupledRaoResultExtension<CostResult, TimeCoupledCostResult> {
     @Override
     public TimeCoupledCostResult deserialize(JsonParser jsonParser, DeserializationContext deserializationContext) throws IOException {
         TimeCoupledCostResult.TimeCoupledCostResultBuilder timeCoupledCostResult = TimeCoupledCostResult.builder();
-        while (jsonParser.nextToken() != JsonToken.END_OBJECT) {
-            OffsetDateTime timestamp = OffsetDateTime.parse(jsonParser.currentName(), DateTimeFormatter.ISO_DATE_TIME);
-            jsonParser.nextToken();
-            CostResult costResult = new JsonCostResult().deserialize(jsonParser, deserializationContext);
-            timeCoupledCostResult.addCostResult(timestamp, costResult);
-        }
+        TemporalData<CostResult> costResults = deserializeAsTemporalData(jsonParser, deserializationContext);
+        costResults.getDataPerTimestamp().forEach(timeCoupledCostResult::addCostResult);
         return timeCoupledCostResult.build();
     }
 
@@ -54,8 +36,8 @@ public class JsonTimeCoupledCostResult implements RaoResultJsonUtils.ExtensionSe
     }
 
     @Override
-    public String getCategoryName() {
-        return "rao-result";
+    protected RaoResultJsonUtils.ExtensionSerializer<CostResult> getIndividualSerializer() {
+        return new JsonCostResult();
     }
 
     @Override
