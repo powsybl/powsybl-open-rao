@@ -1389,23 +1389,14 @@ difference that costs are retrieved using timestamps.
 ```java
 // src/main/java/com/powsybl/openrao/raoimpl/result/extension/JsonTimeCoupledCostResult.java
 
-// get the functional cost after optimization of a given instant for a given timestamp
-double getFunctionalCost(Instant optimizedInstant, OffsetDateTime timestamp);
+// get the list of timestamps for which a CostResult is available
+List<OffsetDateTime> getTimestamps();
 
-// get the total virtual cost after optimization of a given instant for a given timestamp
-double getVirtualCost(Instant optimizedInstant, OffsetDateTime timestamp);
-
-// get a specific virtual cost after optimization of a given instant for a given timestamp
-double getVirtualCost(Instant optimizedInstant, String virtualCostName, OffsetDateTime timestamp);
+// get the CostResult for a given timestamp
+FlowResult get(OffsetDateTime timestamp);
 
 // get all the virtual cost names in the RAO
 Set<String> getVirtualCostNames();
-
-// get all the virtual cost names in the RAO for a given timestamp
-Set<String> getVirtualCostNames(OffsetDateTime timestamp);
-
-// get the overall cost (functional + total virtual) after optimization of a given instant for a given timestamp
-double getCost(Instant optimizedInstant, OffsetDateTime timestamp);
 ```
 
 :::
@@ -1482,3 +1473,174 @@ Example:
 
 :::
 ::::
+
+###### Time-Coupled Flow Result
+
+This extension is a time-coupled version of the [Flow CNECs results extension](#flow-cnecs-results), with the
+difference that results are retrieved using timestamps.
+
+:::::{tabs}
+::::{group-tab} JAVA API
+
+```java
+// src/main/java/com/powsybl/openrao/raoimpl/result/extension/TimeCoupledFlowResult.java
+
+// get the list of timestamps for which a FlowResult is available
+List<OffsetDateTime> getTimestamps();
+
+// get the FlowResult for a given timestamp
+FlowResult get(OffsetDateTime timestamp);
+```
+
+::::
+::::{group-tab} JSON File
+
+Example:
+
+```json
+{
+  "time-coupled-flow-results": {
+    "2026-31-12T00:00:00Z": [
+      {
+        "flowCnecId": "curativeCnecId",
+        "initial": {
+          "megawatt": {
+            "side2": {
+              "flow": 1110.5,
+              "loopFlow": 1113.5,
+              "commercialFlow": 1114.5,
+              "zonalPtdfSum": 0.6
+            }
+          }
+        }
+      }
+    ],
+    "2026-31-12T23:59:59Z": [
+      {
+        "flowCnecId": "curativeCnecId",
+        "initial": {
+          "megawatt": {
+            "side2": {
+              "flow": 1210.5,
+              "loopFlow": 1213.5,
+              "commercialFlow": 1214.5,
+              "zonalPtdfSum": 0.6
+            }
+          }
+        }
+      }
+    ]
+  }
+}
+```
+
+::::
+:::::
+
+###### Time-Coupled Angle Result
+
+This extension is a time-coupled version of the [Angle CNECs results extension](#angle-cnecs-results), with the
+difference that results are retrieved using timestamps.
+
+:::::{tabs}
+::::{group-tab} JAVA API
+
+```java
+// src/main/java/com/powsybl/openrao/raoimpl/result/extension/TimeCoupledAngleResult.java
+
+// get the list of timestamps for which an AngleResult is available
+List<OffsetDateTime> getTimestamps();
+
+// get the AngleResult for a given timestamp
+AngleResult get(OffsetDateTime timestamp);
+```
+
+::::
+::::{group-tab} JSON File
+
+Example:
+
+```json
+{
+  "time-coupled-angle-results": {
+    "2026-31-12T00:00:00Z": [
+      {
+        "angleCnecId": "angleCnecId",
+        "initial": {
+          "degree": {
+            "angle": 40.0
+          }
+        }
+      }
+    ],
+    "2026-31-12T23:59:59Z": [
+      {
+        "angleCnecId": "angleCnecId",
+        "initial": {
+          "degree": {
+            "angle": 42.0
+          }
+        }
+      }
+    ]
+  }
+}
+```
+
+::::
+:::::
+
+###### Time-Coupled Voltage Result
+
+This extension is a time-coupled version of the [Voltage CNECs results extension](#voltage-cnecs-results), with the
+difference that results are retrieved using timestamps.
+
+:::::{tabs}
+::::{group-tab} JAVA API
+
+```java
+// src/main/java/com/powsybl/openrao/raoimpl/result/extension/TimeCoupledVoltageResult.java
+
+// get the list of timestamps for which a VoltageResult is available
+List<OffsetDateTime> getTimestamps();
+
+// get the VoltageResult for a given timestamp
+VoltageResult get(OffsetDateTime timestamp);
+```
+
+::::
+::::{group-tab} JSON File
+
+Example:
+
+```json
+{
+  "time-coupled-voltage-results": {
+    "2026-31-12T00:00:00Z": [
+      {
+        "voltageCnecId": "voltageCnecId",
+        "initial": {
+          "kilovolt": {
+            "minVoltage": 440.0,
+            "maxVoltage": 417.0
+          }
+        }
+      }
+    ],
+    "2026-31-12T23:59:59Z": [
+      {
+        "voltageCnecId": "voltageCnecId",
+        "initial": {
+          "kilovolt": {
+            "minVoltage": 435.0,
+            "maxVoltage": 432.0
+          }
+        }
+      }
+    ]
+  }
+}
+```
+
+::::
+:::::
