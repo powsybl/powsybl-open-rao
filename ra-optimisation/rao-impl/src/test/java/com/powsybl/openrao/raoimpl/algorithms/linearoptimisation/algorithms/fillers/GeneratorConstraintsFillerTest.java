@@ -55,6 +55,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -1363,5 +1364,31 @@ class GeneratorConstraintsFillerTest {
                 assertEquals(-1, stayingConstraint.getCoefficient(linearProblem.getGeneratorStateVariable("BBE1AA1 _generator", otherTimestamp, LinearProblem.GeneratorState.ON)));
             }
         }
+    }
+
+    @Test
+    void testGetGeneratorDataThrowsWhenNoDataForTimestamp() throws Exception {
+        GeneratorConstraintsFiller filler = new GeneratorConstraintsFiller(
+            new TemporalDataImpl<>(Map.of(hourlyTimestamps.get(0), Mockito.mock(Network.class), hourlyTimestamps.get(1), Mockito.mock(Network.class))),
+            new TemporalDataImpl<>(Map.of(hourlyTimestamps.get(0), Mockito.mock(State.class), hourlyTimestamps.get(1), Mockito.mock(State.class))),
+            new TemporalDataImpl<>(Map.of(hourlyTimestamps.get(0), Set.of(), hourlyTimestamps.get(1), Set.of())),
+            Set.of());
+        java.lang.reflect.Method getGeneratorData = GeneratorConstraintsFiller.class.getDeclaredMethod("getGeneratorData", String.class, OffsetDateTime.class);
+        getGeneratorData.setAccessible(true);
+        Exception exception = assertThrows(java.lang.reflect.InvocationTargetException.class,
+            () -> getGeneratorData.invoke(filler, "unknownGenerator", hourlyTimestamps.get(0)));
+        assertEquals("Generator unknownGenerator has no data for timestamp " + hourlyTimestamps.get(0) + ".", exception.getCause().getMessage());
+    }
+
+    @Test
+    void testGeneratorDataOfThrowsWhenNotAGenerator() throws Exception {
+        Network network = Mockito.mock(Network.class);
+        when(network.getGenerator("notAGenerator")).thenReturn(null);
+        Class<?> generatorDataClass = Class.forName("com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fillers.GeneratorConstraintsFiller$GeneratorData");
+        java.lang.reflect.Method of = generatorDataClass.getDeclaredMethod("of", String.class, Network.class);
+        of.setAccessible(true);
+        Exception exception = assertThrows(java.lang.reflect.InvocationTargetException.class,
+            () -> of.invoke(null, "notAGenerator", network));
+        assertEquals("Network element notAGenerator is not a generator.", exception.getCause().getMessage());
     }
 }

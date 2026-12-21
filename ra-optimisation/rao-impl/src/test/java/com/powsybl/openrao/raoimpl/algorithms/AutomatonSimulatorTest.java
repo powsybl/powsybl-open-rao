@@ -795,6 +795,81 @@ class AutomatonSimulatorTest {
     }
 
     @Test
+    void testSimulateAutomatonStateFailureAfterTopologicalAutomatons() {
+        State curativeState = mock(State.class);
+        Instant curativeInstant = Mockito.mock(Instant.class);
+        when(curativeState.getInstant()).thenReturn(curativeInstant);
+        when(curativeState.getContingency()).thenReturn(Optional.of(crac.getContingency("contingency1")));
+
+        when(mockedPreAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(any(), any(), any(), any(), any())).thenReturn(mockedPrePerimeterResult);
+
+        // only keep ara1, ara2 & na
+        Set<String> toRemove = crac.getRemedialActions().stream().map(Identifiable::getId).collect(Collectors.toSet());
+        toRemove.remove("ara1");
+        toRemove.remove("ara2");
+        toRemove.remove("na");
+        toRemove.forEach(ra -> crac.removeRemedialAction(ra));
+
+        when(mockedPrePerimeterResult.getMargin(cnec2, Unit.AMPERE)).thenReturn(100.);
+        when(mockedPrePerimeterResult.getFlow(cnec1, TwoSides.TWO, Unit.AMPERE)).thenReturn(1100.);
+        when(mockedPrePerimeterResult.getMargin(cnec1, Unit.AMPERE)).thenReturn(-100.);
+        when(mockedPrePerimeterResult.getSensitivityValue(cnec1, TwoSides.TWO, ara1, Unit.AMPERE)).thenReturn(0.);
+        when(mockedPrePerimeterResult.getSensitivityValue(cnec1, TwoSides.TWO, ara2, Unit.AMPERE)).thenReturn(0.);
+
+        RangeActionSetpointResult rangeActionSetpointResult = Mockito.mock(RangeActionSetpointResult.class);
+        when(mockedPrePerimeterResult.getRangeActionSetpointResult()).thenReturn(rangeActionSetpointResult);
+        when(rangeActionSetpointResult.getRangeActions()).thenReturn(Set.of(ara1, ara2));
+        when(rangeActionSetpointResult.getSetpoint(ara1)).thenReturn(0.1);
+        when(rangeActionSetpointResult.getSetpoint(ara2)).thenReturn(0.1);
+        // first check (before the loop) succeeds, second check (after topological automatons simulation) fails
+        when(mockedPrePerimeterResult.getSensitivityStatus(autoState)).thenReturn(ComputationStatus.DEFAULT, ComputationStatus.FAILURE);
+        SensitivityResult mockedSensitivityResult = mock(SensitivityResult.class);
+        when(mockedPrePerimeterResult.getSensitivityResult()).thenReturn(mockedSensitivityResult);
+
+        AutomatonPerimeterResultImpl result = automatonSimulator.simulateAutomatonState(autoState, Set.of(curativeState), network);
+        assertNotNull(result);
+        assertEquals(ComputationStatus.FAILURE, result.getComputationStatus());
+    }
+
+    @Test
+    void testSimulateAutomatonStateFailureAfterRangeAutomatons() {
+        State curativeState = mock(State.class);
+        Instant curativeInstant = Mockito.mock(Instant.class);
+        when(curativeState.getInstant()).thenReturn(curativeInstant);
+        when(curativeState.getContingency()).thenReturn(Optional.of(crac.getContingency("contingency1")));
+
+        when(mockedPreAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(any(), any(), any(), any(), any())).thenReturn(mockedPrePerimeterResult);
+
+        // only keep ara1, ara2 & na
+        Set<String> toRemove = crac.getRemedialActions().stream().map(Identifiable::getId).collect(Collectors.toSet());
+        toRemove.remove("ara1");
+        toRemove.remove("ara2");
+        toRemove.remove("na");
+        toRemove.forEach(ra -> crac.removeRemedialAction(ra));
+
+        when(mockedPrePerimeterResult.getMargin(cnec2, Unit.AMPERE)).thenReturn(100.);
+        when(mockedPrePerimeterResult.getFlow(cnec1, TwoSides.TWO, Unit.AMPERE)).thenReturn(1100.);
+        when(mockedPrePerimeterResult.getMargin(cnec1, Unit.AMPERE)).thenReturn(-100.);
+        when(mockedPrePerimeterResult.getSensitivityValue(cnec1, TwoSides.TWO, ara1, Unit.AMPERE)).thenReturn(0.);
+        when(mockedPrePerimeterResult.getSensitivityValue(cnec1, TwoSides.TWO, ara2, Unit.AMPERE)).thenReturn(0.);
+
+        RangeActionSetpointResult rangeActionSetpointResult = Mockito.mock(RangeActionSetpointResult.class);
+        when(mockedPrePerimeterResult.getRangeActionSetpointResult()).thenReturn(rangeActionSetpointResult);
+        when(rangeActionSetpointResult.getRangeActions()).thenReturn(Set.of(ara1, ara2));
+        when(rangeActionSetpointResult.getSetpoint(ara1)).thenReturn(0.1);
+        when(rangeActionSetpointResult.getSetpoint(ara2)).thenReturn(0.1);
+        // first two checks (before the loop and after topological automatons simulation) succeed,
+        // third check (after range automatons simulation) fails
+        when(mockedPrePerimeterResult.getSensitivityStatus(autoState)).thenReturn(ComputationStatus.DEFAULT, ComputationStatus.DEFAULT, ComputationStatus.FAILURE);
+        SensitivityResult mockedSensitivityResult = mock(SensitivityResult.class);
+        when(mockedPrePerimeterResult.getSensitivityResult()).thenReturn(mockedSensitivityResult);
+
+        AutomatonPerimeterResultImpl result = automatonSimulator.simulateAutomatonState(autoState, Set.of(curativeState), network);
+        assertNotNull(result);
+        assertEquals(ComputationStatus.FAILURE, result.getComputationStatus());
+    }
+
+    @Test
     void testDisableHvdcAngleDroopControlBeforeShifting() {
         PrePerimeterResult prePerimeterResult = mock(PrePerimeterResult.class);
         when(mockedPreAutoPerimeterSensitivityAnalysis.runBasedOnInitialResults(any(), any(), any(), any(), any())).thenReturn(mockedPrePerimeterResult);

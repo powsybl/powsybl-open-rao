@@ -234,4 +234,24 @@ public class JsonAngleResultTest {
             throw new AssertionError("Failed to parse JSON content");
         }
     }
+
+    @Test
+    void deserializeWithUnsupportedUnit() {
+        String jsonContent = "[{"
+            + "\"angleCnecId\":\"cnec1\","
+            + "\"preventive\":{\"ampere\":{\"angle\":40.00}}"
+            + "}]";
+        when(crac.getAngleCnec("cnec1")).thenReturn(angleCnec);
+
+        DeserializationContext context = Mockito.mock(DeserializationContext.class);
+        when(context.getAttribute("crac")).thenReturn(crac);
+
+        try (JsonParser parser = parserFrom(jsonContent)) {
+            OpenRaoException ex = assertThrows(OpenRaoException.class,
+                () -> new JsonAngleResult().deserialize(parser, context));
+            assertEquals("Unsupported unit for angle values: ampere.", ex.getMessage());
+        } catch (IOException e) {
+            throw new AssertionError("Failed to parse JSON content");
+        }
+    }
 }
