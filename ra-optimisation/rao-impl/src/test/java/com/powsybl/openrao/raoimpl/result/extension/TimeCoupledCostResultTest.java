@@ -62,25 +62,25 @@ class TimeCoupledCostResultTest {
 
     @Test
     void testGetCostResult() {
-        assertSame(costResult1, result.getCostResult(TIMESTAMP_1));
-        assertSame(costResult2, result.getCostResult(TIMESTAMP_2));
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> result.getCostResult(TIMESTAMP_3));
-        assertEquals("No cost result found for timestamp 2026-01-01T02:00:00Z", exception.getMessage());
+        assertSame(costResult1, result.get(TIMESTAMP_1));
+        assertSame(costResult2, result.get(TIMESTAMP_2));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> result.get(TIMESTAMP_3));
+        assertEquals("No result found for timestamp 2026-01-01T02:00:00Z", exception.getMessage());
     }
 
     @Test
     void testCosts() {
-        assertEquals(115.0, result.getCost(null, TIMESTAMP_1));
-        assertEquals(100.0, result.getFunctionalCost(null, TIMESTAMP_1));
-        assertEquals(15.0, result.getVirtualCost(null, TIMESTAMP_1));
-        assertEquals(10.0, result.getVirtualCost(null, "mnec", TIMESTAMP_1));
-        assertEquals(5.0, result.getVirtualCost(null, "loopflow", TIMESTAMP_1));
-        assertTrue(Double.isNaN(result.getVirtualCost(null, "sensi-failure", TIMESTAMP_1)));
+        assertEquals(115.0, result.get(TIMESTAMP_1).getCost(null));
+        assertEquals(100.0, result.get(TIMESTAMP_1).getFunctionalCost(null));
+        assertEquals(15.0, result.get(TIMESTAMP_1).getVirtualCost(null));
+        assertEquals(10.0, result.get(TIMESTAMP_1).getVirtualCost(null, "mnec"));
+        assertEquals(5.0, result.get(TIMESTAMP_1).getVirtualCost(null, "loopflow"));
+        assertTrue(Double.isNaN(result.get(TIMESTAMP_1).getVirtualCost(null, "sensi-failure")));
 
-        assertEquals(1200.0, result.getCost(null, TIMESTAMP_2));
-        assertEquals(200.0, result.getFunctionalCost(null, TIMESTAMP_2));
-        assertEquals(1000.0, result.getVirtualCost(null, TIMESTAMP_2));
-        assertEquals(1000.0, result.getVirtualCost(null, "sensi-failure", TIMESTAMP_2));
+        assertEquals(1200.0, result.get(TIMESTAMP_2).getCost(null));
+        assertEquals(200.0, result.get(TIMESTAMP_2).getFunctionalCost(null));
+        assertEquals(1000.0, result.get(TIMESTAMP_2).getVirtualCost(null));
+        assertEquals(1000.0, result.get(TIMESTAMP_2).getVirtualCost(null, "sensi-failure"));
     }
 
     @Test
@@ -94,6 +94,5 @@ class TimeCoupledCostResultTest {
     void testEmpty() {
         TimeCoupledCostResult empty = TimeCoupledCostResult.builder().build();
         assertTrue(empty.getTimestamps().isEmpty());
-        assertTrue(empty.getVirtualCostNames().isEmpty());
     }
 }

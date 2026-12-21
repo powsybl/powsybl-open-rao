@@ -40,6 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.slf4j.LoggerFactory;
+
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -47,8 +48,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.*;
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -109,8 +122,8 @@ class MarmotTest {
 
         TimeCoupledCostResult costResult = results.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
-        assertEquals(55., costResult.getFunctionalCost(crac1.getLastInstant(), timestamp1));
-        assertEquals(55., costResult.getFunctionalCost(crac2.getLastInstant(), timestamp2));
+        assertEquals(55., costResult.get(timestamp1).getFunctionalCost(crac1.getLastInstant()));
+        assertEquals(55., costResult.get(timestamp2).getFunctionalCost(crac2.getLastInstant()));
 
         // check metadata
         Metadata metadata = results.getExtension(Metadata.class);
@@ -181,9 +194,9 @@ class MarmotTest {
 
         TimeCoupledCostResult costResult = results.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
-        assertEquals(0., costResult.getFunctionalCost(crac1.getLastInstant(), timestamp1));
-        assertEquals(26510, costResult.getFunctionalCost(crac2.getLastInstant(), timestamp2));
-        assertEquals(26510, costResult.getFunctionalCost(crac3.getLastInstant(), timestamp3));
+        assertEquals(0., costResult.get(timestamp1).getFunctionalCost(crac1.getLastInstant()));
+        assertEquals(26510, costResult.get(timestamp2).getFunctionalCost(crac2.getLastInstant()));
+        assertEquals(26510, costResult.get(timestamp3).getFunctionalCost(crac3.getLastInstant()));
 
         assertNotNull(results.getExtension(PreTimeCouplingOverloadedCnecs.class));
         assertTrue(results.getExtension(PreTimeCouplingOverloadedCnecs.class).getCriticalCnecIds().isEmpty());
@@ -233,9 +246,9 @@ class MarmotTest {
 
         TimeCoupledCostResult costResult = results.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
-        assertEquals(0., costResult.getFunctionalCost(crac1.getLastInstant(), timestamp1));
-        assertEquals(26510, costResult.getFunctionalCost(crac2.getLastInstant(), timestamp2));
-        assertEquals(26510, costResult.getFunctionalCost(crac3.getLastInstant(), timestamp3));
+        assertEquals(0., costResult.get(timestamp1).getFunctionalCost(crac1.getLastInstant()));
+        assertEquals(26510, costResult.get(timestamp2).getFunctionalCost(crac2.getLastInstant()));
+        assertEquals(26510, costResult.get(timestamp3).getFunctionalCost(crac3.getLastInstant()));
 
         // Clean created networks
         cleanExistingNetwork(getResourcesPath().concat(networkFilePathPostIcsImport));
@@ -292,9 +305,9 @@ class MarmotTest {
 
         TimeCoupledCostResult costResult = results.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
-        assertEquals(16510., costResult.getFunctionalCost(crac1.getLastInstant(), timestamp1));
-        assertEquals(26510, costResult.getFunctionalCost(crac2.getLastInstant(), timestamp2));
-        assertEquals(26510, costResult.getFunctionalCost(crac3.getLastInstant(), timestamp3));
+        assertEquals(16510., costResult.get(timestamp1).getFunctionalCost(crac1.getLastInstant()));
+        assertEquals(26510, costResult.get(timestamp2).getFunctionalCost(crac2.getLastInstant()));
+        assertEquals(26510, costResult.get(timestamp3).getFunctionalCost(crac3.getLastInstant()));
 
         // Clean created networks
         cleanExistingNetwork(getResourcesPath().concat(networkFilePathPostIcsImport));
@@ -344,8 +357,8 @@ class MarmotTest {
 
         TimeCoupledCostResult costResult = results.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
-        assertEquals(20., costResult.getFunctionalCost(crac1.getLastInstant(), timestamp1));
-        assertEquals(20., costResult.getFunctionalCost(crac2.getLastInstant(), timestamp2));
+        assertEquals(20., costResult.get(timestamp1).getFunctionalCost(crac1.getLastInstant()));
+        assertEquals(20., costResult.get(timestamp2).getFunctionalCost(crac2.getLastInstant()));
 
         // Clean created networks
         cleanExistingNetwork(getResourcesPath().concat(networkFilePathPostIcsImport));
@@ -666,8 +679,8 @@ class MarmotTest {
         assertEquals(0.0, timeCoupledRaoResult.getExtension(CostResult.class).getFunctionalCost(crac00.getPreventiveInstant()));
         TimeCoupledCostResult costResult = timeCoupledRaoResult.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
-        assertEquals(0.0, costResult.getFunctionalCost(crac00.getPreventiveInstant(), crac00.getTimestamp().orElseThrow()));
-        assertEquals(0.0, costResult.getFunctionalCost(crac01.getPreventiveInstant(), crac01.getTimestamp().orElseThrow()));
+        assertEquals(0.0, costResult.get(crac00.getTimestamp().orElseThrow()).getFunctionalCost(crac00.getPreventiveInstant()));
+        assertEquals(0.0, costResult.get(crac01.getTimestamp().orElseThrow()).getFunctionalCost(crac01.getPreventiveInstant()));
 
         listAppender.stop();
 
@@ -706,7 +719,7 @@ class MarmotTest {
         OffsetDateTime timestamp = crac.getTimestamp().orElseThrow();
         TimeCoupledCostResult costResult = timeCoupledRaoResult.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
-        assertEquals(expectedFunctionalCost, costResult.getFunctionalCost(crac.getPreventiveInstant(), timestamp));
+        assertEquals(expectedFunctionalCost, costResult.get(timestamp).getFunctionalCost(crac.getPreventiveInstant()));
         assertEquals(expectedRdSetPoint, timeCoupledRaoResult.getOptimizedSetPointOnState(crac.getPreventiveState(), crac.getRangeAction("redispatchingAction")));
     }
 
@@ -796,8 +809,8 @@ class MarmotTest {
         TimeCoupledCostResult costResult = timeCoupledRaoResult.getExtension(TimeCoupledCostResult.class);
         assertNotNull(costResult);
 
-        assertEquals(41.0, costResult.getFunctionalCost(crac00.getPreventiveInstant(), OffsetDateTime.of(2026, 5, 28, 0, 30, 0, 0, ZoneOffset.UTC)));
-        assertEquals(41.0, costResult.getFunctionalCost(crac01.getPreventiveInstant(), OffsetDateTime.of(2026, 5, 28, 1, 30, 0, 0, ZoneOffset.UTC)));
+        assertEquals(41.0, costResult.get(OffsetDateTime.of(2026, 5, 28, 0, 30, 0, 0, ZoneOffset.UTC)).getFunctionalCost(crac00.getPreventiveInstant()));
+        assertEquals(41.0, costResult.get(OffsetDateTime.of(2026, 5, 28, 1, 30, 0, 0, ZoneOffset.UTC)).getFunctionalCost(crac01.getPreventiveInstant()));
 
         assertEquals(-3, timeCoupledRaoResult.getOptimizedTapOnState(crac00.getPreventiveState(), crac00.getPstRangeAction("pstFr1Fr2")));
         assertEquals(-3, timeCoupledRaoResult.getOptimizedTapOnState(crac01.getPreventiveState(), crac01.getPstRangeAction("pstFr1Fr2")));

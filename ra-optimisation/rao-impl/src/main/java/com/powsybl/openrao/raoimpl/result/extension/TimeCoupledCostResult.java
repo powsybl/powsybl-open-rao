@@ -12,6 +12,8 @@ import com.powsybl.openrao.commons.TemporalDataImpl;
 import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
 
 import java.time.OffsetDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -21,6 +23,16 @@ public final class TimeCoupledCostResult extends AbstractTimeCoupledRaoResultExt
 
     private TimeCoupledCostResult(TemporalData<CostResult> costResults) {
         super(costResults);
+    }
+
+    public Set<String> getVirtualCostNames() {
+        Set<String> allVirtualCostNames = new HashSet<>();
+        resultPerTimestamp.getDataPerTimestamp().values().forEach(costResult -> allVirtualCostNames.addAll(costResult.getVirtualCostNames()));
+        return allVirtualCostNames;
+    }
+
+    public Set<String> getVirtualCostNames(OffsetDateTime timestamp) {
+        return get(timestamp).getVirtualCostNames();
     }
 
     @Override

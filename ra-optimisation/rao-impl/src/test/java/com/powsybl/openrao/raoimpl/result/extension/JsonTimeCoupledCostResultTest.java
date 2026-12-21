@@ -99,11 +99,11 @@ class JsonTimeCoupledCostResultTest {
     void testDeserialize() throws IOException {
         TimeCoupledCostResult result = deserialize(JSON);
         assertEquals(List.of(TIMESTAMP_1, TIMESTAMP_2), result.getTimestamps());
-        assertEquals(100.0, result.getFunctionalCost(null, TIMESTAMP_1));
-        assertEquals(15.0, result.getVirtualCost(null, TIMESTAMP_1));
-        assertEquals(10.0, result.getVirtualCost(null, "mnec", TIMESTAMP_1));
-        assertEquals(5.0, result.getVirtualCost(null, "loopflow", TIMESTAMP_1));
-        assertEquals(1200.0, result.getCost(null, TIMESTAMP_2));
+        assertEquals(100.0, result.get(TIMESTAMP_1).getFunctionalCost(null));
+        assertEquals(15.0, result.get(TIMESTAMP_1).getVirtualCost(null));
+        assertEquals(10.0, result.get(TIMESTAMP_1).getVirtualCost(null, "mnec"));
+        assertEquals(5.0, result.get(TIMESTAMP_1).getVirtualCost(null, "loopflow"));
+        assertEquals(1200.0, result.get(TIMESTAMP_2).getCost(null));
         assertEquals(Set.of("mnec", "loopflow", "sensi-failure"), result.getVirtualCostNames());
     }
 
