@@ -31,10 +31,14 @@ public record IteratingLinearOptimizerInput(Network network, OptimizationPerimet
                                             RangeActionActivationResult raActivationFromParentLeaf,
                                             NetworkActionsResult appliedNetworkActionsInPrimaryState,
                                             ObjectiveFunction objectiveFunction, ToolProvider toolProvider,
-                                            Instant outageInstant) {
+                                            Instant outageInstant, CounterTradeRuntimeData counterTradeRuntimeData) {
 
     public static IteratingLinearOptimizerInputBuilder create() {
         return new IteratingLinearOptimizerInputBuilder();
+    }
+
+    public IteratingLinearOptimizerInput {
+        counterTradeRuntimeData = counterTradeRuntimeData == null ? CounterTradeRuntimeData.empty() : counterTradeRuntimeData;
     }
 
     // FIXME: not sure that we need a builder for a record class
@@ -52,6 +56,7 @@ public record IteratingLinearOptimizerInput(Network network, OptimizationPerimet
         private ObjectiveFunction objectiveFunction;
         private ToolProvider toolProvider;
         private Instant outageInstant;
+        private CounterTradeRuntimeData counterTradeRuntimeData;
 
         public IteratingLinearOptimizerInputBuilder withNetwork(Network network) {
             this.network = network;
@@ -75,6 +80,11 @@ public record IteratingLinearOptimizerInput(Network network, OptimizationPerimet
 
         public IteratingLinearOptimizerInputBuilder withPrePerimeterSetpoints(RangeActionSetpointResult prePerimeterSetpoints) {
             this.prePerimeterSetpoints = prePerimeterSetpoints;
+            return this;
+        }
+
+        public IteratingLinearOptimizerInputBuilder withCounterTradeRuntimeData(CounterTradeRuntimeData counterTradeRuntimeData) {
+            this.counterTradeRuntimeData = counterTradeRuntimeData == null ? CounterTradeRuntimeData.empty() : counterTradeRuntimeData;
             return this;
         }
 
@@ -131,7 +141,8 @@ public record IteratingLinearOptimizerInput(Network network, OptimizationPerimet
                 appliedNetworkActionsInPrimaryState,
                 objectiveFunction,
                 toolProvider,
-                outageInstant);
+                outageInstant,
+                counterTradeRuntimeData);
         }
     }
 }

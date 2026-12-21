@@ -16,6 +16,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.algorithms.SearchTree;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs.SearchTreeInput;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
@@ -77,6 +78,26 @@ final class CastorSearchTreeHelper {
                                             final boolean verbose,
                                             final ReportNode reportNode,
                                             final RaoInterrupter raoInterrupter) {
+
+        return runSearchTree(network, optPerimeter, objectiveFunction, initialFlowResult, prePerimeterResult,
+                CounterTradeRuntimeData.empty(), appliedRemedialActions, toolProvider, outageInstant,
+                searchTreeParameters, verbose, reportNode,
+                raoInterrupter);
+    }
+
+    static OptimizationResult runSearchTree(final Network network,
+                                            final OptimizationPerimeter optPerimeter,
+                                            final ObjectiveFunction objectiveFunction,
+                                            final FlowResult initialFlowResult,
+                                            final PrePerimeterResult prePerimeterResult,
+                                            final CounterTradeRuntimeData counterTradeRuntimeData,
+                                            final AppliedRemedialActions appliedRemedialActions,
+                                            final ToolProvider toolProvider,
+                                            final Instant outageInstant,
+                                            final SearchTreeParameters searchTreeParameters,
+                                            final boolean verbose,
+                                            final ReportNode reportNode,
+                                            final RaoInterrupter raoInterrupter) {
         SearchTreeInput searchTreeInput = SearchTreeInput.create()
             .withNetwork(network)
             .withOptimizationPerimeter(optPerimeter)
@@ -86,6 +107,7 @@ final class CastorSearchTreeHelper {
             .withObjectiveFunction(objectiveFunction)
             .withToolProvider(toolProvider)
             .withOutageInstant(outageInstant)
+            .withCounterTradeRuntimeData(counterTradeRuntimeData)
             .build();
 
         return new SearchTree(searchTreeInput, searchTreeParameters, verbose, reportNode, raoInterrupter).run().join();

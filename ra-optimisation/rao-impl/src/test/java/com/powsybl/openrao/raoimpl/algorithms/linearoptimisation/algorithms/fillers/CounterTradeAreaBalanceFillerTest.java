@@ -22,6 +22,7 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPVariable;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
@@ -90,7 +91,7 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         OptimizationPerimeter perimeter = Mockito.mock(OptimizationPerimeter.class);
         when(perimeter.getFlowCnecs()).thenReturn(flowCnecs);
         when(perimeter.getRangeActionsPerState()).thenReturn(Map.of(state, rangeActions));
-        return new CounterTradeAreaBalanceFiller(perimeter, Map.of(state, counterTrades), null, Unit.MEGAWATT, null);
+        return new CounterTradeAreaBalanceFiller(perimeter, Map.of(state, counterTrades), CounterTradeRuntimeData.empty(), null, Unit.MEGAWATT, null);
     }
 
     // Check that A at +30 is sent to B through the border, gA1 filled to 20 before gA2, B going down by 30

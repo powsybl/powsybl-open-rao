@@ -18,6 +18,8 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeAction
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPVariable;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.BorderKey;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
@@ -36,18 +38,23 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
     protected final OptimizationPerimeter optimizationContext;
     protected final Set<FlowCnec> flowCnecs;
     private final Map<State, List<CounterTradeRangeAction>> counterTradeActions;
+    private final CounterTradeRuntimeData counterTradeRuntimeData;
     protected final SearchTreeRaoRangeActionsOptimizationParameters rangeActionParametersExtension;
     protected final Unit unit;
     private final OffsetDateTime timestamp;
 
+    private record Bounds(double lb, double ub) { }
+
     public CounterTradeAreaBalanceFiller(OptimizationPerimeter optimizationContext,
                                          Map<State, Set<CounterTradeRangeAction>> counterTradeActions,
+                                         CounterTradeRuntimeData counterTradeRuntimeData,
                                          SearchTreeRaoRangeActionsOptimizationParameters rangeActionParametersExtension,
                                          Unit unit,
                                          OffsetDateTime timestamp) {
         this.optimizationContext = optimizationContext;
         this.flowCnecs = new TreeSet<>(Comparator.comparing(Identifiable::getId));
         this.flowCnecs.addAll(optimizationContext.getFlowCnecs());
+        this.counterTradeRuntimeData = counterTradeRuntimeData;
         this.rangeActionParametersExtension = rangeActionParametersExtension;
         this.unit = unit;
         this.timestamp = timestamp;
@@ -258,7 +265,19 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         CounterTradeGeneratorOrdering second = (areaFirst ? neighbourRa : ra).getGeneratorOrdering();
         double upper = Math.min(first.maxUpwardMagnitude(), second.maxDownwardMagnitude());
         double lower = -Math.min(first.maxDownwardMagnitude(), second.maxUpwardMagnitude());
-        return linearProblem.addCounterTradeBorderExchangeVariable(lower, upper, areaId, neighbourId, state);
+
+        // the exchange must keep the direction it has in the initial state and reduce the initial exchange.
+        Bounds reduction = exchangeReductionBounds(
+                counterTradeRuntimeData.initialExchange(BorderKey.of(areaId, neighbourId)).orElse(Double.NaN));
+        return linearProblem.addCounterTradeBorderExchangeVariable(
+                Math.max(lower, reduction.lb()), Math.min(upper, reduction.ub()), areaId, neighbourId, state);
+    }
+
+    private static Bounds exchangeReductionBounds(double initialExchange) {
+        if (Double.isNaN(initialExchange)) {
+            return new Bounds(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
+        }
+        return new Bounds(Math.min(0, -initialExchange), Math.max(0, -initialExchange));
     }
 
     private static String borderKey(String areaId, String neighbourId) {

@@ -284,6 +284,7 @@ public class Leaf implements OptimizationResult {
                     .withObjectiveFunction(searchTreeInput.getObjectiveFunction())
                     .withToolProvider(searchTreeInput.getToolProvider())
                     .withOutageInstant(searchTreeInput.getOutageInstant())
+                    .withCounterTradeRuntimeData(searchTreeInput.getCounterTradeRuntimeData())
                     .build();
 
             // build parameters

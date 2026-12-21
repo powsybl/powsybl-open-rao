@@ -260,6 +260,19 @@ public final class CommonReports {
         BUSINESS_WARNS.warn("Counter-trade area {} has no connected area with a counter-trade action: its setpoint is forced to 0", areaId);
     }
 
+    public static void reportCounterTradeNoInitialExchange(final ReportNode parentNode, final String raId, final String areaId, final String neighbourId) {
+        parentNode.newReportNode()
+                .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoInitialExchanges")
+                .withUntypedValue("raId", raId)
+                .withUntypedValue("areaId", areaId)
+                .withUntypedValue("neighbourId", neighbourId)
+                .withSeverity(WARN_SEVERITY)
+                .add();
+
+        BUSINESS_WARNS.warn("Counter-trade range action {} has no counterpart on the {} border." +
+                "The initial exchanges on the {}-{} border will not be considered.", raId, neighbourId, areaId, neighbourId);
+    }
+
     public static void reportCounterTradeNoCounterpart(final ReportNode parentNode, final String raId, final String areaId, final String neighbourId) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoCounterpart")
