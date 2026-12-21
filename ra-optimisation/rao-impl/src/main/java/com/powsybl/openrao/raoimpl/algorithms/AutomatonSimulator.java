@@ -322,7 +322,7 @@ public final class AutomatonSimulator {
                     rangeAutomatonSimulationResult.activatedRangeActions(),
                     rangeAutomatonSimulationResult.rangeActionsWithSetpoint(),
                     automatonState,
-                    "after topological automatons simulation for speed %s.".formatted(speed),
+                    String.format("after topological automatons simulation for speed %s.", speed),
                     simulationReportNode
                 );
             }
@@ -351,7 +351,7 @@ public final class AutomatonSimulator {
                     rangeAutomatonSimulationResult.activatedRangeActions(),
                     rangeAutomatonSimulationResult.rangeActionsWithSetpoint(),
                     automatonState,
-                    "after range automatons simulation for speed %s.".formatted(speed),
+                    String.format("after range automatons simulation for speed %s.", speed),
                     simulationReportNode
                 );
             }

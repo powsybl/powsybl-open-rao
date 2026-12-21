@@ -169,4 +169,20 @@ class JsonSerializationConstantsTest {
         OpenRaoException exception = assertThrows(OpenRaoException.class, () -> JsonSerializationConstants.deseralizeInstantKind("toto"));
         assertEquals("Unrecognized instant kind toto", exception.getMessage());
     }
+
+    @Test
+    void testDeserializeVariationDirectionUnrecognized() {
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> JsonSerializationConstants.deserializeVariationDirection("toto"));
+        assertEquals("Unexpected variation direction 'toto'.", exception.getMessage());
+    }
+
+    @Test
+    void testLogDeprecatedFieldThrowsWhenNotExpectedForVersion() throws Exception {
+        com.fasterxml.jackson.core.JsonParser jsonParser = new com.fasterxml.jackson.core.JsonFactory()
+            .createParser("{\"someField\": \"value\"}");
+        jsonParser.nextToken();
+        OpenRaoException exception = assertThrows(OpenRaoException.class,
+            () -> JsonSerializationConstants.logDeprecatedField(2, 7, "deprecated", jsonParser, String.class, "2.7"));
+        assertEquals("From version 2.7 onward, someField is no longer read in the CRAC.", exception.getMessage());
+    }
 }

@@ -8,6 +8,7 @@
 package com.powsybl.openrao.raoimpl.result.impl;
 
 import com.powsybl.iidm.network.TwoSides;
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
@@ -16,15 +17,18 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.impl.utils.CommonCracCreation;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * @author Joris Mancini {@literal <joris.mancini at rte-france.com>}
@@ -328,5 +332,16 @@ class RangeActionActivationResultImplTest {
 
         // HVDC range action is kept even when setpoint variation between states is 0, while Injection range action is not
         assertEquals(Set.of(hvdcRangeAction), rangeActionActivationResult.getActivatedRangeActions(curativeState));
+    }
+
+    @Test
+    void testPutResultThrowsForUnsupportedRangeActionType() {
+        RangeAction<?> unsupportedRangeAction = Mockito.mock(RangeAction.class);
+        Mockito.when(unsupportedRangeAction.getId()).thenReturn("unsupported-range-action");
+
+        RangeActionActivationResultImpl rangeActionActivationResult = new RangeActionActivationResultImpl(rangeActionSetpointResult);
+        OpenRaoException exception = assertThrows(OpenRaoException.class,
+            () -> rangeActionActivationResult.putResult(unsupportedRangeAction, pState, 10.));
+        assertEquals("Unsupported range action type for range action unsupported-range-action.", exception.getMessage());
     }
 }

@@ -78,7 +78,7 @@ public class JsonFlowResult implements RaoResultJsonUtils.ExtensionSerializer<Fl
                         jsonParser.nextToken();
                         flowCnec = crac.getFlowCnec(jsonParser.getValueAsString());
                         if (flowCnec == null) {
-                            throw new OpenRaoException("FlowCNEC %s does not exist in the CRAC.".formatted(jsonParser.getValueAsString()));
+                            throw new OpenRaoException(String.format("FlowCNEC %s does not exist in the CRAC.", jsonParser.getValueAsString()));
                         }
                     }
                     case "initial" -> deserializeForInstant(jsonParser, flowResultBuilder, flowCnec, null, crac);
@@ -194,7 +194,7 @@ public class JsonFlowResult implements RaoResultJsonUtils.ExtensionSerializer<Fl
                     deserializeForUnit(jsonParser, flowResultBuilder, flowCnec, instant, Unit.MEGAWATT);
                 }
                 default ->
-                    throw new OpenRaoException("Unsupported unit for flow values: %s.".formatted(jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unsupported unit for flow values: %s.", jsonParser.currentName()));
             }
         }
     }
@@ -211,7 +211,7 @@ public class JsonFlowResult implements RaoResultJsonUtils.ExtensionSerializer<Fl
                     deserializeForSide(jsonParser, flowResultBuilder, flowCnec, instant, unit, TwoSides.TWO);
                 }
                 default ->
-                    throw new OpenRaoException("Unsupported side for flow values: %s.".formatted(jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unsupported side for flow values: %s.", jsonParser.currentName()));
             }
         }
     }
@@ -235,7 +235,7 @@ public class JsonFlowResult implements RaoResultJsonUtils.ExtensionSerializer<Fl
                     flowResultBuilder.addPtdfZonalSumMeasurement(jsonParser.getDoubleValue(), instant, flowCnec, side);
                 }
                 default ->
-                    throw new OpenRaoException("Unsupported flow value: %s.".formatted(jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unsupported flow value: %s.", jsonParser.currentName()));
             }
         }
     }

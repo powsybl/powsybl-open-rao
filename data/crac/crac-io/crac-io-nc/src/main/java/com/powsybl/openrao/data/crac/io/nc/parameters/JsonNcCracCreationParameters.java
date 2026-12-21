@@ -149,11 +149,11 @@ public class JsonNcCracCreationParameters implements JsonCracCreationParameters.
                 } else if (APPLICATION_TIME.equals(jsonParser.currentName())) {
                     applicationTime = jsonParser.nextIntValue(0);
                 } else {
-                    throw new OpenRaoException("Unexpected field in %s: %s".formatted(CURATIVE_INSTANTS, jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unexpected field in %s: %s", CURATIVE_INSTANTS, jsonParser.currentName()));
                 }
             }
             if (name == null || applicationTime == null) {
-                throw new OpenRaoException("Incomplete data for curative instant; please provide both a %s and an %s".formatted(NAME, APPLICATION_TIME));
+                throw new OpenRaoException(String.format("Incomplete data for curative instant; please provide both a %s and an %s", NAME, APPLICATION_TIME));
             }
             curativeInstants.put(name, applicationTime);
         }

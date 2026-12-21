@@ -95,12 +95,12 @@ public final class FlowCnecArrayDeserializer {
                         jsonParser.nextToken();
                         if (networkElementId == null) {
                             throw new OpenRaoException(
-                                "Cannot deserialize %s before %s for FlowCNECs.".formatted(JsonSerializationConstants.THRESHOLDS, JsonSerializationConstants.NETWORK_ELEMENT_ID)
+                                String.format("Cannot deserialize %s before %s for FlowCNECs.", JsonSerializationConstants.THRESHOLDS, JsonSerializationConstants.NETWORK_ELEMENT_ID)
                             );
                         }
                         IidmCnecElementHelper cnecElementHelper = new IidmCnecElementHelper(networkElementId, network);
                         if (!cnecElementHelper.isValid()) {
-                            throw new OpenRaoException("Error occurred during FlowCNEC deserialization: %s".formatted(cnecElementHelper.getInvalidReason()));
+                            throw new OpenRaoException(String.format("Error occurred during FlowCNEC deserialization: %s", cnecElementHelper.getInvalidReason()));
                         }
                         BranchThresholdArrayDeserializer.deserialize(jsonParser, flowCnecAdder, cnecElementHelper, version);
                         break;

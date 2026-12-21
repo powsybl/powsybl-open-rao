@@ -233,10 +233,10 @@ public class Monitoring {
             Optional<String> executionDetails = metadata.getExecutionDetails();
             if (executionDetails.isPresent()) {
                 metadata = new Metadata(metadata, executionDetails.get()
-                    + " and went through %s monitoring".formatted(physicalParameter.toString().toLowerCase())
+                    + String.format(" and went through %s monitoring", physicalParameter.toString().toLowerCase())
                 );
             } else {
-                metadata = new Metadata(metadata, "RAO went through %s monitoring".formatted(physicalParameter.toString().toLowerCase()));
+                metadata = new Metadata(metadata, String.format("RAO went through %s monitoring", physicalParameter.toString().toLowerCase()));
             }
             raoResultWithMonitoring.addExtension(Metadata.class, metadata);
         }

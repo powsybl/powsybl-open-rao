@@ -118,7 +118,7 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
                 }
                 case "terminationReason" -> metadataBuilder.withTerminationReason(getTerminationReason(jsonParser.nextTextValue()));
                 default ->
-                    throw new OpenRaoException("Unknown metadata field: %s.".formatted(jsonParser.currentName()));
+                    throw new OpenRaoException(String.format("Unknown metadata field: %s.", jsonParser.currentName()));
             }
         }
         return metadataBuilder.build();
@@ -170,7 +170,7 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
                     case "contingency" -> contingency = crac.getContingency(jsonParser.nextTextValue());
                     case "timestamp" -> jsonParser.nextToken();
                     default ->
-                        throw new OpenRaoException("Unknown computationStatusMap field in metadata: %s.".formatted(jsonParser.currentName()));
+                        throw new OpenRaoException(String.format("Unknown computationStatusMap field in metadata: %s.", jsonParser.currentName()));
                 }
             }
             if (computationStatus != null && instant != null) {
@@ -187,7 +187,7 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
         if (contingency == null) {
             State preventiveState = crac.getPreventiveState();
             if (!instant.isPreventive()) {
-                throw new OpenRaoException("No state for instant %s can be defined without a contingency.".formatted(instant.getId()));
+                throw new OpenRaoException(String.format("No state for instant %s can be defined without a contingency.", instant.getId()));
             }
             return preventiveState;
         }

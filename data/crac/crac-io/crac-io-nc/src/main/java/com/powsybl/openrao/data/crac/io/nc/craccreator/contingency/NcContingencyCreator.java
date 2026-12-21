@@ -117,27 +117,27 @@ public class NcContingencyCreator {
         if (incorrectContingentStatusElements.size() == nativeContingencyEquipments.size()) {
             throw new OpenRaoImportException(
                 ImportStatus.INCONSISTENCY_IN_DATA,
-                formatNotImportedMessage(contingencyId, "all contingency equipments have an incorrect contingent status: %s".formatted(String.join(", ", incorrectContingentStatusElements)))
+                formatNotImportedMessage(contingencyId, String.format("all contingency equipments have an incorrect contingent status: %s", String.join(", ", incorrectContingentStatusElements)))
             );
         }
 
         if (missingNetworkElements.size() == nativeContingencyEquipments.size()) {
             throw new OpenRaoImportException(
                 ImportStatus.INCONSISTENCY_IN_DATA,
-                formatNotImportedMessage(contingencyId, "all contingency equipments are missing in the network: %s".formatted(String.join(", ", missingNetworkElements)))
+                formatNotImportedMessage(contingencyId, String.format("all contingency equipments are missing in the network: %s", String.join(", ", missingNetworkElements)))
             );
         }
 
         if (!incorrectContingentStatusElements.isEmpty()) {
-            alterations.add("Incorrect contingent status for equipment(s): %s.".formatted(String.join(", ", incorrectContingentStatusElements)));
+            alterations.add(String.format("Incorrect contingent status for equipment(s): %s.", String.join(", ", incorrectContingentStatusElements)));
         }
 
         if (!missingNetworkElements.isEmpty()) {
-            alterations.add("Missing contingent equipment(s) in network: %s.".formatted(String.join(", ", missingNetworkElements)));
+            alterations.add(String.format("Missing contingent equipment(s) in network: %s.", String.join(", ", missingNetworkElements)));
         }
     }
 
     private static String formatNotImportedMessage(String contingencyId, String reason) {
-        return "Contingency %s will not be imported because %s".formatted(contingencyId, reason);
+        return String.format("Contingency %s will not be imported because %s", contingencyId, reason);
     }
 }

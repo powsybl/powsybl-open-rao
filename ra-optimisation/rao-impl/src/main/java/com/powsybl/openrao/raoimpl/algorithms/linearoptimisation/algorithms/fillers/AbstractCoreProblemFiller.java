@@ -449,7 +449,7 @@ public abstract class AbstractCoreProblemFiller implements ProblemFiller {
         } else if (rangeAction instanceof InjectionRangeAction) {
             return rangeActionParameters.getInjectionRAMinImpactThreshold();
         } else {
-            throw new OpenRaoException("Unexpected type of range action: '%s'.".formatted(rangeAction.getClass().getSimpleName()));
+            throw new OpenRaoException(String.format("Unexpected type of range action: '%s'.", rangeAction.getClass().getSimpleName()));
         }
     }
 }

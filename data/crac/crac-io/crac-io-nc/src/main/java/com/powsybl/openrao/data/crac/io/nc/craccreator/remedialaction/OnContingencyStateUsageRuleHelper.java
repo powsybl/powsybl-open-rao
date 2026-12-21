@@ -20,7 +20,8 @@ import java.util.Set;
  */
 public final class OnContingencyStateUsageRuleHelper {
 
-    private OnContingencyStateUsageRuleHelper() { }
+    private OnContingencyStateUsageRuleHelper() {
+    }
 
     public static Map<String, AssociationStatus> processContingenciesLinkedToRemedialAction(Crac crac,
                                                                                             String remedialActionId,
@@ -31,8 +32,15 @@ public final class OnContingencyStateUsageRuleHelper {
             if (contingencyStatusMap.containsKey(nativeContingencyWithRemedialAction.contingency())) {
                 contingencyStatusMap.put(
                     nativeContingencyWithRemedialAction.contingency(),
-                    new AssociationStatus(false, ("OnContingencyState usage rule for remedial action %s with contingency %s ignored because this contingency " +
-                        "has several conflictual links to the remedial action.").formatted(remedialActionId, nativeContingencyWithRemedialAction.contingency()))
+                    new AssociationStatus(
+                        false,
+                        String.format(
+                            "OnContingencyState usage rule for remedial action %s with contingency %s ignored because this contingency " +
+                                "has several conflictual links to the remedial action.",
+                            remedialActionId,
+                            nativeContingencyWithRemedialAction.contingency()
+                        )
+                    )
                 );
                 continue;
             }
@@ -41,8 +49,15 @@ public final class OnContingencyStateUsageRuleHelper {
             if (contingency == null) {
                 contingencyStatusMap.put(
                     nativeContingencyWithRemedialAction.contingency(),
-                    new AssociationStatus(false, ("OnContingencyState usage rule for remedial action %s with contingency %s ignored because this contingency " +
-                        "does not exist or was not imported by OpenRAO.").formatted(remedialActionId, nativeContingencyWithRemedialAction.contingency()))
+                    new AssociationStatus(
+                        false,
+                        String.format(
+                            "OnContingencyState usage rule for remedial action %s with contingency %s ignored because this contingency " +
+                                "does not exist or was not imported by OpenRAO.",
+                            remedialActionId,
+                            nativeContingencyWithRemedialAction.contingency()
+                        )
+                    )
                 );
                 continue;
             }
@@ -50,8 +65,15 @@ public final class OnContingencyStateUsageRuleHelper {
             if (!nativeContingencyWithRemedialAction.normalEnabled()) {
                 contingencyStatusMap.put(
                     nativeContingencyWithRemedialAction.contingency(),
-                    new AssociationStatus(false, ("OnContingencyState usage rule for remedial action %s with contingency %s ignored because " +
-                        "the association is disabled.").formatted(remedialActionId, nativeContingencyWithRemedialAction.contingency()))
+                    new AssociationStatus(
+                        false,
+                        String.format(
+                            "OnContingencyState usage rule for remedial action %s with contingency %s ignored because " +
+                                "the association is disabled.",
+                            remedialActionId,
+                            nativeContingencyWithRemedialAction.contingency()
+                        )
+                    )
                 );
                 continue;
             }
@@ -59,8 +81,15 @@ public final class OnContingencyStateUsageRuleHelper {
             if (!nativeContingencyWithRemedialAction.isIncluded()) {
                 contingencyStatusMap.put(
                     nativeContingencyWithRemedialAction.contingency(),
-                    new AssociationStatus(false, ("OnContingencyState usage rule for remedial action %s with contingency %s ignored because only included " +
-                        "combinationConstraintKinds are supported.").formatted(remedialActionId, nativeContingencyWithRemedialAction.contingency()))
+                    new AssociationStatus(
+                        false,
+                        String.format(
+                            "OnContingencyState usage rule for remedial action %s with contingency %s ignored because only included " +
+                                "combinationConstraintKinds are supported.",
+                            remedialActionId,
+                            nativeContingencyWithRemedialAction.contingency()
+                        )
+                    )
                 );
                 continue;
             }

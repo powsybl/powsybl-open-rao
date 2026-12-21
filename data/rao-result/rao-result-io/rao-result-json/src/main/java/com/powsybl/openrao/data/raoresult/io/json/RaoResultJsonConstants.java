@@ -280,7 +280,7 @@ public final class RaoResultJsonConstants {
             try {
                 physicalParameter = PhysicalParameter.valueOf(jsonParser.currentName().toUpperCase());
             } catch (IllegalArgumentException e) {
-                throw new OpenRaoException("Unknown physical parameter %s".formatted(jsonParser.currentName()));
+                throw new OpenRaoException(String.format("Unknown physical parameter %s", jsonParser.currentName()));
             }
             raoResultBuilder.withSecurityStatus(physicalParameter, jsonParser.getBooleanValue());
         }

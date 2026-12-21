@@ -108,7 +108,7 @@ final class RemedialActionActivationsDeserializer {
                 }
                 case PstRangeAction pstRangeAction -> {
                     if (tap == null) {
-                        throw new JsonParseException(jsonParser, "Missing tap for PST range action '%s'.".formatted(remedialAction.getId()));
+                        throw new JsonParseException(jsonParser, String.format("Missing tap for PST range action '%s'.", remedialAction.getId()));
                     }
                     checkNoSetPoint(remedialAction, setPoint, jsonParser);
                     activatedPstRangeActions.put(pstRangeAction, tap);
@@ -116,7 +116,7 @@ final class RemedialActionActivationsDeserializer {
                 case StandardRangeAction<?> standardRangeAction -> {
                     checkNoTap(remedialAction, tap, jsonParser);
                     if (setPoint == null) {
-                        throw new JsonParseException(jsonParser, "Missing set-point for standard range action '%s'.".formatted(remedialAction.getId()));
+                        throw new JsonParseException(jsonParser, String.format("Missing set-point for standard range action '%s'.", remedialAction.getId()));
                     }
                     activatedStandardRangeActions.put(standardRangeAction, setPoint);
                 }
@@ -128,13 +128,13 @@ final class RemedialActionActivationsDeserializer {
 
     private static void checkNoTap(RemedialAction<?> remedialAction, Integer tap, JsonParser jsonParser) throws IOException {
         if (tap != null) {
-            throw new JsonParseException(jsonParser, "Cannot define a tap for remedial action '%s' because it is not a PST range action.".formatted(remedialAction.getId()));
+            throw new JsonParseException(jsonParser, String.format("Cannot define a tap for remedial action '%s' because it is not a PST range action.", remedialAction.getId()));
         }
     }
 
     private static void checkNoSetPoint(RemedialAction<?> remedialAction, Double setPoint, JsonParser jsonParser) throws IOException {
         if (setPoint != null) {
-            throw new JsonParseException(jsonParser, "Cannot define a set-point for remedial action '%s' because it is not a standard range action.".formatted(remedialAction.getId()));
+            throw new JsonParseException(jsonParser, String.format("Cannot define a set-point for remedial action '%s' because it is not a standard range action.", remedialAction.getId()));
         }
     }
 }

@@ -270,7 +270,7 @@ public class FlowCnecCreator extends AbstractCnecCreator {
 
             linkedContingencies.forEach(contingency ->
                 thresholds.forEach((acceptableDuration, thresholdPerSide) ->
-                       addCurativeFlowCnec(networkElement, useMaxAndMinThresholds, instantToDurationMaps, forceUseOfPatl, contingency, acceptableDuration, thresholdPerSide)
+                    addCurativeFlowCnec(networkElement, useMaxAndMinThresholds, instantToDurationMaps, forceUseOfPatl, contingency, acceptableDuration, thresholdPerSide)
                 )
             );
         }
@@ -297,8 +297,9 @@ public class FlowCnecCreator extends AbstractCnecCreator {
             if (acceptableDuration == Integer.MAX_VALUE && thresholdPerSide.keySet().stream().anyMatch(twoSides -> Boolean.TRUE.equals(forceUseOfPatl.get(twoSides)))) {
                 ncCnecCreationContexts.add(StandardElementaryCreationContext.imported(
                     nativeAssessedElement.mrid(), cnecName, cnecName, true,
-                    "TSO %s does not use PATL in final state but has no TATL defined for branch %s on at least one of its sides, PATL will be used"
-                        .formatted(NcCracUtils.safeGetOperator(nativeAssessedElement.operator()), networkElement.getId())));
+                    String.format(
+                        "TSO %s does not use PATL in final state but has no TATL defined for branch %s on at least one of its sides, PATL will be used",
+                        NcCracUtils.safeGetOperator(nativeAssessedElement.operator()), networkElement.getId())));
             } else {
                 ncCnecCreationContexts.add(StandardElementaryCreationContext.imported(nativeAssessedElement.mrid(), cnecName, cnecName, false, ""));
             }

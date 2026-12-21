@@ -94,10 +94,10 @@ public class NetworkActionCreator {
 
         if (!hasElementaryActions) {
             throw new OpenRaoImportException(ImportStatus.NOT_FOR_RAO,
-                                             String.format(
-                                                 "Remedial action %s will not be imported because it has no elementary action",
-                                                 remedialActionId
-                                             )
+                String.format(
+                    "Remedial action %s will not be imported because it has no elementary action",
+                    remedialActionId
+                )
             );
         }
         return networkActionAdder;
@@ -216,8 +216,13 @@ public class NetworkActionCreator {
             actionAdder.withNetworkElement(rotatingMachineId).add();
             return true;
         } else {
-            alterations.add("Elementary rotating machine action on rotating machine %s for remedial action %s ignored because the RotatingMachineAction is disabled"
-                                .formatted(nativeRotatingMachineAction.rotatingMachineId(), remedialActionId));
+            alterations.add(
+                String.format(
+                    "Elementary rotating machine action on rotating machine %s for remedial action %s ignored because the RotatingMachineAction is disabled",
+                    nativeRotatingMachineAction.rotatingMachineId(),
+                    remedialActionId
+                )
+            );
             return false;
         }
     }
@@ -256,8 +261,13 @@ public class NetworkActionCreator {
                 .add();
             return true;
         } else {
-            alterations.add("Elementary shunt compensator modification on shunt compensator %s for remedial action %s ignored because the ShuntCompensatorModification is disabled"
-                                .formatted(nativeShuntCompensatorModification.shuntCompensatorId(), remedialActionId));
+            alterations.add(
+                String.format(
+                    "Elementary shunt compensator modification on shunt compensator %s for remedial action %s ignored because the ShuntCompensatorModification is disabled",
+                    nativeShuntCompensatorModification.shuntCompensatorId(),
+                    remedialActionId
+                )
+            );
             return false;
         }
     }
@@ -435,8 +445,12 @@ public class NetworkActionCreator {
                 .withActionType(nativeStaticPropertyRange.normalValue() == 0d ? ActionType.CLOSE : ActionType.OPEN).add();
             return true;
         } else {
-            alterations.add("Elementary topology action on switch %s for remedial action %s ignored because the TopologyAction is disabled"
-                                .formatted(nativeTopologyAction.switchId(), remedialActionId)
+            alterations.add(
+                String.format(
+                    "Elementary topology action on switch %s for remedial action %s ignored because the TopologyAction is disabled",
+                    nativeTopologyAction.switchId(),
+                    remedialActionId
+                )
             );
             return false;
         }

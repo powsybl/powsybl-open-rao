@@ -46,9 +46,9 @@ public final class JsonSchemaProvider {
     }
 
     public static Schema getSchema(Version version) {
-        InputStream schemaInputStream = getSchemaAsStream(SCHEMAS_NAME_PATTERN.formatted(version.major(), version.minor()));
+        InputStream schemaInputStream = getSchemaAsStream(String.format(SCHEMAS_NAME_PATTERN, version.major(), version.minor()));
         if (schemaInputStream == null) {
-            throw new OpenRaoException("v%s.%s is not a valid JSON CRAC version.".formatted(version.major(), version.minor()));
+            throw new OpenRaoException(String.format("v%s.%s is not a valid JSON CRAC version.", version.major(), version.minor()));
         }
         return getSchema(schemaInputStream);
     }

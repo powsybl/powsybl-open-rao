@@ -104,7 +104,8 @@ public abstract class AbstractCnecCreator {
 
     protected String getCnecName(String instantId, Contingency contingency) {
         // Need to include the mRID in the name in case the AssessedElement's name is not unique
-        return "%s (%s) - %s%s".formatted(
+        return String.format(
+            "%s (%s) - %s%s",
             nativeAssessedElement.getUniqueName(),
             nativeAssessedElement.mrid(),
             contingency == null ? "" : contingency.getName().orElse(contingency.getId()) + " - ",

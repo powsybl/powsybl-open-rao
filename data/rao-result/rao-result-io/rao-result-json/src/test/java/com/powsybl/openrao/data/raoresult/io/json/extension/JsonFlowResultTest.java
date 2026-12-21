@@ -333,4 +333,46 @@ public class JsonFlowResultTest {
             throw new AssertionError("Failed to parse JSON content");
         }
     }
+
+    @Test
+    void deserializeForUnknownSide() {
+        String expectedJson = "[{"
+            + "\"flowCnecId\":\"cnec1\","
+            + "\"preventive\":{\"megawatt\":{\"side3\":{\"flow\":300.00}}}"
+            + "}]";
+        when(crac.getFlowCnec("cnec1")).thenReturn(flowCnec);
+
+        DeserializationContext context = Mockito.mock(DeserializationContext.class);
+        when(context.getAttribute("crac")).thenReturn(crac);
+        when(context.getAttribute("flowUnits")).thenReturn(Set.of(Unit.MEGAWATT));
+
+        try (JsonParser parser = parserFrom(expectedJson)) {
+            OpenRaoException ex = assertThrows(OpenRaoException.class,
+                () -> new JsonFlowResult().deserialize(parser, context));
+            assertEquals("Unsupported side for flow values: side3.", ex.getMessage());
+        } catch (IOException e) {
+            throw new AssertionError("Failed to parse JSON content");
+        }
+    }
+
+    @Test
+    void deserializeForUnknownFlowValue() {
+        String expectedJson = "[{"
+            + "\"flowCnecId\":\"cnec1\","
+            + "\"preventive\":{\"ampere\":{\"side1\":{\"current\":300.00}}}"
+            + "}]";
+        when(crac.getFlowCnec("cnec1")).thenReturn(flowCnec);
+
+        DeserializationContext context = Mockito.mock(DeserializationContext.class);
+        when(context.getAttribute("crac")).thenReturn(crac);
+        when(context.getAttribute("flowUnits")).thenReturn(Set.of(Unit.AMPERE));
+
+        try (JsonParser parser = parserFrom(expectedJson)) {
+            OpenRaoException ex = assertThrows(OpenRaoException.class,
+                () -> new JsonFlowResult().deserialize(parser, context));
+            assertEquals("Unsupported flow value: current.", ex.getMessage());
+        } catch (IOException e) {
+            throw new AssertionError("Failed to parse JSON content");
+        }
+    }
 }
