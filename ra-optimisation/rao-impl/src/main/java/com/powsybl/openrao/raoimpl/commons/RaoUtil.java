@@ -11,7 +11,6 @@ import com.powsybl.action.GeneratorAction;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
-import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
@@ -104,11 +103,14 @@ public final class RaoUtil {
      */
     static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
         Map<String, Double> weights;
-        if (raoInput.getGlskProvider() == null) {
+        SensitivityVariableSet glsk = raoInput.getGlskProvider() == null ? null : raoInput.getGlskProvider().getData(ra.getAreaId());
+        if (glsk == null) {
             CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
             weights = computeProportionalShares(ra.getAreaId(), network);
         } else {
-            weights = getAreaWeights(ra, raoInput.getGlskProvider());
+            Map<String, Double> fileWeights = new LinkedHashMap<>();
+            glsk.getVariablesById().forEach((id, variable) -> fileWeights.put(id, variable.getWeight()));
+            weights = fileWeights;
         }
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,
@@ -118,16 +120,6 @@ public final class RaoUtil {
                 ra.getMaxAdmissibleSetpoint(0)
         );
         ra.initCounterTrading(weights, counterTradeGeneratorOrdering);
-    }
-
-    private static Map<String, Double> getAreaWeights(CounterTradeRangeAction ra, ZonalData<SensitivityVariableSet> glskProvider) {
-        SensitivityVariableSet glsk = glskProvider.getData(ra.getAreaId());
-        if (glsk == null) {
-            throw new OpenRaoException(format("No GLSK found for area %s of counter-trading action %s", ra.getAreaId(), ra.getId()));
-        }
-        Map<String, Double> weights = new LinkedHashMap<>();
-        glsk.getVariablesById().forEach((id, variable) -> weights.put(id, variable.getWeight()));
-        return weights;
     }
 
     /**

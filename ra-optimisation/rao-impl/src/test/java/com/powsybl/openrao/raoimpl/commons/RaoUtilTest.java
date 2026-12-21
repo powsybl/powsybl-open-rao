@@ -116,11 +116,12 @@ class RaoUtilTest {
     }
 
     @Test
-    void glskProviderWithoutAreaThrows() {
-        CounterTradeRangeAction ra = addCounterTradeAction("counterTradePt").withAreaId("PT").add();
+    void areaMissingFromGlskProviderGetsDefaultShares() {
+        CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
         addGlskProvider();
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP));
-        assertEquals("No GLSK found for area PT of counter-trading action counterTradePt", exception.getMessage());
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
+        assertEquals(CounterTradingUtils.computeProportionalShares("FR", network), ra.getGlsk().get("FR"));
+        assertNotNull(ra.getGeneratorOrdering());
     }
 
     @Test
