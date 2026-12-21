@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -172,6 +173,10 @@ public final class CostResult extends AbstractExtension<RaoResult> {
         return new CostResultBuilder();
     }
 
+    public static CostResultBuilder builder(CostResult costResult) {
+        return new CostResultBuilder(costResult);
+    }
+
     public static final class CostResultBuilder {
         private final ElementaryCostResult initialCostResult;
         private final Map<Instant, ElementaryCostResult> costResultPerInstant;
@@ -181,6 +186,12 @@ public final class CostResult extends AbstractExtension<RaoResult> {
             costResultPerInstant = new HashMap<>();
         }
 
+        private CostResultBuilder(CostResult costResult) {
+            initialCostResult = new ElementaryCostResult(costResult.initialCostResult);
+            costResultPerInstant = new HashMap<>();
+            costResult.costResultPerInstant.forEach((instant, result) -> costResultPerInstant.put(instant, new ElementaryCostResult(result)));
+        }
+
         public CostResultBuilder addFunctionalCostResult(Instant optimizedInstant, double functionalCost) {
             getOrCreateAppropriateResult(optimizedInstant).setFunctionalCost(functionalCost);
             return this;
@@ -188,6 +199,13 @@ public final class CostResult extends AbstractExtension<RaoResult> {
 
         public CostResultBuilder addVirtualCostResult(Instant optimizedInstant, String virtualCostName, double virtualCost) {
             getOrCreateAppropriateResult(optimizedInstant).setVirtualCost(virtualCostName, virtualCost);
+            return this;
+        }
+
+        /** Copies all costs effective at a non-null instant, including any fallback to an earlier result. */
+        public CostResultBuilder copyCostsForInstant(CostResult source, Instant instant) {
+            Objects.requireNonNull(instant);
+            costResultPerInstant.put(instant, new ElementaryCostResult(source.getAppropriateResult(instant)));
             return this;
         }
 
