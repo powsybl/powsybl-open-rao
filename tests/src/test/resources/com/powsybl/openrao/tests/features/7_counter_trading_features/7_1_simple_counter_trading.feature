@@ -43,7 +43,7 @@ Feature: 7.1: Simple CT Actions
   Scenario: 7.1.3: Preventive search tree RAO with 3 areas of 1 node
     Covers: CT actions on 3 areas, each with a single node, proportional GLSK.
     GLSK: generated automatically (no GLSK file).
-    Situation: the same overload as 7.1.2, now balanced by three counterparts instead of two.
+    Situation: one overload on each border, the two CT actions must be used.
     Given network file is "counter-trading/3Nodes.uct"
     Given crac file is "counter-trading/crac-3-nodes.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
@@ -189,40 +189,44 @@ Feature: 7.1: Simple CT Actions
     Then the value of the objective function after PRA should be 20015.0
 
   @rao @counter-trading @default-glsk
-  Scenario: 7.1.12: The cheapest counterpart is used up to its range, the next one takes the rest
-    Covers: merit order between counterparts: the cheapest one is limited by its range.
+  Scenario: 7.1.12: The initial exchanges cannot be increased
+    Covers: A solution which would increase the exchanges on a border is not accepted although less costly.
     GLSK: generated automatically (no GLSK file).
     Situation: BE needs 400 MW; ES costs 10/MW but its range is +/-100 MW; FR costs 50/MW with a wider range.
-    Given network file is "counter-trading/3Nodes.uct"
+    The cheapest solution would activate CT on both borders, but it would increase the initial exchange on ES-FR.
+    Exchange in ES-FR border cannot be increased, so the only CT is between FR and BE.
+    Given network file is "counter-trading/3Nodes_ES-not-overloaded.uct"
     Given crac file is "counter-trading/crac-3-nodes-es-cheap-limited.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
-    Then the generator "FFR1AA1 _generator" should have a targetP of -1500 MW after PRA
+    Then the generator "FFR1AA1 _generator" should have a targetP of -1400 MW after PRA
     Then the generator "BBE1AA1 _generator" should have a targetP of 600 MW after PRA
-    Then the generator "EES1AA1 _generator" should have a targetP of 900 MW after PRA
+    Then the generator "EES1AA1 _generator" should have a targetP of 800 MW after PRA
+    Then the setpoint of RangeAction "counterTradingAction_BE" should be -400 MW in preventive
+    Then the setpoint of RangeAction "counterTradingAction_ES" should be 0 MW in preventive
+    Then the setpoint of RangeAction "counterTradingAction_FR" should be 400 MW in preventive
+    Then the value of the objective function after PRA should be 40015.0
+
+  @rao @counter-trading @default-glsk
+  Scenario: 7.1.13: The cheapest counterpart is used up to its range
+    Covers: similar to 7.1.12, but the cheapest CT in ES can be used, since there is an initial exchange ES - FR
+    which can be reduced with CT to reduce the overload in the border FR-BE at the lowest cost.
+    GLSK: generated automatically (no GLSK file).
+    Situation: ES can add up to 100 MW of its 100 MW range.
+    Given network file is "counter-trading/3Nodes_ES-negative-production.uct"
+    Given crac file is "counter-trading/crac-3-nodes-es-cheap-limited.json"
+    Given configuration file is "counter-trading/rao-parameters-ct.json"
+    When I launch rao at "2021-04-30 22:30"
+    Then its security status should be "SECURED"
+    Then the generator "FFR1AA1 _generator" should have a targetP of -600 MW after PRA
+    Then the generator "BBE1AA1 _generator" should have a targetP of 600 MW after PRA
+    Then the generator "EES1AA1 _generator" should have a targetP of 0 MW after PRA
     Then the setpoint of RangeAction "counterTradingAction_BE" should be -400 MW in preventive
     Then the setpoint of RangeAction "counterTradingAction_ES" should be 100 MW in preventive
     Then the setpoint of RangeAction "counterTradingAction_FR" should be 300 MW in preventive
     Then the value of the objective function after PRA should be 36020.0
 
-  @rao @counter-trading @default-glsk
-  Scenario: 7.1.13: The cheapest counterpart saturates at its Pmax before reaching its range
-    Covers: same as 7.1.12, but the cheapest counterpart's generator is limited by its Pmax.
-    GLSK: generated automatically (no GLSK file).
-    Situation: ES Pmax is 850 MW, so ES can add only 50 MW of its 100 MW range.
-    Given network file is "counter-trading/3Nodes_ESPmax850.uct"
-    Given crac file is "counter-trading/crac-3-nodes-es-cheap-limited.json"
-    Given configuration file is "counter-trading/rao-parameters-ct.json"
-    When I launch rao at "2021-04-30 22:30"
-    Then its security status should be "SECURED"
-    Then the generator "FFR1AA1 _generator" should have a targetP of -1450 MW after PRA
-    Then the generator "BBE1AA1 _generator" should have a targetP of 600 MW after PRA
-    Then the generator "EES1AA1 _generator" should have a targetP of 850 MW after PRA
-    Then the setpoint of RangeAction "counterTradingAction_BE" should be -400 MW in preventive
-    Then the setpoint of RangeAction "counterTradingAction_ES" should be 50 MW in preventive
-    Then the setpoint of RangeAction "counterTradingAction_FR" should be 350 MW in preventive
-    Then the value of the objective function after PRA should be 38020.0
 
   @rao @counter-trading @default-glsk
   Scenario: 7.1.14: Three areas connected in a triangle
@@ -397,17 +401,17 @@ Feature: 7.1: Simple CT Actions
 
   @rao @counter-trading @default-glsk
   Scenario: 7.1.24: The cheapest counterpart saturates at its Pmin before reaching its range, mirror of 7.1.13
-    Covers: mirror of 7.1.13 with reversed flows: the cheapest counterpart is limited by its Pmin.
+    Covers: mirror of 7.1.13 with reversed flows and also the cheapest counterpart is limited by its Pmin.
     GLSK: generated automatically (no GLSK file).
-    Situation: FR produces 1800 MW, BE imports 1000 MW and ES 800 MW; BE must produce 400 MW more. ES is the cheapest (range +/-100 MW) but its Pmin is 750 MW.
-    Given network file is "counter-trading/3Nodes_mirror_ESPmin750.uct"
+    Situation: FR produces 900 MW, BE imports 1000 MW and ES produces 100 MW; BE must produce 400 MW more. ES is the cheapest (range +/-100 MW) but its Pmin is 50 MW.
+    Given network file is "counter-trading/3Nodes-ES-not-overloaded-reversed.uct"
     Given crac file is "counter-trading/crac-3-nodes-es-cheap-limited.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
     When I launch rao at "2021-04-30 22:30"
     Then the worst margin is 0 MW
-    Then the generator "FFR1AA1 _generator" should have a targetP of 1450 MW after PRA
-    Then the generator "BBE1AA1 _generator" should have a targetP of 1400 MW after PRA
-    Then the generator "EES1AA1 _generator" should have a targetP of 750 MW after PRA
+    Then the generator "FFR1AA1 _generator" should have a targetP of 550 MW after PRA
+    Then the generator "BBE1AA1 _generator" should have a targetP of -600 MW after PRA
+    Then the generator "EES1AA1 _generator" should have a targetP of 50 MW after PRA
     Then the setpoint of RangeAction "counterTradingAction_BE" should be 400 MW in preventive
     Then the setpoint of RangeAction "counterTradingAction_ES" should be -50 MW in preventive
     Then the setpoint of RangeAction "counterTradingAction_FR" should be -350 MW in preventive
