@@ -86,9 +86,7 @@ These parameters (`range-actions-optimization`) tune the [linear optimizer](../a
 ##### counter-trade-ra-sensitivity-threshold
 - **Expected value**: numeric value, unit: [flow unit](business-parameters.md#objective-function-parameters) / MW
 - **Default value**: 1e-6
-- **Usage**: the injection sensitivity coefficients which are below the `counter-trade-ra-sensitivity-threshold` will be
-  considered equal to zero by the linear optimization problem when handling counter-trade range actions.  
-  The perks are the same as the parameters above.
+- **Usage**: the counter-trade sensitivity coefficients which are below the `counter-trade-ra-sensitivity-threshold` will be considered equal to zero by the linear optimization problem. The perks are the same as the parameters above.
 
 ##### ra-range-shrinking
 - **Expected value**: one of the following:
@@ -523,7 +521,7 @@ This extension (`marmot-parameters`) is used to configure Marmot specific parame
 :::{group-tab} JSON
 ~~~json
 {
-  "version" : "3.6",
+  "version" : "3.7",
   "extensions" : {
     "fast-rao-parameters" : {
       "number-of-cnecs-to-add" : 20,
@@ -549,6 +547,7 @@ This extension (`marmot-parameters`) is used to configure Marmot specific parame
         "pst-model" : "APPROXIMATED_INTEGERS",
         "hvdc-sensitivity-threshold" : 0.01,
         "injection-ra-sensitivity-threshold" : 0.01,
+        "counter-trade-ra-sensitivity-threshold" : 1.0E-6,
         "linear-optimization-solver" : {
           "solver" : "CBC",
           "relative-mip-gap" : 0.001,

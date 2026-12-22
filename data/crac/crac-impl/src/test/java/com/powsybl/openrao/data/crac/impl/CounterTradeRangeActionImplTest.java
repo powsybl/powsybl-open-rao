@@ -93,7 +93,9 @@ class CounterTradeRangeActionImplTest {
         // the ordering is frozen at compute time: a later change of the network is refused
         Generator changed = network.getGenerator(counterTradeRangeAction.getGeneratorOrdering().initialTargetP().keySet().iterator().next());
         changed.setTargetP(changed.getTargetP() + 500.);
-        assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.apply(network, 100.));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.apply(network, 100.));
+        assertTrue(exception.getMessage().startsWith("Can't apply counter trade range action counterTradeFr: targetP of generator "));
+        assertTrue(exception.getMessage().endsWith("expected by its generator ordering, the network changed since the ordering was computed"));
     }
 
     @Test
@@ -149,8 +151,10 @@ class CounterTradeRangeActionImplTest {
                 .withInitialSetpoint(100d)
                 .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
                 .add();
-        assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.getCurrentSetpoint(network));
-        assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.apply(network, 10.));
+        OpenRaoException setpointException = assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.getCurrentSetpoint(network));
+        assertEquals("Generator ordering of counterTradeRangeActionId has not been computed", setpointException.getMessage());
+        OpenRaoException applyException = assertThrows(OpenRaoException.class, () -> counterTradeRangeAction.apply(network, 10.));
+        assertEquals("Can't apply a counter trade range action on area FR because no ordering has been provided", applyException.getMessage());
     }
 
     @Test

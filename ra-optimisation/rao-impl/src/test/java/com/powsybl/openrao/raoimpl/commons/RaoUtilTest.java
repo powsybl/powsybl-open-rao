@@ -116,11 +116,12 @@ class RaoUtilTest {
     }
 
     @Test
-    void glskProviderWithoutAreaThrows() {
-        CounterTradeRangeAction ra = addCounterTradeAction("counterTradePt").withAreaId("PT").add();
+    void areaMissingFromGlskProviderGetsDefaultShares() {
+        CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
         addGlskProvider();
-        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP));
-        assertEquals("No GLSK found for area PT of counter-trading action counterTradePt", exception.getMessage());
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
+        assertEquals(CounterTradingUtils.computeProportionalShares("FR", network), ra.getGlsk().get("FR"));
+        assertNotNull(ra.getGeneratorOrdering());
     }
 
     @Test
@@ -593,6 +594,24 @@ class RaoUtilTest {
         OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
         assertEquals("Generator FFR1AA1 _generator is both subject to network action setpointFr"
             + " and to the GLSK of a counter-trading action: this combination is not supported", exception.getMessage());
+    }
+
+    // FR and BE are counterparts, NL has no counter-trade action and DE has no connected area
+    @Test
+    void testCounterTradingMissingCounterpartsAreReported() {
+        addCounterTradeAction("ctFr").newConnectedArea().withAreaId("BE").add().newConnectedArea().withAreaId("NL").add().withAreaId("FR").add();
+        addCounterTradeAction("ctBe").newConnectedArea().withAreaId("FR").add().withAreaId("BE").add();
+        addCounterTradeAction("ctDe").withAreaId("DE").add();
+        ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+
+        RaoUtil.initCounterTrading(raoInput, reportNode);
+
+        List<ReportNode> noCounterpart = ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeNoCounterpart");
+        assertEquals(1, noCounterpart.size());
+        assertEquals("Counter-trade range action ctFr has no counterpart on the NL border. The exchanges on the FR-NL border will be fixed to 0.", noCounterpart.getFirst().getMessage());
+        List<ReportNode> noConnectedArea = ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeNoConnectedArea");
+        assertEquals(1, noConnectedArea.size());
+        assertEquals("Counter-trade area DE has no connected area with a counter-trade action: its setpoint is forced to 0", noConnectedArea.getFirst().getMessage());
     }
 
     private CounterTradeRangeActionAdder addCounterTradeAction(String id) {

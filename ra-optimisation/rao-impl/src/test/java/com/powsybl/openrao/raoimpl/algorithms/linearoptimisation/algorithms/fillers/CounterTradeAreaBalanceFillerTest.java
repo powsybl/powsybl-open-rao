@@ -152,7 +152,8 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         CounterTradeRangeAction otherCtA = mockCounterTrade("otherCtA", "A", List.of("B"), ctA.getGeneratorOrdering());
         CounterTradeAreaBalanceFiller filler = buildFiller(Set.of(), Set.of(ctA, otherCtA));
         LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
-        assertThrows(OpenRaoException.class, () -> filler.fill(linearProblem, flowResult, sensitivityResult, null));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> filler.fill(linearProblem, flowResult, sensitivityResult, null));
+        assertEquals("Several counter-trade range actions on area A in state preventive", exception.getMessage());
     }
 
     // Check a connection listed by only one of the two areas is rejected
@@ -161,7 +162,8 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         CounterTradeRangeAction isolatedCtB = mockCounterTrade("isolatedCtB", "B", List.of(), ctB.getGeneratorOrdering());
         CounterTradeAreaBalanceFiller filler = buildFiller(Set.of(), Set.of(ctA, isolatedCtB));
         LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
-        assertThrows(OpenRaoException.class, () -> filler.fill(linearProblem, flowResult, sensitivityResult, null));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> filler.fill(linearProblem, flowResult, sensitivityResult, null));
+        assertEquals("Area A lists B as connected area, but B does not list A", exception.getMessage());
     }
 
     // check that the order of the counter trade remedial actions is fixed

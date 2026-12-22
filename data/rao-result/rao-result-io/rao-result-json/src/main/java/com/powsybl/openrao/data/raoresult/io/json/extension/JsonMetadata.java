@@ -168,6 +168,7 @@ public class JsonMetadata implements RaoResultJsonUtils.ExtensionSerializer<Meta
                     case "computationStatus" -> computationStatus = getComputationStatus(jsonParser.nextTextValue());
                     case "instant" -> instant = crac.getInstant(jsonParser.nextTextValue());
                     case "contingency" -> contingency = crac.getContingency(jsonParser.nextTextValue());
+                    case "timestamp" -> jsonParser.nextToken();
                     default ->
                         throw new OpenRaoException("Unknown computationStatusMap field in metadata: %s.".formatted(jsonParser.currentName()));
                 }

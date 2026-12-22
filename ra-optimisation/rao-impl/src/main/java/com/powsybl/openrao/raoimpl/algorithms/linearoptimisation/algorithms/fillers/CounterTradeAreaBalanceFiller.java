@@ -9,7 +9,6 @@ package com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.fil
 
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.*;
-import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Identifiable;
 import com.powsybl.openrao.data.crac.api.State;
@@ -73,7 +72,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
                     throw new OpenRaoException("Several counter-trade range actions on area " + ra.getAreaId() + " in state " + state.getId());
                 }
             }
-            checkConnectedAreasAreSymmetric(counterTradeActionsByArea);
+            checkConnectedAreasAreSymmetrical(counterTradeActionsByArea);
 
             Set<String> alreadyCreatedBorders = new HashSet<>();
 
@@ -95,7 +94,6 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         OpenRaoMPConstraint balance = linearProblem.addCounterTradeAreaBalanceConstraint(ra, state);
         balance.setCoefficient(counterTradeSetpoint, -1.0);
 
-        boolean hasBorder = false;
         for (ConnectedArea connected : ra.getConnectedAreas()) {
             String neighbour = connected.getAreaId();
             CounterTradeRangeAction neighbourRa = counterTradeActionsByArea.get(neighbour);
@@ -104,13 +102,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
             }
             OpenRaoMPVariable borderVar = getOrCreateBorderVariable(linearProblem, ra, neighbourRa, state, alreadyCreatedBorders);
             balance.setCoefficient(borderVar, borderSign(area, neighbour));
-            hasBorder = true;
         }
-        if (!hasBorder) {
-            OpenRaoLoggerProvider.TECHNICAL_LOGS.warn(
-                    "Counter-trade area {} has no connected area with a counter-trade action: its setpoint is forced to 0", area);
-        }
-
     }
 
     // positive and negative parts, variables and constraints
@@ -229,7 +221,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
             stageSensitivities = GeneratorOrderingComputer.meritOrderSensitivities(order, lastStage,
                     generatorId -> sensitivityResult.getSensitivityValue(cnec, side, generatorId, unit));
         } else {
-            String tailId = "counterTrade_" + ra.getId() + "_tail_" + direction.name(); // use a method to get the correct name?
+            String tailId = "counterTrade_" + ra.getId() + "_tail_" + direction.name();
             double tailWeight = 0.0;
             for (int tailStage = lastStage; tailStage < order.size(); tailStage++) {
                 tailWeight += order.get(tailStage).weight();
@@ -243,9 +235,10 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         // indexed by stage: in merit order, a generator can own several stages
         double[] currentDispatchByStage = GeneratorOrderingComputer.layerAllocationByStage(order, currentMagnitude);
 
+        double sensitivityThreshold = getCounterTradeRaSensitivityThreshold(rangeActionParametersExtension);
         for (int stage = 0; stage <= lastStage; stage++) {
             double sensitivity = directionSign * stageSensitivities[stage];
-            if (Math.abs(sensitivity) < getCounterTradeRaSensitivityThreshold(rangeActionParametersExtension)) {
+            if (Math.abs(sensitivity) < sensitivityThreshold) {
                 continue;
             }
             String generatorId = order.get(stage).generatorId();
@@ -283,7 +276,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         return areaId.compareTo(neighbourId) < 0 ? 1.0 : -1.0;
     }
 
-    private void checkConnectedAreasAreSymmetric(Map<String, CounterTradeRangeAction> counterTradeActions) {
+    private void checkConnectedAreasAreSymmetrical(Map<String, CounterTradeRangeAction> counterTradeActions) {
         counterTradeActions.forEach((area, ra) -> {
             for (ConnectedArea connected : ra.getConnectedAreas()) {
                 CounterTradeRangeAction other = counterTradeActions.get(connected.getAreaId());
