@@ -10,6 +10,8 @@ package com.powsybl.openrao.data.crac.io.json;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.action.Action;
 import com.powsybl.action.BoundaryLineAction;
 import com.powsybl.action.GeneratorAction;
@@ -168,6 +170,24 @@ class CracImportExportTest {
         Crac crac = ExhaustiveCracCreation.create();
         Crac importedCrac = RoundTripUtil.explicitJsonRoundTrip(crac, ExhaustiveCracCreation.createAssociatedNetwork());
         checkContent(importedCrac);
+    }
+
+    @Test
+    void testExportOnlySelectedFlowCnecs() {
+        Crac crac = ExhaustiveCracCreation.create();
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+
+        new JsonExport().exportData(crac, outputStream, Set.of("cnec1prevId"));
+        ByteArrayInputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray());
+
+        Crac importedCrac = new JsonImport().importData(inputStream, new CracCreationParameters(), ExhaustiveCracCreation.createAssociatedNetwork()).getCrac();
+        assertEquals(1, importedCrac.getFlowCnecs().size());
+        assertEquals("cnec1prevId", importedCrac.getFlowCnecs().stream().findFirst().get().getId());
+        assertEquals(7, crac.getFlowCnecs().size());
+
+        // only had onConstraint rule on CNEC that are not imported
+        assertEquals(0, importedCrac.getPstRangeAction("pstRange2Id").getUsageRules().size());
+        assertEquals(0, importedCrac.getNetworkAction("injectionSetpointRaId").getUsageRules().size());
     }
 
     @Test

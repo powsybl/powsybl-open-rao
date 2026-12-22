@@ -34,11 +34,22 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * @author Alexandre Montigny {@literal <alexandre.montigny at rte-france.com>}
  */
 public class CracSerializer extends AbstractJsonSerializer<Crac> {
+
+    private final Set<String> flowCnecIdsToExport;
+
+    public CracSerializer() {
+        this(null);
+    }
+
+    public CracSerializer(Set<String> flowCnecIdsToExport) {
+        this.flowCnecIdsToExport = flowCnecIdsToExport;
+    }
 
     @Override
     public void serialize(Crac crac, JsonGenerator gen, SerializerProvider serializers) throws IOException {
@@ -107,6 +118,7 @@ public class CracSerializer extends AbstractJsonSerializer<Crac> {
     private void serializeFlowCnecs(Crac crac, JsonGenerator gen) throws IOException {
         gen.writeArrayFieldStart(JsonSerializationConstants.FLOW_CNECS);
         List<FlowCnec> sortedListOfCnecs = crac.getFlowCnecs().stream()
+                .filter(flowCnec -> flowCnecIdsToExport == null || flowCnecIdsToExport.contains(flowCnec.getId()))
                 .sorted(Comparator.comparing(FlowCnec::getId))
                 .toList();
         for (FlowCnec flowCnec : sortedListOfCnecs) {
