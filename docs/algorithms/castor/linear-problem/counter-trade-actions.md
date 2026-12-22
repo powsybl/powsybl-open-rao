@@ -46,6 +46,15 @@ $$
 where $Imp(r)$ and $Exp(r)$ respectively indicate the range actions on the neighbouring zones from which there are imports or exports of counter-trade.
 As a consequence, the set-point increases sum to zero over all zones, which serves as a balance constraint for the countertrading actions.
 
+The exchanges on te borders cannot be increased with respect to the initial exchanges, not change sign.
+Therefore, for each border $b$, given $A^0(b)$ its initial exchange, then $A(b)$ must satisfy:
+
+$$
+\begin{equation}
+\min\{0, -A^0(b)\} \leq A(b) \leq \max\{0, -A^0(b)\}.
+\end{equation}
+$$
+
 The variables $A(r)$ can be either positive or negative. Since the counter trading value will be dispatched differently to the generators depending on its direction, we will split it into positive and negative parts:
 let $\Delta^+(r)\geq 0$ and $\Delta^-(r)\geq 0$ and:
 

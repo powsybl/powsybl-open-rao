@@ -1397,6 +1397,8 @@ border with optional ranges of admissible power flows.
 
 If border ranges are provided, the optimizer would consider them, otherwise it won't. The optimizer would try to find a solution which won't violate the
 exchange limits we have defined on a particular border.
+More precisely, the counter-trade range action is an action intended to reduce the exchanges between borders, and not reversing the direction of the initial exchange.
+For example, if there is an initial exchange from France to Spain of 1000 MW, the two Countries can exchange a counter-trade action, in order to reduce the volume exported from France to Spain, but never reduce it by more than the initial exchange, to avoid to obtain an exchange in the opposite direction.
 
 It is a costly remedial action which is currently handled by the RAO, **only for the preventive perimeter**.
 
