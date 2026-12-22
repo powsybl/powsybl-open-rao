@@ -26,6 +26,7 @@ import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.commons.api.ElementaryCreationContext;
 import com.powsybl.openrao.data.crac.io.commons.api.ImportStatus;
 import com.powsybl.openrao.data.crac.io.commons.api.StandardElementaryCreationContext;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.GeographicFilter;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.objects.AssessedElement;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
@@ -53,6 +54,7 @@ public class FlowCnecCreator extends AbstractCnecCreator {
     private final Set<TwoSides> defaultMonitoredSides;
     private final FlowCnecInstantHelper instantHelper;
     private final Map<String, NcCracUtils.CurrentLimitData> nativeCurrentLimitPerBranch;
+    private final GeographicFilter geographicFilter;
 
     public FlowCnecCreator(Crac crac,
                            Network network,
@@ -70,6 +72,7 @@ public class FlowCnecCreator extends AbstractCnecCreator {
             throw new OpenRaoException("No NcCracCreatorParameters extension provided.");
         }
         this.instantHelper = new FlowCnecInstantHelper(cracCreationParameters, crac);
+        this.geographicFilter = new GeographicFilter(network, linkedContingencies);
         checkCnecDefinitionMode();
     }
 
@@ -256,11 +259,19 @@ public class FlowCnecCreator extends AbstractCnecCreator {
                 }
             ));
 
-            linkedContingencies.forEach(contingency ->
-                thresholds.forEach((acceptableDuration, thresholdPerSide) ->
-                       addCurativeFlowCnec(networkElement, useMaxAndMinThresholds, instantToDurationMaps, forceUseOfPatl, contingency, acceptableDuration, thresholdPerSide)
-                )
-            );
+            for (Contingency contingency : linkedContingencies) {
+                if (geographicFilter.areBranchAndContingencyClose(networkElement, contingency)) {
+                    thresholds.forEach((acceptableDuration, thresholdPerSide) ->
+                        addCurativeFlowCnec(networkElement, useMaxAndMinThresholds, instantToDurationMaps, forceUseOfPatl, contingency, acceptableDuration, thresholdPerSide)
+                    );
+                } else {
+                    String details = String.format(
+                        "FlowCNEC ignored because branch %s of AssessedElement %s and contingency %s are not located in the same or in neighbor countries",
+                        networkElement.getId(), nativeAssessedElement.mrid(), contingency.getId()
+                    );
+                    ncCnecCreationContexts.add(StandardElementaryCreationContext.notImported(nativeAssessedElement.mrid(), nativeAssessedElement.name(), ImportStatus.NOT_FOR_RAO, details));
+                }
+            }
         }
     }
 
