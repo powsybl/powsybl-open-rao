@@ -21,6 +21,7 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.io.json.JsonExport;
 import com.powsybl.openrao.data.crac.io.json.JsonImport;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
@@ -284,7 +285,7 @@ class FastRao {
         Crac crac = raoInput.getCrac();
 
         // Filter CRAC to only keep flowCnecsToKeep
-        Crac filteredCrac = copyCrac(crac, raoInput.getNetwork());
+        Crac filteredCrac = copyCrac(crac, raoInput.getNetwork(), flowCnecsToKeep);
         removeFlowCnecsFromCrac(filteredCrac, flowCnecsToKeep);
 
         final ReportNode filteredRaoReportNode = FastRaoReports.reportFastRaoIterationRunFilteredRao(reportNode, counter, flowCnecsToKeep.size(), crac.getFlowCnecs().size());
@@ -597,9 +598,9 @@ class FastRao {
             .build();
     }
 
-    private static Crac copyCrac(Crac crac, Network network) {
+    private static Crac copyCrac(Crac crac, Network network, Collection<FlowCnec> flowCnecsToKeep) {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        new JsonExport().exportData(crac, outputStream);
+        new JsonExport().exportData(crac, outputStream, flowCnecsToKeep.stream().map(FlowCnec::getId).collect(Collectors.toSet()));
         ByteArrayInputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray());
         return new JsonImport().importData(inputStream, new CracCreationParameters(), network).getCrac();
     }

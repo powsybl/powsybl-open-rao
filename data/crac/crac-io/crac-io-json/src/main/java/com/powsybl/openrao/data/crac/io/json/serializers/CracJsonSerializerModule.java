@@ -37,14 +37,20 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
 
+import java.util.Set;
+
 /**
  * @author Joris Mancini {@literal <joris.mancini at rte-france.com>}
  */
 public class CracJsonSerializerModule extends SimpleModule {
 
     public CracJsonSerializerModule() {
+        this(null);
+    }
+
+    public CracJsonSerializerModule(Set<String> flowCnecIdsToExport) {
         super();
-        this.addSerializer(Crac.class, new CracSerializer());
+        this.addSerializer(Crac.class, new CracSerializer(flowCnecIdsToExport));
         this.addSerializer(Contingency.class, new ContingencySerializer());
         this.addSerializer(FlowCnec.class, new FlowCnecSerializer<>());
         this.addSerializer(AngleCnec.class, new AngleCnecSerializer<>());
