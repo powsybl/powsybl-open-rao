@@ -1138,9 +1138,9 @@ public class RaoSteps {
             OffsetDateTime offsetDateTime = getOffsetDateTimeFromBrusselsTimestamp(tsInput.get("Timestamp"));
             Network network;
             if (withLazyNetworks) {
-                network = new LazyNetwork(importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), "NC"));
+                network = new LazyNetwork(importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), "JSON"));
             } else {
-                network = importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), "NC");
+                network = importNetwork(getFile(networkFolderPath.concat(tsInput.get("Network"))), "JSON");
             }
             Crac crac = importCrac(getFile(cracFolderPath.concat(tsInput.get("CRAC"))), network, null).getLeft();
             raoInputs.put(offsetDateTime, RaoInput.build(network, crac).build());
