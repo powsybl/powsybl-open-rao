@@ -46,7 +46,7 @@ $$
 where $Imp(r)$ and $Exp(r)$ respectively indicate the range actions on the neighbouring zones from which there are imports or exports of counter-trade.
 As a consequence, the set-point increases sum to zero over all zones, which serves as a balance constraint for the countertrading actions.
 
-The exchanges on te borders cannot be increased with respect to the initial exchanges, not change sign.
+The exchanges on the borders cannot be increased with respect to the initial exchanges, nor change direction.
 Therefore, for each border $b$, given $A^0(b)$ its initial exchange, then $A(b)$ must satisfy:
 
 $$
