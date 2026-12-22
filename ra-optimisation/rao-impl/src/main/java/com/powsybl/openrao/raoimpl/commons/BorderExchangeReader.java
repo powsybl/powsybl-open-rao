@@ -12,17 +12,14 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.networkarea.BorderBasedCountryArea;
 import com.powsybl.openrao.commons.OpenRaoException;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * @author Enrico Bettiol {@literal <enrico.bettiol at artelys.com>}
  */
 public final class BorderExchangeReader {
     private final Network network;
-    private final Map<Country, BorderBasedCountryArea> countryAreas = new HashMap<>();
+    private final Map<Country, BorderBasedCountryArea> countryAreas = new EnumMap<>(Country.class);
 
     private BorderExchangeReader(Network network) {
         this.network = Objects.requireNonNull(network);
