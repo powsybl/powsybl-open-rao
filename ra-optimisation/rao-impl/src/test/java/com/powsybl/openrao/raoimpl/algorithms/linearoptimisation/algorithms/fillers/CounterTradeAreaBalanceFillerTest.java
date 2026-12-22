@@ -22,12 +22,14 @@ import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.line
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblemBuilder;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPVariable;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.BorderKey;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.io.IOException;
@@ -36,6 +38,7 @@ import java.util.*;
 import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem.VariationDirectionExtension.DOWNWARD;
 import static com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem.VariationDirectionExtension.UPWARD;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 /**
@@ -92,6 +95,14 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
         when(perimeter.getFlowCnecs()).thenReturn(flowCnecs);
         when(perimeter.getRangeActionsPerState()).thenReturn(Map.of(state, rangeActions));
         return new CounterTradeAreaBalanceFiller(perimeter, Map.of(state, counterTrades), CounterTradeRuntimeData.empty(), null, Unit.MEGAWATT, null);
+    }
+
+    private CounterTradeAreaBalanceFiller buildFiller(Set<FlowCnec> flowCnecs, Set<CounterTradeRangeAction> counterTrades, CounterTradeRuntimeData counterTradeRuntimeData) {
+        Set<RangeAction<?>> rangeActions = new LinkedHashSet<>(counterTrades);
+        OptimizationPerimeter perimeter = Mockito.mock(OptimizationPerimeter.class);
+        when(perimeter.getFlowCnecs()).thenReturn(flowCnecs);
+        when(perimeter.getRangeActionsPerState()).thenReturn(Map.of(state, rangeActions));
+        return new CounterTradeAreaBalanceFiller(perimeter, Map.of(state, counterTrades), counterTradeRuntimeData, null, Unit.MEGAWATT, null);
     }
 
     // Check that A at +30 is sent to B through the border, gA1 filled to 20 before gA2, B going down by 30
@@ -186,5 +197,74 @@ class CounterTradeAreaBalanceFillerTest extends AbstractFillerTest {
                 .flatMap(List::stream)
                 .map(CounterTradeRangeAction::getId)
                 .toList();
+    }
+
+    private static CounterTradeGeneratorOrdering ordering(double maxUpwardMagnitude, double maxDownwardMagnitude) {
+        return new CounterTradeGeneratorOrdering(
+                List.of(), List.of(), 0, maxUpwardMagnitude, 0, maxDownwardMagnitude, Map.of(), Set.of());
+    }
+
+    private static CounterTradeRangeAction ctActionWithOrdering(String areaId, CounterTradeGeneratorOrdering ordering) {
+        CounterTradeRangeAction action = Mockito.mock(CounterTradeRangeAction.class);
+        Mockito.when(action.getAreaId()).thenReturn(areaId);
+        Mockito.when(action.getGeneratorOrdering()).thenReturn(ordering);
+        Mockito.lenient().when(action.getId()).thenReturn("ct" + areaId);
+        return action;
+    }
+
+    @Test
+    void borderVariableIsCreatedOnceAndSharedByBothAreas() {
+        CounterTradeRangeAction be = ctActionWithOrdering("BE", ordering(1000, 1000));
+        CounterTradeRangeAction fr = ctActionWithOrdering("FR", ordering(1000, 1000));
+        BorderKey border = BorderKey.of("FR", "BE");
+        CounterTradeAreaBalanceFiller filler = buildFiller(Set.of(), Set.of(be, fr),
+                new CounterTradeRuntimeData(Map.of(border, 1000.)));
+        LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
+        OpenRaoMPVariable variable = Mockito.mock(OpenRaoMPVariable.class);
+        Mockito.when(linearProblem.addCounterTradeBorderExchangeVariable(anyDouble(), anyDouble(), eq("BE"), eq("FR"), eq(state)))
+                .thenReturn(variable);
+        Mockito.when(linearProblem.getCounterTradeBorderExchangeVariable("BE", "FR", state)).thenReturn(variable);
+
+        Map<String, CounterTradeRangeAction> rasByArea = Map.of("BE", be, "FR", fr);
+        Set<BorderKey> created = new HashSet<>();
+        assertSame(variable, filler.getOrCreateBorderVariable(linearProblem, border, rasByArea, state, created));
+        assertSame(variable, filler.getOrCreateBorderVariable(linearProblem, border, rasByArea, state, created));
+
+        Mockito.verify(linearProblem, Mockito.times(1))
+                .addCounterTradeBorderExchangeVariable(anyDouble(), anyDouble(), any(), any(), any());
+    }
+
+    @Test
+    void borderVariableHasTheBoundsOfTheInitialExchange() {
+        CounterTradeRangeAction be = ctActionWithOrdering("BE", ordering(300, 300));
+        CounterTradeRangeAction fr = ctActionWithOrdering("FR", ordering(300, 300));
+        BorderKey border = BorderKey.of("BE", "FR");
+        CounterTradeAreaBalanceFiller filler = buildFiller(Set.of(), Set.of(be, fr),
+                new CounterTradeRuntimeData(Map.of(border, 100.)));
+        LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
+        filler.getOrCreateBorderVariable(linearProblem, border, Map.of("BE", be, "FR", fr), state, new HashSet<>());
+
+        ArgumentCaptor<Double> lb = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> ub = ArgumentCaptor.forClass(Double.class);
+        Mockito.verify(linearProblem).addCounterTradeBorderExchangeVariable(lb.capture(), ub.capture(), eq("BE"), eq("FR"), eq(state));
+        assertEquals(-100., lb.getValue(), 1e-9);
+        assertEquals(0., ub.getValue(), 1e-9);
+    }
+
+    @Test
+    void withoutRuntimeDataTheBorderOnlyHasTheSetpointLimits() {
+        CounterTradeRangeAction be = ctActionWithOrdering("BE", ordering(300, 200));
+        CounterTradeRangeAction fr = ctActionWithOrdering("FR", ordering(100, 300));
+        BorderKey border = BorderKey.of("BE", "FR");
+        CounterTradeAreaBalanceFiller filler = buildFiller(Set.of(), Set.of(be, fr),
+                CounterTradeRuntimeData.empty());
+        LinearProblem linearProblem = Mockito.mock(LinearProblem.class);
+        filler.getOrCreateBorderVariable(linearProblem, border, Map.of("BE", be, "FR", fr), state, new HashSet<>());
+
+        ArgumentCaptor<Double> lb = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> ub = ArgumentCaptor.forClass(Double.class);
+        Mockito.verify(linearProblem).addCounterTradeBorderExchangeVariable(lb.capture(), ub.capture(), any(), any(), any());
+        assertEquals(-100., lb.getValue(), 1e-9);    // -min(first down 200, second up 100)
+        assertEquals(300., ub.getValue(), 1e-9);     // min(first up 300, second down 300)
     }
 }
