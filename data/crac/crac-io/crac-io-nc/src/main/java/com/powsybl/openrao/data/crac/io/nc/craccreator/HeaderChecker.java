@@ -25,7 +25,8 @@ public final class HeaderChecker {
 
     private static final Version MIN_VERSION = new Version(2, 2);
     private static final Version MAX_VERSION = new Version(2, 5);
-    private static final Pattern VERSION_PATTERN = Pattern.compile("(?<namespace>http://entsoe\\.eu/ns/CIM/|https://ap\\.cim4\\.eu/)(?<name>[A-Za-z]+)-EU/(?<version>[1-9]\\d*\\.[0-9]+)");
+    private static final Pattern VERSION_PATTERN_OLD = Pattern.compile("http://entsoe\\.eu/ns/CIM/(?<name>[A-Za-z]+)-EU/(?<version>[1-9]\\d*\\.[0-9]+)");
+    private static final Pattern VERSION_PATTERN_NEW = Pattern.compile("https://ap\\.cim4\\.eu/(?<name>[A-Za-z]+)/(?<version>[1-9]\\d*\\.[0-9]+)");
 
     private HeaderChecker() {
     }
@@ -40,21 +41,22 @@ public final class HeaderChecker {
 
         // 2. Retrieve version
         String version = propertyBag.get("conformsTo");
-        Matcher matcher = VERSION_PATTERN.matcher(version);
+        Matcher matcherOld = VERSION_PATTERN_OLD.matcher(version);
+        Matcher matcherNew = VERSION_PATTERN_NEW.matcher(version);
         // the following only holds for true NC profiles
         if (keyword != NcKeyword.CGMES) {
-            if (!matcher.matches()) {
+            if (!matcherOld.matches() && !matcherNew.matches()) {
                 OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because it does not conform to a known NC profile.", fileName);
                 return ProfileMetadata.invalid(fileName);
             }
-            String profileName = matcher.group("name");
+            String profileName = matcherOld.matches() ? matcherOld.group("name") : matcherNew.group("name");
             if (!keyword.getFullName().equals(profileName)) {
                 OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its keyword {} is not consistent with the declared type (expected {}, got {}).",
                     fileName, keyword.toString(), keyword.getFullName(), profileName);
                 return ProfileMetadata.invalid(fileName);
             }
         }
-        Version profileVersion = Version.parse(matcher.group("version"));
+        Version profileVersion = matcherOld.matches() ? Version.parse(matcherOld.group("version")) : Version.parse(matcherNew.group("version"));
 
         // the following only holds for true NC profiles
         if (keyword != NcKeyword.CGMES) {
