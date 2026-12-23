@@ -13,6 +13,7 @@ import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcKeyword;
 import com.powsybl.triplestore.api.PropertyBag;
 
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -73,19 +74,36 @@ public final class HeaderChecker {
         }
 
         // 3. Check timewise validity
-        String startDate = propertyBag.get("startDate");
-        OffsetDateTime startTimestamp = startDate == null ? OffsetDateTime.MIN : OffsetDateTime.parse(startDate);
+        OffsetDateTime startTimestamp = parseDateTime(propertyBag.get("startDate"), OffsetDateTime.MIN);
+        if (startTimestamp == null) {
+            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its validity start date is invalid.", fileName);
+            return ProfileMetadata.invalid(fileName);
+        }
         if (startTimestamp.isAfter(timestamp)) {
             OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its validity start date {} is posterior to the import timestamp.", fileName, startTimestamp);
             return ProfileMetadata.invalid(fileName);
         }
-        String endDate = propertyBag.get("endDate");
-        OffsetDateTime endTimestamp = endDate == null ? OffsetDateTime.MAX : OffsetDateTime.parse(endDate);
+        OffsetDateTime endTimestamp = parseDateTime(propertyBag.get("endDate"), OffsetDateTime.MAX);
+        if (endTimestamp == null) {
+            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its validity end date is invalid.", fileName);
+            return ProfileMetadata.invalid(fileName);
+        }
         if (endTimestamp.isBefore(timestamp)) {
             OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its validity end date {} is anterior to the import timestamp.", fileName, endTimestamp);
             return ProfileMetadata.invalid(fileName);
         }
 
         return ProfileMetadata.valid(fileName, keyword, profileVersion, startTimestamp, endTimestamp);
+    }
+
+    private static OffsetDateTime parseDateTime(String dateTime, OffsetDateTime defaultValue) {
+        if (dateTime == null) {
+            return defaultValue;
+        }
+        try {
+            return OffsetDateTime.parse(dateTime);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 }
