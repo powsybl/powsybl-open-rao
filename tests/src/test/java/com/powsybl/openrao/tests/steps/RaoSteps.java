@@ -918,6 +918,7 @@ public class RaoSteps {
             );
             timeCoupledRaoResult = Rao.find(raoImplementation)
                 .run(CommonTestData.getTimeCoupledRaoInput(), getRaoParameters(), CommonTestData.getReportNode(), raoStopCondition);
+            CommonTestData.setRaoResult(timeCoupledRaoResult);
         } else {
             try {
                 CommonTestData.loadData(timestamp);

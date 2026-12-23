@@ -70,6 +70,18 @@ class OpenRaoReportsTest {
     }
 
     @Test
+    void reportLinearAlgorithmSelected() {
+        final ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        final List<ILoggingEvent> technicalLogs = ReportsTestUtils.getTechnicalLogs().list;
+
+        OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
+
+        final List<ReportNode> traceReports = ReportsTestUtils.getReportsWithSeverity(reportNode, TypedValue.INFO_SEVERITY);
+        assertEquals("Linear-only situation detected; using LinearRAO algorithm as the computation engine to solve all perimeters at once", traceReports.getFirst().getMessage());
+        assertEquals("Linear-only situation detected; using LinearRAO algorithm as the computation engine to solve all perimeters at once", technicalLogs.getFirst().getFormattedMessage());
+    }
+
+    @Test
     void reportErrorCheckingStopCondition() {
         final ReportNode reportNode = ReportsTestUtils.getTestRootNode();
         final List<ILoggingEvent> businessLogs = ReportsTestUtils.getBusinessLogs().list;

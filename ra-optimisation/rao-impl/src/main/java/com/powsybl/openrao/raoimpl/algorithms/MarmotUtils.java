@@ -263,6 +263,10 @@ public final class MarmotUtils {
     }
 
     public static <T> T getDataFromState(TemporalData<T> temporalData, State state) {
+        if (state.getTimestamp().isEmpty() && temporalData.getTimestamps().size() == 1) {
+            // single-timestamp case where the CRAC has no timestamp
+            return temporalData.getData(temporalData.getTimestamps().get(0)).orElseThrow();
+        }
         return temporalData.getData(state.getTimestamp().orElseThrow()).orElseThrow();
     }
 
@@ -337,17 +341,6 @@ public final class MarmotUtils {
 
     public static OffsetDateTime getTimestamp(RaoInput raoInput) {
         return raoInput.getCrac().getTimestamp().orElseThrow();
-    }
-
-    /**
-     * Select the best TemporalData mapping strategy based on the number of threads.
-     * Necessary not to create a pool for only one thread.
-     */
-    public static <A, B> TemporalData<B> smartMap(TemporalData<A> temporalData, Function<A, B> function, int threads) {
-        if (threads == 1) {
-            return temporalData.map(function);
-        }
-        return temporalData.mapMultiThreading(function, threads);
     }
 
     public static double getInitialSetPoint(RangeAction<?> rangeAction) {
