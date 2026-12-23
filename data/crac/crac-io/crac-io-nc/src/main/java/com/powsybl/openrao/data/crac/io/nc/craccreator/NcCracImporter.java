@@ -78,7 +78,8 @@ public class NcCracImporter implements Importer {
         Set<String> ncp25Files = new LinkedHashSet<>();
         Set<String> ncp25ConformsToFiles = new LinkedHashSet<>();
         Set<String> ncp24ConformsToFiles = new LinkedHashSet<>();
-        Pattern keywordPattern = Pattern.compile("<([^:>]+):keyword>([A-Z]{2,3})</\\1:keyword>");        Pattern ncp25Pattern = Pattern.compile(NcConstants.NCP25_NAMESPACE_PATTERN);
+        Pattern keywordPattern = Pattern.compile("<([^:>]+):keyword>([A-Z]{2,3})</\\1:keyword>");
+        Pattern ncp25Pattern = Pattern.compile(NcConstants.NCP25_NAMESPACE_PATTERN);
         Pattern ncp25ConformsToPattern = Pattern.compile(NcConstants.NCP25_CONFORMS_TO_PATTERN);
         Pattern ncp24ConformsToPattern = Pattern.compile(NcConstants.NCP24_CONFORMS_TO_PATTERN);
         int maxSizeEntry = 1_000_000_000;
