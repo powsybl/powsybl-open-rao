@@ -25,6 +25,7 @@ SELECT *
 GRAPH <%s> {
     ?fullModel
         dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo ;
     OPTIONAL {
         ?fullModel
             dcat:startDate ?startDate ;
@@ -505,7 +506,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     {
     # SSI profile: Contingency and mustStudy are in the cim namespace
     ?contingency
@@ -529,7 +531,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?assessedElement
         rdf:type nc:AssessedElement ;
         nc:AssessedElement.enabled ?enabled .
@@ -545,7 +548,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?assessedElementWithContingency
         rdf:type nc:AssessedElementWithContingency;
         nc:AssessedElementWithContingency.enabled ?enabled .
@@ -561,7 +565,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?assessedElementWithRemedialAction
         rdf:type nc:AssessedElementWithRemedialAction ;
         nc:AssessedElementWithRemedialAction.enabled ?enabled .
@@ -577,7 +582,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?contingencyWithRemedialAction
         rdf:type nc:ContingencyWithRemedialAction ;
         nc:ContingencyWithRemedialAction.enabled ?enabled .
@@ -593,7 +599,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?gridStateAlterationRemedialAction
         rdf:type nc:GridStateAlterationRemedialAction ;
         nc:RemedialAction.available ?available .
@@ -609,7 +616,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?schemeRemedialAction
         rdf:type nc:SchemeRemedialAction ;
         nc:RemedialAction.available ?available .
@@ -625,7 +633,8 @@ SELECT *
         ?fullModel
             dcat:startDate ?startDate ;
             dcat:endDate ?endDate ;
-            dcat:keyword ?keyword .
+            dcat:keyword ?keyword ;
+            dcat:conformsTo ?conformsTo .
         ?countertradeRemedialAction
             rdf:type nc:CountertradeRemedialAction ;
             nc:RemedialAction.available ?available .
@@ -647,7 +656,8 @@ SELECT *
         ?fullModel
             dcat:startDate ?startDate ;
             dcat:endDate ?endDate ;
-            dcat:keyword ?keyword .
+            dcat:keyword ?keyword ;
+            dcat:conformsTo ?conformsTo .
         ?remedialActionGroup
             rdf:type nc:RemedialActionGroup .
         OPTIONAL {
@@ -695,7 +705,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?gridStateAlteration
         rdf:type nc:GridStateAlteration ;
         nc:GridStateAlteration.enabled ?enabled .
@@ -711,7 +722,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?staticPropertyRange
         rdf:type nc:RangeConstraint ;
         nc:RangeConstraint.value ?value .
@@ -727,7 +739,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?remedialActionScheme
         rdf:type nc:RemedialActionScheme ;
         nc:RemedialActionScheme.armed ?armed .
@@ -743,7 +756,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?voltageAngleLimit
         rdf:type nc:VoltageAngleLimit ;
         nc:VoltageAngleLimit.value ?value .
@@ -808,7 +822,8 @@ GRAPH <%s> {
     ?fullModel
         dcat:startDate ?startDate ;
         dcat:endDate ?endDate ;
-        dcat:keyword ?keyword .
+        dcat:keyword ?keyword ;
+        dcat:conformsTo ?conformsTo .
     ?remedialActionDependency
         rdf:type nc:RemedialActionDependency ;
         nc:RemedialActionDependency.enabled ?enabled .
