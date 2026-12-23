@@ -30,6 +30,8 @@ import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * This class aims at performing the sensitivity analysis before the optimization of a perimeter. At these specific
@@ -74,7 +76,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
         sensitivityComputer = sensitivityComputerBuilder.build();
         objectiveFunction = ObjectiveFunction.buildForInitialSensitivityComputation(flowCnecs, raoParameters, optimizedStates);
 
-        return runAndGetResult(network, objectiveFunction, reportNode);
+        return runAndGetResult(network, objectiveFunction, reportNode, true);
     }
 
     public PrePerimeterResult runBasedOnInitialResults(final Network network,
@@ -94,7 +96,7 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
             Objects.isNull(crac.getPreventiveState()) ? Collections.emptySet() : Set.of(crac.getPreventiveState())
         );
 
-        return runAndGetResult(network, objectiveFunction, reportNode);
+        return runAndGetResult(network, objectiveFunction, reportNode, false);
     }
 
     public ObjectiveFunction getObjectiveFunction() {
@@ -110,13 +112,22 @@ public class PrePerimeterSensitivityAnalysis extends AbstractMultiPerimeterSensi
 
     private PrePerimeterResult runAndGetResult(final Network network,
                                                final ObjectiveFunction objectiveFunction,
-                                               final ReportNode reportNode) {
+                                               final ReportNode reportNode,
+                                               boolean useInitialSetpoint) {
         int oldThreadCount = setNewThreadCountAndGetOldValue();
         sensitivityComputer.compute(network, raoInterrupter, reportNode);
         resetThreadCount(oldThreadCount);
         FlowResult flowResult = sensitivityComputer.getBranchResult(network);
         SensitivityResult sensitivityResult = sensitivityComputer.getSensitivityResult();
-        RangeActionSetpointResult rangeActionSetpointResult = RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions);
+
+        // TODO : this is a temporary workaround and only
+        RangeActionSetpointResult rangeActionSetpointResult;
+        if (useInitialSetpoint) {
+            rangeActionSetpointResult = new RangeActionSetpointResultImpl(rangeActions.stream()
+                .collect(Collectors.toMap(Function.identity(), rangeAction -> rangeAction.getInitialSetpoint())));
+        } else {
+            rangeActionSetpointResult = RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(network, rangeActions);
+        }
         ObjectiveFunctionResult objectiveFunctionResult = objectiveFunction.evaluate(flowResult, RemedialActionActivationResultImpl.empty(rangeActionSetpointResult), reportNode);
         return new PrePerimeterSensitivityResultImpl(
             flowResult,

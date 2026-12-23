@@ -19,6 +19,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.StandardRangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
@@ -133,10 +134,17 @@ public final class RaoResultImpl extends AbstractExtendable<RaoResult> implement
         // Search for any RA with same network element that has been activated before given state
         while (Objects.nonNull(stateBefore)) {
             final State finalStateBefore = stateBefore;
-            Optional<Map.Entry<RangeAction<?>, RangeActionResult>> activatedRangeAction =
-                    rangeActionResults.entrySet().stream().filter(entry ->
-                    entry.getKey().getNetworkElementsIds().equals(rangeAction.getNetworkElementsIds())
+            Optional<Map.Entry<RangeAction<?>, RangeActionResult>> activatedRangeAction;
+            if (rangeAction instanceof RedispatchingRangeAction) {
+                activatedRangeAction = rangeActionResults.entrySet().stream().filter(entry ->
+                    entry.getKey().getId().equals(rangeAction.getId())
+                        && entry.getValue().isActivatedDuringState(finalStateBefore)).findAny();
+            } else {
+                activatedRangeAction = rangeActionResults.entrySet().stream().filter(entry ->
+                        entry.getKey().getNetworkElementsIds().equals(rangeAction.getNetworkElementsIds())
                             && entry.getValue().isActivatedDuringState(finalStateBefore)).findAny();
+            }
+
             if (activatedRangeAction.isPresent()) {
                 return activatedRangeAction.get().getValue().getOptimizedSetpointOnState(stateBefore);
             }

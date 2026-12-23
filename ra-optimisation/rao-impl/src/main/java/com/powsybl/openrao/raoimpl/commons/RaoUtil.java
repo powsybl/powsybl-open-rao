@@ -26,6 +26,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
@@ -328,7 +329,7 @@ public final class RaoUtil {
      */
     public static Pair<RangeAction<?>, State> getLastAvailableRangeActionOnSameNetworkElement(OptimizationPerimeter optimizationContext, RangeAction<?> rangeAction, State state) {
 
-        if (state.isPreventive() || state.equals(optimizationContext.getMainOptimizationState())) {
+        if (state.isPreventive() || state.equals(optimizationContext.getMainOptimizationState()) || rangeAction instanceof RedispatchingRangeAction) {
             // no previous instant
             return null;
         } else if (state.getInstant().isCurative()) {
