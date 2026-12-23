@@ -80,6 +80,9 @@ public final class GeneratorOrderingComputer {
                 OpenRaoLoggerProvider.TECHNICAL_LOGS.debug("Counter-trade: generator {} is ignored because its GLSK weight {} is below the tolerance {}",
                         generatorId, weight, tolerance);
                 excludedIds.add(generatorId);
+            } else if (!generator.getTerminal().isConnected()) {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} is not connected, it is ignored", generatorId);
+                excludedIds.add(generatorId);
             } else if (!hasUsableActivePowerRange(generator)) {
                 OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} has active power range outside its limits (minP={}, maxP={}, targetP={}), it is ignored",
                         generatorId, generator.getMinP(), generator.getMaxP(), generator.getTargetP());

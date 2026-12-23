@@ -9,6 +9,7 @@ package com.powsybl.openrao.commons;
 
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.Terminal;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -34,11 +35,18 @@ class GeneratorOrderingComputerTest {
     // Mocks allow generator states (NaN or out-of-range targetP) that an IIDM network would reject.
 
     private static void addGenerator(Network network, String id, double minP, double maxP, double targetP) {
+        addGenerator(network, id, minP, maxP, targetP, true);
+    }
+
+    private static void addGenerator(Network network, String id, double minP, double maxP, double targetP, boolean connected) {
+        Terminal terminal = Mockito.mock(Terminal.class);
+        Mockito.when(terminal.isConnected()).thenReturn(connected);
         Generator generator = Mockito.mock(Generator.class);
         Mockito.when(generator.getId()).thenReturn(id);
         Mockito.when(generator.getMinP()).thenReturn(minP);
         Mockito.when(generator.getMaxP()).thenReturn(maxP);
         Mockito.when(generator.getTargetP()).thenReturn(targetP);
+        Mockito.when(generator.getTerminal()).thenReturn(terminal);
         Mockito.when(network.getGenerator(id)).thenReturn(generator);
     }
 
@@ -200,6 +208,27 @@ class GeneratorOrderingComputerTest {
         assertEquals(List.of("kept2", "kept1"), ids(ordering.upwardOrder()));
         assertEquals(0.75, ordering.upwardOrder().get(0).weight(), EPS);
         assertEquals(0.25, ordering.upwardOrder().get(1).weight(), EPS);
+    }
+
+    @Test
+    void disconnectedGeneratorShareGoesToOthers() {
+        Network network = Mockito.mock(Network.class);
+        addGenerator(network, "g1", 0, 100, 50);
+        addGenerator(network, "g2", 0, 100, 50);
+        addGenerator(network, "disconnected", 0, 100, 50, false);
+        Map<String, Double> weights = Map.of("g1", 1.0, "g2", 1.0, "disconnected", 2.0);
+
+        CounterTradeGeneratorOrdering ordering = GeneratorOrderingComputer.compute(weights, network, DOUBLE_TOLERANCE, -1000, 1000);
+
+        assertEquals(Set.of("disconnected"), ordering.zeroWeightGeneratorIds());
+        assertEquals(Set.of("g1", "g2"), ordering.initialTargetP().keySet());
+        for (List<GlskGeneratorAllocation> order : List.of(ordering.upwardOrder(), ordering.downwardOrder())) {
+            Map<String, Double> dispatch = GeneratorOrderingComputer.computeDispatchQuantity(
+                order, GeneratorOrderingComputer.layerAllocation(order, 10));
+            assertEquals(Set.of("g1", "g2"), dispatch.keySet());
+            assertEquals(5, dispatch.get("g1"), EPS);
+            assertEquals(5, dispatch.get("g2"), EPS);
+        }
     }
 
     @Test
