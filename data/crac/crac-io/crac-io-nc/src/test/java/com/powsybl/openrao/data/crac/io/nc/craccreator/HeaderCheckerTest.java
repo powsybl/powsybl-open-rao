@@ -116,6 +116,19 @@ public class HeaderCheckerTest {
         assertWarning("[NC Importer] File test.xml ignored because its validity end date 2026-07-16T14:00Z is anterior to the import timestamp.");
     }
 
+    @Test
+    public void testCheckHeaderValidWithMultipleConformsToOneMatching() {
+        PropertyBag propertyBag = createPropertyBag("AE", "http://unrelated.example/Schema-1.0|http://entsoe.eu/ns/CIM/AssessedElement-EU/2.2", "2026-07-16T14:00:00Z");
+        assertTrue(HeaderChecker.checkHeader(propertyBag, FILE_NAME, IMPORT_TIMESTAMP).isValid());
+    }
+
+    @Test
+    public void testCheckHeaderInvalidWithMultipleConformsToNoneMatching() {
+        PropertyBag propertyBag = createPropertyBag("AE", "http://unrelated.example/Schema-1.0|invalid-pattern", "2026-07-16T14:00:00Z");
+        assertFalse(HeaderChecker.checkHeader(propertyBag, FILE_NAME, IMPORT_TIMESTAMP).isValid());
+        assertWarning("[NC Importer] File test.xml ignored because it does not conform to a known NC profile.");
+    }
+
     private static PropertyBag createPropertyBag(String keyword, String conformsTo, String startDate) {
         PropertyBag propertyBag = new PropertyBag(List.of("keyword", "conformsTo", "startDate"), true);
         propertyBag.put("keyword", keyword);

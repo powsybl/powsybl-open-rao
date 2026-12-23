@@ -41,9 +41,25 @@ public final class HeaderChecker {
         }
 
         // 2. Retrieve version
-        String version = propertyBag.get("conformsTo");
-        Matcher matcherOld = VERSION_PATTERN_OLD.matcher(version);
-        Matcher matcherNew = VERSION_PATTERN_NEW.matcher(version);
+        String conformsTo = propertyBag.get("conformsTo");
+        Matcher matcherOld = null;
+        Matcher matcherNew = null;
+        if (conformsTo != null) {
+            for (String candidate : conformsTo.split("\\|")) {
+                Matcher candidateMatcherOld = VERSION_PATTERN_OLD.matcher(candidate);
+                Matcher candidateMatcherNew = VERSION_PATTERN_NEW.matcher(candidate);
+                if (candidateMatcherOld.matches() || candidateMatcherNew.matches()) {
+                    matcherOld = candidateMatcherOld;
+                    matcherNew = candidateMatcherNew;
+                    break;
+                }
+            }
+        }
+        if (matcherOld == null) {
+            // no candidate matched; keep matchers against the whole (possibly empty) string so downstream checks fail consistently
+            matcherOld = VERSION_PATTERN_OLD.matcher(conformsTo == null ? "" : conformsTo);
+            matcherNew = VERSION_PATTERN_NEW.matcher(conformsTo == null ? "" : conformsTo);
+        }
         // the following only holds for true NC profiles
         if (keyword != NcKeyword.CGMES) {
             if (!matcherOld.matches() && !matcherNew.matches()) {
