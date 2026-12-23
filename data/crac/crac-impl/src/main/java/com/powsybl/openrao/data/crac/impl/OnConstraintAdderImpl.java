@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnConstraintAdder;
 
 import java.util.Objects;
 
+import static com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider.BUSINESS_WARNS;
 import static com.powsybl.openrao.data.crac.impl.AdderUtils.assertAttributeNotNull;
 
 /**
@@ -57,7 +58,8 @@ public class OnConstraintAdderImpl<T extends AbstractRemedialActionAdder<T>, S e
 
         S cnec = (S) owner.getCrac().getCnec(cnecId);
         if (Objects.isNull(cnec)) {
-            throw new OpenRaoException(String.format("Cnec %s does not exist in crac. Consider adding it first.", cnecId));
+            BUSINESS_WARNS.warn("OnConstraint rule will not be added because CNEC {} does not exist in crac. Consider adding it first.", cnecId);
+            return owner;
         }
 
         AbstractRemedialActionAdder.checkOnConstraintUsageRules(instant, cnec);

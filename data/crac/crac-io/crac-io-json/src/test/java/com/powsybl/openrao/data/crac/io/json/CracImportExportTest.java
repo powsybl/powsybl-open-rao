@@ -171,6 +171,24 @@ class CracImportExportTest {
     }
 
     @Test
+    void testExportOnlySelectedFlowCnecs() {
+        Crac crac = ExhaustiveCracCreation.create();
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+
+        new JsonExport().exportData(crac, outputStream, Set.of("cnec1prevId"));
+        ByteArrayInputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray());
+
+        Crac importedCrac = new JsonImport().importData(inputStream, new CracCreationParameters(), ExhaustiveCracCreation.createAssociatedNetwork()).getCrac();
+        assertEquals(1, importedCrac.getFlowCnecs().size());
+        assertEquals("cnec1prevId", importedCrac.getFlowCnecs().stream().findFirst().get().getId());
+        assertEquals(7, crac.getFlowCnecs().size());
+
+        // only had onConstraint rule on CNEC that are not imported
+        assertEquals(0, importedCrac.getPstRangeAction("pstRange2Id").getUsageRules().size());
+        assertEquals(0, importedCrac.getNetworkAction("injectionSetpointRaId").getUsageRules().size());
+    }
+
+    @Test
     void implicitJsonRoundTripTest() {
         Crac crac = ExhaustiveCracCreation.create();
         Crac importedCrac = implicitJsonRoundTrip(crac, ExhaustiveCracCreation.createAssociatedNetwork());
