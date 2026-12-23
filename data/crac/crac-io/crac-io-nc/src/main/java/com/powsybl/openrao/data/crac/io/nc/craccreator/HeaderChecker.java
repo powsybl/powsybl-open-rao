@@ -41,26 +41,33 @@ public final class HeaderChecker {
         // 2. Retrieve version
         String version = propertyBag.get("conformsTo");
         Matcher matcher = VERSION_PATTERN.matcher(version);
-        if (!matcher.matches()) {
-            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because it does not conform to a known NC profile.", fileName);
-            return ProfileMetadata.invalid(fileName);
-        }
-        String profileName = matcher.group("name");
-        if (!keyword.getFullName().equals(profileName)) {
-            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its keyword {} is not consistent with the declared type (expected {}, got {}).",
-                fileName, keyword.toString(), keyword.getFullName(), profileName);
-            return ProfileMetadata.invalid(fileName);
+        // the following only holds for true NC profiles
+        if (keyword != NcKeyword.CGMES) {
+            if (!matcher.matches()) {
+                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because it does not conform to a known NC profile.", fileName);
+                return ProfileMetadata.invalid(fileName);
+            }
+            String profileName = matcher.group("name");
+            if (!keyword.getFullName().equals(profileName)) {
+                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its keyword {} is not consistent with the declared type (expected {}, got {}).",
+                    fileName, keyword.toString(), keyword.getFullName(), profileName);
+                return ProfileMetadata.invalid(fileName);
+            }
         }
         Version profileVersion = Version.parse(matcher.group("version"));
-        if (MIN_VERSION.compareTo(profileVersion) > 0) {
-            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its version {} is not supported by OpenRAO (minimum supported version is {}).",
-                fileName, profileVersion, MIN_VERSION);
-            return ProfileMetadata.invalid(fileName);
-        }
-        if (MAX_VERSION.compareTo(profileVersion) < 0) {
-            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its version {} is not supported by OpenRAO (maximum supported version is {}).",
-                fileName, profileVersion, MAX_VERSION);
-            return ProfileMetadata.invalid(fileName);
+
+        // the following only holds for true NC profiles
+        if (keyword != NcKeyword.CGMES) {
+            if (MIN_VERSION.compareTo(profileVersion) > 0) {
+                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its version {} is not supported by OpenRAO (minimum supported version is {}).",
+                    fileName, profileVersion, MIN_VERSION);
+                return ProfileMetadata.invalid(fileName);
+            }
+            if (MAX_VERSION.compareTo(profileVersion) < 0) {
+                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its version {} is not supported by OpenRAO (maximum supported version is {}).",
+                    fileName, profileVersion, MAX_VERSION);
+                return ProfileMetadata.invalid(fileName);
+            }
         }
 
         // 3. Check timewise validity
