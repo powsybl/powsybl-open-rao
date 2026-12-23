@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public record Version(int major, int minor) {
+public record Version(int major, int minor) implements Comparable<Version> {
     public static Version parse(String string) {
         Pattern versionPattern = Pattern.compile("^([1-9]\\d*)\\.(\\d+)$");
         Matcher versionMatcher = versionPattern.matcher(string);
@@ -25,5 +25,10 @@ public record Version(int major, int minor) {
 
     public String toString() {
         return major + "." + minor;
+    }
+
+    @Override
+    public int compareTo(Version otherVersion) {
+        return major == otherVersion.major ? Integer.compare(minor, otherVersion.minor) : Integer.compare(major, otherVersion.major);
     }
 }
