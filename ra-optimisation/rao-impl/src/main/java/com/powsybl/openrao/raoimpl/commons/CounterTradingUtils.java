@@ -7,6 +7,9 @@
 
 package com.powsybl.openrao.raoimpl.commons;
 
+import com.powsybl.iidm.modification.scalable.GeneratorScalable;
+import com.powsybl.iidm.modification.scalable.ProportionalScalable;
+import com.powsybl.iidm.modification.scalable.Scalable;
 import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
@@ -57,6 +60,40 @@ public final class CounterTradingUtils {
         Map<String, Double> shares = new LinkedHashMap<>();
         generators.forEach(g -> shares.put(g.getId(), pseudoTargetP(g) / totalP));
         return shares;
+    }
+
+    /**
+     * Converts the proportional scalable of an area into GLSK weights by generator id, summing to 1.
+     */
+    static Map<String, Double> toProportionalWeights(String areaId, Scalable scalable) {
+        if (!(scalable instanceof ProportionalScalable proportionalScalable)) {
+            throw unsupportedScalable(areaId, scalable);
+        }
+        Map<String, Double> weights = new LinkedHashMap<>();
+        addProportionalWeights(areaId, proportionalScalable, 1.0, weights);
+        return weights;
+    }
+
+    private static void addProportionalWeights(String areaId, ProportionalScalable proportionalScalable, double parentShare, Map<String, Double> weights) {
+        List<Scalable> children = proportionalScalable.getScalables();
+        List<Double> percentages = proportionalScalable.getPercentages();
+        for (int i = 0; i < children.size(); i++) {
+            Scalable child = children.get(i);
+            double share = parentShare * percentages.get(i) / 100;
+            if (child instanceof GeneratorScalable generatorScalable) {
+                String generatorId = generatorScalable.getId();
+                weights.put(generatorId, weights.getOrDefault(generatorId, 0.0) + share);
+            } else if (child instanceof ProportionalScalable nestedScalable) {
+                addProportionalWeights(areaId, nestedScalable, share, weights);
+            } else {
+                throw unsupportedScalable(areaId, child);
+            }
+        }
+    }
+
+    private static OpenRaoException unsupportedScalable(String areaId, Scalable scalable) {
+        String type = scalable == null ? "null" : scalable.getClass().getSimpleName();
+        return new OpenRaoException("Counter-trade GLSK of area " + areaId + ": scalable type " + type + " is not supported in a proportional GLSK");
     }
 
     /**
