@@ -33,39 +33,31 @@ class NcCracFilteringTest {
         Crac crac = context.getCrac();
 
         // check files filtering
-        assertEquals(7, logsList.size());
+        assertEquals(8, logsList.size());
         logsList.sort(Comparator.comparing(ILoggingEvent::getMessage));
         assertEquals(
-            "[REMOVED] The file : contexts:CSA_RA_bad_end_date_remove.xml will be ignored. Its dates are not consistent with the import date : 2023-03-29T12:00Z",
+            "[NC Importer] File contexts:CSA_RA_bad_end_date_remove.xml ignored because its validity end date is invalid.",
             logsList.get(0).getFormattedMessage()
         );
         assertEquals(
-            "[REMOVED] The file : contexts:CSA_RA_bad_start_date_remove.xml will be ignored. Its dates are not consistent with the import date : 2023-03-29T12:00Z",
+            "[NC Importer] File contexts:CSA_RA_outdated_remove.xml ignored because its validity end date 2023-01-01T01:00Z is anterior to the import timestamp.",
             logsList.get(1).getFormattedMessage()
         );
         assertEquals(
-            "[REMOVED] The file : contexts:CSA_RA_missing_end_date_remove.xml will be ignored. Its dates are not consistent with the import date : 2023-03-29T12:00Z",
+            "[NC Importer] File contexts:CSA_RA_bad_start_date_remove.xml ignored because its validity start date is invalid.",
             logsList.get(2).getFormattedMessage()
         );
         assertEquals(
-            "[REMOVED] The file : contexts:CSA_RA_missing_start_date_remove.xml will be ignored. Its dates are not consistent with the import date : 2023-03-29T12:00Z",
+            "[NC Importer] File contexts:CSA_RA_start_date_after_end_date_remove.xml ignored because its validity start date 2100-01-01T00:00Z is posterior to the import timestamp.",
             logsList.get(3).getFormattedMessage()
         );
         assertEquals(
-            "[REMOVED] The file : contexts:CSA_RA_not_yet_valid_remove.xml will be ignored. Its dates are not consistent with the import date : 2023-03-29T12:00Z",
+            "[NC Importer] File contexts:CSA_RA_not_yet_valid_remove.xml ignored because its validity start date 2100-01-01T00:00Z is posterior to the import timestamp.",
             logsList.get(4).getFormattedMessage()
-        );
-        assertEquals(
-            "[REMOVED] The file : contexts:CSA_RA_outdated_remove.xml will be ignored. Its dates are not consistent with the import date : 2023-03-29T12:00Z",
-            logsList.get(5).getFormattedMessage()
-        );
-        assertEquals(
-            "[REMOVED] The file : contexts:CSA_RA_start_date_after_end_date_remove.xml will be ignored. Its dates are not consistent with the import date : 2023-03-29T12:00Z",
-            logsList.get(6).getFormattedMessage()
         );
 
         // check crac content
-        assertTrue(crac.getRemedialActions().isEmpty());
+        assertEquals(3, crac.getRemedialActions().size());
         assertEquals(1, crac.getContingencies().size());
         assertEquals("RTE_co1_fr2_fr3_1", crac.getContingencies().stream().iterator().next().getName().get());
     }
