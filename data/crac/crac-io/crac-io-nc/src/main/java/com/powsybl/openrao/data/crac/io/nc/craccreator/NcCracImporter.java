@@ -78,7 +78,7 @@ public class NcCracImporter implements Importer {
         Set<String> ncp25Files = new LinkedHashSet<>();
         Set<String> ncp25ConformsToFiles = new LinkedHashSet<>();
         Set<String> ncp24ConformsToFiles = new LinkedHashSet<>();
-        Pattern keywordPattern = Pattern.compile("<dcat:keyword>([A-Z]{2,3})</dcat:keyword>");
+        Pattern keywordPattern = Pattern.compile("<([^:>]+):keyword>([A-Z]{2,3})</\\1:keyword>");
         Pattern ncp25Pattern = Pattern.compile(NcConstants.NCP25_NAMESPACE_PATTERN);
         Pattern ncp25ConformsToPattern = Pattern.compile(NcConstants.NCP25_CONFORMS_TO_PATTERN);
         Pattern ncp24ConformsToPattern = Pattern.compile(NcConstants.NCP24_CONFORMS_TO_PATTERN);
@@ -176,7 +176,7 @@ public class NcCracImporter implements Importer {
                 String stringBuffer = new String(buffer, StandardCharsets.UTF_8);
                 Matcher matcher = context.keywordPattern().matcher(stringBuffer);
                 if (matcher.find()) {
-                    String keyword = matcher.group(1);
+                    String keyword = matcher.group(2);
                     Set<String> newFilesSet = NcCracUtils.addFileToSet(context.keywordMap(), "contexts:" + zipEntry.getName(), keyword);
                     context.keywordMap().put(keyword, newFilesSet);
                     isKeywordInFile = true;
