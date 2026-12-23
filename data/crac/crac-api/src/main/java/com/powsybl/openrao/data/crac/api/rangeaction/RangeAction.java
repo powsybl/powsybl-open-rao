@@ -68,6 +68,8 @@ public interface RangeAction<T extends RangeAction<T>> extends RemedialAction<T>
      */
     Optional<Double> getVariationCost(VariationDirection variationDirection);
 
+    Double getInitialSetpoint();
+
     /**
      * Get the total cost to spend to increase or decrease the setpoint by a given amount.
      */

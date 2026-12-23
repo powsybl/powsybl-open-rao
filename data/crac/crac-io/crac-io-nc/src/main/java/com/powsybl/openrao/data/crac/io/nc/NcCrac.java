@@ -13,6 +13,7 @@ import com.powsybl.openrao.data.crac.io.nc.craccreator.NcPropertyBagsConverter;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.HeaderType;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcKeyword;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.OverridingObjectsFields;
 import com.powsybl.openrao.data.crac.io.nc.objects.*;
 import com.powsybl.triplestore.api.PropertyBag;
@@ -39,15 +40,22 @@ public class NcCrac {
 
     private final QueryCatalog queryCatalogNcCrac;
 
+    private final NcVersion version;
+
     private final Map<String, Set<String>> keywordMap;
     private Map<String, String> overridingData;
     private OffsetDateTime importTimestamp;
 
-    public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Set<String>> keywordMap) {
+    public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Set<String>> keywordMap, NcVersion version) {
         this.tripleStoreNcCrac = tripleStoreNcCrac;
-        this.queryCatalogNcCrac = new QueryCatalog(NcConstants.SPARQL_FILE_NC_PROFILE);
+        this.version = version;
+        this.queryCatalogNcCrac = new QueryCatalog(NcConstants.getSparqlFile(version));
         this.keywordMap = keywordMap;
         this.overridingData = new HashMap<>();
+    }
+
+    public NcVersion getVersion() {
+        return version;
     }
 
     public void clearContext(String context) {
@@ -112,11 +120,6 @@ public class NcCrac {
     public Set<AssessedElementWithRemedialAction> getAssessedElementWithRemedialActions() {
         return new NcPropertyBagsConverter<>(AssessedElementWithRemedialAction::fromPropertyBag)
             .convert(getPropertyBags(NcKeyword.ASSESSED_ELEMENT, OverridingObjectsFields.ASSESSED_ELEMENT_WITH_REMEDIAL_ACTION, NcConstants.REQUEST_ASSESSED_ELEMENT_WITH_REMEDIAL_ACTION));
-    }
-
-    public Set<CurrentLimit> getCurrentLimits() {
-        return new NcPropertyBagsConverter<>(CurrentLimit::fromPropertyBag)
-            .convert(getPropertyBags(NcKeyword.CGMES, OverridingObjectsFields.CURRENT_LIMIT, NcConstants.REQUEST_CURRENT_LIMIT));
     }
 
     public Set<VoltageLimit> getVoltageLimits() {
@@ -221,6 +224,51 @@ public class NcCrac {
         return new NcPropertyBagsConverter<>(CountertradeRemedialAction::fromPropertyBag).convert(raProps);
     }
 
+    public Set<RedispatchRemedialAction> getRedispatchRemedialActions() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.REMEDIAL_ACTION, NcConstants.REDISPATCH_REMEDIAL_ACTION);
+        return new NcPropertyBagsConverter<>(RedispatchRemedialAction::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<PowerShiftKeyStrategy> getPowerShiftKeyStrategies() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.REMEDIAL_ACTION, NcConstants.POWER_SHIFT_KEY_STRATEGY);
+        return new NcPropertyBagsConverter<>(PowerShiftKeyStrategy::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<PowerShiftKeyDistribution> getPowerShiftKeyDistributions() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.POWER_SHIFT_KEY_DISTRIBUTION);
+        return new NcPropertyBagsConverter<>(PowerShiftKeyDistribution::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<PowerShiftKeySchedule> getPowerShiftKeySchedules() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.POWER_SHIFT_KEY_SCHEDULE);
+        return new NcPropertyBagsConverter<>(PowerShiftKeySchedule::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<ParticipationFactorTimePoint> getParticipationFactorTimePoints() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.PARTICIPATION_FACTOR_TIME_POINT);
+        return new NcPropertyBagsConverter<>(ParticipationFactorTimePoint::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<GlskSchedule> getGlskSchedules() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.GLSK_SCHEDULE);
+        return new NcPropertyBagsConverter<>(GlskSchedule::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<GlskBidActionDistribution> getGlskBidActionDistributions() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.GLSK_BID_ACTION_DISTRIBUTION);
+        return new NcPropertyBagsConverter<>(GlskBidActionDistribution::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<PowerBidSchedule> getPowerBidSchedules() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.POWER_BID_SCHEDULE);
+        return new NcPropertyBagsConverter<>(PowerBidSchedule::fromPropertyBag).convert(raProps);
+    }
+
+    public Set<PowerBidScheduleTimePoint> getPowerBidScheduleTimePoints() {
+        PropertyBags raProps = getPropertyBags(NcKeyword.STATE_INSTRUCTION_SCHEDULE, NcConstants.POWER_BID_SCHEDULE_TIME_POINT);
+        return new NcPropertyBagsConverter<>(PowerBidScheduleTimePoint::fromPropertyBag).convert(raProps);
+    }
+
     private static void copyIfPresent(PropertyBag source, PropertyBag target, String sourceField, String targetField) {
         String value = source.get(sourceField);
         if (value != null) {
@@ -265,7 +313,7 @@ public class NcCrac {
             List<PropertyBag> nextSchedulePbs = new ArrayList<>();
             for (PropertyBag schedulePb : entry.getValue()) {
                 String interpolationKind = schedulePb.get(NcConstants.INTERPOLATION_KIND);
-                if (NcConstants.NEXT_INTERPOLATION_KIND.equals(interpolationKind)) {
+                if (NcConstants.isNextInterpolationKind(interpolationKind)) {
                     nextSchedulePbs.add(schedulePb);
                 } else {
                     OpenRaoLoggerProvider.BUSINESS_WARNS.warn(String.format(
@@ -320,6 +368,11 @@ public class NcCrac {
             .convert(getPropertyBags(NcKeyword.REMEDIAL_ACTION, OverridingObjectsFields.TAP_POSITION_ACTION, NcConstants.TAP_POSITION_ACTION));
     }
 
+    public Set<EquivalentInjectionAction> getEquivalentInjectionActions() {
+        return new NcPropertyBagsConverter<>(EquivalentInjectionAction::fromPropertyBag)
+            .convert(getPropertyBags(NcKeyword.REMEDIAL_ACTION, OverridingObjectsFields.EQUIVALENT_INJECTION_ACTION, NcConstants.EQUIVALENT_INJECTION_ACTION));
+    }
+
     public Set<StaticPropertyRange> getStaticPropertyRanges() {
         return new NcPropertyBagsConverter<>(StaticPropertyRange::fromPropertyBag)
             .convert(getPropertyBags(NcKeyword.REMEDIAL_ACTION, OverridingObjectsFields.STATIC_PROPERTY_RANGE, NcConstants.STATIC_PROPERTY_RANGE));
@@ -339,10 +392,6 @@ public class NcCrac {
     public Set<RemedialActionDependency> getRemedialActionDependencies() {
         return new NcPropertyBagsConverter<>(RemedialActionDependency::fromPropertyBag)
             .convert(getPropertyBags(NcKeyword.REMEDIAL_ACTION, OverridingObjectsFields.SCHEME_REMEDIAL_ACTION_DEPENDENCY, NcConstants.REQUEST_REMEDIAL_ACTION_DEPENDENCY));
-    }
-
-    public Set<TapChanger> getTapChangers() {
-        return new NcPropertyBagsConverter<>(TapChanger::fromPropertyBag).convert(getPropertyBags(NcKeyword.CGMES, NcConstants.REQUEST_TAP_CHANGER));
     }
 
     private void setOverridingData(OffsetDateTime importTimestamp) {

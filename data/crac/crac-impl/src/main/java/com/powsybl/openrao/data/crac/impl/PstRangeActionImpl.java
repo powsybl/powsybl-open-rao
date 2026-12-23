@@ -154,6 +154,11 @@ public final class PstRangeActionImpl extends AbstractRangeAction<PstRangeAction
     }
 
     @Override
+    public Double getInitialSetpoint() {
+        return tapToAngleConversionMap.get(initialTapPosition);
+    }
+
+    @Override
     public int getCurrentTapPosition(Network network) {
         return getPhaseTapChanger(network).getTapPosition();
     }

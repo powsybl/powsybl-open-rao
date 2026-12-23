@@ -7,6 +7,12 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
+import com.powsybl.iidm.network.Branch;
+import com.powsybl.iidm.network.CurrentLimits;
+import com.powsybl.iidm.network.LoadingLimits;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.OperationalLimitsGroup;
+import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.TsoEICode;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
@@ -22,11 +28,13 @@ import java.time.DateTimeException;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -85,11 +93,11 @@ public final class NcCracUtils {
     }
 
     public static void checkPropertyReference(String remedialActionId, String gridStateAlterationType, PropertyReference expectedPropertyReference, String actualPropertyReference) {
-        if (!expectedPropertyReference.toString().equals(actualPropertyReference)) {
+        if (!expectedPropertyReference.matches(actualPropertyReference)) {
             throw new OpenRaoImportException(
                 ImportStatus.INCONSISTENCY_IN_DATA,
                 String.format("Remedial action %s will not be imported because %s must have a property reference with %s value, but it was: %s",
-                              remedialActionId, gridStateAlterationType, expectedPropertyReference, actualPropertyReference)
+                    remedialActionId, gridStateAlterationType, expectedPropertyReference, actualPropertyReference)
             );
         }
     }
@@ -123,9 +131,14 @@ public final class NcCracUtils {
     }
 
     public static String getEicFromUrl(String url) {
-        Pattern eicPattern = Pattern.compile("http://energy.referencedata.eu/EIC/([A-Z0-9_+\\-]{16})");
-        Matcher matcher = eicPattern.matcher(url);
-        return matcher.find() ? matcher.group(1) : null;
+        Pattern referencedataEicPattern = Pattern.compile("http://energy.referencedata.eu/EIC/([A-Z0-9_+\\-]{16})");
+        Matcher referencedataMatcher = referencedataEicPattern.matcher(url);
+        if (referencedataMatcher.find()) {
+            return referencedataMatcher.group(1);
+        }
+        Pattern entsoeEicPattern = Pattern.compile("http://entsoe.eu/#_(.*)");
+        Matcher entsoeMatcher = entsoeEicPattern.matcher(url);
+        return entsoeMatcher.find() ? entsoeMatcher.group(1) : null;
     }
 
     public static Optional<String> getTsoNameFromUrl(String url) {
@@ -133,6 +146,45 @@ public final class NcCracUtils {
     }
 
     public static String safeGetOperator(String url) {
-        return getTsoNameFromUrl(url).orElse(getEicFromUrl(url));
+        return url == null ? null : getTsoNameFromUrl(url).orElse(getEicFromUrl(url));
+    }
+
+    public static Map<String, CurrentLimitData> mapCurrentLimitsToBranches(Network network) {
+        Map<String, CurrentLimitData> branchPerLimit = new HashMap<>();
+        for (Branch<?> branch : network.getBranches()) {
+            for (TwoSides twoSides : TwoSides.values()) {
+                for (String operationalLimitGroupId : branch.getAllSelectedOperationalLimitsGroupIds(twoSides)) {
+                    OperationalLimitsGroup group = twoSides == TwoSides.ONE
+                        ? branch.getOperationalLimitsGroup1(operationalLimitGroupId).orElseThrow()
+                        : branch.getOperationalLimitsGroup2(operationalLimitGroupId).orElseThrow();
+                    Optional<CurrentLimits> currentLimits = group.getCurrentLimits();
+                    if (currentLimits.isPresent()) {
+                        String patlId = group.getProperty("CGMES.OperationalLimit_CurrentLimit_patl", null);
+                        if (patlId != null) {
+                            branchPerLimit.put(patlId, new CurrentLimitData(patlId, branch.getId(), twoSides, Integer.MAX_VALUE, currentLimits.get().getPermanentLimit()));
+                        }
+                        for (LoadingLimits.TemporaryLimit tatl : currentLimits.get().getTemporaryLimits()) {
+                            String tatlId = group.getProperty("CGMES.OperationalLimit_CurrentLimit_tatl_" + tatl.getAcceptableDuration(), null);
+                            if (tatlId != null) {
+                                branchPerLimit.put(tatlId, new CurrentLimitData(tatlId, branch.getId(), twoSides, tatl.getAcceptableDuration(), tatl.getValue()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return branchPerLimit;
+    }
+
+    public record CurrentLimitData(String limitId, String branchId, TwoSides twoSides, int acceptableDuration, double value) {
+    }
+
+    public static <T, K> Map<K, Set<T>> aggregateOn(Set<T> objects, Function<T, K> on) {
+        Map<K, Set<T>> ncObjectsPerAttribute = new HashMap<>();
+        for (T ncObject : objects) {
+            K attributeValue = on.apply(ncObject);
+            ncObjectsPerAttribute.computeIfAbsent(attributeValue, k -> new HashSet<>()).add(ncObject);
+        }
+        return ncObjectsPerAttribute;
     }
 }

@@ -15,6 +15,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.sensitivityanalysis.SystematicSensitivityResult;
 
 /**
@@ -33,6 +34,8 @@ public interface RangeActionSensiHandler {
             return new PstRangeActionSensiHandler(pstRangeAction);
         } else if (rangeAction instanceof HvdcRangeAction hvdcRangeAction) {
             return new HvdcRangeActionSensiHandler(hvdcRangeAction);
+        } else if (rangeAction instanceof RedispatchingRangeAction redispatchingRangeAction) {
+            return new InjectionRangeActionSensiHandler(redispatchingRangeAction);
         } else if (rangeAction instanceof InjectionRangeAction injectionRangeAction) {
             return new InjectionRangeActionSensiHandler(injectionRangeAction);
         } else {

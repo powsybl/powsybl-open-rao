@@ -257,6 +257,20 @@ public final class ExhaustiveCracCreation {
             .newOnFlowConstraintInCountryUsageRule().withInstant(CURATIVE_INSTANT_ID).withCountry(Country.ES).add()
             .newOnContingencyStateUsageRule().withContingency("contingency1Id").withInstant(CURATIVE_INSTANT_ID).add()
             .add();
+
+        crac.newRedispatchingRangeAction()
+            .withId("redispatchingRangeId")
+            .withName("redispatchingRangeName")
+            .withOperator("RTE")
+            .withGroupId("redispatchingGroup")
+            .withSpeed(60)
+            .withActivationCost(10d)
+            .withVariationCost(20d, VariationDirection.UP)
+            .withNetworkElementAndKey(0.25, "generator1Id")
+            .withNetworkElementAndKey(0.75, "generator2Id")
+            .newRange().withMin(-500d).withMax(500d).add()
+            .newOnInstantUsageRule().withInstant("preventive").add()
+            .add();
     }
 
     private static void createCnecs(Crac crac, String contingency1Id, String contingency2Id) {

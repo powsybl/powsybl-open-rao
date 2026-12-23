@@ -21,6 +21,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
 import com.powsybl.openrao.sensitivityanalysis.rasensihandler.InjectionRangeActionSensiHandler;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
@@ -106,6 +107,8 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
                     continue;
                 }
                 sensitivityVariables.put(hvdcRangeAction.getNetworkElementId(), SensitivityVariableType.HVDC_LINE_ACTIVE_POWER);
+            } else if (ra instanceof RedispatchingRangeAction redispatchingRangeAction) {
+                createPositiveAndNegativeGlsks(new InjectionRangeActionSensiHandler(redispatchingRangeAction), sensitivityVariables, glskIds);
             } else if (ra instanceof InjectionRangeAction injectionRangeAction) {
                 createPositiveAndNegativeGlsks(injectionRangeAction, sensitivityVariables, glskIds);
             } else if (ra instanceof CounterTradeRangeAction counterTradeRangeAction) {
@@ -122,7 +125,11 @@ public class RangeActionSensitivityProvider extends LoadflowProvider {
     }
 
     private void createPositiveAndNegativeGlsks(InjectionRangeAction rangeAction, Map<String, SensitivityVariableType> sensitivityVariables, Set<String> glskIds) {
-        InjectionRangeActionSensiHandler injectionRangeActionSensiHandler = new InjectionRangeActionSensiHandler(rangeAction);
+        createPositiveAndNegativeGlsks(new InjectionRangeActionSensiHandler(rangeAction), sensitivityVariables, glskIds);
+    }
+
+    private void createPositiveAndNegativeGlsks(InjectionRangeActionSensiHandler injectionRangeActionSensiHandler,
+                                               Map<String, SensitivityVariableType> sensitivityVariables, Set<String> glskIds) {
         Map<String, Float> positiveGlskMap = injectionRangeActionSensiHandler.getPositiveGlskMap();
         Map<String, Float> negativeGlskMap = injectionRangeActionSensiHandler.getNegativeGlskMap();
 
