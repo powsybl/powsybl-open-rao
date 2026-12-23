@@ -60,4 +60,13 @@ public final class IidmInjectionHelper {
         }
     }
 
+    public static boolean isGeneratorOrLoadConnected(Network network, String generatorOrLoadId) {
+        Generator generator = network.getGenerator(generatorOrLoadId);
+        if (generator != null) {
+            return generator.getTerminal().isConnected();
+        } else {
+            Load load = network.getLoad(generatorOrLoadId);
+            return load.getTerminal().isConnected();
+        }
+    }
 }

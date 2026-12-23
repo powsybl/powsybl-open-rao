@@ -29,6 +29,7 @@ import java.util.*;
 
 import static com.powsybl.openrao.data.crac.io.commons.api.ImportStatus.INCONSISTENCY_IN_DATA;
 import static com.powsybl.openrao.data.crac.io.commons.api.ImportStatus.NOT_YET_HANDLED_BY_OPEN_RAO;
+import static com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper.isGeneratorOrLoadConnected;
 
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
@@ -176,8 +177,8 @@ public class RedispatchingActionCreator {
                     ncCracCreationParameters.getTimestamp(),
                     glskSchedule.mrid()
                 );
-                String generatorIds = getGeneratorIdsFromGeneratingUnit(redispatchRemedialAction.mrid(), network, glskSchedule.generatingUnit());
-                participationFactorPerGeneratorUnit.put(generatorIds, participationFactor);
+                String generatorId = getGeneratorIdsFromGeneratingUnit(redispatchRemedialAction.mrid(), network, glskSchedule.generatingUnit());
+                participationFactorPerGeneratorUnit.put(generatorId, participationFactor);
             }
             participationFactorPerGeneratorUnitList.add(participationFactorPerGeneratorUnit);
         }
@@ -310,13 +311,22 @@ public class RedispatchingActionCreator {
             });
         }
 
-        return getSingleElement(
+        String generatorId = getSingleElement(
             generatorIds,
             String.format("Redispatching action %s will not be imported because no generator found for generating unit %s",
                 remedialActionId, generatingUnitId),
             String.format("Redispatching action %s will not be imported because more than one generator found for generating unit %s",
                 remedialActionId, generatingUnitId)
         );
+
+        if (!isGeneratorOrLoadConnected(network, generatorId)) {
+            throw new OpenRaoImportException(
+                INCONSISTENCY_IN_DATA,
+                String.format("Redispatching action %s will not be imported because it uses disconnected generator(s)/load(s): %s.",
+                    remedialActionId, generatorId)
+            );
+        }
+        return generatorId;
     }
 
     private static double getParticipationFactor(String remedialActionId, Set<ParticipationFactorTimePoint> participationFactorTimePoints, OffsetDateTime dateTime, String id) {
