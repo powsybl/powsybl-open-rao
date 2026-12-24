@@ -8,8 +8,10 @@
 package com.powsybl.openrao.data.crac.io.nc;
 
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.HeaderChecker;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcPropertyBagsConverter;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.ProfileMetadata;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.HeaderType;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcKeyword;
@@ -43,6 +45,7 @@ public class NcCrac {
     private final NcVersion version;
 
     private final Map<String, Set<String>> keywordMap;
+    private final Map<String, ProfileMetadata> profileMetadataMap;
     private Map<String, String> overridingData;
     private OffsetDateTime importTimestamp;
 
@@ -51,6 +54,7 @@ public class NcCrac {
         this.version = version;
         this.queryCatalogNcCrac = new QueryCatalog(NcConstants.getSparqlFile(version));
         this.keywordMap = keywordMap;
+        this.profileMetadataMap = new HashMap<>();
         this.overridingData = new HashMap<>();
     }
 
@@ -471,22 +475,24 @@ public class NcCrac {
 
     public void setForTimestamp(OffsetDateTime offsetDateTime) {
         importTimestamp = offsetDateTime;
-        clearTimewiseIrrelevantContexts(offsetDateTime);
+        clearIrrelevantContexts(offsetDateTime);
         setOverridingData(offsetDateTime);
     }
 
-    private void clearTimewiseIrrelevantContexts(OffsetDateTime offsetDateTime) {
+    private void clearIrrelevantContexts(OffsetDateTime offsetDateTime) {
         getHeaders().forEach((contextName, properties) -> {
             if (!properties.isEmpty()) {
                 PropertyBag property = properties.getFirst();
-                if (!checkTimeCoherence(property, offsetDateTime)) {
-                    OpenRaoLoggerProvider.BUSINESS_WARNS.warn(String.format(
-                        "[REMOVED] The file : %s will be ignored. Its dates are not consistent with the import date : %s",
-                        contextName, offsetDateTime
-                    ));
+                ProfileMetadata profileMetadata = HeaderChecker.checkHeader(property, contextName, offsetDateTime);
+                profileMetadataMap.put(contextName, profileMetadata);
+                if (!profileMetadata.isValid()) {
                     clearContext(contextName);
                     clearKeywordMap(contextName);
                 }
+            } else if (!keywordMap.getOrDefault(NcKeyword.CGMES.toString(), Set.of()).contains(contextName)) {
+                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because no proper header could be retrieved.", contextName);
+                clearContext(contextName);
+                clearKeywordMap(contextName);
             }
         });
     }
