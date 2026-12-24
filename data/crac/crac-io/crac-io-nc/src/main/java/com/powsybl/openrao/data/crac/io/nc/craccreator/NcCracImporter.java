@@ -15,23 +15,32 @@ import com.powsybl.openrao.data.crac.api.io.Importer;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcKeyword;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.triplestore.api.TripleStore;
 import com.powsybl.triplestore.api.TripleStoreFactory;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.SystemUtils;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -40,7 +49,6 @@ import java.util.zip.ZipInputStream;
  */
 @AutoService(Importer.class)
 public class NcCracImporter implements Importer {
-
 
     @Override
     public String getFormat() {
@@ -67,13 +75,22 @@ public class NcCracImporter implements Importer {
         TripleStore tripleStoreNcProfile = TripleStoreFactory.create(NcConstants.TRIPLESTORE_RDF4J_NAME);
         ZipEntry zipEntry;
         Map<String, Set<String>> keywordMap = new HashMap<>();
-        Map<String, Map<String, String>> namespacesByContext = new HashMap<>();
+        Set<String> ncp25Files = new LinkedHashSet<>();
+        Set<String> ncp25ConformsToFiles = new LinkedHashSet<>();
+        Set<String> ncp24ConformsToFiles = new LinkedHashSet<>();
+        Pattern keywordPattern = Pattern.compile("<([^:>]+):keyword>([A-Z]{2,3})</\\1:keyword>");
+        Pattern ncp25Pattern = Pattern.compile(NcConstants.NCP25_NAMESPACE_PATTERN);
+        Pattern ncp25ConformsToPattern = Pattern.compile(NcConstants.NCP25_CONFORMS_TO_PATTERN);
+        Pattern ncp24ConformsToPattern = Pattern.compile(NcConstants.NCP24_CONFORMS_TO_PATTERN);
+        int maxSizeEntry = 1_000_000_000;
         try (ZipInputStream zipInputStream = new ZipInputStream(inputStream)) {
             int countEntries = 0;
             while ((zipEntry = zipInputStream.getNextEntry()) != null && countEntries < maxNbEntries) { //NOSONAR
                 countEntries++;
                 if (!zipEntry.isDirectory()) {
-                    importZipEntry(zipEntry, tripleStoreNcProfile);
+                    importZipEntry(zipEntry, zipInputStream, new NcZipImportContext(
+                        maxSizeEntry, keywordPattern, ncp25Pattern, ncp25ConformsToPattern, ncp24ConformsToPattern,
+                        keywordMap, ncp25Files, ncp25ConformsToFiles, ncp24ConformsToFiles, tripleStoreNcProfile));
                 }
             }
             if (zipInputStream.getNextEntry() != null) { //NOSONAR
@@ -83,13 +100,30 @@ public class NcCracImporter implements Importer {
         } catch (IOException e) {
             OpenRaoLoggerProvider.TECHNICAL_LOGS.error("NC crac import interrupted, cause : {}", e.getMessage());
         }
-        NcVersion ncVersion = NcVersion.V25;
+        NcVersion ncVersion = NcVersionDetector.detectVersion(ncp25Files, ncp25ConformsToFiles, ncp24ConformsToFiles);
         OpenRaoLoggerProvider.BUSINESS_LOGS.info("NC crac import: detected NCP version {}", ncVersion.getLabel());
-        return new NcCrac(tripleStoreNcProfile, keywordMap, ncVersion, namespacesByContext);
+        return new NcCrac(tripleStoreNcProfile, keywordMap, ncVersion);
+    }
+
+    /**
+     * Shared state of the NC zip import, passed to every entry so that the per-entry method
+     * stays below the parameter count and cognitive complexity thresholds.
+     */
+    private record NcZipImportContext(int maxSizeEntry,
+                                      Pattern keywordPattern,
+                                      Pattern ncp25Pattern,
+                                      Pattern ncp25ConformsToPattern,
+                                      Pattern ncp24ConformsToPattern,
+                                      Map<String, Set<String>> keywordMap,
+                                      Set<String> ncp25Files,
+                                      Set<String> ncp25ConformsToFiles,
+                                      Set<String> ncp24ConformsToFiles,
+                                      TripleStore tripleStoreNcProfile) {
     }
 
     private static void importZipEntry(ZipEntry zipEntry,
-                                       TripleStore tripleStoreNcProfile) throws IOException {
+                                       ZipInputStream zipInputStream,
+                                       NcZipImportContext context) throws IOException {
         OpenRaoLoggerProvider.BUSINESS_LOGS.info("NC crac import : import of file {}", zipEntry.getName());
         File tempFile;
         boolean tempFileOk;
@@ -108,8 +142,14 @@ public class NcCracImporter implements Importer {
                 tempFile.setExecutable(true, true);
         }
         if (tempFileOk) {
+            boolean isKeywordInFile = copyAndScanEntry(zipEntry, zipInputStream, tempFile, context);
+            if (!isKeywordInFile) {
+                String keyword = NcKeyword.CGMES.toString();
+                Set<String> newFilesSet = NcCracUtils.addFileToSet(context.keywordMap(), "contexts:" + zipEntry.getName(), keyword);
+                context.keywordMap().put(keyword, newFilesSet);
+            }
             FileInputStream fileInputStream = new FileInputStream(tempFile);
-            tripleStoreNcProfile.read(fileInputStream, NcConstants.RDF_BASE_URL, zipEntry.getName());
+            context.tripleStoreNcProfile().read(fileInputStream, NcConstants.RDF_BASE_URL, zipEntry.getName());
         }
         try {
             Files.delete(tempFile.toPath());
@@ -117,6 +157,42 @@ public class NcCracImporter implements Importer {
             OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("temporary file for NC crac import can't be deleted");
             tempFile.deleteOnExit();
         }
+    }
+
+    private static boolean copyAndScanEntry(ZipEntry zipEntry,
+                                            ZipInputStream zipInputStream,
+                                            File tempFile,
+                                            NcZipImportContext context) throws IOException {
+        boolean isKeywordInFile = false;
+        int currentSizeEntry = 0;
+        InputStream in = new BufferedInputStream(zipInputStream);
+        try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tempFile))) {
+            int nBytes = -1;
+            byte[] buffer = new byte[2048];
+
+            while ((nBytes = in.read(buffer)) > 0 && currentSizeEntry < context.maxSizeEntry()) {
+                out.write(buffer, 0, nBytes);
+                currentSizeEntry += nBytes;
+                String stringBuffer = new String(buffer, StandardCharsets.UTF_8);
+                Matcher matcher = context.keywordPattern().matcher(stringBuffer);
+                if (matcher.find()) {
+                    String keyword = matcher.group(2);
+                    Set<String> newFilesSet = NcCracUtils.addFileToSet(context.keywordMap(), "contexts:" + zipEntry.getName(), keyword);
+                    context.keywordMap().put(keyword, newFilesSet);
+                    isKeywordInFile = true;
+                }
+                if (context.ncp25Pattern().matcher(stringBuffer).find()) {
+                    context.ncp25Files().add(zipEntry.getName());
+                }
+                if (context.ncp25ConformsToPattern().matcher(stringBuffer).find()) {
+                    context.ncp25ConformsToFiles().add(zipEntry.getName());
+                }
+                if (context.ncp24ConformsToPattern().matcher(stringBuffer).find()) {
+                    context.ncp24ConformsToFiles().add(zipEntry.getName());
+                }
+            }
+        }
+        return isKeywordInFile;
     }
 
     @Override
