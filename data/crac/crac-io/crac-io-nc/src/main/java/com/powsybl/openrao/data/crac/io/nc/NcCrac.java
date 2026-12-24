@@ -496,10 +496,4 @@ public class NcCrac {
             }
         });
     }
-
-    private static boolean checkTimeCoherence(PropertyBag header, OffsetDateTime offsetDateTime) {
-        String startTime = header.getId(NcConstants.REQUEST_HEADER_START_DATE);
-        String endTime = header.getId(NcConstants.REQUEST_HEADER_END_DATE);
-        return NcCracUtils.isValidInterval(offsetDateTime, startTime, endTime);
-    }
 }
