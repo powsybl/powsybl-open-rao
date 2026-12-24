@@ -36,7 +36,7 @@ public final class HeaderChecker {
         // 1. Retrieve keyword
         NcKeyword keyword = NcKeyword.find(propertyBag.get("keyword"));
         if (keyword == null) {
-            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its keyword does not match any valid NC keyword.", fileName);
+            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its keyword {} does not match any supported NC keyword.", fileName, propertyBag.get("keyword"));
             return ProfileMetadata.invalid(fileName);
         }
 
@@ -63,7 +63,7 @@ public final class HeaderChecker {
         // the following only holds for true NC profiles
         if (keyword != NcKeyword.CGMES) {
             if (!matcherOld.matches() && !matcherNew.matches()) {
-                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because it does not conform to a known NC profile.", fileName);
+                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because its `conformTo` {} does not conform to a known NC profile.", fileName, conformsTo);
                 return ProfileMetadata.invalid(fileName);
             }
             String profileName = matcherOld.matches() ? matcherOld.group("name") : matcherNew.group("name");
