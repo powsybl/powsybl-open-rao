@@ -70,12 +70,10 @@ public class CracDeserializer extends JsonDeserializer<Crac> {
         }
         String name = jsonParser.nextTextValue();
         JsonToken nextToken = jsonParser.nextToken();
-        OffsetDateTime timestamp;
+        OffsetDateTime timestamp = null;
         if (jsonParser.currentName().equals(JsonSerializationConstants.TIMESTAMP)) {
             timestamp = OffsetDateTime.parse(jsonParser.nextTextValue());
             nextToken = jsonParser.nextToken();
-        } else {
-            timestamp = null;
         }
         Crac crac = cracFactory.create(id, name, timestamp);
         if (JsonSerializationConstants.getPrimaryVersionNumber(version) < 2) {

@@ -9,6 +9,7 @@ package com.powsybl.openrao.data.crac.io.nc.craccreator.remedialaction;
 
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.Terminal;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracFactory;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
@@ -90,7 +91,7 @@ class RedispatchingActionCreatorTest {
                 Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
                     new ParticipationFactorTimePoint("participation-factor-up", null, TIMESTAMP, 1d, "glsk-schedule-up"),
                     new ParticipationFactorTimePoint("participation-factor-down", null, TIMESTAMP, 1d, "glsk-schedule-down")));
-                Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable("generator2");
+                mockGenerator(network, "generator2");
             }
         );
     }
@@ -142,8 +143,8 @@ class RedispatchingActionCreatorTest {
             Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
                 new ParticipationFactorTimePoint("participation-factor-1", "power-shift-key-schedule-1", TIMESTAMP, 2d, null),
                 new ParticipationFactorTimePoint("participation-factor-2", "power-shift-key-schedule-2", TIMESTAMP, 3d, null)));
-            Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable("generator-1");
-            Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable("generator-2");
+            mockGenerator(network, "generator-1");
+            mockGenerator(network, "generator-2");
         });
 
         assertEquals(Map.of("generator-1", 0.4d, "generator-2", 0.6d), action.getInjectionDistributionKeysIds());
@@ -165,8 +166,8 @@ class RedispatchingActionCreatorTest {
             Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
                 new ParticipationFactorTimePoint("participation-factor-1", "power-shift-key-schedule-1", TIMESTAMP, 2d, null),
                 new ParticipationFactorTimePoint("participation-factor-2", "power-shift-key-schedule-2", TIMESTAMP, 3d, null)));
-            Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable("generator-1");
-            Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable("generator-2");
+            mockGenerator(network, "generator-1");
+            mockGenerator(network, "generator-2");
         });
     }
 
@@ -290,6 +291,17 @@ class RedispatchingActionCreatorTest {
     }
 
     @Test
+    void rejectsDisconnectedGeneratorForBothNcVersions() {
+        String expectedMessage = "Redispatching action redispatch will not be imported because it uses disconnected generator(s)/load(s): generator.";
+        NativeCracConfigurer disconnectGenerator = (nativeCrac, network) -> {
+            Mockito.when(network.getGenerator(GENERATOR_ID).getTerminal().isConnected()).thenReturn(false);
+        };
+
+        assertImportFailure(NcVersion.V24, expectedMessage, disconnectGenerator);
+        assertImportFailure(NcVersion.V25, expectedMessage, disconnectGenerator);
+    }
+
+    @Test
     void rejectsMissingPowerShiftKeyParticipationFactorTimePoint() {
         assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule power-shift-key-schedule",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of()));
@@ -324,7 +336,7 @@ class RedispatchingActionCreatorTest {
     private static RedispatchingRangeAction createRedispatchingRangeAction(NcVersion version, NativeCracConfigurer configurer) {
         Crac crac = CracFactory.findDefault().create("crac", "crac", TIMESTAMP);
         Network network = Mockito.mock(Network.class);
-        Mockito.doReturn(Mockito.mock(Generator.class)).when(network).getIdentifiable(GENERATOR_ID);
+        mockGenerator(network, GENERATOR_ID);
 
         NcCrac nativeCrac = Mockito.mock(NcCrac.class);
         Mockito.when(nativeCrac.getVersion()).thenReturn(version);
@@ -375,6 +387,16 @@ class RedispatchingActionCreatorTest {
 
     private static PowerBidSchedule powerBid(String id, String direction, double activationCost) {
         return new PowerBidSchedule(id, REMEDIAL_ACTION_ID, direction, activationCost);
+    }
+
+    private static Generator mockGenerator(Network network, String generatorId) {
+        Generator generator = Mockito.mock(Generator.class);
+        Terminal terminal = Mockito.mock(Terminal.class);
+        Mockito.when(terminal.isConnected()).thenReturn(true);
+        Mockito.when(generator.getTerminal()).thenReturn(terminal);
+        Mockito.doReturn(generator).when(network).getIdentifiable(generatorId);
+        Mockito.when(network.getGenerator(generatorId)).thenReturn(generator);
+        return generator;
     }
 
     @FunctionalInterface

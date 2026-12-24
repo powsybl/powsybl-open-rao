@@ -192,7 +192,10 @@ public abstract class AbstractCoreProblemFiller implements ProblemFiller {
                 // todo: make that cleaner, it is ugly
                 if (!alreadyConsideredAction.contains(rangeAction)) {
                     addImpactOfRangeActionOnCnec(linearProblem, sensitivityResult, rangeAction, state, cnec, side, flowConstraint, rangeActionActivationResult);
-                    alreadyConsideredAction.addAll(getAvailableRangeActionsOnSameAction(rangeAction));
+                    if (!(rangeAction instanceof RedispatchingRangeAction)) {
+                        // Redispatching action have a cumulative impact on cnec if defined on the same generator
+                        alreadyConsideredAction.addAll(getAvailableRangeActionsOnSameAction(rangeAction));
+                    }
                 }
 
             }

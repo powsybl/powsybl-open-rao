@@ -9,8 +9,6 @@ package com.powsybl.openrao.data.crac.io.json.deserializers;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
-import com.powsybl.iidm.network.Generator;
-import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
@@ -26,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.powsybl.openrao.data.crac.io.commons.iidm.IidmInjectionHelper.isGeneratorOrLoadConnected;
 import static com.powsybl.openrao.data.crac.io.json.deserializers.CracDeserializer.LOGGER;
 
 /**
@@ -63,15 +62,7 @@ public final class InjectionRangeActionArrayDeserializer {
             injectionRangeActionAdder.withInitialSetpoint(initialSetpoint);
             // add only if all the generators/loads are connected
             Set<String> disconnectedGeneratorsSet = injectionDistributionKeys.keySet().stream()
-                .filter(generatorOrLoadId -> {
-                    Generator generator = network.getGenerator(generatorOrLoadId);
-                    if (generator != null) {
-                        return !generator.getTerminal().isConnected();
-                    } else {
-                        Load load = network.getLoad(generatorOrLoadId);
-                        return !load.getTerminal().isConnected();
-                    }
-                }).collect(Collectors.toSet());
+                .filter(generatorOrLoadId -> !isGeneratorOrLoadConnected(network, generatorOrLoadId)).collect(Collectors.toSet());
 
             if (!disconnectedGeneratorsSet.isEmpty()) {
                 String disconnectedGenerators = String.join(",", disconnectedGeneratorsSet);
