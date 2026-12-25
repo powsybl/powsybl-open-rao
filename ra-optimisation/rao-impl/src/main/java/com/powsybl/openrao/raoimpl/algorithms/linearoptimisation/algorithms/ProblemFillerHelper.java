@@ -205,6 +205,7 @@ public final class ProblemFillerHelper {
                     new CounterTradeAreaBalanceFiller(
                             input.optimizationPerimeter(),
                             counterTradeRangeActionsPerState,
+                            input.counterTradeRuntimeData(),
                             parameters.getRangeActionParametersExtension(),
                             parameters.getFlowUnit(),
                             timestamp);

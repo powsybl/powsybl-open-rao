@@ -18,6 +18,8 @@ import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeAction
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.LinearProblem;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPConstraint;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.algorithms.linearproblem.OpenRaoMPVariable;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.BorderKey;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
@@ -36,18 +38,23 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
     protected final OptimizationPerimeter optimizationContext;
     protected final Set<FlowCnec> flowCnecs;
     private final Map<State, List<CounterTradeRangeAction>> counterTradeActions;
+    private final CounterTradeRuntimeData counterTradeRuntimeData;
     protected final SearchTreeRaoRangeActionsOptimizationParameters rangeActionParametersExtension;
     protected final Unit unit;
     private final OffsetDateTime timestamp;
 
+    record Bounds(double lb, double ub) { }
+
     public CounterTradeAreaBalanceFiller(OptimizationPerimeter optimizationContext,
                                          Map<State, Set<CounterTradeRangeAction>> counterTradeActions,
+                                         CounterTradeRuntimeData counterTradeRuntimeData,
                                          SearchTreeRaoRangeActionsOptimizationParameters rangeActionParametersExtension,
                                          Unit unit,
                                          OffsetDateTime timestamp) {
         this.optimizationContext = optimizationContext;
         this.flowCnecs = new TreeSet<>(Comparator.comparing(Identifiable::getId));
         this.flowCnecs.addAll(optimizationContext.getFlowCnecs());
+        this.counterTradeRuntimeData = counterTradeRuntimeData;
         this.rangeActionParametersExtension = rangeActionParametersExtension;
         this.unit = unit;
         this.timestamp = timestamp;
@@ -74,7 +81,7 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
             }
             checkConnectedAreasAreSymmetrical(counterTradeActionsByArea);
 
-            Set<String> alreadyCreatedBorders = new HashSet<>();
+            Set<BorderKey> alreadyCreatedBorders = new HashSet<>();
 
             for (CounterTradeRangeAction ra : counterTradeRangeActions) {
                 // add the border balance constraints between CT on each area and its borders
@@ -88,20 +95,18 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
 
     private void fillBorderBalance(LinearProblem linearProblem, CounterTradeRangeAction ra, State state,
                                    Map<String, CounterTradeRangeAction> counterTradeActionsByArea,
-                                   Set<String> alreadyCreatedBorders) {
-        String area = ra.getAreaId();
+                                   Set<BorderKey> alreadyCreatedBorders) {
         OpenRaoMPVariable counterTradeSetpoint = linearProblem.getRangeActionSetpointVariable(ra, state);
         OpenRaoMPConstraint balance = linearProblem.addCounterTradeAreaBalanceConstraint(ra, state);
         balance.setCoefficient(counterTradeSetpoint, -1.0);
 
         for (ConnectedArea connected : ra.getConnectedAreas()) {
-            String neighbour = connected.getAreaId();
-            CounterTradeRangeAction neighbourRa = counterTradeActionsByArea.get(neighbour);
-            if (neighbourRa == null) {
+            if (!counterTradeActionsByArea.containsKey(connected.getAreaId())) {
                 continue; // no CT on the other side: border fixed to 0, no variable
             }
-            OpenRaoMPVariable borderVar = getOrCreateBorderVariable(linearProblem, ra, neighbourRa, state, alreadyCreatedBorders);
-            balance.setCoefficient(borderVar, borderSign(area, neighbour));
+            BorderKey border = BorderKey.of(ra.getAreaId(), connected.getAreaId());
+            OpenRaoMPVariable borderVar = getOrCreateBorderVariable(linearProblem, border, counterTradeActionsByArea, state, alreadyCreatedBorders);
+            balance.setCoefficient(borderVar, ra.getAreaId().equals(border.first()) ? 1.0 : -1.0);
         }
     }
 
@@ -245,28 +250,31 @@ public class CounterTradeAreaBalanceFiller implements ProblemFiller {
         }
     }
 
-    private OpenRaoMPVariable getOrCreateBorderVariable(LinearProblem linearProblem, CounterTradeRangeAction ra,
-                                                        CounterTradeRangeAction neighbourRa, State state,
-                                                        Set<String> alreadyCreatedBorders) {
-        String areaId = ra.getAreaId();
-        String neighbourId = neighbourRa.getAreaId();
-        if (!alreadyCreatedBorders.add(borderKey(areaId, neighbourId))) {
-            return linearProblem.getCounterTradeBorderExchangeVariable(areaId, neighbourId, state);
+    OpenRaoMPVariable getOrCreateBorderVariable(LinearProblem linearProblem, BorderKey border,
+                                                Map<String, CounterTradeRangeAction> rasByArea,
+                                                State state, Set<BorderKey> alreadyCreatedBorders) {
+        if (!alreadyCreatedBorders.add(border)) {
+            return linearProblem.getCounterTradeBorderExchangeVariable(border.first(), border.second(), state);
         }
-        boolean areaFirst = areaId.compareTo(neighbourId) < 0;
-        CounterTradeGeneratorOrdering first = (areaFirst ? ra : neighbourRa).getGeneratorOrdering();
-        CounterTradeGeneratorOrdering second = (areaFirst ? neighbourRa : ra).getGeneratorOrdering();
+        Bounds bounds = borderBounds(
+                rasByArea.get(border.first()).getGeneratorOrdering(),
+                rasByArea.get(border.second()).getGeneratorOrdering(),
+                counterTradeRuntimeData.initialExchange(border).orElse(Double.NaN));
+        return linearProblem.addCounterTradeBorderExchangeVariable(bounds.lb(), bounds.ub(), border.first(), border.second(), state);
+    }
+
+    static Bounds borderBounds(CounterTradeGeneratorOrdering first, CounterTradeGeneratorOrdering second, double initialExchange) {
         double upper = Math.min(first.maxUpwardMagnitude(), second.maxDownwardMagnitude());
         double lower = -Math.min(first.maxDownwardMagnitude(), second.maxUpwardMagnitude());
-        return linearProblem.addCounterTradeBorderExchangeVariable(lower, upper, areaId, neighbourId, state);
+        Bounds reduction = exchangeReductionBounds(initialExchange);
+        return new Bounds(Math.max(lower, reduction.lb()), Math.min(upper, reduction.ub()));
     }
 
-    private static String borderKey(String areaId, String neighbourId) {
-        return areaId.compareTo(neighbourId) < 0 ? areaId + "_" + neighbourId : neighbourId + "_" + areaId;
-    }
-
-    private static double borderSign(String areaId, String neighbourId) {
-        return areaId.compareTo(neighbourId) < 0 ? 1.0 : -1.0;
+    static Bounds exchangeReductionBounds(double initialExchange) {
+        if (Double.isNaN(initialExchange)) {
+            return new Bounds(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
+        }
+        return new Bounds(Math.min(0, -initialExchange), Math.max(0, -initialExchange));
     }
 
     private void checkConnectedAreasAreSymmetrical(Map<String, CounterTradeRangeAction> counterTradeActions) {

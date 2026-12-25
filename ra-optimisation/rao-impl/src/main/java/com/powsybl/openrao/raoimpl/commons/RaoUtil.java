@@ -11,14 +11,15 @@ import com.powsybl.action.GeneratorAction;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
-import com.powsybl.iidm.network.Bus;
-import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.TwoSides;
+import com.powsybl.iidm.network.*;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
+import com.powsybl.loadflow.LoadFlow;
+import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
 import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
+import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
@@ -47,6 +48,8 @@ import com.powsybl.openrao.raoapi.parameters.NotOptimizedCnecsParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.BorderKey;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
@@ -94,6 +97,67 @@ public final class RaoUtil {
             initCounterTradeRangeAction(ra, network, raoInput, reportNode);
         }
         checkCounterTradingInjectionOverlap(raoInput.getCrac());
+    }
+
+    /**
+     * This method computes the initial border exchanges on the borders of each CT RA.
+     */
+    static Map<BorderKey, Double> computeInitialBorderExchanges(Crac crac, Network network, ReportNode reportNode) {
+        BorderExchangeReader reader = BorderExchangeReader.forNetwork(network);
+        Map<BorderKey, Double> exchanges = new LinkedHashMap<>();
+        crac.getCounterTradeRangeActions().stream()
+                .sorted(Comparator.comparing(CounterTradeRangeAction::getId))
+                .forEach(ra -> ra.getConnectedAreas().forEach(connected -> {
+                    BorderKey border = BorderKey.of(ra.getAreaId(), connected.getAreaId());
+                    exchanges.computeIfAbsent(border, key -> {
+                        double exchange = reader.exchange(key.first(), key.second());
+                        if (Double.isNaN(exchange)) {
+                            CommonReports.reportCounterTradeNoInitialExchange(reportNode, ra.getId(), key.first(), key.second());
+                        }
+                        return exchange;
+                    });
+                }));
+        return exchanges;
+    }
+
+    public static CounterTradeRuntimeData computeCounterTradeRuntimeData(Crac crac, Network network,
+                                                                         LoadFlowParameters loadFlowParameters,
+                                                                         String loadFlowProvider,
+                                                                         ReportNode reportNode) {
+        if (crac.getCounterTradeRangeActions().isEmpty()) {
+            return CounterTradeRuntimeData.empty();
+        }
+        if (hasInitialFlows(network)) {
+            return new CounterTradeRuntimeData(computeInitialBorderExchanges(crac, network, reportNode));
+        }
+        VariantManager variantManager = network.getVariantManager();
+        String workingVariant = variantManager.getWorkingVariantId();
+        String temporaryVariant = "counterTradeInitialFlows";
+        variantManager.cloneVariant(workingVariant, temporaryVariant);
+        variantManager.setWorkingVariant(temporaryVariant);
+        try {
+            LoadFlow.Runner runner = loadFlowProvider == null ? LoadFlow.find() : LoadFlow.find(loadFlowProvider);
+            if (runner.run(network, loadFlowParameters).isFailed()) {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn(
+                        "Counter-trade: the load flow computing the initial border exchanges did not converge, the direction of the exchanges is not preserved");
+                return CounterTradeRuntimeData.empty();
+            }
+            return new CounterTradeRuntimeData(computeInitialBorderExchanges(crac, network, reportNode));
+        } finally {
+            variantManager.setWorkingVariant(workingVariant);
+            variantManager.removeVariant(temporaryVariant);
+        }
+    }
+
+    static boolean hasInitialFlows(Network network) {
+        return network.getBranchStream()
+                .filter(b -> b.getTerminal1().isConnected() && b.getTerminal2().isConnected())
+                .filter(b -> !Objects.equals(country(b.getTerminal1()), country(b.getTerminal2())))
+                .noneMatch(b -> Double.isNaN(b.getTerminal1().getP()));
+    }
+
+    private static Country country(Terminal terminal) {
+        return terminal.getVoltageLevel().getSubstation().flatMap(Substation::getCountry).orElse(null);
     }
 
     /**

@@ -20,6 +20,8 @@ import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
+import com.powsybl.loadflow.LoadFlow;
+import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.*;
@@ -42,6 +44,8 @@ import com.powsybl.openrao.raoapi.parameters.RelativeMarginsParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoLoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.BorderKey;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.reports.ReportsTestUtils;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
@@ -53,6 +57,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import java.util.*;
@@ -60,6 +65,7 @@ import java.util.stream.Stream;
 
 import static com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters.getSensitivityWithLoadFlowParameters;
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.checkCurativeRaUsageLimit;
+import static com.powsybl.openrao.raoimpl.commons.RaoUtil.hasInitialFlows;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -74,6 +80,9 @@ class RaoUtilTest {
     private static final String PREVENTIVE_INSTANT_ID = "preventive";
     private static final String CURATIVE_INSTANT_ID = "curative";
     private static final String AUTO_INSTANT_ID = "auto";
+    private static final LoadFlowParameters PARAMETERS = new LoadFlowParameters();
+    private static final BorderKey BE_FR = BorderKey.of("BE", "FR");
+    private static final BorderKey ES_FR = BorderKey.of("ES", "FR");
 
     private RaoParameters raoParameters;
     private RaoInput raoInput;
@@ -168,6 +177,87 @@ class RaoUtilTest {
         OpenRaoException exception2 = assertThrows(OpenRaoException.class, () -> RaoUtil.checkParameters(raoParameters, raoInput, ReportNode.NO_OP));
         assertEquals("Objective function type MIN_COST requires a config with costly min margin parameters", exception2.getMessage());
 
+    }
+
+    // --- computeBorderExchanges ---
+
+    @Test
+    void flowsAreNotAvailableWithNoLoadFlow() {
+        assertFalse(hasInitialFlows(network));
+    }
+
+    @Test
+    void noCounterTradeActionsGiveNoBorder() {
+        assertTrue(RaoUtil.computeInitialBorderExchanges(
+                crac, network, ReportNode.NO_OP).isEmpty());
+    }
+
+    @Test
+    void flowsAreAvailableWhenEveryBorderLineHasAFlow() {
+        Network smallNetwork = CounterTradeTestNetworks.threeCountries();
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_BE_FR_1", 500.);
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_BE_FR_2", 500.);
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_ES_FR_1", 200.);
+        assertTrue(hasInitialFlows(smallNetwork));
+    }
+
+    // --- computeCounterTradeRuntimeData ---
+
+    private static void assertOnlyInitialVariant(Network network, String workingVariant) {
+        assertEquals(workingVariant, network.getVariantManager().getWorkingVariantId());
+        assertEquals(Set.of(workingVariant), Set.copyOf(network.getVariantManager().getVariantIds()));
+    }
+
+    private static Crac beFrCrac() {
+        return CounterTradeTestNetworks.crac(
+                CounterTradeTestNetworks.ctAction("ctBe", "BE", "FR"),
+                CounterTradeTestNetworks.ctAction("ctFr", "FR", "BE"));
+    }
+
+    @Test
+    void noCounterTradeActionsGiveEmptyDataWithoutLoadFlow() {
+        // an unknown provider would make any load flow attempt fail
+        CounterTradeRuntimeData data = RaoUtil.computeCounterTradeRuntimeData(
+                crac, network, PARAMETERS, "NoSuchProvider", ReportNode.NO_OP);
+
+        assertTrue(data.initialBorderExchanges().isEmpty());
+        assertOnlyInitialVariant(network, variantId);
+    }
+
+    // --- computeInitialBorderExchanges ---
+
+    @Test
+    void existingFlowsAreUsedWithoutRunningALoadFlow() {
+        Network smallNetwork = CounterTradeTestNetworks.threeCountries();
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_BE_FR_1", 500.);
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_BE_FR_2", 500.);
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_ES_FR_1", -100.);
+
+        CounterTradeRuntimeData data;
+        try (MockedStatic<LoadFlow> loadFlow = Mockito.mockStatic(LoadFlow.class)) {
+            data = RaoUtil.computeCounterTradeRuntimeData(beFrCrac(), smallNetwork, PARAMETERS, "NoSuchProvider", ReportNode.NO_OP);
+            loadFlow.verifyNoInteractions();
+        }
+
+        assertEquals(1000., data.initialExchange(BE_FR).orElseThrow(), 1e-6);
+    }
+
+    @Test
+    void exchangesAreComputedOncePerBorderInTheCanonicalDirection() {
+        Network smallNetwork = CounterTradeTestNetworks.threeCountries();
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_BE_FR_1", 500.);
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_BE_FR_2", 500.);
+        CounterTradeTestNetworks.setFlow(smallNetwork, "L_ES_FR_1", -100.);
+        Crac smallCrac = CounterTradeTestNetworks.crac(
+                CounterTradeTestNetworks.ctAction("ctBe", "BE", "FR"),
+                CounterTradeTestNetworks.ctAction("ctFr", "FR", "BE", "ES"),
+                CounterTradeTestNetworks.ctAction("ctEs", "ES", "FR"));
+
+        Map<BorderKey, Double> exchanges = RaoUtil.computeInitialBorderExchanges(smallCrac, smallNetwork, ReportNode.NO_OP);
+
+        assertEquals(2, exchanges.size());                         // BE-FR is declared by both areas but computed once
+        assertEquals(1000., exchanges.get(BE_FR), 1e-6);           // BE -> FR
+        assertEquals(-100., exchanges.get(ES_FR), 1e-6);           // ES -> FR
     }
 
     @Test

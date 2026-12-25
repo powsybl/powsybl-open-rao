@@ -34,6 +34,9 @@ public final class CommonReports {
         // Utility class should not be instantiated
     }
 
+    private static final String AREA_ID = "areaId";
+    private static final String RA_ID = "raId";
+
     public static void reportExceptionMessage(final ReportNode parentNode, final String exceptionMessage) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportExceptionMessage")
@@ -242,8 +245,8 @@ public final class CommonReports {
     public static void reportCounterTradeDefaultGlsk(final ReportNode parentNode, final String raId, final String areaId) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportCounterTradeDefaultGlsk")
-            .withUntypedValue("raId", raId)
-            .withUntypedValue("areaId", areaId)
+            .withUntypedValue(RA_ID, raId)
+            .withUntypedValue(AREA_ID, areaId)
             .withSeverity(WARN_SEVERITY)
             .add();
 
@@ -253,18 +256,31 @@ public final class CommonReports {
     public static void reportCounterTradeNoConnectedArea(final ReportNode parentNode, final String areaId) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoConnectedArea")
-            .withUntypedValue("areaId", areaId)
+            .withUntypedValue(AREA_ID, areaId)
             .withSeverity(WARN_SEVERITY)
             .add();
 
         BUSINESS_WARNS.warn("Counter-trade area {} has no connected area with a counter-trade action: its setpoint is forced to 0", areaId);
     }
 
+    public static void reportCounterTradeNoInitialExchange(final ReportNode parentNode, final String raId, final String areaId, final String neighbourId) {
+        parentNode.newReportNode()
+                .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoInitialExchanges")
+                .withUntypedValue(RA_ID, raId)
+                .withUntypedValue(AREA_ID, areaId)
+                .withUntypedValue("neighbourId", neighbourId)
+                .withSeverity(WARN_SEVERITY)
+                .add();
+
+        BUSINESS_WARNS.warn("Counter-trade range action {} has no counterpart on the {} border." +
+                "The initial exchanges on the {}-{} border will not be considered.", raId, neighbourId, areaId, neighbourId);
+    }
+
     public static void reportCounterTradeNoCounterpart(final ReportNode parentNode, final String raId, final String areaId, final String neighbourId) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoCounterpart")
-            .withUntypedValue("raId", raId)
-            .withUntypedValue("areaId", areaId)
+            .withUntypedValue(RA_ID, raId)
+            .withUntypedValue(AREA_ID, areaId)
             .withUntypedValue("neighbourId", neighbourId)
             .withSeverity(WARN_SEVERITY)
             .add();

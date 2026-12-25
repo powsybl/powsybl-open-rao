@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
@@ -41,6 +42,8 @@ final class RaoRunContext {
     private OptimizationResult preventiveResult;
     @Nullable
     private Long preventiveRaoTime;
+    @Nullable
+    private CounterTradeRuntimeData counterTradeRuntimeData = CounterTradeRuntimeData.empty();
     @Nullable
     private PostPerimeterResult postPreventiveResult;
     @Nullable
@@ -104,6 +107,14 @@ final class RaoRunContext {
 
     void setPreventiveResult(@NonNull OptimizationResult preventiveResult) {
         this.preventiveResult = preventiveResult;
+    }
+
+    CounterTradeRuntimeData getCounterTradeRuntimeData() {
+        return counterTradeRuntimeData;
+    }
+
+    void setCounterTradeRuntimeData(@NonNull CounterTradeRuntimeData counterTradeRuntimeData) {
+        this.counterTradeRuntimeData = Objects.requireNonNull(counterTradeRuntimeData);
     }
 
     long getPreventiveRaoTime() {

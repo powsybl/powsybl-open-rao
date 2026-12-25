@@ -9,12 +9,15 @@ package com.powsybl.openrao.raoimpl.algorithms.searchtree.inputs;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Instant;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.commons.objectivefunction.ObjectiveFunction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
+
+import java.util.Objects;
 
 /**
  * @author Baptiste Seguinot {@literal <joris.mancini at rte-france.com>}
@@ -32,6 +35,7 @@ public final class SearchTreeInput {
     private final ObjectiveFunction objectiveFunction;
     private final ToolProvider toolProvider;
     private final Instant outageInstant;
+    private final CounterTradeRuntimeData counterTradeRuntimeData;
 
     private SearchTreeInput(Network network,
                             OptimizationPerimeter optimizationPerimeter,
@@ -40,7 +44,8 @@ public final class SearchTreeInput {
                             AppliedRemedialActions preOptimizationAppliedRemedialActions,
                             ObjectiveFunction objectiveFunction,
                             ToolProvider toolProvider,
-                            Instant outageInstant) {
+                            Instant outageInstant,
+                            CounterTradeRuntimeData counterTradeRuntimeData) {
         this.network = network;
         this.optimizationPerimeter = optimizationPerimeter;
         this.initialFlowResult = initialFlowResult;
@@ -49,6 +54,7 @@ public final class SearchTreeInput {
         this.objectiveFunction = objectiveFunction;
         this.toolProvider = toolProvider;
         this.outageInstant = outageInstant;
+        this.counterTradeRuntimeData = counterTradeRuntimeData;
     }
 
     public Network getNetwork() {
@@ -69,6 +75,10 @@ public final class SearchTreeInput {
 
     public AppliedRemedialActions getPreOptimizationAppliedRemedialActions() {
         return preOptimizationAppliedRemedialActions;
+    }
+
+    public CounterTradeRuntimeData getCounterTradeRuntimeData() {
+        return counterTradeRuntimeData;
     }
 
     public ObjectiveFunction getObjectiveFunction() {
@@ -97,6 +107,7 @@ public final class SearchTreeInput {
         private ObjectiveFunction objectiveFunction;
         private ToolProvider toolProvider;
         private Instant outageInstant;
+        private CounterTradeRuntimeData counterTradeRuntimeData = CounterTradeRuntimeData.empty();
 
         public SearchTreeInputBuilder withNetwork(Network network) {
             this.network = network;
@@ -123,6 +134,11 @@ public final class SearchTreeInput {
             return this;
         }
 
+        public SearchTreeInputBuilder withCounterTradeRuntimeData(CounterTradeRuntimeData counterTradeRuntimeData) {
+            this.counterTradeRuntimeData = Objects.requireNonNull(counterTradeRuntimeData);
+            return this;
+        }
+
         public SearchTreeInputBuilder withObjectiveFunction(ObjectiveFunction objectiveFunction) {
             this.objectiveFunction = objectiveFunction;
             return this;
@@ -146,7 +162,8 @@ public final class SearchTreeInput {
                 preOptimizationAppliedNetworkActions,
                 objectiveFunction,
                 toolProvider,
-                outageInstant);
+                outageInstant,
+                counterTradeRuntimeData);
         }
     }
 }

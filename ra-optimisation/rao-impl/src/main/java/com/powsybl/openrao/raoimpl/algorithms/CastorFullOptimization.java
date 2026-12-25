@@ -9,6 +9,7 @@ package com.powsybl.openrao.raoimpl.algorithms;
 
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
@@ -29,6 +30,7 @@ import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
+import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.CounterTradeRuntimeData;
 import com.powsybl.openrao.raoimpl.algorithms.searchtree.parameters.SearchTreeParameters;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
@@ -686,14 +688,32 @@ class CastorFullOptimization {
             raoParameters,
             statesToOptimize
         );
+        LoadFlowParameters loadFlowParameters = loadFlowParametersOf(searchTreeParameters);
+        CounterTradeRuntimeData counterTradeRuntimeData = RaoUtil.computeCounterTradeRuntimeData(
+                crac,
+                network,
+                loadFlowParameters,
+                LoadFlowAndSensitivityParameters.getLoadFlowProvider(raoParameters),
+                preventivePerimeterOptimReportNode);
+
+        context.setCounterTradeRuntimeData(counterTradeRuntimeData);
         OptimizationResult optResult = runSearchTree(network, optPerimeter, objectiveFunction,
-            initialResult, initialResult, new AppliedRemedialActions(), context.getMainSolve().getToolProvider(), crac.getOutageInstant(), searchTreeParameters,
+            initialResult, initialResult, counterTradeRuntimeData, new AppliedRemedialActions(), context.getMainSolve().getToolProvider(), crac.getOutageInstant(), searchTreeParameters,
             true, preventivePerimeterOptimReportNode, raoInterrupter);
         if (!preSolveCombination.isEmpty()) {
             CastorReports.reportDcPreSolveCombinationRetained(preventivePerimeterOptimReportNode, optResult.getActivatedNetworkActions().containsAll(preSolveCombination));
         }
         applyRemedialActions(network, optResult, crac.getPreventiveState());
         return optResult;
+    }
+
+    /**
+     * obtain the lod flow parameters for the load flow computation needed to determine the initial border exchanges
+     */
+    static LoadFlowParameters loadFlowParametersOf(SearchTreeParameters searchTreeParameters) {
+        return searchTreeParameters.getLoadFlowAndSensitivityParameters()
+                .map(parameters -> parameters.getSensitivityWithLoadFlowParameters().getLoadFlowParameters())
+                .orElseGet(LoadFlowParameters::new);
     }
 
     /**
