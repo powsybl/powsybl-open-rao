@@ -144,9 +144,7 @@ public class NcCracImporter implements Importer {
         if (tempFileOk) {
             boolean isKeywordInFile = copyAndScanEntry(zipEntry, zipInputStream, tempFile, context);
             if (!isKeywordInFile) {
-                String keyword = NcKeyword.CGMES.toString();
-                Set<String> newFilesSet = NcCracUtils.addFileToSet(context.keywordMap(), "contexts:" + zipEntry.getName(), keyword);
-                context.keywordMap().put(keyword, newFilesSet);
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn(String.format("No valid keyword found in file {}, it will not be imported", zipEntry.getName()));
             }
             FileInputStream fileInputStream = new FileInputStream(tempFile);
             context.tripleStoreNcProfile().read(fileInputStream, NcConstants.RDF_BASE_URL, zipEntry.getName());
