@@ -75,6 +75,7 @@ public class NcCracImporter implements Importer {
         TripleStore tripleStoreNcProfile = TripleStoreFactory.create(NcConstants.TRIPLESTORE_RDF4J_NAME);
         ZipEntry zipEntry;
         Map<String, Set<String>> keywordMap = new HashMap<>();
+        Map<String, Map<String, String>> namespaceMap = new HashMap<>();
         Set<String> ncp25Files = new LinkedHashSet<>();
         Set<String> ncp25ConformsToFiles = new LinkedHashSet<>();
         Set<String> ncp24ConformsToFiles = new LinkedHashSet<>();
@@ -90,7 +91,7 @@ public class NcCracImporter implements Importer {
                 if (!zipEntry.isDirectory()) {
                     importZipEntry(zipEntry, zipInputStream, new NcZipImportContext(
                         maxSizeEntry, keywordPattern, ncp25Pattern, ncp25ConformsToPattern, ncp24ConformsToPattern,
-                        keywordMap, ncp25Files, ncp25ConformsToFiles, ncp24ConformsToFiles, tripleStoreNcProfile));
+                        keywordMap, namespaceMap, ncp25Files, ncp25ConformsToFiles, ncp24ConformsToFiles, tripleStoreNcProfile));
                 }
             }
             if (zipInputStream.getNextEntry() != null) { //NOSONAR
@@ -102,7 +103,7 @@ public class NcCracImporter implements Importer {
         }
         NcVersion ncVersion = NcVersionDetector.detectVersion(ncp25Files, ncp25ConformsToFiles, ncp24ConformsToFiles);
         OpenRaoLoggerProvider.BUSINESS_LOGS.info("NC crac import: detected NCP version {}", ncVersion.getLabel());
-        return new NcCrac(tripleStoreNcProfile, keywordMap, ncVersion);
+        return new NcCrac(tripleStoreNcProfile, keywordMap, namespaceMap, ncVersion);
     }
 
     /**
@@ -115,6 +116,7 @@ public class NcCracImporter implements Importer {
                                       Pattern ncp25ConformsToPattern,
                                       Pattern ncp24ConformsToPattern,
                                       Map<String, Set<String>> keywordMap,
+                                      Map<String, Map<String, String>> namespaceMap,
                                       Set<String> ncp25Files,
                                       Set<String> ncp25ConformsToFiles,
                                       Set<String> ncp24ConformsToFiles,
@@ -163,6 +165,8 @@ public class NcCracImporter implements Importer {
                                             NcZipImportContext context) throws IOException {
         boolean isKeywordInFile = false;
         int currentSizeEntry = 0;
+        StringBuilder rdfHeader = new StringBuilder();
+        boolean rdfHeaderScanned = false;
         InputStream in = new BufferedInputStream(zipInputStream);
         try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tempFile))) {
             int nBytes = -1;
@@ -171,7 +175,22 @@ public class NcCracImporter implements Importer {
             while ((nBytes = in.read(buffer)) > 0 && currentSizeEntry < context.maxSizeEntry()) {
                 out.write(buffer, 0, nBytes);
                 currentSizeEntry += nBytes;
-                String stringBuffer = new String(buffer, StandardCharsets.UTF_8);
+                String stringBuffer = new String(buffer, 0, nBytes, StandardCharsets.UTF_8);
+                if (!rdfHeaderScanned && rdfHeader.length() < 1_000_000) {
+                    rdfHeader.append(stringBuffer);
+                    int rdfStart = rdfHeader.indexOf("<rdf:RDF");
+                    int rdfEnd = rdfHeader.indexOf(">", rdfStart);
+                    if (rdfStart >= 0 && rdfEnd >= 0) {
+                        Matcher namespaceMatcher = Pattern.compile("xmlns:([^\\s=]+)\\s*=\\s*[\"']([^\"']+)[\"']")
+                            .matcher(rdfHeader.substring(rdfStart, rdfEnd));
+                        Map<String, String> entryNamespaceMap = new HashMap<>();
+                        while (namespaceMatcher.find()) {
+                            entryNamespaceMap.put(namespaceMatcher.group(1), namespaceMatcher.group(2));
+                        }
+                        context.namespaceMap().put(zipEntry.getName(), entryNamespaceMap);
+                        rdfHeaderScanned = true;
+                    }
+                }
                 Matcher matcher = context.keywordPattern().matcher(stringBuffer);
                 if (matcher.find()) {
                     String keyword = matcher.group(2);

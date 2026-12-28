@@ -45,21 +45,27 @@ public class NcCrac {
     private final NcVersion version;
 
     private final Map<String, Set<String>> keywordMap;
+    private final Map<String, Map<String, String>> namespaceMap;
     private final Map<String, ProfileMetadata> profileMetadataMap;
     private Map<String, String> overridingData;
     private OffsetDateTime importTimestamp;
 
-    public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Set<String>> keywordMap, NcVersion version) {
+    public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Set<String>> keywordMap, Map<String, Map<String, String>> namespaceMap, NcVersion version) {
         this.tripleStoreNcCrac = tripleStoreNcCrac;
         this.version = version;
         this.queryCatalogNcCrac = new QueryCatalog(NcConstants.getSparqlFile(version));
         this.keywordMap = keywordMap;
+        this.namespaceMap = namespaceMap;
         this.profileMetadataMap = new HashMap<>();
         this.overridingData = new HashMap<>();
     }
 
     public NcVersion getVersion() {
         return version;
+    }
+
+    public Map<String, Map<String, String>> getNamespaceMap() {
+        return namespaceMap;
     }
 
     public void clearContext(String context) {
