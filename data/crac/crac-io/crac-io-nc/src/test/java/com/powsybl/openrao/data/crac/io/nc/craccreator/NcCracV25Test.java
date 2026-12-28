@@ -7,8 +7,8 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
+import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.openrao.data.crac.io.nc.objects.Contingency;
 import org.junit.jupiter.api.Test;
 
@@ -43,18 +43,18 @@ class NcCracV25Test {
 
     @Test
     void ncp25VocabularyPackageIsDetectedAndImported() {
-        assertEquals(NcVersion.V25, importZip("/profiles/ncp25/NCP25.zip").getVersion());
+        assertEquals(Version.parse("2.5"), importZip("/profiles/ncp25/NCP25.zip").getRaAndSisVersion());
     }
 
     @Test
     void ncp24PackageIsStillDetectedAsV24() {
-        assertEquals(NcVersion.V24, importZip("/profiles/contingencies/Contingencies.zip").getVersion());
+        assertEquals(Version.parse("2.4"), importZip("/profiles/contingencies/Contingencies.zip").getRaAndSisVersion());
     }
 
     @Test
     void ncp25ConformsToPackageIsDetectedAndImported() {
         NcCrac ncCrac = importZip("/profiles/ncp25/ContingenciesV25.zip");
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
+        assertEquals(Version.parse("2.5"), ncCrac.getRaAndSisVersion());
         Set<String> mrids = ncCrac.getContingencies().stream().map(Contingency::mrid).collect(Collectors.toSet());
         assertTrue(mrids.contains("contingency-1"));
         assertTrue(mrids.contains("contingency-2"));
@@ -79,7 +79,7 @@ class NcCracV25Test {
         // the complete release: the NCP profiles of the nine systems together with their
         // corresponding CGMES 3.0 network models (1D and 2D views)
         NcCrac ncCrac = importZip("/profiles/ncp25/ReliCapGrid_NCP25_AllSystems.zip");
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
+        assertEquals(Version.parse("2.5"), ncCrac.getRaAndSisVersion());
         // all the contingencies of the nine ReliCapGrid systems (CO profiles, incl. the Svedala-Belgovia
         // cross-system profile) are imported. The Belgovia versioned datasets reference the same
         // contingency resources as Belgovia_CO, so they do not add contingency instances.
@@ -101,7 +101,7 @@ class NcCracV25Test {
         // 2D views, EQ models, border files, common data) together with the reduced NCP mock
         // profiles (AE, CO, RA, SIS/SHS, OR of four systems)
         NcCrac ncCrac = importZip("/profiles/ncp25/ReliCapGridMock_NCP25_AllSystems.zip");
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
+        assertEquals(Version.parse("2.5"), ncCrac.getRaAndSisVersion());
         assertEquals(16, ncCrac.getContingencies().size());
         Set<String> mrids = ncCrac.getContingencies().stream().map(Contingency::mrid).collect(Collectors.toSet());
         assertTrue(mrids.contains("bd7bb012-f7b9-45e0-9e15-4e2aa3592829"), "Galia contingency missing");
@@ -119,7 +119,7 @@ class NcCracV25Test {
     }
 
     private static void assertGaliaContingencies(NcCrac ncCrac) {
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
+        assertEquals(Version.parse("2.5"), ncCrac.getRaAndSisVersion());
         Set<String> names = ncCrac.getContingencies().stream().map(Contingency::name).collect(Collectors.toSet());
         assertTrue(names.contains("CO_HVDC"), "expected the CO_HVDC contingency of the ReliCapGrid profile, got " + names);
         assertTrue(names.contains("CO3"), "expected the CO3 contingency of the ReliCapGrid profile, got " + names);

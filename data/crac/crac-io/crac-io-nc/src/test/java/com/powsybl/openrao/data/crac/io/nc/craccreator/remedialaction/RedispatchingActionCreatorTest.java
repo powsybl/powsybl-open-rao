@@ -10,6 +10,7 @@ package com.powsybl.openrao.data.crac.io.nc.craccreator.remedialaction;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Terminal;
+import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracFactory;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
@@ -17,7 +18,6 @@ import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.MarketRegulationDirectionKind;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.PowerShiftKeyKind;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.ShiftMethodKind;
 import com.powsybl.openrao.data.crac.io.nc.objects.*;
@@ -41,17 +41,17 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void createsAndAddsV24RedispatchingRangeAction() {
-        assertActionIsWellDefined(createRedispatchingRangeAction(NcVersion.V24));
+        assertActionIsWellDefined(createRedispatchingRangeAction(Version.parse("2.4")));
     }
 
     @Test
     void createsAndAddsV25RedispatchingRangeAction() {
-        assertActionIsWellDefined(createRedispatchingRangeAction(NcVersion.V25));
+        assertActionIsWellDefined(createRedispatchingRangeAction(Version.parse("2.5")));
     }
 
     @Test
     void createsAndAddsWithNegativeOrPositiveMinValue() {
-        RedispatchingRangeAction action = createRedispatchingRangeAction(NcVersion.V24, (nativeCrac, network) -> {
+        RedispatchingRangeAction action = createRedispatchingRangeAction(Version.parse("2.4"), (nativeCrac, network) -> {
             Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
                 powerBid("power-bid", MarketRegulationDirectionKind.DOWN.toString(), 5d)));
             Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
@@ -59,7 +59,7 @@ class RedispatchingActionCreatorTest {
         });
         assertEquals(-20d, action.getMinAdmissibleSetpoint(0));
 
-        action = createRedispatchingRangeAction(NcVersion.V24, (nativeCrac, network) -> {
+        action = createRedispatchingRangeAction(Version.parse("2.4"), (nativeCrac, network) -> {
             Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
                 powerBid("power-bid", MarketRegulationDirectionKind.DOWN.toString(), 5d)));
             Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
@@ -73,7 +73,7 @@ class RedispatchingActionCreatorTest {
         // for one redispatchRemedialAction -> two powerBidSchedule are declared -> one up bid and one down bid with the same activation cost
         // The generator/distributioKey map are not the same in the two bids -> the redispatching action should NOT be created
 
-        assertImportFailure(NcVersion.V24,
+        assertImportFailure(Version.parse("2.4"),
             "Redispatching action redispatch will not be imported because the power bid are not declared on the same generator with the same distribution key",
             (nativeCrac, network) -> {
                 Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
@@ -101,7 +101,7 @@ class RedispatchingActionCreatorTest {
         // for one redispatchRemedialAction -> two powerBidSchedule are declared -> one up bid and one down bid with the same activation cost
         // The generator/distributioKey map are the same in the two bids -> the redispatching action should be created
 
-        RedispatchingRangeAction action = createRedispatchingRangeAction(NcVersion.V24, (nativeCrac, network) -> {
+        RedispatchingRangeAction action = createRedispatchingRangeAction(Version.parse("2.4"), (nativeCrac, network) -> {
             Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
                 powerBid("power-bid-up", MarketRegulationDirectionKind.UP.toString(), 5d),
                 powerBid("power-bid-down", MarketRegulationDirectionKind.DOWN.toString(), 5d)));
@@ -133,7 +133,7 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void computesDistributionKeysFromParticipationFactors() {
-        RedispatchingRangeAction action = createRedispatchingRangeAction(NcVersion.V25, (nativeCrac, network) -> {
+        RedispatchingRangeAction action = createRedispatchingRangeAction(Version.parse("2.5"), (nativeCrac, network) -> {
             Mockito.when(nativeCrac.getPowerShiftKeyDistributions()).thenReturn(Set.of(
                 new PowerShiftKeyDistribution("distribution-1", "power-shift-key-schedule-1", "strategy"),
                 new PowerShiftKeyDistribution("distribution-2", "power-shift-key-schedule-2", "strategy")));
@@ -152,7 +152,7 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void testSeveralPowerShiftKeyStrategy() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because more than one power shift strategy were found", (nativeCrac, network) -> {
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because more than one power shift strategy were found", (nativeCrac, network) -> {
             Mockito.when(nativeCrac.getPowerShiftKeyStrategies()).thenReturn(Set.of(
                 new PowerShiftKeyStrategy("strategy", REMEDIAL_ACTION_ID, ShiftMethodKind.SHARED.toString(), PowerShiftKeyKind.EXPLICIT_DISTRIBUTION.toString()),
                 new PowerShiftKeyStrategy("strategy-2", REMEDIAL_ACTION_ID, ShiftMethodKind.SHARED.toString(), PowerShiftKeyKind.EXPLICIT_DISTRIBUTION.toString()))
@@ -173,18 +173,18 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsMissingPowerBidSchedule() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has no power bid schedule",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has no power bid schedule",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of()));
     }
 
     @Test
     void rejectsMultiplePowerBidSchedules() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has 2 power bid schedule defined",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has 2 power bid schedule defined",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
                 powerBid("power-bid-up", MarketRegulationDirectionKind.UP.toString(), 5d),
                 powerBid("power-bid-down", MarketRegulationDirectionKind.DOWN.toString(), 6d))));
 
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has 2 power bid schedule defined",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has 2 power bid schedule defined",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
                 powerBid("power-bid-up", MarketRegulationDirectionKind.UP.toString(), 5d),
                 powerBid("power-bid-down", MarketRegulationDirectionKind.UP.toString(), 5d))));
@@ -192,26 +192,26 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsUnsupportedMarketRegulationDirection() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because its market regulation direction unsupported is not supported",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because its market regulation direction unsupported is not supported",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(powerBid("power-bid", "unsupported", 5d))));
     }
 
     @Test
     void rejectsMissingPowerBidScheduleTimePointLink() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has no power bid schedule time point",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has no power bid schedule time point",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of()));
     }
 
     @Test
     void rejectsMissingPowerBidScheduleTimePointAtTimestamp() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has no power bid schedule time points",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has no power bid schedule time points",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
                 new PowerBidScheduleTimePoint("power-bid-time-point", TIMESTAMP.plusHours(1), "power-bid", 10d, 20d))));
     }
 
     @Test
     void rejectsMultiplePowerBidScheduleTimePointsAtTimestamp() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has multiple power bid schedule time points",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has multiple power bid schedule time points",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
                 new PowerBidScheduleTimePoint("power-bid-time-point-1", TIMESTAMP, "power-bid", 10d, 20d),
                 new PowerBidScheduleTimePoint("power-bid-time-point-2", TIMESTAMP, "power-bid", 11d, 21d))));
@@ -219,11 +219,11 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsMissingPowerLimit() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has no p limit",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has no p limit",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
                 new PowerBidScheduleTimePoint("power-bid-time-point", TIMESTAMP, "power-bid", null, 10d))));
 
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because it has no p limit",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because it has no p limit",
             (nativeCrac, network) -> {
                 Mockito.when(nativeCrac.getPowerBidScheduleTimePoints()).thenReturn(Set.of(
                     new PowerBidScheduleTimePoint("power-bid-time-point", TIMESTAMP, "power-bid", null, 10d)));
@@ -234,31 +234,31 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsMissingGlskBidActionDistribution() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because no glskBidActionDistributions were found",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because no glskBidActionDistributions were found",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getGlskBidActionDistributions()).thenReturn(Set.of()));
     }
 
     @Test
     void rejectsMissingGlskSchedule() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because no glsk schedule found with id glsk-schedule",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because no glsk schedule found with id glsk-schedule",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getGlskSchedules()).thenReturn(Set.of(new GlskSchedule("glsk-schedule-2", null, GENERATOR_ID))));
     }
 
     @Test
     void rejectsMissingParticipationFactorTimePoint() {
-        assertImportFailure(NcVersion.V24, "Redispatching action redispatch will not be imported because no participationFactorTimePoint found for glskSchedule glsk-schedule",
+        assertImportFailure(Version.parse("2.4"), "Redispatching action redispatch will not be imported because no participationFactorTimePoint found for glskSchedule glsk-schedule",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of()));
     }
 
     @Test
     void rejectsMissingPowerShiftKeyStrategy() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because no power shift strategy were found",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because no power shift strategy were found",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerShiftKeyStrategies()).thenReturn(Set.of()));
     }
 
     @Test
     void rejectsPowerShiftKeyStrategyWithWrongMethod() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch's power shift key strategy method wrongMethod is not supported",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch's power shift key strategy method wrongMethod is not supported",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerShiftKeyStrategies()).thenReturn(Set.of(
                 new PowerShiftKeyStrategy("strategy", REMEDIAL_ACTION_ID,
                     "wrongMethod", PowerShiftKeyKind.EXPLICIT_DISTRIBUTION.toString())
@@ -267,7 +267,7 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsPowerShiftKeyStrategyWithWrongKind() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch's power shift key strategy kind wrongKind is not supported",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch's power shift key strategy kind wrongKind is not supported",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerShiftKeyStrategies()).thenReturn(Set.of(
                 new PowerShiftKeyStrategy("strategy", REMEDIAL_ACTION_ID,
                     ShiftMethodKind.SHARED.toString(), "wrongKind")
@@ -276,13 +276,13 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsMissingPowerShiftKeySchedule() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because no power shift key schedule found with id strategy",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because no power shift key schedule found with id strategy",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getPowerShiftKeySchedules()).thenReturn(Set.of()));
     }
 
     @Test
     void rejectsMissingGeneratorForGeneratingUnit() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because no generator found for generating unit missing-generator",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because no generator found for generating unit missing-generator",
             (nativeCrac, network) -> {
                 Mockito.when(nativeCrac.getPowerShiftKeySchedules()).thenReturn(Set.of(
                     new PowerShiftKeySchedule("power-shift-key-schedule", null, "missing-generator")));
@@ -297,19 +297,19 @@ class RedispatchingActionCreatorTest {
             Mockito.when(network.getGenerator(GENERATOR_ID).getTerminal().isConnected()).thenReturn(false);
         };
 
-        assertImportFailure(NcVersion.V24, expectedMessage, disconnectGenerator);
-        assertImportFailure(NcVersion.V25, expectedMessage, disconnectGenerator);
+        assertImportFailure(Version.parse("2.4"), expectedMessage, disconnectGenerator);
+        assertImportFailure(Version.parse("2.5"), expectedMessage, disconnectGenerator);
     }
 
     @Test
     void rejectsMissingPowerShiftKeyParticipationFactorTimePoint() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule power-shift-key-schedule",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule power-shift-key-schedule",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of()));
     }
 
     @Test
     void rejectsMissingParticipationFactorAtTimestamp() {
-        assertImportFailure(NcVersion.V25,
+        assertImportFailure(Version.parse("2.5"),
             "Redispatching action redispatch will not be imported because no participationFactorTimePoint" +
                 " found for powerShiftKeySchedule/GLSKSchedule power-shift-key-schedule at datetime 2025-01-01T00:00Z",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
@@ -318,28 +318,28 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsZeroParticipationFactor() {
-        assertImportFailure(NcVersion.V25, "Redispatching action redispatch will not be imported because distribution key is null",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because distribution key is null",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of(
                 new ParticipationFactorTimePoint("participation-factor", "power-shift-key-schedule", TIMESTAMP, 0d, null))));
     }
 
-    private static RedispatchingRangeAction createRedispatchingRangeAction(NcVersion version) {
+    private static RedispatchingRangeAction createRedispatchingRangeAction(Version version) {
         return createRedispatchingRangeAction(version, (nativeCrac, network) -> { });
     }
 
-    private static void assertImportFailure(NcVersion version, String expectedMessage, NativeCracConfigurer configurer) {
+    private static void assertImportFailure(Version version, String expectedMessage, NativeCracConfigurer configurer) {
         OpenRaoImportException exception = assertThrows(OpenRaoImportException.class,
             () -> createRedispatchingRangeAction(version, configurer));
         assertEquals(expectedMessage, exception.getMessage());
     }
 
-    private static RedispatchingRangeAction createRedispatchingRangeAction(NcVersion version, NativeCracConfigurer configurer) {
+    private static RedispatchingRangeAction createRedispatchingRangeAction(Version version, NativeCracConfigurer configurer) {
         Crac crac = CracFactory.findDefault().create("crac", "crac", TIMESTAMP);
         Network network = Mockito.mock(Network.class);
         mockGenerator(network, GENERATOR_ID);
 
         NcCrac nativeCrac = Mockito.mock(NcCrac.class);
-        Mockito.when(nativeCrac.getVersion()).thenReturn(version);
+        Mockito.when(nativeCrac.getRaAndSisVersion()).thenReturn(version);
         Mockito.when(nativeCrac.getPowerBidSchedules()).thenReturn(Set.of(
             new PowerBidSchedule("power-bid", REMEDIAL_ACTION_ID, MarketRegulationDirectionKind.UP.toString(), 5d)
         ));
@@ -347,7 +347,7 @@ class RedispatchingActionCreatorTest {
             new PowerBidScheduleTimePoint("power-bid-time-point", TIMESTAMP, "power-bid", 10d, 20d)
         ));
 
-        if (version == NcVersion.V25) {
+        if (version.equals(Version.parse("2.5"))) {
             Mockito.when(nativeCrac.getPowerShiftKeyStrategies()).thenReturn(Set.of(
                 new PowerShiftKeyStrategy("strategy", REMEDIAL_ACTION_ID,
                     ShiftMethodKind.SHARED.toString(), PowerShiftKeyKind.EXPLICIT_DISTRIBUTION.toString())

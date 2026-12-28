@@ -7,6 +7,8 @@
 
 package com.powsybl.openrao.data.crac.io.nc;
 
+import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.HeaderChecker;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
@@ -15,7 +17,6 @@ import com.powsybl.openrao.data.crac.io.nc.craccreator.ProfileMetadata;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.HeaderType;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcKeyword;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.OverridingObjectsFields;
 import com.powsybl.openrao.data.crac.io.nc.objects.*;
 import com.powsybl.triplestore.api.PropertyBag;
@@ -28,8 +29,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,28 +49,47 @@ public class NcCrac {
 
     private final QueryCatalog queryCatalogNcCrac;
 
-    private final NcVersion version;
-
     private Map<String, Set<String>> keywordMap = new HashMap<>();
     private Map<String, Map<String, String>> namespaceMap;
     private Map<String, ProfileMetadata> profileMetadataMap = new HashMap<>();
     private Map<String, String> overridingData;
     private OffsetDateTime importTimestamp;
+    private Version raAndSisVersion;
 
     public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Map<String, String>> namespaceMap, OffsetDateTime importTimestamp) {
         this.tripleStoreNcCrac = tripleStoreNcCrac;
         this.importTimestamp = importTimestamp;
         this.namespaceMap = namespaceMap;
-        this.version = NcVersion.V25; //TODO: to delete, the format is per file
         this.queryCatalogNcCrac = new QueryCatalog(SPARQL_FILE_NC_PROFILE); // TODO: we should only have on nc.sparql file
         clearIrrelevantContextsAndPopulateProfileMetadataMap();
         populateKeywordMap();
+        setRAandSisVersion();
         this.namespaceMap = namespaceMap;
         setOverridingData(importTimestamp);
     }
 
-    public NcVersion getVersion() {
-        return version;
+    private void setRAandSisVersion() {
+        // All the RemedialAction profile and SIS profile need to be the same version
+        Set<String> raAndSisProfiles = new HashSet<>();
+        raAndSisProfiles.addAll(keywordMap.getOrDefault(NcKeyword.REMEDIAL_ACTION.toString(), Collections.emptySet()));
+        raAndSisProfiles.addAll(keywordMap.getOrDefault(NcKeyword.STATE_INSTRUCTION_SCHEDULE.toString(), Collections.emptySet()));
+
+        Set<Version> profileVersions = raAndSisProfiles.stream()
+            .map(profileMetadataMap::get)
+            .filter(Objects::nonNull)
+            .map(ProfileMetadata::version)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+        if (profileVersions.size() > 1) {
+            throw new OpenRaoException("Remedial Action and State Instruction Schedule profiles must have the same NC version");
+        }
+
+        this.raAndSisVersion = profileVersions.stream().findFirst().orElseThrow();
+    }
+
+    public Version getRaAndSisVersion() {
+        return raAndSisVersion;
     }
 
     public Map<String, Map<String, String>> getNamespaceMap() {

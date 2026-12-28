@@ -10,6 +10,7 @@ package com.powsybl.openrao.data.crac.io.nc.craccreator.remedialaction;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
@@ -17,7 +18,6 @@ import com.powsybl.openrao.data.crac.io.commons.OpenRaoImportException;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.MarketRegulationDirectionKind;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.PowerShiftKeyKind;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.ShiftMethodKind;
 import com.powsybl.openrao.data.crac.io.nc.objects.*;
@@ -65,7 +65,7 @@ public class RedispatchingActionCreator {
             ncCracCreationParameters.getTimestamp(),
             alterations);
 
-        if (nativeCrac.getVersion().equals(NcVersion.V25)) {
+        if (nativeCrac.getRaAndSisVersion().compareTo(Version.parse("2.5")) >= 0) {
 
             Map<String, Set<PowerShiftKeyStrategy>> linkedPowerShiftKeyStrategiesWithRa =
                 NcCracUtils.aggregateOn(nativeCrac.getPowerShiftKeyStrategies(), PowerShiftKeyStrategy::powerRemedialAction);
@@ -76,7 +76,7 @@ public class RedispatchingActionCreator {
             Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule =
                 NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::powerShiftKeySchedule);
 
-            addNetworkElementAndDistributionKeyV25(remedialActionId,
+            addNetworkElementAndDistributionKeyV25OrAbove(remedialActionId,
                 linkedPowerShiftKeyStrategiesWithRa.get(remedialActionId),
                 linkedPskDistributionWithPskStrategies,
                 linkedPowerShiftKeySchedulesWithMrid,
@@ -93,7 +93,7 @@ public class RedispatchingActionCreator {
             Map<String, Set<GlskSchedule>> glskScheduleWithMrid = NcCracUtils.aggregateOn(nativeCrac.getGlskSchedules(), GlskSchedule::mrid);
             Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule =
                 NcCracUtils.aggregateOn(nativeCrac.getParticipationFactorTimePoints(), ParticipationFactorTimePoint::glskSchedule);
-            addNetworkElementAndDistributionKeyV22(redispatchRemedialAction,
+            addNetworkElementAndDistributionKeyV24OrBelow(redispatchRemedialAction,
                 redispatchingRangeActionAdder,
                 linkedPowerBidSchedulesWithRa.get(remedialActionId),
                 glskBidActionDistributionWithPowerBidSchedule,
@@ -129,14 +129,14 @@ public class RedispatchingActionCreator {
 
     // TODO: addNetworkElementAndDistributionKeyV22 and addNetworkElementAndDistributionKeyV25 are actually really similar
     // try later to find a cleaner way to handle this
-    private static void addNetworkElementAndDistributionKeyV22(RedispatchRemedialAction redispatchRemedialAction,
-                                                               RedispatchingRangeActionAdder redispatchingRangeActionAdder,
-                                                               Set<PowerBidSchedule> powerBidSchedules,
-                                                               Map<String, Set<GlskBidActionDistribution>> glskBidActionDistributionWithPowerBidSchedule,
-                                                               Map<String, Set<GlskSchedule>> glskScheduleWithMrid,
-                                                               Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule,
-                                                               Network network,
-                                                               List<String> alterations) {
+    private static void addNetworkElementAndDistributionKeyV24OrBelow(RedispatchRemedialAction redispatchRemedialAction,
+                                                                      RedispatchingRangeActionAdder redispatchingRangeActionAdder,
+                                                                      Set<PowerBidSchedule> powerBidSchedules,
+                                                                      Map<String, Set<GlskBidActionDistribution>> glskBidActionDistributionWithPowerBidSchedule,
+                                                                      Map<String, Set<GlskSchedule>> glskScheduleWithMrid,
+                                                                      Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithGslkSchedule,
+                                                                      Network network,
+                                                                      List<String> alterations) {
 
         List<PowerBidSchedule> powerBidSchedulesList = validatePowerBidSchedules(redispatchRemedialAction.mrid(), powerBidSchedules, alterations);
 
@@ -213,15 +213,15 @@ public class RedispatchingActionCreator {
         });
     }
 
-    private static void addNetworkElementAndDistributionKeyV25(String remedialActionId,
-                                                            Set<PowerShiftKeyStrategy> linkedPowerShiftKeyStrategies,
-                                                            Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies,
-                                                            Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid,
-                                                            Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule,
-                                                            OffsetDateTime dateTime,
-                                                            RedispatchingRangeActionAdder redispatchingRangeActionAdder,
-                                                            Network network,
-                                                            List<String> alterations) {
+    private static void addNetworkElementAndDistributionKeyV25OrAbove(String remedialActionId,
+                                                                      Set<PowerShiftKeyStrategy> linkedPowerShiftKeyStrategies,
+                                                                      Map<String, Set<PowerShiftKeyDistribution>> linkedPskDistributionWithPskStrategies,
+                                                                      Map<String, Set<PowerShiftKeySchedule>> linkedPowerShiftKeySchedulesWithMrid,
+                                                                      Map<String, Set<ParticipationFactorTimePoint>> linkedParticipationFactorTimePointsWithPskSchedule,
+                                                                      OffsetDateTime dateTime,
+                                                                      RedispatchingRangeActionAdder redispatchingRangeActionAdder,
+                                                                      Network network,
+                                                                      List<String> alterations) {
 
         PowerShiftKeyStrategy powerShiftKeyStrategy = getSingleElement(
             linkedPowerShiftKeyStrategies,
