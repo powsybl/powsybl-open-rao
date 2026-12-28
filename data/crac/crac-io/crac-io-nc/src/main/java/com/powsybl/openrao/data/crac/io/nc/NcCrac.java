@@ -85,7 +85,10 @@ public class NcCrac {
             throw new OpenRaoException("Remedial Action and State Instruction Schedule profiles must have the same NC version");
         }
 
-        this.raAndSisVersion = profileVersions.stream().findFirst().orElseThrow();
+        if (!profileVersions.isEmpty()) {
+            this.raAndSisVersion = profileVersions.stream().findFirst().orElseThrow();
+        }
+
     }
 
     public Version getRaAndSisVersion() {
@@ -484,7 +487,8 @@ public class NcCrac {
         }
 
         if (contexts.isEmpty()) {
-            return tripleStoreNcCrac.query(query);
+            OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("No file to query");
+            return new PropertyBags();
         }
 
         PropertyBags multiContextsPropertyBags = new PropertyBags();
@@ -521,6 +525,8 @@ public class NcCrac {
                     clearContext(contextName);
                 }
                 this.profileMetadataMap.put(contextName, profileMetadata);
+            } else {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("No header found for context {}", contextName);
             }
         });
     }

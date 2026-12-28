@@ -56,8 +56,7 @@ public class NcCracImporter implements Importer {
         return importNativeCrac(inputStream, DEFAULT_MAX_NB_ZIP_ENTRIES, importTimestamp);
     }
 
-    NcCrac importNativeCrac(InputStream inputStream, int maxNbEntries, OffsetDateTime importTimestamp) {
-        TripleStore tripleStoreNcProfile = TripleStoreFactory.create(NcConstants.TRIPLESTORE_RDF4J_NAME);
+    Map<String, Map<String, String>> readZipFolder(InputStream inputStream, int maxNbEntries, TripleStore tripleStoreNcProfile) {
         Map<String, Map<String, String>> namespaceMap = new HashMap<>();
         ZipEntry zipEntry;
         try (ZipInputStream zipInputStream = new ZipInputStream(inputStream)) {
@@ -79,8 +78,14 @@ public class NcCracImporter implements Importer {
         } catch (IOException e) {
             OpenRaoLoggerProvider.TECHNICAL_LOGS.error("NC crac import interrupted, cause : {}", e.getMessage());
         }
-        NcCrac ncCrac = new NcCrac(tripleStoreNcProfile, namespaceMap, importTimestamp);
-        return ncCrac;
+
+        return namespaceMap;
+    }
+
+    NcCrac importNativeCrac(InputStream inputStream, int maxNbEntries, OffsetDateTime importTimestamp) {
+        TripleStore tripleStoreNcProfile = TripleStoreFactory.create(NcConstants.TRIPLESTORE_RDF4J_NAME);
+        Map<String, Map<String, String>> namespaceMap = readZipFolder(inputStream, maxNbEntries, tripleStoreNcProfile);
+        return new NcCrac(tripleStoreNcProfile, namespaceMap, importTimestamp);
     }
 
     private static final class NamespaceScanningInputStream extends FilterInputStream {

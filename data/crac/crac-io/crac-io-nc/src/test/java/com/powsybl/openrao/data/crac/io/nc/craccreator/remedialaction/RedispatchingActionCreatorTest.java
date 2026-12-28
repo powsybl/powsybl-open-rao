@@ -303,7 +303,8 @@ class RedispatchingActionCreatorTest {
 
     @Test
     void rejectsMissingPowerShiftKeyParticipationFactorTimePoint() {
-        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because no participationFactorTimePoint found for powerShiftKeySchedule power-shift-key-schedule",
+        assertImportFailure(Version.parse("2.5"), "Redispatching action redispatch will not be imported because no " +
+                "participationFactorTimePoint found for powerShiftKeySchedule power-shift-key-schedule",
             (nativeCrac, network) -> Mockito.when(nativeCrac.getParticipationFactorTimePoints()).thenReturn(Set.of()));
     }
 

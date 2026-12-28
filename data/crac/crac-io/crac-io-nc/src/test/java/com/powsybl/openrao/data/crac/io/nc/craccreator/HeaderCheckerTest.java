@@ -71,14 +71,14 @@ public class HeaderCheckerTest {
     public void testCheckHeaderMissingKeyword() {
         PropertyBag propertyBag = createPropertyBag("UK", "http://entsoe.eu/ns/CIM/Unknown-EU/2.2", "2026-07-16T14:00:00Z");
         assertFalse(HeaderChecker.checkHeader(propertyBag, FILE_NAME, IMPORT_TIMESTAMP).isValid());
-        assertWarning("[NC Importer] File test.xml ignored because its keyword does not match any valid NC keyword.");
+        assertWarning("[NC Importer] File test.xml ignored because its keyword UK does not match any supported NC keyword.");
     }
 
     @Test
     public void testCheckHeaderInvalidConformsToPattern() {
         PropertyBag propertyBag = createPropertyBag("AE", "invalid-pattern", "2026-07-16T14:00:00Z");
         assertFalse(HeaderChecker.checkHeader(propertyBag, FILE_NAME, IMPORT_TIMESTAMP).isValid());
-        assertWarning("[NC Importer] File test.xml ignored because it does not conform to a known NC profile.");
+        assertWarning("[NC Importer] File test.xml ignored because its `conformTo` invalid-pattern does not conform to a known NC profile.");
     }
 
     @Test
@@ -126,7 +126,7 @@ public class HeaderCheckerTest {
     public void testCheckHeaderInvalidWithMultipleConformsToNoneMatching() {
         PropertyBag propertyBag = createPropertyBag("AE", "http://unrelated.example/Schema-1.0|invalid-pattern", "2026-07-16T14:00:00Z");
         assertFalse(HeaderChecker.checkHeader(propertyBag, FILE_NAME, IMPORT_TIMESTAMP).isValid());
-        assertWarning("[NC Importer] File test.xml ignored because it does not conform to a known NC profile.");
+        assertWarning("[NC Importer] File test.xml ignored because its `conformTo` http://unrelated.example/Schema-1.0|invalid-pattern does not conform to a known NC profile.");
     }
 
     private static PropertyBag createPropertyBag(String keyword, String conformsTo, String startDate) {

@@ -113,10 +113,11 @@ GRAPH <%s> {
         rdf:type nc:AssessedElement ;
         nc:AssessedElement.inBaseCase ?inBaseCase ;
         nc:AssessedElement.AssessedSystemOperator ?assessedSystemOperator .
-    # NCP 2.5: IdentifiedObject.name is M:0..1 (AssessedElement AP RDFS v2.4.1)
-    OPTIONAL {
-            ?assessedElement cim:IdentifiedObject.name ?name .
-    }
+        {
+            { ?assessedElement cim:IdentifiedObject.name ?name . }
+            UNION
+            { ?remedialActionDependency cim:IdentifiedObject.name ?name . }
+        }
     OPTIONAL {
                 ?assessedElement nc:AssessedElement.ConductingEquipment ?conductingEquipment .
                 }

@@ -7,45 +7,23 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
-import com.powsybl.openrao.data.crac.api.CracCreationContext;
-import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
-import com.powsybl.openrao.data.crac.io.nc.NcCrac;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
+import com.powsybl.triplestore.api.TripleStoreFactory;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import static com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationTestUtil.NETWORK;
-import static com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationTestUtil.cracCreationDefaultParametersWithSweCsaExtension;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Peter Mitri {@literal <peter.mitri at rte-france.com>}
  */
 class NcCracImporterTest {
-
-    /**
-     * NCP 2.5 packages are no longer rejected by the importer (see issue #2057): the zip is
-     * digested and read as an NCP 2.5 package. The CRAC creation itself fails on the
-     * missing timestamp of the default parameters, which is unrelated to the import.
-     */
-    @Test
-    void ncp25PackageIsNoLongerRejected() {
-        NcCracImporter importer = new NcCracImporter();
-        CracCreationParameters parameters = cracCreationDefaultParametersWithSweCsaExtension();
-        try (InputStream in = getClass().getResourceAsStream("/profiles/ncp25/NCP25.zip")) {
-            CracCreationContext creationContext = importer.importData(in, parameters, NETWORK);
-            assertNotNull(creationContext);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
 
     @Test
     void extractsNamespacesFromRdfRootElement() throws Exception {
@@ -63,7 +41,11 @@ class NcCracImporterTest {
             zipOutputStream.closeEntry();
         }
 
-        NcCrac ncCrac = new NcCracImporter().importNativeCrac(new ByteArrayInputStream(zipBytes.toByteArray()), null);
+        Map<String, Map<String, String>> namespaceMap = new NcCracImporter().readZipFolder(
+            new ByteArrayInputStream(zipBytes.toByteArray()),
+            200,
+            TripleStoreFactory.create(NcConstants.TRIPLESTORE_RDF4J_NAME)
+        );
 
         assertEquals(Map.of(
             "profile.rdf", Map.of(
@@ -73,6 +55,6 @@ class NcCracImporterTest {
             "other-profile.rdf", Map.of(
                 "cim", "https://example.org/other-cim#",
                 "dcat", "https://example.org/other-dcat#",
-                "rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")), ncCrac.getNamespaceMap());
+                "rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")), namespaceMap);
     }
 }

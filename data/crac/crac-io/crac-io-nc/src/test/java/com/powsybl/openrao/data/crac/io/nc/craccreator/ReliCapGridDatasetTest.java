@@ -7,7 +7,9 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
+import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -26,6 +28,8 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -60,13 +64,21 @@ public class ReliCapGridDatasetTest {
         assertNotNull(crac);
 
         checkInstants(crac);
-        assertEquals(16, crac.getContingencies().size()); // as expected
-        // TODO: allow curative CT + FIXME why 0? -> assertEquals(8, crac.getCounterTradeRangeActions().size());
 
+        // TODO: allow curative CT + FIXME why 0? -> assertEquals(8, crac.getCounterTradeRangeActions().size());
+        checkContingencies(crac);
         checkPstRangeActions(crac);
         checkRedispatchingActions(crac);
     }
 
+    private static void checkContingencies(Crac crac) {
+        assertEquals(16, crac.getContingencies().size()); // as expected
+        Set<String> mrids = crac.getContingencies().stream().map(Contingency::getId).collect(Collectors.toSet());
+        assertTrue(mrids.contains("bd7bb012-f7b9-45e0-9e15-4e2aa3592829"), "Galia contingency missing");
+        assertTrue(mrids.contains("5d587c7e-9ced-416a-ad17-6ef9b241a998"), "Svedala contingency missing");
+        assertTrue(mrids.contains("ce19dd34-429e-4b72-8813-7615cc57b4a4"), "Espheim contingency missing");
+        assertTrue(mrids.contains("37997e71-cb7d-4a8c-baa6-2a1594956da9"), "Belgovia contingency missing");
+    }
     private static void checkInstants(Crac crac) {
         List<Instant> instants = crac.getSortedInstants();
         assertEquals(3, instants.size());
