@@ -35,6 +35,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants.SPARQL_FILE_NC_PROFILE;
+
 /**
  * @author Jean-Pierre Arnould {@literal <jean-pierre.arnould at rte-france.com>}
  */
@@ -57,7 +59,7 @@ public class NcCrac {
         this.importTimestamp = importTimestamp;
         this.namespaceMap = namespaceMap;
         this.version = NcVersion.V25; //TODO: to delete, the format is per file
-        this.queryCatalogNcCrac = new QueryCatalog(NcConstants.getSparqlFile(version)); // TODO: we should only have on nc.sparql file
+        this.queryCatalogNcCrac = new QueryCatalog(SPARQL_FILE_NC_PROFILE); // TODO: we should only have on nc.sparql file
         clearIrrelevantContextsAndPopulateProfileMetadataMap();
         populateKeywordMap();
         this.namespaceMap = namespaceMap;

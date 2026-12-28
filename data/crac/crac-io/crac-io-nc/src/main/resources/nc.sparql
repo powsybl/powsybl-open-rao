@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2023, RTE (http://www.rte-france.com)
+# Copyright (c) 2026, RTE (http://www.rte-france.com)
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -44,14 +44,17 @@ SELECT *
 {
 GRAPH <%s> {
     ?contingency
-        rdf:type nc:OrdinaryContingency ;
-        nc:Contingency.normalMustStudy ?normalMustStudy ;
-    OPTIONAL {
-            ?contingency cim:IdentifiedObject.name ?name .
-            }
-    OPTIONAL {
-            ?contingency nc:Contingency.EquipmentOperator ?idEquipmentOperator .
-            }
+        rdf:type nc:OrdinaryContingency .
+        OPTIONAL {
+                ?contingency nc:Contingency.normalMustStudy ?mustStudy .
+        }
+        BIND(COALESCE(?mustStudy, true) AS ?normalMustStudy)
+        OPTIONAL {
+                ?contingency cim:IdentifiedObject.name ?name .
+        }
+        OPTIONAL {
+                ?contingency nc:Contingency.EquipmentOperator ?idEquipmentOperator .
+        }
 }
 }
 
@@ -63,8 +66,11 @@ SELECT *
 {
 GRAPH <%s> {
     ?contingency
-        rdf:type nc:ExceptionalContingency ;
-        nc:Contingency.normalMustStudy ?normalMustStudy ;
+        rdf:type nc:ExceptionalContingency .
+    OPTIONAL {
+            ?contingency nc:Contingency.normalMustStudy ?mustStudy .
+    }
+    BIND(COALESCE(?mustStudy, true) AS ?normalMustStudy)
     OPTIONAL {
             ?contingency cim:IdentifiedObject.name ?name .
             }
@@ -82,8 +88,11 @@ SELECT *
 {
 GRAPH <%s> {
     ?contingency
-        rdf:type nc:OutOfRangeContingency ;
-        nc:Contingency.normalMustStudy ?normalMustStudy ;
+        rdf:type nc:OutOfRangeContingency .
+    OPTIONAL {
+            ?contingency nc:Contingency.normalMustStudy ?mustStudy .
+    }
+    BIND(COALESCE(?mustStudy, true) AS ?normalMustStudy)
     OPTIONAL {
             ?contingency cim:IdentifiedObject.name ?name .
             }
@@ -103,8 +112,11 @@ GRAPH <%s> {
     ?assessedElement
         rdf:type nc:AssessedElement ;
         nc:AssessedElement.inBaseCase ?inBaseCase ;
-        cim:IdentifiedObject.name ?name ;
         nc:AssessedElement.AssessedSystemOperator ?assessedSystemOperator .
+    # NCP 2.5: IdentifiedObject.name is M:0..1 (AssessedElement AP RDFS v2.4.1)
+    OPTIONAL {
+            ?assessedElement cim:IdentifiedObject.name ?name .
+    }
     OPTIONAL {
                 ?assessedElement nc:AssessedElement.ConductingEquipment ?conductingEquipment .
                 }
@@ -419,6 +431,30 @@ GRAPH <%s> {
 }
 }
 
+# query: equivalentInjectionAction
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
+SELECT *
+{
+GRAPH <%s> {
+    ?equivalentInjectionAction
+        rdf:type nc:EquivalentInjectionAction ;
+        cim:IdentifiedObject.mRID ?mRID ;
+        nc:EquivalentInjectionAction.EquivalentInjection ?equivalentInjectionId ;
+        nc:GridStateAlteration.PropertyReference ?propertyReference ;
+
+        OPTIONAL {
+            ?equivalentInjectionAction nc:GridStateAlteration.normalEnabled ?normalEnabled .
+        }
+        OPTIONAL {
+            ?equivalentInjectionAction nc:GridStateAlteration.GridStateAlterationRemedialAction ?gridStateAlterationRemedialAction .
+        }
+        OPTIONAL {
+            ?equivalentInjectionAction nc:GridStateAlteration.GridStateAlterationCollection ?gridStateAlterationCollection .
+        }
+    }
+}
+
 # query: remedialActionSchedule
 PREFIX cim: <NAMESPACE_cim>
 PREFIX nc: <NAMESPACE_nc>
@@ -467,7 +503,7 @@ SELECT *
                 cim:IdentifiedObject.mRID ?mRID ;
                 nc:RemedialActionScheme.kind ?kind ;
                 nc:RemedialActionScheme.normalArmed ?normalArmed ;
-                nc:RemedialActionScheme.ArmedRemedialAction ?schemeRemedialAction .
+                { nc:RemedialActionScheme.ArmedRemedialAction ?schemeRemedialAction } UNION { nc:RemedialActionScheme.SchemeRemedialAction ?schemeRemedialAction } .
     }
 }
 
@@ -722,7 +758,7 @@ GRAPH <%s> {
     ?gridStateAlteration
         rdf:type nc:GridStateAlteration ;
         nc:GridStateAlteration.enabled ?enabled .
-}
+    }
 }
 
 # query: staticPropertyRangeOverriding
@@ -781,7 +817,7 @@ GRAPH <%s> {
 
 # query: voltageLimitOverriding
 PREFIX nc: <NAMESPACE_nc>
-PREFIX md: <NAMESPACE_md>
+PREFIX md: <http://iec.ch/TC57/61970-552/ModelDescription/1#>
 SELECT *
 {
 GRAPH <%s> {
@@ -817,14 +853,22 @@ SELECT *
 GRAPH <%s> {
     ?remedialActionDependency
         rdf:type nc:RemedialActionDependency ;
-        nc:RemedialActionDependency.kind ?kind ;
-        nc:RemedialActionDependency.mRID ?mRID ;
-        nc:RemedialActionDependency.RemedialAction ?remedialAction ;
-        nc:RemedialActionDependency.DependingRemedialActionGroup ?dependingRemedialActionGroup ;
+        nc:RemedialActionDependency.kind ?kind .
+        {
+            { ?remedialActionDependency nc:RemedialActionDependency.mRID ?mRID . }
+            UNION
+            { ?remedialActionDependency cim:IdentifiedObject.mRID ?mRID . }
+        }
+        OPTIONAL {
+            ?remedialActionDependency nc:RemedialActionDependency.RemedialAction ?remedialAction .
+        }
+        OPTIONAL {
+            ?remedialActionDependency nc:RemedialActionDependency.DependingRemedialActionGroup ?dependingRemedialActionGroup .
+        }
         OPTIONAL {
             ?remedialActionDependency nc:RemedialActionDependency.normalEnabled ?normalEnabled .
         }
-}
+    }
 }
 
 
@@ -912,6 +956,67 @@ SELECT *
     }
 }
 
+# query: powerShiftKeyStrategy
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+
+SELECT *
+{
+    GRAPH <%s> {
+        ?powerShiftKeyStrategy
+            rdf:type nc:PowerShiftKeyStrategy ;
+            cim:IdentifiedObject.mRID ?mRID .
+
+        OPTIONAL {
+            ?powerShiftKeyStrategy nc:PowerShiftKeyStrategy.PowerRemedialAction ?powerRemedialAction .
+        }
+
+        OPTIONAL {
+            ?powerShiftKeyStrategy nc:PowerShiftKeyStrategy.method ?method .
+        }
+
+        OPTIONAL {
+            ?powerShiftKeyStrategy nc:PowerShiftKeyStrategy.powerShiftKey ?powerShiftKey .
+        }
+    }
+}
+
+# query: powerShiftKeyDistribution
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+
+SELECT *
+{
+    GRAPH <%s> {
+        ?powerShiftKeyDistribution
+            rdf:type nc:PowerShiftKeyDistribution ;
+            cim:IdentifiedObject.mRID ?mRID ;
+            nc:PowerShiftKeyDistribution.PowerShiftKeySchedule ?powerShiftKeySchedule .
+
+        OPTIONAL {
+            ?powerShiftKeyDistribution nc:PowerShiftKeyDistribution.PowerShiftKeyStrategy ?powerShiftKeyStrategy .
+        }
+    }
+}
+
+# query: powerShiftKeySchedule
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+
+SELECT *
+{
+    GRAPH <%s> {
+        ?powerShiftKeySchedule
+            rdf:type nc:PowerShiftKeySchedule ;
+            cim:IdentifiedObject.mRID ?mRID ;
+            nc:BaseTimeSeries.interpolationKind ?interpolationKind .
+
+        OPTIONAL {
+            ?powerShiftKeySchedule nc:PowerShiftKeySchedule.GeneratingUnit ?generatingUnit .
+        }
+    }
+}
+
 # query: participationFactorTimePoint
 PREFIX cim: <NAMESPACE_cim>
 PREFIX nc: <NAMESPACE_nc>
@@ -920,9 +1025,12 @@ SELECT *
 {
     GRAPH <%s> {
         ?participationFactorTimePoint
-            rdf:type nc:ParticipationFactorTimePoint ;
-            nc:ParticipationFactorTimePoint.GLSKSchedule ?GLSKSchedule .
-
+            rdf:type nc:ParticipationFactorTimePoint .
+            {
+                { ?participationFactorTimePoint nc:ParticipationFactorTimePoint.GLSKSchedule ?GLSKSchedule . }
+                UNION
+                { ?participationFactorTimePoint nc:ParticipationFactorTimePoint.PowerShiftKeySchedule ?powerShiftKeySchedule . }
+            }
         OPTIONAL {
             ?participationFactorTimePoint nc:ParticipationFactorTimePoint.atTime ?atTime .
         }
