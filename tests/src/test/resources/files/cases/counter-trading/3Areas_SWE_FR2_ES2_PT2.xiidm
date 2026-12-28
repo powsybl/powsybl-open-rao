@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<iidm:network xmlns:iidm="http://www.powsybl.org/schema/iidm/1_14" id="3Areas_SWE_FR2_ES2_PT2" caseDate="2021-04-30T22:30:00.000+02:00" forecastDistance="0" sourceFormat="handmade" minimumValidationLevel="STEADY_STATE_HYPOTHESIS">
+    <iidm:substation id="FFR1AA" country="FR">
+        <iidm:voltageLevel id="FFR1AA1" nominalV="380.0" topologyKind="BUS_BREAKER">
+            <iidm:busBreakerTopology>
+                <iidm:bus id="FFR1AA1 "/>
+            </iidm:busBreakerTopology>
+            <iidm:generator id="FR1_a" energySource="OTHER" minP="0.0" maxP="9000.0" voltageRegulatorOn="true" targetP="600.0" targetV="400.0" targetQ="0.0" bus="FFR1AA1 " connectableBus="FFR1AA1 ">
+                <iidm:minMaxReactiveLimits minQ="-9000.0" maxQ="9000.0"/>
+            </iidm:generator>
+            <iidm:generator id="FR1_b" energySource="OTHER" minP="0.0" maxP="9000.0" voltageRegulatorOn="false" targetP="400.0" targetV="400.0" targetQ="0.0" bus="FFR1AA1 " connectableBus="FFR1AA1 ">
+                <iidm:minMaxReactiveLimits minQ="-9000.0" maxQ="9000.0"/>
+            </iidm:generator>
+        </iidm:voltageLevel>
+    </iidm:substation>
+    <iidm:substation id="EES1AA" country="ES">
+        <iidm:voltageLevel id="EES1AA1" nominalV="380.0" topologyKind="BUS_BREAKER">
+            <iidm:busBreakerTopology>
+                <iidm:bus id="EES1AA1 "/>
+            </iidm:busBreakerTopology>
+            <iidm:generator id="ES1_a" energySource="OTHER" minP="0.0" maxP="9000.0" voltageRegulatorOn="true" targetP="300.0" targetV="400.0" targetQ="0.0" bus="EES1AA1 " connectableBus="EES1AA1 ">
+                <iidm:minMaxReactiveLimits minQ="-9000.0" maxQ="9000.0"/>
+            </iidm:generator>
+            <iidm:generator id="ES1_b" energySource="OTHER" minP="0.0" maxP="9000.0" voltageRegulatorOn="false" targetP="200.0" targetV="400.0" targetQ="0.0" bus="EES1AA1 " connectableBus="EES1AA1 ">
+                <iidm:minMaxReactiveLimits minQ="-9000.0" maxQ="9000.0"/>
+            </iidm:generator>
+            <iidm:load id="ES1_load" loadType="UNDEFINED" p0="1500.0" q0="0.0" bus="EES1AA1 " connectableBus="EES1AA1 "/>
+        </iidm:voltageLevel>
+    </iidm:substation>
+    <iidm:substation id="PPT1AA" country="PT">
+        <iidm:voltageLevel id="PPT1AA1" nominalV="380.0" topologyKind="BUS_BREAKER">
+            <iidm:busBreakerTopology>
+                <iidm:bus id="PPT1AA1 "/>
+            </iidm:busBreakerTopology>
+            <iidm:generator id="PT1_a" energySource="OTHER" minP="0.0" maxP="9000.0" voltageRegulatorOn="true" targetP="300.0" targetV="400.0" targetQ="0.0" bus="PPT1AA1 " connectableBus="PPT1AA1 ">
+                <iidm:minMaxReactiveLimits minQ="-9000.0" maxQ="9000.0"/>
+            </iidm:generator>
+            <iidm:generator id="PT1_b" energySource="OTHER" minP="0.0" maxP="9000.0" voltageRegulatorOn="false" targetP="300.0" targetV="400.0" targetQ="0.0" bus="PPT1AA1 " connectableBus="PPT1AA1 ">
+                <iidm:minMaxReactiveLimits minQ="-9000.0" maxQ="9000.0"/>
+            </iidm:generator>
+            <iidm:load id="PT1_load" loadType="UNDEFINED" p0="600.0" q0="0.0" bus="PPT1AA1 " connectableBus="PPT1AA1 "/>
+        </iidm:voltageLevel>
+    </iidm:substation>
+    <iidm:line id="FFR1AA1  EES1AA1  1" r="0.0" x="10.0" g1="0.0" b1="0.0" g2="0.0" b2="0.0" voltageLevelId1="FFR1AA1" bus1="FFR1AA1 " connectableBus1="FFR1AA1 " voltageLevelId2="EES1AA1" bus2="EES1AA1 " connectableBus2="EES1AA1 " selectedOperationalLimitsGroupId1="DEFAULT" selectedOperationalLimitsGroupId2="DEFAULT">
+        <iidm:operationalLimitsGroup1 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup1>
+        <iidm:operationalLimitsGroup2 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup2>
+    </iidm:line>
+    <iidm:line id="FFR1AA1  EES1AA1  2" r="0.0" x="10.0" g1="0.0" b1="0.0" g2="0.0" b2="0.0" voltageLevelId1="FFR1AA1" bus1="FFR1AA1 " connectableBus1="FFR1AA1 " voltageLevelId2="EES1AA1" bus2="EES1AA1 " connectableBus2="EES1AA1 " selectedOperationalLimitsGroupId1="DEFAULT" selectedOperationalLimitsGroupId2="DEFAULT">
+        <iidm:operationalLimitsGroup1 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup1>
+        <iidm:operationalLimitsGroup2 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup2>
+    </iidm:line>
+    <iidm:line id="EES1AA1  PPT1AA1  1" r="0.0" x="10.0" g1="0.0" b1="0.0" g2="0.0" b2="0.0" voltageLevelId1="EES1AA1" bus1="EES1AA1 " connectableBus1="EES1AA1 " voltageLevelId2="PPT1AA1" bus2="PPT1AA1 " connectableBus2="PPT1AA1 " selectedOperationalLimitsGroupId1="DEFAULT" selectedOperationalLimitsGroupId2="DEFAULT">
+        <iidm:operationalLimitsGroup1 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup1>
+        <iidm:operationalLimitsGroup2 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup2>
+    </iidm:line>
+    <iidm:line id="EES1AA1  PPT1AA1  2" r="0.0" x="10.0" g1="0.0" b1="0.0" g2="0.0" b2="0.0" voltageLevelId1="EES1AA1" bus1="EES1AA1 " connectableBus1="EES1AA1 " voltageLevelId2="PPT1AA1" bus2="PPT1AA1 " connectableBus2="PPT1AA1 " selectedOperationalLimitsGroupId1="DEFAULT" selectedOperationalLimitsGroupId2="DEFAULT">
+        <iidm:operationalLimitsGroup1 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup1>
+        <iidm:operationalLimitsGroup2 id="DEFAULT">
+            <iidm:currentLimits permanentLimit="5000.0"/>
+        </iidm:operationalLimitsGroup2>
+    </iidm:line>
+    <iidm:area id="FR" areaType="ControlArea">
+        <iidm:voltageLevelRef id="FFR1AA1"/>
+    </iidm:area>
+    <iidm:area id="ES" areaType="ControlArea">
+        <iidm:voltageLevelRef id="EES1AA1"/>
+    </iidm:area>
+    <iidm:area id="PT" areaType="ControlArea">
+        <iidm:voltageLevelRef id="PPT1AA1"/>
+    </iidm:area>
+</iidm:network>

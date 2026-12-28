@@ -6,8 +6,7 @@ Feature: 7.1: Simple CT Actions
   Reading the expected values:
   - a positive CT setpoint means the area produces more, a negative one that it produces less;
   - CT cost = activation cost + variation cost (up or down) x |setpoint|;
-  - an N-1 on one of two parallel lines puts the whole exchange on the remaining line;
-  - @default-glsk: no GLSK file, each area gets the default GLSK: its connected generators weighted by |targetP| (a warning is logged);
+  - @default-glsk: no GLSK file, each area gets the default GLSK: its connected generators weighted by |targetP|;
   - @glsk-file: a GLSK file sets the weights under test, through "ucte glsk file is" ("counterTrade glsk file is" is not read by CT yet).
 
   @rao @counter-trading

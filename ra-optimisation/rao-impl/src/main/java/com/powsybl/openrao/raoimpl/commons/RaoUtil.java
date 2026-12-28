@@ -103,6 +103,10 @@ public final class RaoUtil {
      */
     static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
         Map<String, Double> weights;
+        // TODO: temporary, until merit-order GLSKs can be read from the GLSK provider. A merit-order ordering
+        //  already set on the action (functional tests) must not be overwritten by the proportional one below.
+        CounterTradeGeneratorOrdering existingOrdering = ra.getGeneratorOrdering();
+        boolean keepMeritOrder = existingOrdering != null && existingOrdering.meritOrder();
         SensitivityVariableSet glsk = raoInput.getGlskProvider() == null ? null : raoInput.getGlskProvider().getData(ra.getAreaId());
         if (glsk == null) {
             CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
@@ -111,6 +115,12 @@ public final class RaoUtil {
             Map<String, Double> fileWeights = new LinkedHashMap<>();
             glsk.getVariablesById().forEach((id, variable) -> fileWeights.put(id, variable.getWeight()));
             weights = fileWeights;
+        }
+        // set ordering
+        if (keepMeritOrder) {
+            // network-limit warnings were already raised when the merit-order ordering was computed
+            ra.initCounterTrading(weights, existingOrdering);
+            return;
         }
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,

@@ -8,7 +8,9 @@
 package com.powsybl.openrao.data.crac.api.rangeaction;
 
 import com.google.common.annotations.Beta;
+import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.CounterTradeGeneratorOrdering;
+import com.powsybl.openrao.commons.MeritOrderGlsk;
 import com.powsybl.openrao.data.crac.api.ConnectedArea;
 
 import java.util.List;
@@ -29,6 +31,12 @@ public interface CounterTradeRangeAction extends StandardRangeAction<CounterTrad
      * Get connected areas
      */
     List<ConnectedArea> getConnectedAreas();
+
+    /**
+     * Computes and sets a merit-order generator ordering.
+     * Temporary entry point, used by the functional tests until merit-order GLSKs can be read from the GLSK provider.
+     */
+    void computeGeneratorOrdering(MeritOrderGlsk meritOrderGlsk, Network network);
 
     /**
      * Get the Glsk
