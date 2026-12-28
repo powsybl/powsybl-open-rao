@@ -112,7 +112,7 @@ class NcCracV25Test {
 
     private static NcCrac importZip(String path) {
         try (InputStream in = NcCracV25Test.class.getResourceAsStream(path)) {
-            return new NcCracImporter().importNativeCrac(in);
+            return new NcCracImporter().importNativeCrac(in, null);
         } catch (Exception e) {
             throw new AssertionError(e);
         }

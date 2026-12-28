@@ -63,7 +63,7 @@ class NcCracImporterTest {
             zipOutputStream.closeEntry();
         }
 
-        NcCrac ncCrac = new NcCracImporter().importNativeCrac(new ByteArrayInputStream(zipBytes.toByteArray()));
+        NcCrac ncCrac = new NcCracImporter().importNativeCrac(new ByteArrayInputStream(zipBytes.toByteArray()), null);
 
         assertEquals(Map.of(
             "profile.rdf", Map.of(

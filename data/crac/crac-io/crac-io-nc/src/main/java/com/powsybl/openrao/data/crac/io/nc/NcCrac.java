@@ -46,20 +46,22 @@ public class NcCrac {
 
     private final NcVersion version;
 
-    private Map<String, Set<String>> keywordMap;
+    private Map<String, Set<String>> keywordMap = new HashMap<>();
     private Map<String, Map<String, String>> namespaceMap;
-    private final Map<String, ProfileMetadata> profileMetadataMap;
+    private Map<String, ProfileMetadata> profileMetadataMap = new HashMap<>();
     private Map<String, String> overridingData;
     private OffsetDateTime importTimestamp;
 
-    public NcCrac(TripleStore tripleStoreNcCrac) {
+    public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Map<String, String>> namespaceMap, OffsetDateTime importTimestamp) {
         this.tripleStoreNcCrac = tripleStoreNcCrac;
-        this.version = NcVersion.V25;
-        this.queryCatalogNcCrac = new QueryCatalog(NcConstants.getSparqlFile(version));
-        this.keywordMap = new HashMap<>();
-        this.namespaceMap = new HashMap<>();
-        this.profileMetadataMap = new HashMap<>();
-        this.overridingData = new HashMap<>();
+        this.importTimestamp = importTimestamp;
+        this.namespaceMap = namespaceMap;
+        this.version = NcVersion.V25; //TODO: to delete, the format is per file
+        this.queryCatalogNcCrac = new QueryCatalog(NcConstants.getSparqlFile(version)); // TODO: we should only have on nc.sparql file
+        clearIrrelevantContextsAndPopulateProfileMetadataMap();
+        populateKeywordMap();
+        this.namespaceMap = namespaceMap;
+        setOverridingData(importTimestamp);
     }
 
     public NcVersion getVersion() {
@@ -72,18 +74,6 @@ public class NcCrac {
 
     public void clearContext(String context) {
         tripleStoreNcCrac.clear(context);
-    }
-
-    public void clearKeywordMap(String context) {
-        for (Map.Entry<String, Set<String>> entry : keywordMap.entrySet()) {
-            String keyword = entry.getKey();
-            Set<String> contextNames = entry.getValue();
-            if (contextNames.contains(context)) {
-                contextNames.remove(context);
-                keywordMap.put(keyword, contextNames);
-                break;
-            }
-        }
     }
 
     private Set<String> getContextNamesToRequest(NcKeyword keyword) {
@@ -497,27 +487,26 @@ public class NcCrac {
         return multiContextsPropertyBags;
     }
 
-    public void setForTimestamp(OffsetDateTime offsetDateTime) {
-        importTimestamp = offsetDateTime;
-        clearIrrelevantContexts(offsetDateTime);
-        setOverridingData(offsetDateTime);
-    }
-
-    private void clearIrrelevantContexts(OffsetDateTime offsetDateTime) {
-        getHeaders().forEach((contextName, properties) -> {
+    private void clearIrrelevantContextsAndPopulateProfileMetadataMap() {
+        Map<String, PropertyBags> headers = getHeaders();
+        headers.forEach((contextName, properties) -> {
             if (!properties.isEmpty()) {
                 PropertyBag property = properties.getFirst();
-                ProfileMetadata profileMetadata = HeaderChecker.checkHeader(property, contextName, offsetDateTime);
-                profileMetadataMap.put(contextName, profileMetadata);
+                ProfileMetadata profileMetadata = HeaderChecker.checkHeader(property, contextName, importTimestamp);
                 if (!profileMetadata.isValid()) {
                     clearContext(contextName);
-                    clearKeywordMap(contextName);
                 }
-            } else if (!keywordMap.getOrDefault(NcKeyword.CGMES.toString(), Set.of()).contains(contextName)) {
-                OpenRaoLoggerProvider.BUSINESS_WARNS.warn("[NC Importer] File {} ignored because no proper header could be retrieved.", contextName);
-                clearContext(contextName);
-                clearKeywordMap(contextName);
+                this.profileMetadataMap.put(contextName, profileMetadata);
             }
         });
+    }
+
+    private void populateKeywordMap() {
+        for (ProfileMetadata profileMetadata : profileMetadataMap.values()) {
+            if (profileMetadata.isValid() && profileMetadata.ncKeyword() != null) {
+                this.keywordMap.computeIfAbsent(profileMetadata.ncKeyword().toString(), keyword -> new java.util.HashSet<>())
+                    .add(profileMetadata.fileName());
+            }
+        }
     }
 }

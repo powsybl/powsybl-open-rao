@@ -15,11 +15,18 @@ import com.powsybl.openrao.data.crac.api.io.Importer;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
+import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
 import com.powsybl.triplestore.api.TripleStore;
 import com.powsybl.triplestore.api.TripleStoreFactory;
 import org.apache.commons.io.FilenameUtils;
 
 import java.io.*;
+import java.time.OffsetDateTime;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -37,7 +44,7 @@ public class NcCracImporter implements Importer {
     /**
      * Default maximum number of entries of a NC zip package, checked to avoid a ddos attack with a malicious zip file.
      * A caller that has to import a larger package (e.g. a full multi-region test package) can raise it
-     * through {@link #importNativeCrac(InputStream, int)}.
+     * through .
      */
     public static final int DEFAULT_MAX_NB_ZIP_ENTRIES = 200;
 
@@ -45,12 +52,13 @@ public class NcCracImporter implements Importer {
      * @param inputStream : zip file inputStream
      * @return nc native crac, the tripleStore contains data of every rdf file included in the zip
      */
-    NcCrac importNativeCrac(InputStream inputStream) {
-        return importNativeCrac(inputStream, DEFAULT_MAX_NB_ZIP_ENTRIES);
+    NcCrac importNativeCrac(InputStream inputStream, OffsetDateTime importTimestamp) {
+        return importNativeCrac(inputStream, DEFAULT_MAX_NB_ZIP_ENTRIES, importTimestamp);
     }
 
-    NcCrac importNativeCrac(InputStream inputStream, int maxNbEntries) {
+    NcCrac importNativeCrac(InputStream inputStream, int maxNbEntries, OffsetDateTime importTimestamp) {
         TripleStore tripleStoreNcProfile = TripleStoreFactory.create(NcConstants.TRIPLESTORE_RDF4J_NAME);
+        Map<String, Map<String, String>> namespaceMap = new HashMap<>();
         ZipEntry zipEntry;
         try (ZipInputStream zipInputStream = new ZipInputStream(inputStream)) {
             int countEntries = 0;
@@ -58,12 +66,7 @@ public class NcCracImporter implements Importer {
                 countEntries++;
                 if (!zipEntry.isDirectory()) {
                     OpenRaoLoggerProvider.TECHNICAL_LOGS.debug("NC crac import: import zip entry {}", zipEntry.getName());
-                    try (InputStream entryStream = new FilterInputStream(zipInputStream) {
-                        @Override
-                        public void close() {
-                            // The enclosing importer owns the ZipInputStream.
-                        }
-                    }) {
+                    try (InputStream entryStream = new NamespaceScanningInputStream(zipInputStream, zipEntry.getName(), namespaceMap)) {
                         tripleStoreNcProfile.read(entryStream, NcConstants.RDF_BASE_URL, zipEntry.getName());
                     }
                     zipInputStream.closeEntry();
@@ -76,7 +79,63 @@ public class NcCracImporter implements Importer {
         } catch (IOException e) {
             OpenRaoLoggerProvider.TECHNICAL_LOGS.error("NC crac import interrupted, cause : {}", e.getMessage());
         }
-        return new NcCrac(tripleStoreNcProfile);
+        NcCrac ncCrac = new NcCrac(tripleStoreNcProfile, namespaceMap, importTimestamp);
+        return ncCrac;
+    }
+
+    private static final class NamespaceScanningInputStream extends FilterInputStream {
+        private static final Pattern NAMESPACE_PATTERN = Pattern.compile("xmlns:([^\\s=]+)\\s*=\\s*[\"']([^\"']+)[\"']");
+        private final String entryName;
+        private final Map<String, Map<String, String>> namespaceMap;
+        private final StringBuilder rdfHeader = new StringBuilder();
+        private boolean rdfHeaderScanned;
+
+        private NamespaceScanningInputStream(InputStream inputStream, String entryName, Map<String, Map<String, String>> namespaceMap) {
+            super(inputStream);
+            this.entryName = entryName;
+            this.namespaceMap = namespaceMap;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int value = super.read();
+            if (value != -1) {
+                scan(new byte[] {(byte) value}, 0, 1);
+            }
+            return value;
+        }
+
+        @Override
+        public int read(byte[] bytes, int offset, int length) throws IOException {
+            int bytesRead = super.read(bytes, offset, length);
+            if (bytesRead > 0) {
+                scan(bytes, offset, bytesRead);
+            }
+            return bytesRead;
+        }
+
+        private void scan(byte[] bytes, int offset, int length) {
+            if (rdfHeaderScanned || rdfHeader.length() >= 1_000_000) {
+                return;
+            }
+            rdfHeader.append(new String(bytes, offset, length, StandardCharsets.UTF_8));
+            int rdfStart = rdfHeader.indexOf("<rdf:RDF");
+            int rdfEnd = rdfHeader.indexOf(">", rdfStart);
+            if (rdfStart >= 0 && rdfEnd >= 0) {
+                Matcher namespaceMatcher = NAMESPACE_PATTERN.matcher(rdfHeader.substring(rdfStart, rdfEnd));
+                Map<String, String> entryNamespaceMap = new HashMap<>();
+                while (namespaceMatcher.find()) {
+                    entryNamespaceMap.put(namespaceMatcher.group(1), namespaceMatcher.group(2));
+                }
+                namespaceMap.put(entryName, entryNamespaceMap);
+                rdfHeaderScanned = true;
+            }
+        }
+
+        @Override
+        public void close() {
+            // The enclosing importer owns the ZipInputStream.
+        }
     }
 
     @Override
@@ -91,6 +150,7 @@ public class NcCracImporter implements Importer {
 
     @Override
     public CracCreationContext importData(InputStream inputStream, CracCreationParameters cracCreationParameters, Network network) {
-        return new NcCracCreator().createCrac(importNativeCrac(inputStream), network, cracCreationParameters);
+        OffsetDateTime importTimestamp = cracCreationParameters.getExtension(NcCracCreationParameters.class).getTimestamp();
+        return new NcCracCreator().createCrac(importNativeCrac(inputStream, importTimestamp), network, cracCreationParameters);
     }
 }
