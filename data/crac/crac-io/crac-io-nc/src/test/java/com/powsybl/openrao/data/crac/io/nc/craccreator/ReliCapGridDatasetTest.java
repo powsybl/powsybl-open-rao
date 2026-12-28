@@ -9,7 +9,6 @@ package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
 import com.powsybl.contingency.Contingency;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
@@ -79,6 +78,7 @@ public class ReliCapGridDatasetTest {
         assertTrue(mrids.contains("ce19dd34-429e-4b72-8813-7615cc57b4a4"), "Espheim contingency missing");
         assertTrue(mrids.contains("37997e71-cb7d-4a8c-baa6-2a1594956da9"), "Belgovia contingency missing");
     }
+
     private static void checkInstants(Crac crac) {
         List<Instant> instants = crac.getSortedInstants();
         assertEquals(3, instants.size());
