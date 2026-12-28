@@ -112,12 +112,8 @@ GRAPH <%s> {
     ?assessedElement
         rdf:type nc:AssessedElement ;
         nc:AssessedElement.inBaseCase ?inBaseCase ;
-        nc:AssessedElement.AssessedSystemOperator ?assessedSystemOperator .
-        {
-            { ?assessedElement cim:IdentifiedObject.name ?name . }
-            UNION
-            { ?remedialActionDependency cim:IdentifiedObject.name ?name . }
-        }
+        nc:AssessedElement.AssessedSystemOperator ?assessedSystemOperator ;
+        cim:IdentifiedObject.name ?name .
     OPTIONAL {
                 ?assessedElement nc:AssessedElement.ConductingEquipment ?conductingEquipment .
                 }

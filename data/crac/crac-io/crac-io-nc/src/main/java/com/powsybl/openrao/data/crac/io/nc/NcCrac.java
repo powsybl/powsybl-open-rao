@@ -532,11 +532,19 @@ public class NcCrac {
     }
 
     private void populateKeywordMap() {
-        for (ProfileMetadata profileMetadata : profileMetadataMap.values()) {
-            if (profileMetadata.isValid() && profileMetadata.ncKeyword() != null) {
-                this.keywordMap.computeIfAbsent(profileMetadata.ncKeyword().toString(), keyword -> new java.util.HashSet<>())
-                    .add(profileMetadata.fileName());
+        tripleStoreNcCrac.contextNames().forEach(
+            contextName -> {
+                if (profileMetadataMap.containsKey(contextName)) {
+                    ProfileMetadata profileMetadata = profileMetadataMap.get(contextName);
+                    if (profileMetadata.isValid() && profileMetadata.ncKeyword() != null) {
+                        this.keywordMap.computeIfAbsent(profileMetadata.ncKeyword().toString(), keyword -> new java.util.HashSet<>())
+                            .add(profileMetadata.fileName());
+                    }
+                } else {
+                    this.keywordMap.computeIfAbsent(NcKeyword.CGMES.toString(), keyword -> new java.util.HashSet<>())
+                        .add(contextName);
+                }
             }
-        }
+        );
     }
 }
