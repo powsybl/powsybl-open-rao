@@ -31,6 +31,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -474,6 +476,22 @@ public class NcCrac {
         PropertyBags multiContextsPropertyBags = new PropertyBags();
         for (String context : contexts) {
             String contextQuery = String.format(query, context);
+            Matcher namespaceMatcher = Pattern.compile("<NAMESPACE_([^>]+)>").matcher(contextQuery);
+            Map<String, String> profileNamespaces = namespaceMap.getOrDefault(context.substring(context.indexOf("contexts:") + "contexts:".length()), Collections.emptyMap());
+            boolean missingNamespace = false;
+            while (namespaceMatcher.find()) {
+                String prefix = namespaceMatcher.group(1);
+                String namespace = profileNamespaces.get(prefix);
+                if (namespace == null) {
+                    OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Namespace {} not found for NC profile {}, query {} will be skipped", prefix, context, queryKey);
+                    missingNamespace = true;
+                    break;
+                }
+                contextQuery = contextQuery.replace("<NAMESPACE_" + prefix + ">", "<" + namespace + ">");
+            }
+            if (missingNamespace) {
+                continue;
+            }
             multiContextsPropertyBags.addAll(tripleStoreNcCrac.query(contextQuery));
         }
         return multiContextsPropertyBags;

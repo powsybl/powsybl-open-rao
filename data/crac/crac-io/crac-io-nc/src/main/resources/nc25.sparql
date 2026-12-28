@@ -15,7 +15,7 @@
 #
 
 # query: contingencyEquipment
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -28,8 +28,8 @@ GRAPH <%s> {
 }
 
 # query: header
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT ?fullModel ?keyword (GROUP_CONCAT(DISTINCT ?conformsTo; separator="|") AS ?conformsTo) ?startDate ?endDate
 {
 GRAPH <%s> {
@@ -50,9 +50,9 @@ GROUP BY ?fullModel ?keyword ?startDate ?endDate
 # official ReliCapGrid NCP 2.5 test data (tag cgmes-3.0_ncp-2.5_tc-2.0). Absent means the
 # contingency is studied (a contingency listed in a CO profile is to be assessed). To be
 # confirmed with the NCP working group.
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -72,9 +72,9 @@ GRAPH <%s> {
 }
 
 # query: exceptionalContingency
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -94,9 +94,9 @@ GRAPH <%s> {
 }
 
 # query: outOfRangeContingency
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -116,9 +116,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElement
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -158,7 +158,7 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithRemedialAction
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
 GRAPH <%s> {
@@ -175,7 +175,7 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithContingency
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
 GRAPH <%s> {
@@ -192,8 +192,8 @@ GRAPH <%s> {
 }
 
 # query: voltageLimit
-PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
-PREFIX entsoe: <http://entsoe.eu/CIM/SchemaExtension/3/1#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX entsoe: <NAMESPACE_entsoe>
 SELECT *
 {
 GRAPH <%s> {
@@ -216,9 +216,9 @@ GRAPH <%s> {
 }
 
 # query: voltageAngleLimit
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -244,9 +244,9 @@ SELECT *
 }
 
 # query: gridStateAlterationRemedialAction
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -273,10 +273,10 @@ SELECT *
 }
 
 # query: countertradeRemedialAction
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcterms: <NAMESPACE_dcterms>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -314,7 +314,7 @@ SELECT *
 }
 
 # query: contingencyWithRemedialAction
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
 GRAPH <%s> {
@@ -332,8 +332,8 @@ GRAPH <%s> {
 }
 
 # query: topologyAction
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -356,8 +356,8 @@ GRAPH <%s> {
 }
 
 # query: rotatingMachineAction
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -380,8 +380,8 @@ SELECT *
 }
 
 # query: shuntCompensatorModification
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -404,8 +404,8 @@ SELECT *
 }
 
 # query: staticPropertyRange
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -421,8 +421,8 @@ GRAPH <%s> {
 }
 
 # query: tapPositionAction
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -445,8 +445,8 @@ GRAPH <%s> {
 }
 
 # query: equivalentInjectionAction
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -469,9 +469,9 @@ GRAPH <%s> {
 }
 
 # query: remedialActionSchedule
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -483,8 +483,8 @@ SELECT *
 }
 
 # query: schemeRemedialAction
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -506,8 +506,8 @@ SELECT *
 }
 
 # query: remedialActionScheme
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -521,8 +521,8 @@ SELECT *
 }
 
 # query: stage
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -535,8 +535,8 @@ GRAPH <%s> {
 }
 
 # query: gridStateAlterationCollection
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -548,10 +548,10 @@ GRAPH <%s> {
 }
 
 # query: contingencyOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -575,9 +575,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElementOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -593,9 +593,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithContingencyOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -611,9 +611,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithRemedialActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -629,9 +629,9 @@ GRAPH <%s> {
 }
 
 # query: contingencyWithRemedialActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -647,9 +647,9 @@ GRAPH <%s> {
 }
 
 # query: gridStateAlterationRemedialActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -665,9 +665,9 @@ GRAPH <%s> {
 }
 
 # query: schemeRemedialActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -683,9 +683,9 @@ GRAPH <%s> {
 }
 
 # query: countertradeRemedialActionOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
     GRAPH <%s> {
@@ -707,9 +707,9 @@ SELECT *
 }
 
 # query: remedialActionGroupOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
     GRAPH <%s> {
@@ -730,7 +730,7 @@ SELECT *
 }
 
 # query: genericAvailableSchedule
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
     GRAPH <%s> {
@@ -742,7 +742,7 @@ SELECT *
 }
 
 # query: availabilityTimePoint
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
     GRAPH <%s> {
@@ -757,9 +757,9 @@ SELECT *
 }
 
 # query: gridStateAlterationOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -775,9 +775,9 @@ GRAPH <%s> {
 }
 
 # query: staticPropertyRangeOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -793,9 +793,9 @@ GRAPH <%s> {
 }
 
 # query: remedialActionSchemeOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -811,9 +811,9 @@ GRAPH <%s> {
 }
 
 # query: voltageAngleLimitOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -829,8 +829,8 @@ GRAPH <%s> {
 }
 
 # query: voltageLimitOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX md: <http://iec.ch/TC57/61970-552/ModelDescription/1#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX md: <NAMESPACE_md>
 SELECT *
 {
 GRAPH <%s> {
@@ -844,8 +844,8 @@ GRAPH <%s> {
 }
 
 # query: remedialActionGroup
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -859,8 +859,8 @@ GRAPH <%s> {
 }
 
 # query: remedialActionDependency
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX cim: <https://cim.ucaiug.io/ns#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -882,9 +882,9 @@ GRAPH <%s> {
 
 
 # query: remedialActionDependencyOverriding
-PREFIX nc: <https://cim4.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -900,8 +900,8 @@ GRAPH <%s> {
 }
 
 # query: redispatchRemedialAction
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -928,8 +928,8 @@ SELECT *
 }
 
 # query: powerShiftKeyStrategy
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -953,8 +953,8 @@ SELECT *
 }
 
 # query: powerShiftKeyDistribution
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -971,8 +971,8 @@ SELECT *
 }
 
 # query: powerShiftKeySchedule
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -989,8 +989,8 @@ SELECT *
 }
 
 # query: participationFactorTimePoint
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -1009,8 +1009,8 @@ SELECT *
 }
 
 # query: powerBidSchedule
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -1033,8 +1033,8 @@ SELECT *
 }
 
 # query: powerBidScheduleTimePoint
-PREFIX cim: <https://cim.ucaiug.io/ns#>
-PREFIX nc: <https://cim4.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {

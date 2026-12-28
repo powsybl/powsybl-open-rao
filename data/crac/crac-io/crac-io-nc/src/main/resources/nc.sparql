@@ -6,7 +6,7 @@
 #
 
 # query: contingencyEquipment
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -19,8 +19,8 @@ GRAPH <%s> {
 }
 
 # query: header
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT ?fullModel ?keyword (GROUP_CONCAT(DISTINCT ?conformsTo; separator="|") AS ?conformsTo) ?startDate ?endDate
 {
 GRAPH <%s> {
@@ -37,9 +37,9 @@ GRAPH <%s> {
 GROUP BY ?fullModel ?keyword ?startDate ?endDate
 
 # query: ordinaryContingency
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -56,9 +56,9 @@ GRAPH <%s> {
 }
 
 # query: exceptionalContingency
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -75,9 +75,9 @@ GRAPH <%s> {
 }
 
 # query: outOfRangeContingency
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -94,9 +94,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElement
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 SELECT *
 {
 GRAPH <%s> {
@@ -133,7 +133,7 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithRemedialAction
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
 GRAPH <%s> {
@@ -150,7 +150,7 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithContingency
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
 GRAPH <%s> {
@@ -167,8 +167,8 @@ GRAPH <%s> {
 }
 
 # query: voltageLimit
-PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
-PREFIX entsoe: <http://entsoe.eu/CIM/SchemaExtension/3/1#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX entsoe: <NAMESPACE_entsoe>
 SELECT *
 {
 GRAPH <%s> {
@@ -191,9 +191,9 @@ GRAPH <%s> {
 }
 
 # query: voltageAngleLimit
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -219,9 +219,9 @@ SELECT *
 }
 
 # query: gridStateAlterationRemedialAction
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -248,10 +248,10 @@ SELECT *
 }
 
 # query: countertradeRemedialAction
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcterms: <NAMESPACE_dcterms>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -289,7 +289,7 @@ SELECT *
 }
 
 # query: contingencyWithRemedialAction
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
 GRAPH <%s> {
@@ -307,8 +307,8 @@ GRAPH <%s> {
 }
 
 # query: topologyAction
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -331,8 +331,8 @@ GRAPH <%s> {
 }
 
 # query: rotatingMachineAction
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -355,8 +355,8 @@ SELECT *
 }
 
 # query: shuntCompensatorModification
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -379,8 +379,8 @@ SELECT *
 }
 
 # query: staticPropertyRange
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -396,8 +396,8 @@ GRAPH <%s> {
 }
 
 # query: tapPositionAction
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -420,9 +420,9 @@ GRAPH <%s> {
 }
 
 # query: remedialActionSchedule
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
 
 SELECT *
 {
@@ -434,8 +434,8 @@ SELECT *
 }
 
 # query: schemeRemedialAction
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -457,8 +457,8 @@ SELECT *
 }
 
 # query: remedialActionScheme
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
     GRAPH <%s> {
@@ -472,8 +472,8 @@ SELECT *
 }
 
 # query: stage
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -486,8 +486,8 @@ GRAPH <%s> {
 }
 
 # query: gridStateAlterationCollection
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -499,10 +499,10 @@ GRAPH <%s> {
 }
 
 # query: contingencyOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -526,9 +526,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElementOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -544,9 +544,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithContingencyOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -562,9 +562,9 @@ GRAPH <%s> {
 }
 
 # query: assessedElementWithRemedialActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -580,9 +580,9 @@ GRAPH <%s> {
 }
 
 # query: contingencyWithRemedialActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -598,9 +598,9 @@ GRAPH <%s> {
 }
 
 # query: gridStateAlterationRemedialActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -616,9 +616,9 @@ GRAPH <%s> {
 }
 
 # query: schemeRemedialActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -634,9 +634,9 @@ GRAPH <%s> {
 }
 
 # query: countertradeRemedialActionOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
     GRAPH <%s> {
@@ -658,9 +658,9 @@ SELECT *
 }
 
 # query: remedialActionGroupOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
     GRAPH <%s> {
@@ -681,7 +681,7 @@ SELECT *
 }
 
 # query: genericAvailableSchedule
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
     GRAPH <%s> {
@@ -693,7 +693,7 @@ SELECT *
 }
 
 # query: availabilityTimePoint
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX nc: <NAMESPACE_nc>
 SELECT *
 {
     GRAPH <%s> {
@@ -708,9 +708,9 @@ SELECT *
 }
 
 # query: gridStateAlterationOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -726,9 +726,9 @@ GRAPH <%s> {
 }
 
 # query: staticPropertyRangeOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -744,9 +744,9 @@ GRAPH <%s> {
 }
 
 # query: remedialActionSchemeOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -762,9 +762,9 @@ GRAPH <%s> {
 }
 
 # query: voltageAngleLimitOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -780,8 +780,8 @@ GRAPH <%s> {
 }
 
 # query: voltageLimitOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX md: <http://iec.ch/TC57/61970-552/ModelDescription/1#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX md: <NAMESPACE_md>
 SELECT *
 {
 GRAPH <%s> {
@@ -795,8 +795,8 @@ GRAPH <%s> {
 }
 
 # query: remedialActionGroup
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -810,8 +810,8 @@ GRAPH <%s> {
 }
 
 # query: remedialActionDependency
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX cim: <NAMESPACE_cim>
 SELECT *
 {
 GRAPH <%s> {
@@ -829,9 +829,9 @@ GRAPH <%s> {
 
 
 # query: remedialActionDependencyOverriding
-PREFIX nc: <http://entsoe.eu/ns/nc#>
-PREFIX dcat: <http://www.w3.org/ns/dcat#>
-PREFIX dcterms: <http://purl.org/dc/terms/#>
+PREFIX nc: <NAMESPACE_nc>
+PREFIX dcat: <NAMESPACE_dcat>
+PREFIX dcterms: <NAMESPACE_dcterms>
 SELECT *
 {
 GRAPH <%s> {
@@ -848,8 +848,8 @@ GRAPH <%s> {
 
 
 # query: redispatchRemedialAction
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -876,8 +876,8 @@ SELECT *
 }
 
 # query: GLSKBidActionDistribution
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -895,8 +895,8 @@ SELECT *
 }
 
 # query: GLSKSchedule
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -913,8 +913,8 @@ SELECT *
 }
 
 # query: participationFactorTimePoint
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -933,8 +933,8 @@ SELECT *
 }
 
 # query: powerBidSchedule
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {
@@ -955,8 +955,8 @@ SELECT *
 }
 
 # query: powerBidScheduleTimePoint
-PREFIX cim: <http://iec.ch/TC57/CIM100#>
-PREFIX nc: <http://entsoe.eu/ns/nc#>
+PREFIX cim: <NAMESPACE_cim>
+PREFIX nc: <NAMESPACE_nc>
 
 SELECT *
 {

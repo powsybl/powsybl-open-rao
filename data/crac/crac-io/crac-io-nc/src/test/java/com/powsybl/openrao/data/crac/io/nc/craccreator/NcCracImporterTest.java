@@ -58,7 +58,8 @@ class NcCracImporterTest {
             zipOutputStream.write(rdf.getBytes(StandardCharsets.UTF_8));
             zipOutputStream.closeEntry();
             zipOutputStream.putNextEntry(new ZipEntry("other-profile.rdf"));
-            zipOutputStream.write(rdf.replace("https://cim.ucaiug.io/ns#", "https://example.org/other-cim#").getBytes(StandardCharsets.UTF_8));
+            zipOutputStream.write(rdf.replace("https://cim.ucaiug.io/ns#", "https://example.org/other-cim#")
+                .replace("http://www.w3.org/ns/dcat#", "https://example.org/other-dcat#").getBytes(StandardCharsets.UTF_8));
             zipOutputStream.closeEntry();
         }
 
@@ -71,7 +72,7 @@ class NcCracImporterTest {
                 "rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
             "other-profile.rdf", Map.of(
                 "cim", "https://example.org/other-cim#",
-                "dcat", "http://www.w3.org/ns/dcat#",
+                "dcat", "https://example.org/other-dcat#",
                 "rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")), ncCrac.getNamespaceMap());
     }
 }
