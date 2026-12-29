@@ -130,11 +130,26 @@ public class NcCracImporter implements Importer {
                 Matcher namespaceMatcher = NAMESPACE_PATTERN.matcher(rdfHeader.substring(rdfStart, rdfEnd));
                 Map<String, String> entryNamespaceMap = new HashMap<>();
                 while (namespaceMatcher.find()) {
-                    entryNamespaceMap.put(namespaceMatcher.group(1), namespaceMatcher.group(2));
+                    String prefix = checkNamespace(namespaceMatcher.group(1), namespaceMatcher.group(2));
+                    entryNamespaceMap.put(prefix, namespaceMatcher.group(2));
                 }
                 namespaceMap.put(entryName, entryNamespaceMap);
                 rdfHeaderScanned = true;
             }
+        }
+
+        String checkNamespace(String prefix, String namespace) {
+            // if namespace is known, use the known prefix
+            Map<String, String> knownNamespace = Map.of(
+                "http://iec.ch/TC57/CIM100#", "cim",
+                "https://cim.ucaiug.io/ns#", "cim",
+                "http://www.w3.org/ns/dcat#", "dcat",
+                "http://entsoe.eu/ns/nc#", "nc",
+                "https://cim4.eu/ns/nc#", "nc",
+                "http://iec.ch/TC57/2013/CIM-schema-cim16#", "cim",
+                "http://entsoe.eu/CIM/SchemaExtension/3/1#", "entsoe"
+            );
+            return knownNamespace.getOrDefault(namespace, prefix);
         }
 
         @Override
