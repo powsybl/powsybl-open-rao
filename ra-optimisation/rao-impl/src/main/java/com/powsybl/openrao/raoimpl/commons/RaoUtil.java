@@ -11,7 +11,10 @@ import com.powsybl.action.GeneratorAction;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.computation.ComputationManager;
 import com.powsybl.contingency.Contingency;
+import com.powsybl.glsk.commons.ZonalData;
+import com.powsybl.iidm.modification.scalable.Scalable;
 import com.powsybl.iidm.network.Bus;
+import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.extensions.HvdcAngleDroopActivePowerControl;
@@ -52,7 +55,6 @@ import com.powsybl.openrao.raoimpl.reports.CommonReports;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
-import com.powsybl.sensitivity.SensitivityVariableSet;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.*;
@@ -98,19 +100,23 @@ public final class RaoUtil {
 
     /**
      * This method initializes both the GLSKs and the ordering for the counter trade remedial action
-     * Depending on the glsk provider provided in input.
-     * TODO: the provider should be updated with the one for the counterTrade getCounterTradeGlskProvider, when scalables are available
+     * from the scalable of its area in the counter-trade GLSK provider, or from the default GLSK when the area has none.
      */
     static void initCounterTradeRangeAction(CounterTradeRangeAction ra, Network network, RaoInput raoInput, ReportNode reportNode) {
         Map<String, Double> weights;
-        SensitivityVariableSet glsk = raoInput.getGlskProvider() == null ? null : raoInput.getGlskProvider().getData(ra.getAreaId());
-        if (glsk == null) {
-            CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
+        ZonalData<Scalable> glskProvider = raoInput.getCounterTradeGlskProvider();
+        Scalable scalable = glskProvider == null ? null : glskProvider.getData(ra.getAreaId());
+        if (scalable == null) {
+            if (glskProvider == null) {
+                CommonReports.reportCounterTradeDefaultGlsk(reportNode, ra.getId(), ra.getAreaId());
+            } else {
+                Set<String> providedAreas = new TreeSet<>(glskProvider.getDataPerZone().keySet());
+                checkGlskAreasAreCountries(ra, providedAreas);
+                CommonReports.reportCounterTradeAreaMissingFromGlsk(reportNode, ra.getId(), ra.getAreaId(), String.join(", ", providedAreas));
+            }
             weights = computeProportionalShares(ra.getAreaId(), network);
         } else {
-            Map<String, Double> fileWeights = new LinkedHashMap<>();
-            glsk.getVariablesById().forEach((id, variable) -> fileWeights.put(id, variable.getWeight()));
-            weights = fileWeights;
+            weights = toProportionalWeights(ra.getAreaId(), scalable);
         }
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,
@@ -120,6 +126,18 @@ public final class RaoUtil {
                 ra.getMaxAdmissibleSetpoint(0)
         );
         ra.initCounterTrading(weights, counterTradeGeneratorOrdering);
+    }
+
+    private static void checkGlskAreasAreCountries(CounterTradeRangeAction ra, Set<String> providedAreas) {
+        Set<String> unknownAreas = new TreeSet<>(providedAreas);
+        for (Country country : Country.values()) {
+            unknownAreas.remove(country.name());
+        }
+        if (!unknownAreas.isEmpty()) {
+            throw new OpenRaoException(format(
+                "Counter trading action %s: no GLSK found for area %s, and the provided GLSK contains unknown areas %s. Areas must use the area ids of the CRAC.",
+                ra.getId(), ra.getAreaId(), unknownAreas));
+        }
     }
 
     /**

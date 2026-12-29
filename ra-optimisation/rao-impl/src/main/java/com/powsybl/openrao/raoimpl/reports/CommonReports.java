@@ -250,6 +250,18 @@ public final class CommonReports {
         BUSINESS_WARNS.warn("No GLSK provided for counter trading action {}: area {} uses the default GLSK (connected generators weighted by |targetP|)", raId, areaId);
     }
 
+    public static void reportCounterTradeAreaMissingFromGlsk(final ReportNode parentNode, final String raId, final String areaId, final String providedAreas) {
+        parentNode.newReportNode()
+            .withMessageTemplate("openrao.searchtreerao.reportCounterTradeAreaMissingFromGlsk")
+            .withUntypedValue("raId", raId)
+            .withUntypedValue("areaId", areaId)
+            .withUntypedValue("providedAreas", providedAreas)
+            .withSeverity(WARN_SEVERITY)
+            .add();
+
+        BUSINESS_WARNS.warn("The GLSK provided for counter trading has no data for area {} of action {} (provided areas: {}): the default GLSK is used", areaId, raId, providedAreas);
+    }
+
     public static void reportCounterTradeNoConnectedArea(final ReportNode parentNode, final String areaId) {
         parentNode.newReportNode()
             .withMessageTemplate("openrao.searchtreerao.reportCounterTradeNoConnectedArea")

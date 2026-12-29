@@ -51,6 +51,7 @@ import java.time.OffsetDateTime;
 
 import static com.powsybl.openrao.tests.utils.Helpers.getFile;
 import static com.powsybl.openrao.tests.utils.Helpers.getOffsetDateTimeFromBrusselsTimestamp;
+import static com.powsybl.openrao.tests.utils.Helpers.importCounterTradeGlskFile;
 import static com.powsybl.openrao.tests.utils.Helpers.importCrac;
 import static com.powsybl.openrao.tests.utils.Helpers.importMonitoringGlskFile;
 import static com.powsybl.openrao.tests.utils.Helpers.importNetwork;
@@ -395,7 +396,7 @@ public final class CommonTestData {
 
         // CounterTrade GLSK
         if (counterTradeGlskPath != null) {
-            counterTradeGlsks = importMonitoringGlskFile(getFile(counterTradeGlskPath), offsetDateTime, network);
+            counterTradeGlsks = importCounterTradeGlskFile(getFile(counterTradeGlskPath), offsetDateTime, network);
         }
 
         // RaoResult

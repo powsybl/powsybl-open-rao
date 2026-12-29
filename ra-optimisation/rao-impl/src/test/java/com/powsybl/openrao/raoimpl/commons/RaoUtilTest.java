@@ -14,7 +14,9 @@ import com.powsybl.action.TerminalsConnectionActionBuilder;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.glsk.commons.ZonalData;
+import com.powsybl.glsk.commons.ZonalDataImpl;
 import com.powsybl.glsk.ucte.UcteGlskDocument;
+import com.powsybl.iidm.modification.scalable.Scalable;
 import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
@@ -101,6 +103,13 @@ class RaoUtilTest {
             .build();
     }
 
+    private void addCounterTradeGlskProvider(String zone, Scalable scalable) {
+        raoInput = RaoInput.build(network, crac)
+            .withNetworkVariantId(variantId)
+            .withCounterTradeGlskProvider(new ZonalDataImpl<>(Map.of(zone, scalable)))
+            .build();
+    }
+
     @Test
     void defaultSharesAndOrderingAreSet() {
         CounterTradeRangeAction ra = crac.newCounterTradeRangeAction()
@@ -116,12 +125,38 @@ class RaoUtilTest {
     }
 
     @Test
+    void counterTradeGlskIsReadFromProvider() {
+        CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
+        addCounterTradeGlskProvider("FR", Scalable.proportional(30, Scalable.onGenerator("FFR1AA1 _generator"), 70, Scalable.onGenerator("FFR2AA1 _generator")));
+        ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, reportNode);
+        Map<String, Double> weights = ra.getGlsk().get("FR");
+        assertEquals(2, weights.size());
+        assertEquals(0.3, weights.get("FFR1AA1 _generator"), 1e-9);
+        assertEquals(0.7, weights.get("FFR2AA1 _generator"), 1e-9);
+        assertNotNull(ra.getGeneratorOrdering());
+        assertTrue(ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeDefaultGlsk").isEmpty());
+    }
+
+    @Test
     void areaMissingFromGlskProviderGetsDefaultShares() {
         CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
-        addGlskProvider();
-        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
+        addCounterTradeGlskProvider("BE", Scalable.proportional(100, Scalable.onGenerator("BBE1AA1 _generator")));
+        ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, reportNode);
         assertEquals(CounterTradingUtils.computeProportionalShares("FR", network), ra.getGlsk().get("FR"));
         assertNotNull(ra.getGeneratorOrdering());
+        assertEquals(1, ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeAreaMissingFromGlsk").size());
+        assertTrue(ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeDefaultGlsk").isEmpty());
+    }
+
+    @Test
+    void misspelledGlskAreaThrows() {
+        CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
+        addCounterTradeGlskProvider("FRR", Scalable.proportional(100, Scalable.onGenerator("FFR1AA1 _generator")));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP));
+        assertEquals("Counter trading action ctFr: no GLSK found for area FR, and the provided GLSK contains unknown areas [FRR]."
+            + " Areas must use the area ids of the CRAC.", exception.getMessage());
     }
 
     @Test

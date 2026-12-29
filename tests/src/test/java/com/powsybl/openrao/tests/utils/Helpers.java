@@ -9,6 +9,8 @@ package com.powsybl.openrao.tests.utils;
 
 import com.google.common.base.Suppliers;
 import com.powsybl.computation.local.LocalComputationManager;
+import com.powsybl.glsk.api.GlskDocument;
+import com.powsybl.glsk.api.io.GlskDocumentImporters;
 import com.powsybl.glsk.cim.CimGlskDocument;
 import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.glsk.ucte.UcteGlskDocument;
@@ -167,6 +169,15 @@ public final class Helpers {
         }
 
         return cimGlskDocument.getZonalScalable(network, instant);
+    }
+
+    public static ZonalData<Scalable> importCounterTradeGlskFile(File counterTradeGlskFile, OffsetDateTime timestamp, Network network) throws IOException {
+        InputStream inputStream = new FileInputStream(counterTradeGlskFile);
+        GlskDocument glskDocument = GlskDocumentImporters.importGlsk(inputStream);
+        if (timestamp == null) {
+            return glskDocument.getZonalScalable(network);
+        }
+        return glskDocument.getZonalScalable(network, timestamp.toInstant());
     }
 
     private static Instant getStartInstantOfUcteGlsk(UcteGlskDocument ucteGlskDocument) {

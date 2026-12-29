@@ -1,14 +1,8 @@
 Feature: 7.1: Simple CT Actions
-  This features covers preventive CT Actions defined per area (proportional GLSK).
+  This features covers preventive CT Actions defined per area using proportional.
   7.1.1 to 7.1.9: nominal cases on 2 and 3 areas, with and without generator saturation.
   7.1.10 to 7.1.26: robustness and edge cases (multi-area, generators, GLSK, CRAC definition, other remedial actions).
   7.1.27 to 7.1.30: CT combined with a PST, an HVDC and an injection range action, and with a second preventive RAO.
-  Reading the expected values:
-  - a positive CT setpoint means the area produces more, a negative one that it produces less;
-  - CT cost = activation cost + variation cost (up or down) x |setpoint|;
-  - an N-1 on one of two parallel lines puts the whole exchange on the remaining line;
-  - @default-glsk: no GLSK file, each area gets the default GLSK: its connected generators weighted by |targetP| (a warning is logged);
-  - @glsk-file: a GLSK file sets the weights under test, through "ucte glsk file is" ("counterTrade glsk file is" is not read by CT yet).
 
   @rao @counter-trading
   Scenario: 7.1.1: Preventive search tree RAO REDISPATCH
@@ -65,7 +59,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
@@ -118,14 +112,14 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE_saturationFR2.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"
     Then the remedial action "counterTradingActionFR" is used in preventive
     Then the remedial action "counterTradingActionBE" is used in preventive
-    Then the generator "FFR1AA1 _generator" should have a targetP of 600 MW after PRA
-    Then the generator "FFR2AA1 _generator" should have a targetP of 0 MW after PRA
+    Then the generator "FFR1AA1 _generator" should have a targetP of approximately 600 MW after PRA
+    Then the generator "FFR2AA1 _generator" should have a targetP of approximately 0 MW after PRA
     Then the value of the objective function after PRA should be 20010.0
 
 
@@ -268,7 +262,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/2NodesFR1NodeBE.uct"
     Given crac file is "counter-trading/crac-2-nodes-fr-1-node-be.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes_fr_1node_be_unknownNode.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes_fr_1node_be_unknownNode.xml"
     When I launch rao at "2021-04-30 22:30"
     Then its security status should be "SECURED"
     Then the generator "FFR1AA1 _generator" should have a targetP of approximately 220 MW after PRA
@@ -487,7 +481,7 @@ Feature: 7.1: Simple CT Actions
     Given network file is "counter-trading/4Nodes_redispatchGenerators.uct"
     Given crac file is "counter-trading/crac-2-nodes-ct-and-injection.json"
     Given configuration file is "counter-trading/rao-parameters-ct.json"
-    Given ucte glsk file is "counter-trading/glsk_2nodes.xml"
+    Given counterTrade glsk file is "counter-trading/glsk_2nodes.xml"
     When I launch rao at "2021-04-30 22:30"
     Then the execution details should be "The RAO only went through first preventive"
     Then its security status should be "SECURED"

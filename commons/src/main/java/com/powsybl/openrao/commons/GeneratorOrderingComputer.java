@@ -68,7 +68,9 @@ public final class GeneratorOrderingComputer {
             throw new OpenRaoException("Downward magnitude must be non-positive");
         }
 
-        glskWeights.forEach((generatorId, weight) -> {
+        for (Map.Entry<String, Double> glskWeight : glskWeights.entrySet()) {
+            String generatorId = glskWeight.getKey();
+            double weight = glskWeight.getValue();
             Generator generator = network.getGenerator(generatorId);
             if (generator == null) {
                 OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} of the GLSK is not in the network, it is ignored", generatorId);
@@ -90,7 +92,7 @@ public final class GeneratorOrderingComputer {
             } else {
                 nonZeroWeights.put(generatorId, weight);
             }
-        });
+        }
         if (nonZeroWeights.isEmpty()) {
             return new CounterTradeGeneratorOrdering(
                     List.of(), List.of(),
