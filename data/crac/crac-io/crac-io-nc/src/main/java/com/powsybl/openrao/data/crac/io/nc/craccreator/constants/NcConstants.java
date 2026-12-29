@@ -27,24 +27,6 @@ public final class NcConstants {
 
     public static final String EXTENSION_FILE_NC_PROFILE = "zip";
 
-    /**
-     * Regular expression of the namespaces published with NCP version 2.5. Finding one of them in an input file
-     * is a signal that the package uses the NCP 2.5 vocabulary (see {@link NcVersion}).
-     */
-    public static final String NCP25_NAMESPACE_PATTERN = "https://cim4\\.eu/|https://cim\\.ucaiug\\.io/ns";
-
-    /**
-     * Regular expression matching a {@code dcterms:conformsTo} (or {@code dct:conformsTo}) header value that
-     * references the NCP 2.5 NC vocabulary, e.g. {@code https://cim4.eu/ns/nc/2.4#}.
-     */
-    public static final String NCP25_CONFORMS_TO_PATTERN = "conformsTo[^>]{0,120}?https://cim4\\.eu/ns/nc";
-
-    /**
-     * Regular expression matching a {@code dcterms:conformsTo} (or {@code dct:conformsTo}) header value that
-     * references the NCP 2.4 NC vocabulary, e.g. {@code http://entsoe.eu/ns/nc#}.
-     */
-    public static final String NCP24_CONFORMS_TO_PATTERN = "conformsTo[^>]{0,120}?http://entsoe\\.eu/ns/nc";
-
     public static final String RDF_BASE_URL = "http://entsoe.eu";
 
     public static final String TRIPLESTORE_RDF4J_NAME = "rdf4j";
@@ -56,29 +38,12 @@ public final class NcConstants {
      */
     public static final String NC25_NS_NC_URL = "https://cim4.eu/ns/nc";
     public static final String NC25_CIM_URL = "https://cim.ucaiug.io/ns";
-    /**
-     * NCP 2.5 CGMES EQ limit type vocabulary. The NCP 2.5 profile RDFS do not pin the CGMES
-     * Schema Extension namespace; the official ReliCapGrid NCP 2.5 test data (tag
-     * {@code cgmes-3.0_ncp-2.5_tc-2.0}) declares {@code http://entsoe.eu/CIM/SchemaExtension/3/2#},
-     * hence {@code 3/2}. To be confirmed on real production NCP 2.5 packages.
-     */
-    public static final String NC25_ENTSOE_URL = "http://entsoe.eu/CIM/SchemaExtension/3/2#";
 
     /**
      * constants to access triplestore data
      */
 
     public static final String SPARQL_FILE_NC_PROFILE = "nc.sparql";
-
-    public static final String SPARQL_FILE_NC_PROFILE_25 = "nc25.sparql";
-
-    /**
-     * Gate on the SPARQL read contract: one query set per detected NCP version.
-     * The NCP 2.4 set stays byte-identical to the historical {@code nc.sparql}.
-     */
-    public static String getSparqlFile(NcVersion version) {
-        return version == NcVersion.V25 ? SPARQL_FILE_NC_PROFILE_25 : SPARQL_FILE_NC_PROFILE;
-    }
 
     /**
      * constants to request file headers

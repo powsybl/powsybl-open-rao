@@ -7,13 +7,16 @@
 
 package com.powsybl.openrao.data.crac.io.nc;
 
+import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.Version;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.HeaderChecker;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracUtils;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.NcPropertyBagsConverter;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.ProfileMetadata;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.HeaderType;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcKeyword;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.OverridingObjectsFields;
 import com.powsybl.openrao.data.crac.io.nc.objects.*;
 import com.powsybl.triplestore.api.PropertyBag;
@@ -26,10 +29,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import static com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants.SPARQL_FILE_NC_PROFILE;
 
 /**
  * @author Jean-Pierre Arnould {@literal <jean-pierre.arnould at rte-france.com>}
@@ -40,38 +49,58 @@ public class NcCrac {
 
     private final QueryCatalog queryCatalogNcCrac;
 
-    private final NcVersion version;
-
-    private final Map<String, Set<String>> keywordMap;
+    private Map<String, Set<String>> keywordMap = new HashMap<>();
+    private Map<String, Map<String, String>> namespaceMap;
+    private Map<String, ProfileMetadata> profileMetadataMap = new HashMap<>();
     private Map<String, String> overridingData;
     private OffsetDateTime importTimestamp;
+    private Version raAndSisVersion;
 
-    public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Set<String>> keywordMap, NcVersion version) {
+    public NcCrac(TripleStore tripleStoreNcCrac, Map<String, Map<String, String>> namespaceMap, OffsetDateTime importTimestamp) {
         this.tripleStoreNcCrac = tripleStoreNcCrac;
-        this.version = version;
-        this.queryCatalogNcCrac = new QueryCatalog(NcConstants.getSparqlFile(version));
-        this.keywordMap = keywordMap;
-        this.overridingData = new HashMap<>();
+        this.importTimestamp = importTimestamp;
+        this.namespaceMap = namespaceMap;
+        this.queryCatalogNcCrac = new QueryCatalog(SPARQL_FILE_NC_PROFILE);
+        clearIrrelevantContextsAndPopulateProfileMetadataMap();
+        populateKeywordMap();
+        setRAandSisVersion();
+        this.namespaceMap = namespaceMap;
+        setOverridingData(importTimestamp);
     }
 
-    public NcVersion getVersion() {
-        return version;
+    private void setRAandSisVersion() {
+        // All the RemedialAction profile and SIS profile need to be the same version
+        Set<String> raAndSisProfiles = new HashSet<>();
+        raAndSisProfiles.addAll(keywordMap.getOrDefault(NcKeyword.REMEDIAL_ACTION.toString(), Collections.emptySet()));
+        raAndSisProfiles.addAll(keywordMap.getOrDefault(NcKeyword.STATE_INSTRUCTION_SCHEDULE.toString(), Collections.emptySet()));
+
+        Set<Version> profileVersions = raAndSisProfiles.stream()
+            .map(profileMetadataMap::get)
+            .filter(Objects::nonNull)
+            .map(ProfileMetadata::version)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+        if (profileVersions.size() > 1) {
+            throw new OpenRaoException("Remedial Action and State Instruction Schedule profiles must have the same NC version");
+        }
+
+        if (!profileVersions.isEmpty()) {
+            this.raAndSisVersion = profileVersions.stream().findFirst().orElseThrow();
+        }
+
+    }
+
+    public Version getRaAndSisVersion() {
+        return raAndSisVersion;
+    }
+
+    public Map<String, Map<String, String>> getNamespaceMap() {
+        return namespaceMap;
     }
 
     public void clearContext(String context) {
         tripleStoreNcCrac.clear(context);
-    }
-
-    public void clearKeywordMap(String context) {
-        for (Map.Entry<String, Set<String>> entry : keywordMap.entrySet()) {
-            String keyword = entry.getKey();
-            Set<String> contextNames = entry.getValue();
-            if (contextNames.contains(context)) {
-                contextNames.remove(context);
-                keywordMap.put(keyword, contextNames);
-                break;
-            }
-        }
     }
 
     private Set<String> getContextNamesToRequest(NcKeyword keyword) {
@@ -458,42 +487,64 @@ public class NcCrac {
         }
 
         if (contexts.isEmpty()) {
-            return tripleStoreNcCrac.query(query);
+            OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("No file to query");
+            return new PropertyBags();
         }
 
         PropertyBags multiContextsPropertyBags = new PropertyBags();
         for (String context : contexts) {
             String contextQuery = String.format(query, context);
+            Matcher namespaceMatcher = Pattern.compile("<NAMESPACE_([^>]+)>").matcher(contextQuery);
+            Map<String, String> profileNamespaces = namespaceMap.getOrDefault(context.substring(context.indexOf("contexts:") + "contexts:".length()), Collections.emptyMap());
+            boolean missingNamespace = false;
+            while (namespaceMatcher.find()) {
+                String prefix = namespaceMatcher.group(1);
+                String namespace = profileNamespaces.get(prefix);
+                if (namespace == null) {
+                    OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Namespace {} not found for NC profile {}, query {} will be skipped", prefix, context, queryKey);
+                    missingNamespace = true;
+                    break;
+                }
+                contextQuery = contextQuery.replace("<NAMESPACE_" + prefix + ">", "<" + namespace + ">");
+            }
+            if (missingNamespace) {
+                continue;
+            }
             multiContextsPropertyBags.addAll(tripleStoreNcCrac.query(contextQuery));
         }
         return multiContextsPropertyBags;
     }
 
-    public void setForTimestamp(OffsetDateTime offsetDateTime) {
-        importTimestamp = offsetDateTime;
-        clearTimewiseIrrelevantContexts(offsetDateTime);
-        setOverridingData(offsetDateTime);
-    }
-
-    private void clearTimewiseIrrelevantContexts(OffsetDateTime offsetDateTime) {
-        getHeaders().forEach((contextName, properties) -> {
+    private void clearIrrelevantContextsAndPopulateProfileMetadataMap() {
+        Map<String, PropertyBags> headers = getHeaders();
+        headers.forEach((contextName, properties) -> {
             if (!properties.isEmpty()) {
                 PropertyBag property = properties.getFirst();
-                if (!checkTimeCoherence(property, offsetDateTime)) {
-                    OpenRaoLoggerProvider.BUSINESS_WARNS.warn(String.format(
-                        "[REMOVED] The file : %s will be ignored. Its dates are not consistent with the import date : %s",
-                        contextName, offsetDateTime
-                    ));
+                ProfileMetadata profileMetadata = HeaderChecker.checkHeader(property, contextName, importTimestamp);
+                if (!profileMetadata.isValid()) {
                     clearContext(contextName);
-                    clearKeywordMap(contextName);
                 }
+                this.profileMetadataMap.put(contextName, profileMetadata);
+            } else {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("No header found for context {}", contextName);
             }
         });
     }
 
-    private static boolean checkTimeCoherence(PropertyBag header, OffsetDateTime offsetDateTime) {
-        String startTime = header.getId(NcConstants.REQUEST_HEADER_START_DATE);
-        String endTime = header.getId(NcConstants.REQUEST_HEADER_END_DATE);
-        return NcCracUtils.isValidInterval(offsetDateTime, startTime, endTime);
+    private void populateKeywordMap() {
+        tripleStoreNcCrac.contextNames().forEach(
+            contextName -> {
+                if (profileMetadataMap.containsKey(contextName)) {
+                    ProfileMetadata profileMetadata = profileMetadataMap.get(contextName);
+                    if (profileMetadata.isValid() && profileMetadata.ncKeyword() != null) {
+                        this.keywordMap.computeIfAbsent(profileMetadata.ncKeyword().toString(), keyword -> new java.util.HashSet<>())
+                            .add(profileMetadata.fileName());
+                    }
+                } else {
+                    this.keywordMap.computeIfAbsent(NcKeyword.CGMES.toString(), keyword -> new java.util.HashSet<>())
+                        .add(contextName);
+                }
+            }
+        );
     }
 }

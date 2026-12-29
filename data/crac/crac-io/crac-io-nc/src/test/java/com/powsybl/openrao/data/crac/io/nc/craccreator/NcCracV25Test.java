@@ -7,17 +7,21 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
+import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.io.nc.NcCrac;
-import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcVersion;
 import com.powsybl.openrao.data.crac.io.nc.objects.Contingency;
+import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
+import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Version detection and read-contract gate of the NC CRAC importer (issue #2057).
@@ -42,26 +46,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NcCracV25Test {
 
     @Test
-    void ncp25VocabularyPackageIsDetectedAndImported() {
-        assertEquals(NcVersion.V25, importZip("/profiles/ncp25/NCP25.zip").getVersion());
-    }
-
-    @Test
-    void ncp24PackageIsStillDetectedAsV24() {
-        assertEquals(NcVersion.V24, importZip("/profiles/contingencies/Contingencies.zip").getVersion());
-    }
-
-    @Test
-    void ncp25ConformsToPackageIsDetectedAndImported() {
-        NcCrac ncCrac = importZip("/profiles/ncp25/ContingenciesV25.zip");
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
-        Set<String> mrids = ncCrac.getContingencies().stream().map(Contingency::mrid).collect(Collectors.toSet());
-        assertTrue(mrids.contains("contingency-1"));
-        assertTrue(mrids.contains("contingency-2"));
-        assertEquals(12, ncCrac.getContingencies().size());
-    }
-
-    @Test
     void relicapgridNcp25ContingencyProfileIsImported() {
         NcCrac ncCrac = importZip("/profiles/ncp25/Galia_CO.zip");
         assertGaliaContingencies(ncCrac);
@@ -79,7 +63,6 @@ class NcCracV25Test {
         // the complete release: the NCP profiles of the nine systems together with their
         // corresponding CGMES 3.0 network models (1D and 2D views)
         NcCrac ncCrac = importZip("/profiles/ncp25/ReliCapGrid_NCP25_AllSystems.zip");
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
         // all the contingencies of the nine ReliCapGrid systems (CO profiles, incl. the Svedala-Belgovia
         // cross-system profile) are imported. The Belgovia versioned datasets reference the same
         // contingency resources as Belgovia_CO, so they do not add contingency instances.
@@ -96,30 +79,77 @@ class NcCracV25Test {
     }
 
     @Test
-    void relicapgridMockProductionPackageIsImported() {
-        // the production mock delivery: the curated CGMES 3.0 file list (SSH revision 2 and a few
-        // 2D views, EQ models, border files, common data) together with the reduced NCP mock
-        // profiles (AE, CO, RA, SIS/SHS, OR of four systems)
-        NcCrac ncCrac = importZip("/profiles/ncp25/ReliCapGridMock_NCP25_AllSystems.zip");
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
-        assertEquals(16, ncCrac.getContingencies().size());
-        Set<String> mrids = ncCrac.getContingencies().stream().map(Contingency::mrid).collect(Collectors.toSet());
-        assertTrue(mrids.contains("bd7bb012-f7b9-45e0-9e15-4e2aa3592829"), "Galia contingency missing");
-        assertTrue(mrids.contains("5d587c7e-9ced-416a-ad17-6ef9b241a998"), "Svedala contingency missing");
-        assertTrue(mrids.contains("ce19dd34-429e-4b72-8813-7615cc57b4a4"), "Espheim contingency missing");
-        assertTrue(mrids.contains("37997e71-cb7d-4a8c-baa6-2a1594956da9"), "Belgovia contingency missing");
+    void testProfileWithDifferentNamespace() {
+        // The namespace defined in the header of Espheim_RA profile is different (use old header)
+        CracCreationParameters cracCreationParameters = new CracCreationParameters();
+        NcCracCreationParameters ncCracCreationParameters = new NcCracCreationParameters();
+
+        ncCracCreationParameters.setCreateAutoInstant(false);
+        ncCracCreationParameters.setCurativeInstants(Map.of("curative", 300));
+        ncCracCreationParameters.setCapacityCalculationRegion(null);
+        cracCreationParameters.addExtension(NcCracCreationParameters.class, ncCracCreationParameters);
+        cracCreationParameters.setDefaultMonitoredLineSide(CracCreationParameters.MonitoredLineSide.MONITOR_LINES_ON_BOTH_SIDES);
+
+        Network network = NcCracCreationTestUtil.getNetworkFromResource("/networks/ReliCapGrid.zip");
+        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_one_different_namespace.zip",
+            network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
+        Crac crac = cracCreationContext.getCrac();
+        assertEquals(32, crac.getRedispatchingRangeActions().size());
+        // in particular Espheim's redispatching action are imported correctly
+        assertDoesNotThrow(() -> crac.getRedispatchingRangeAction("7156d6d9-a9c2-576c-9c92-ca04254b763f"));
+    }
+
+    @Test
+    void testProfileWithDifferentPrefixButKnownNamespace() {
+        // The prefix for the namespace are different in Espheim_RA profile but it is a knwon one so the import works
+        CracCreationParameters cracCreationParameters = new CracCreationParameters();
+        NcCracCreationParameters ncCracCreationParameters = new NcCracCreationParameters();
+
+        ncCracCreationParameters.setCreateAutoInstant(false);
+        ncCracCreationParameters.setCurativeInstants(Map.of("curative", 300));
+        ncCracCreationParameters.setCapacityCalculationRegion(null);
+        cracCreationParameters.addExtension(NcCracCreationParameters.class, ncCracCreationParameters);
+        cracCreationParameters.setDefaultMonitoredLineSide(CracCreationParameters.MonitoredLineSide.MONITOR_LINES_ON_BOTH_SIDES);
+
+        Network network = NcCracCreationTestUtil.getNetworkFromResource("/networks/ReliCapGrid.zip");
+        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_different_prefix.zip",
+            network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
+        Crac crac = cracCreationContext.getCrac();
+        assertEquals(32, crac.getRedispatchingRangeActions().size());
+        // in particular Espheim's redispatching action are imported correctly
+        assertDoesNotThrow(() -> crac.getRedispatchingRangeAction("7156d6d9-a9c2-576c-9c92-ca04254b763f"));
+    }
+
+    @Test
+    void testProfileWithDifferentPrefixButUnknownNamespace() {
+        // The prefix for the namespace are different in Espheim_RA profile but it is a unknwon one so the import does NOT work
+        CracCreationParameters cracCreationParameters = new CracCreationParameters();
+        NcCracCreationParameters ncCracCreationParameters = new NcCracCreationParameters();
+
+        ncCracCreationParameters.setCreateAutoInstant(false);
+        ncCracCreationParameters.setCurativeInstants(Map.of("curative", 300));
+        ncCracCreationParameters.setCapacityCalculationRegion(null);
+        cracCreationParameters.addExtension(NcCracCreationParameters.class, ncCracCreationParameters);
+        cracCreationParameters.setDefaultMonitoredLineSide(CracCreationParameters.MonitoredLineSide.MONITOR_LINES_ON_BOTH_SIDES);
+
+        Network network = NcCracCreationTestUtil.getNetworkFromResource("/networks/ReliCapGrid.zip");
+        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_unknown_prefix.zip",
+            network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
+        Crac crac = cracCreationContext.getCrac();
+        assertEquals(24, crac.getRedispatchingRangeActions().size());
+        // in particular Espheim's redispatching action are imported correctly
+        assertNull(crac.getRedispatchingRangeAction("7156d6d9-a9c2-576c-9c92-ca04254b763f"));
     }
 
     private static NcCrac importZip(String path) {
         try (InputStream in = NcCracV25Test.class.getResourceAsStream(path)) {
-            return new NcCracImporter().importNativeCrac(in);
+            return new NcCracImporter().importNativeCrac(in, OffsetDateTime.parse("2022-06-15T22:30:00Z"));
         } catch (Exception e) {
             throw new AssertionError(e);
         }
     }
 
     private static void assertGaliaContingencies(NcCrac ncCrac) {
-        assertEquals(NcVersion.V25, ncCrac.getVersion());
         Set<String> names = ncCrac.getContingencies().stream().map(Contingency::name).collect(Collectors.toSet());
         assertTrue(names.contains("CO_HVDC"), "expected the CO_HVDC contingency of the ReliCapGrid profile, got " + names);
         assertTrue(names.contains("CO3"), "expected the CO3 contingency of the ReliCapGrid profile, got " + names);

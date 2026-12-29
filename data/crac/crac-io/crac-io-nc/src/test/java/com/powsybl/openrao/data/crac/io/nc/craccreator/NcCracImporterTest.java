@@ -7,35 +7,54 @@
 
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
-import com.powsybl.openrao.data.crac.api.CracCreationContext;
-import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
+import com.powsybl.openrao.data.crac.io.nc.craccreator.constants.NcConstants;
+import com.powsybl.triplestore.api.TripleStoreFactory;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
-import static com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationTestUtil.NETWORK;
-import static com.powsybl.openrao.data.crac.io.nc.craccreator.NcCracCreationTestUtil.cracCreationDefaultParametersWithSweCsaExtension;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Peter Mitri {@literal <peter.mitri at rte-france.com>}
  */
 class NcCracImporterTest {
 
-    /**
-     * NCP 2.5 packages are no longer rejected by the importer (see issue #2057): the zip is
-     * digested and read as an NCP 2.5 package. The CRAC creation itself fails on the
-     * missing timestamp of the default parameters, which is unrelated to the import.
-     */
     @Test
-    void ncp25PackageIsNoLongerRejected() {
-        NcCracImporter importer = new NcCracImporter();
-        CracCreationParameters parameters = cracCreationDefaultParametersWithSweCsaExtension();
-        try (InputStream in = getClass().getResourceAsStream("/profiles/ncp25/NCP25.zip")) {
-            CracCreationContext creationContext = importer.importData(in, parameters, NETWORK);
-            assertNotNull(creationContext);
-        } catch (Exception e) {
-            throw new AssertionError(e);
+    void extractsNamespacesFromRdfRootElement() throws Exception {
+        String rdf = "<rdf:RDF xmlns:cim=\"https://cim.ucaiug.io/ns#\" "
+            + "xmlns:dcat=\"http://www.w3.org/ns/dcat#\" "
+            + "xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"></rdf:RDF>";
+        ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zipOutputStream = new ZipOutputStream(zipBytes)) {
+            zipOutputStream.putNextEntry(new ZipEntry("profile.rdf"));
+            zipOutputStream.write(rdf.getBytes(StandardCharsets.UTF_8));
+            zipOutputStream.closeEntry();
+            zipOutputStream.putNextEntry(new ZipEntry("other-profile.rdf"));
+            zipOutputStream.write(rdf.replace("https://cim.ucaiug.io/ns#", "https://example.org/other-cim#")
+                .replace("http://www.w3.org/ns/dcat#", "https://example.org/other-dcat#").getBytes(StandardCharsets.UTF_8));
+            zipOutputStream.closeEntry();
         }
+
+        Map<String, Map<String, String>> namespaceMap = new NcCracImporter().readZipFolder(
+            new ByteArrayInputStream(zipBytes.toByteArray()),
+            200,
+            TripleStoreFactory.create(NcConstants.TRIPLESTORE_RDF4J_NAME)
+        );
+
+        assertEquals(Map.of(
+            "profile.rdf", Map.of(
+                "cim", "https://cim.ucaiug.io/ns#",
+                "dcat", "http://www.w3.org/ns/dcat#",
+                "rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
+            "other-profile.rdf", Map.of(
+                "cim", "https://example.org/other-cim#",
+                "dcat", "https://example.org/other-dcat#",
+                "rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")), namespaceMap);
     }
 }
