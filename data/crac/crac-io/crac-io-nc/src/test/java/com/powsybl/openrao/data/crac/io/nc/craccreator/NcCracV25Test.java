@@ -91,7 +91,8 @@ class NcCracV25Test {
         cracCreationParameters.setDefaultMonitoredLineSide(CracCreationParameters.MonitoredLineSide.MONITOR_LINES_ON_BOTH_SIDES);
 
         Network network = NcCracCreationTestUtil.getNetworkFromResource("/networks/ReliCapGrid.zip");
-        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_one_different_namespace.zip", network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
+        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_one_different_namespace.zip",
+            network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
         Crac crac = cracCreationContext.getCrac();
         assertEquals(32, crac.getRedispatchingRangeActions().size());
         // in particular Espheim's redispatching action are imported correctly
@@ -111,7 +112,8 @@ class NcCracV25Test {
         cracCreationParameters.setDefaultMonitoredLineSide(CracCreationParameters.MonitoredLineSide.MONITOR_LINES_ON_BOTH_SIDES);
 
         Network network = NcCracCreationTestUtil.getNetworkFromResource("/networks/ReliCapGrid.zip");
-        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_different_prefix.zip", network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
+        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_different_prefix.zip",
+            network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
         Crac crac = cracCreationContext.getCrac();
         assertEquals(32, crac.getRedispatchingRangeActions().size());
         // in particular Espheim's redispatching action are imported correctly
@@ -131,7 +133,8 @@ class NcCracV25Test {
         cracCreationParameters.setDefaultMonitoredLineSide(CracCreationParameters.MonitoredLineSide.MONITOR_LINES_ON_BOTH_SIDES);
 
         Network network = NcCracCreationTestUtil.getNetworkFromResource("/networks/ReliCapGrid.zip");
-        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_unknown_prefix.zip", network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
+        NcCracCreationContext cracCreationContext = NcCracCreationTestUtil.getNcCracCreationContext("/profiles/ReliCapGrid_NC_unknown_prefix.zip",
+            network, OffsetDateTime.parse("2022-06-15T10:30:00Z"), cracCreationParameters);
         Crac crac = cracCreationContext.getCrac();
         assertEquals(24, crac.getRedispatchingRangeActions().size());
         // in particular Espheim's redispatching action are imported correctly
