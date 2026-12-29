@@ -70,12 +70,10 @@ public class CracDeserializer extends JsonDeserializer<Crac> {
         }
         String name = jsonParser.nextTextValue();
         JsonToken nextToken = jsonParser.nextToken();
-        OffsetDateTime timestamp;
+        OffsetDateTime timestamp = null;
         if (jsonParser.currentName().equals(JsonSerializationConstants.TIMESTAMP)) {
             timestamp = OffsetDateTime.parse(jsonParser.nextTextValue());
             nextToken = jsonParser.nextToken();
-        } else {
-            timestamp = null;
         }
         Crac crac = cracFactory.create(id, name, timestamp);
         if (JsonSerializationConstants.getPrimaryVersionNumber(version) < 2) {
@@ -128,6 +126,11 @@ public class CracDeserializer extends JsonDeserializer<Crac> {
                 case JsonSerializationConstants.INJECTION_RANGE_ACTIONS:
                     jsonParser.nextToken();
                     InjectionRangeActionArrayDeserializer.deserialize(jsonParser, version, crac, network);
+                    break;
+
+                case JsonSerializationConstants.REDISPATCHING_RANGE_ACTIONS:
+                    jsonParser.nextToken();
+                    RedispatchingRangeActionArrayDeserializer.deserialize(jsonParser, version, crac, network);
                     break;
 
                 case JsonSerializationConstants.COUNTER_TRADE_RANGE_ACTIONS:

@@ -48,7 +48,7 @@ Feature: 1.5.2: RA Usage Limits - 2P - Multi-curative
 
   @fast @rao @ac @multi-curative @second-preventive
   Scenario: 1.5.2.3: Multi-curative - with max-pst-per-tso limits and 2P
-  Case with two PST sfrom TSO "FR", both available in curative 1 and 2
+  Case with two PSTs from TSO "FR", both available in curative 1 and 2
   The best result with NO max-ra-per-tso limit after 2P:
   - worst margin: margin = 3.52 MW, element NNL2AA1  BBE3AA1  1 at state Contingency DE2 DE3 1 - curative2, CNEC ID = "NNL2AA1  BBE3AA1  1 - Contingency DE2 DE3 1 - curative2"
   - network action(s): PRA_CLOSE_NL2_BE3_3, cost: -3.52 (functional: -3.52, virtual: 0.0)

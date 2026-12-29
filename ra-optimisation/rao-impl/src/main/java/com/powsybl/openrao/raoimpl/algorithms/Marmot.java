@@ -38,6 +38,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.MarmotParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
 import com.powsybl.openrao.raoimpl.algorithms.MarmotUtils.LoggingAddedCnecs;
 import com.powsybl.openrao.raoimpl.algorithms.linearoptimisation.inputs.IteratingLinearOptimizerInput;
@@ -49,6 +50,7 @@ import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.GlobalOptimiza
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
 import com.powsybl.openrao.raoimpl.commons.parameters.RangeActionLimitationParameters;
 import com.powsybl.openrao.raoimpl.reports.MarmotReports;
+import com.powsybl.openrao.raoimpl.reports.OpenRaoReports;
 import com.powsybl.openrao.raoimpl.result.api.FlowResult;
 import com.powsybl.openrao.raoimpl.result.api.LinearOptimizationResult;
 import com.powsybl.openrao.raoimpl.result.api.LinearProblemStatus;
@@ -100,6 +102,7 @@ import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
  */
 class Marmot {
 
+    public static final String MARMOT_VARIANT = "marmot-variant";
     private static final String MIN_MARGIN_VIOLATION_EVALUATOR = "min-margin-violation-evaluator";
 
     private static void updateShouldContinue(TemporalData<PrePerimeterResult> loadFlowResults,
@@ -205,7 +208,7 @@ class Marmot {
                                                                                               final int parallelism,
                                                                                               final ReportNode reportNode,
                                                                                               final RaoInterrupter raoInterrupter) {
-        return MarmotUtils.smartMap(
+        return RaoUtil.smartMap(
             postTopoInputs,
             raoInput -> applyActionsAndRunFullSensitivityAnalysisForTimestamp(
                 raoInput,
@@ -264,7 +267,7 @@ class Marmot {
                                                                       final int parallelism,
                                                                       final ReportNode reportNode,
                                                                       final RaoStopCondition raoStopCondition) {
-        return MarmotUtils.smartMap(raoInputs, raoInput ->
+        return RaoUtil.smartMap(raoInputs, raoInput ->
                 runSingleTopologicalOptimization(
                     raoInput,
                     consideredCnecs,
@@ -310,7 +313,7 @@ class Marmot {
         // switch back to MARMOT variant since individual RAO provider may have not terminated on input variant
         if (!(network instanceof LazyNetwork)) {
             // lazy networks only have one working variant
-            network.getVariantManager().setWorkingVariant(MarmotVariantManager.MARMOT_VARIANT);
+            network.getVariantManager().setWorkingVariant(MARMOT_VARIANT);
         }
     }
 
@@ -319,7 +322,7 @@ class Marmot {
                                                                               final TemporalData<Set<FlowCnec>> consideredCnecs,
                                                                               final int parallelism,
                                                                               final ReportNode reportNode) {
-        return MarmotUtils.smartMap(raoInputs, raoInput ->
+        return RaoUtil.smartMap(raoInputs, raoInput ->
             applyPreventiveTopologicalActions(
                 raoInput,
                 raoResults.getData(MarmotUtils.getTimestamp(raoInput)).orElseThrow(),
@@ -355,7 +358,7 @@ class Marmot {
                                                                                      final int parallelism,
                                                                                      final ReportNode reportNode,
                                                                                      final RaoInterrupter raoInterrupter) {
-        return MarmotUtils.smartMap(
+        return RaoUtil.smartMap(
             raoInputs,
             raoInput -> {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
@@ -380,7 +383,7 @@ class Marmot {
                                                                                                   final int parallelism,
                                                                                                   final ReportNode reportNode,
                                                                                                   final RaoInterrupter raoInterrupter) {
-        return MarmotUtils.smartMap(
+        return RaoUtil.smartMap(
             raoInputs,
             raoInput -> {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(raoInput);
@@ -401,7 +404,7 @@ class Marmot {
     }
 
     private static TemporalData<NetworkActionsResult> getPreventiveTopologicalActions(TemporalData<Crac> cracs, TemporalData<RaoResult> raoResults, int parallelism) {
-        return MarmotUtils.smartMap(
+        return RaoUtil.smartMap(
             cracs,
             crac -> {
                 OffsetDateTime timestamp = crac.getTimestamp().orElseThrow();
@@ -432,7 +435,7 @@ class Marmot {
         TemporalData<OptimizationPerimeter> optimizationPerimeterPerTimestamp = computeOptimizationPerimetersPerTimestamp(raoInput.getRaoInputs().map(RaoInput::getCrac), consideredCnecs, parallelism);
         // no objective function defined in individual IteratingLinearOptimizerInputs as it is global
 
-        TemporalData<IteratingLinearOptimizerInput> linearOptimizerInputs = MarmotUtils.smartMap(
+        TemporalData<IteratingLinearOptimizerInput> linearOptimizerInputs = RaoUtil.smartMap(
             raoInput.getRaoInputs(),
             individualRaoInput -> {
                 OffsetDateTime timestamp = MarmotUtils.getTimestamp(individualRaoInput);
@@ -486,11 +489,11 @@ class Marmot {
         parameters.getExtension(OpenRaoSearchTreeParameters.class).getLoopFlowParameters().ifPresent(linearOptimizerParametersBuilder::withLoopFlowParametersExtension);
         IteratingLinearOptimizerParameters linearOptimizerParameters = linearOptimizerParametersBuilder.build();
 
-        return TimeCoupledIteratingLinearOptimizer.optimize(timeCoupledLinearOptimizerInput, linearOptimizerParameters, parallelism, reportNode, raoInterrupter);
+        return TimeCoupledIteratingLinearOptimizer.optimize(timeCoupledLinearOptimizerInput, linearOptimizerParameters, reportNode, raoInterrupter, parallelism);
     }
 
     private static TemporalData<OptimizationPerimeter> computeOptimizationPerimetersPerTimestamp(TemporalData<Crac> cracs, TemporalData<Set<FlowCnec>> consideredCnecs, int parallelism) {
-        return MarmotUtils.smartMap(
+        return RaoUtil.smartMap(
             cracs,
             crac -> {
                 OffsetDateTime timestamp = crac.getTimestamp().orElseThrow();
@@ -681,6 +684,14 @@ class Marmot {
                                      final RaoParameters raoParameters,
                                      final ReportNode reportNode,
                                      final RaoStopCondition raoStopCondition) {
+
+        // if situation is linear-only, run the linear RAO engine directly, otherwise fallback to MARMOT workflow
+        if (!SearchTreeRaoRangeActionsOptimizationParameters.getSeparatePreventiveAndCurativeOptimizations(raoParameters)
+            && timeCoupledRaoInput.getRaoInputs().getDataPerTimestamp().values().stream().allMatch(r -> LinearRao.supportsCase(r, raoParameters))) {
+            OpenRaoReports.reportLinearOnlySituationDetected(reportNode);
+            return new LinearRao().run(timeCoupledRaoInput, raoParameters, reportNode, raoStopCondition);
+        }
+
         if (!raoParameters.hasExtension(MarmotParameters.class)) {
             MarmotReports.reportMissingMarmotParametersExtension(reportNode);
             raoParameters.addExtension(MarmotParameters.class, new MarmotParameters());
@@ -698,7 +709,7 @@ class Marmot {
         TemporalData<Network> networks = timeCoupledRaoInput.getRaoInputs().map(RaoInput::getNetwork);
         TemporalData<RaoInput> initialInputs = timeCoupledRaoInput.getRaoInputs();
 
-        MarmotVariantManager variantsManager = new MarmotVariantManager(networks);
+        MultiNetworkVariantManager variantsManager = new MultiNetworkVariantManager(networks, MARMOT_VARIANT);
 
         // Reject inputs enabling features that are not supported yet, before running any computation
         validateUnsupportedFeatures(raoParameters);
@@ -735,7 +746,7 @@ class Marmot {
             // 3. Run independent RAOs to compute and apply the optimal preventive remedial actions
             final ReportNode topologicalOptimizationReportNode = MarmotReports.reportMarmotTopologicalOptimization(reportNode);
             TemporalData<Set<FlowCnec>> consideredCnecs = new TemporalDataImpl<>(); // used for FastRAO
-            final TemporalData<RaoResult> topologicalOptimizationResults = timeCoupledRaoInput.getPreComputedRaoResults() == null
+            TemporalData<RaoResult> topologicalOptimizationResults = timeCoupledRaoInput.getPreComputedRaoResults() == null
                 ? runTopologicalOptimization(initialInputs, consideredCnecs, raoParametersDuplicates, parallelism, topologicalOptimizationReportNode, raoStopCondition)
                 : applyPreventiveToposFromRaoResults(initialInputs, timeCoupledRaoInput.getPreComputedRaoResults(), consideredCnecs, parallelism, topologicalOptimizationReportNode);
             MarmotReports.reportMarmotTopologicalOptimizationEnd();
@@ -750,7 +761,7 @@ class Marmot {
             TemporalData<AppliedRemedialActions> curativeTopologicalActions = MarmotUtils.getAppliedRemedialActionsInCurative(cracs, topologicalOptimizationResults);
             TemporalData<RangeActionSetpointResult> initialSetpointResults = getInitialSetpointResults(cracs, parallelism);
             Set<String> postTopoOverloadedCnecs = new HashSet<>();
-            cracs.getTimestamps().forEach(timestamp -> {
+            for (OffsetDateTime timestamp : cracs.getTimestamps()) {
                 Crac crac = cracs.getData(timestamp).orElseThrow();
                 RaoResult raoResult = topologicalOptimizationResults.getData(timestamp).orElseThrow();
                 com.powsybl.openrao.data.raoresult.api.extension.FlowResult flowResult = raoResult.getExtension(com.powsybl.openrao.data.raoresult.api.extension.FlowResult.class);
@@ -758,8 +769,8 @@ class Marmot {
                     crac.getFlowCnecs().stream().filter(flowCnec -> flowResult.getMargin(crac.getLastInstant(), flowCnec, RaoUtil.getFlowUnit(raoParameters)) < 0)
                         .map(Identifiable::getId).forEach(postTopoOverloadedCnecs::add);
                 }
-            });
-            topologicalOptimizationResults.clear(); // delete RAO results
+            }
+            topologicalOptimizationResults = null;
 
             // Update initialResults to add RangeActionSetpointResult -> make sure that the initial setpoint field appear
             // for all range actions in the final raoResult
@@ -867,7 +878,7 @@ class Marmot {
                 );
                 MarmotReports.reportMarmotNextIterationOfMip(globalRangeActionsOptimizationReportNode, fullResults, raoParameters, 10);
 
-                intermediateRaoResult = generatePostMipIterationRaoResult(cracs, topologicalOptimizationResults, preventiveTopologicalActions, curativeTopologicalActions, fullResults);
+                intermediateRaoResult = generatePostMipIterationRaoResult(cracs, preventiveTopologicalActions, curativeTopologicalActions, fullResults);
                 earlyStoppingStep = "RAO was interrupted after global MIP iteration n°" + counter + ".";
                 terminationReason = TerminationReason.INTERRUPTED_WITH_RESULTS;
                 counter++;
@@ -934,12 +945,11 @@ class Marmot {
     }
 
     private static @NonNull RaoResult generatePostMipIterationRaoResult(TemporalData<Crac> cracs,
-                                                                        TemporalData<RaoResult> topologicalOptimizationResults,
                                                                         TemporalData<NetworkActionsResult> preventiveTopologicalActions,
                                                                         TemporalData<AppliedRemedialActions> curativeTopologicalActions,
                                                                         GlobalLinearOptimizationResult fullResults) {
         RaoResultImpl.RaoResultImplBuilder postMipRaoResultBuilder = RaoResultImpl.builder(cracs);
-        for (OffsetDateTime timestamp : topologicalOptimizationResults.getTimestamps()) {
+        for (OffsetDateTime timestamp : cracs.getTimestamps()) {
             Crac crac = cracs.getData(timestamp).orElseThrow();
             NetworkActionsResult topologicalPras = preventiveTopologicalActions.getData(timestamp).orElseThrow();
             AppliedRemedialActions topologicalCras = curativeTopologicalActions.getData(timestamp).orElseThrow();
@@ -960,7 +970,7 @@ class Marmot {
     }
 
     private TemporalData<RangeActionSetpointResult> getInitialSetpointResults(TemporalData<Crac> cracs, int parallelism) {
-        return MarmotUtils.smartMap(
+        return RaoUtil.smartMap(
             cracs,
             crac -> {
                 Map<RangeAction<?>, Double> setPointMap = new HashMap<>();

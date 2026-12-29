@@ -9,10 +9,7 @@ package com.powsybl.openrao.raoimpl.result.impl;
 
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.State;
-import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
-import com.powsybl.openrao.data.crac.api.rangeaction.StandardRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.*;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionActivationResult;
 import com.powsybl.openrao.raoimpl.result.api.RangeActionSetpointResult;
 
@@ -158,6 +155,13 @@ public class RangeActionActivationResultImpl implements RangeActionActivationRes
 
     @Override
     public double getOptimizedSetpoint(RangeAction<?> rangeAction, State state) {
+        if (rangeAction instanceof RedispatchingRangeAction) {
+            if (elementaryResultMap.get(rangeAction).setPointPerState.containsKey(state)) {
+                return elementaryResultMap.get(rangeAction).setPointPerState.get(state);
+            }
+            return elementaryResultMap.get(rangeAction).refSetpoint;
+        }
+
         computeSetpointsPerStatePerPst();
         String networkElementsIds = concatenateNetworkElementsIds(rangeAction);
         // if at least one elementary result is on the correct network elements, find the right state to get the setpoint

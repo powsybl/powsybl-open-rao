@@ -19,6 +19,7 @@ import com.powsybl.openrao.data.crac.io.json.serializers.CracJsonSerializerModul
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.util.Set;
 
 import static com.powsybl.commons.json.JsonUtil.createObjectMapper;
 
@@ -39,10 +40,14 @@ public class JsonExport implements Exporter {
 
     @Override
     public void exportData(Crac crac, OutputStream outputStream) {
+        exportData(crac, outputStream, null);
+    }
+
+    public void exportData(Crac crac, OutputStream outputStream, Set<String> flowCnecIdsToExport) {
         try {
             ObjectMapper objectMapper = createObjectMapper();
             objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
-            SimpleModule module = new CracJsonSerializerModule();
+            SimpleModule module = new CracJsonSerializerModule(flowCnecIdsToExport);
             objectMapper.registerModule(module);
             ObjectWriter writer = objectMapper.writerWithDefaultPrettyPrinter();
             writer.writeValue(outputStream, crac);

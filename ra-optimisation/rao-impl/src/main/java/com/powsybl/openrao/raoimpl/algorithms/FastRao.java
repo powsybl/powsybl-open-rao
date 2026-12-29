@@ -74,6 +74,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.powsybl.openrao.raoimpl.commons.RaoUtil.getFlowUnit;
@@ -135,7 +136,8 @@ class FastRao {
 
             // Run initial sensi (for initial values, and to know which cnecs to put in the first rao)
             PrePerimeterResult initialResultWithoutUpdatedRangeActionSetpointResult = prePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(raoInput.getNetwork(), reportNode);
-            RangeActionSetpointResult initialRangeActionSetpointResult = RangeActionSetpointResultImpl.buildWithSetpointsFromNetwork(raoInput.getNetwork(), crac.getRangeActions());
+            RangeActionSetpointResult initialRangeActionSetpointResult = new RangeActionSetpointResultImpl(crac.getRangeActions().stream()
+                .collect(Collectors.toMap(Function.identity(), rangeAction -> rangeAction.getInitialSetpoint())));
             PrePerimeterResult initialResult = new PrePerimeterSensitivityResultImpl(
                 initialResultWithoutUpdatedRangeActionSetpointResult.getFlowResult(),
                 initialResultWithoutUpdatedRangeActionSetpointResult.getSensitivityResult(),
@@ -282,7 +284,7 @@ class FastRao {
         Crac crac = raoInput.getCrac();
 
         // Filter CRAC to only keep flowCnecsToKeep
-        Crac filteredCrac = copyCrac(crac, raoInput.getNetwork());
+        Crac filteredCrac = copyCrac(crac, raoInput.getNetwork(), flowCnecsToKeep);
         removeFlowCnecsFromCrac(filteredCrac, flowCnecsToKeep);
 
         final ReportNode filteredRaoReportNode = FastRaoReports.reportFastRaoIterationRunFilteredRao(reportNode, counter, flowCnecsToKeep.size(), crac.getFlowCnecs().size());
@@ -595,9 +597,9 @@ class FastRao {
             .build();
     }
 
-    private static Crac copyCrac(Crac crac, Network network) {
+    private static Crac copyCrac(Crac crac, Network network, Collection<FlowCnec> flowCnecsToKeep) {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        new JsonExport().exportData(crac, outputStream);
+        new JsonExport().exportData(crac, outputStream, flowCnecsToKeep.stream().map(FlowCnec::getId).collect(Collectors.toSet()));
         ByteArrayInputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray());
         return new JsonImport().importData(inputStream, new CracCreationParameters(), network).getCrac();
     }

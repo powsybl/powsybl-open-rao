@@ -8,6 +8,7 @@
 package com.powsybl.openrao.data.crac.io.nc.craccreator;
 
 import com.powsybl.iidm.network.Network;
+import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
@@ -44,26 +45,13 @@ class NcCracCreator {
         this.crac = cracCreationParameters.getCracFactory().create(nativeCrac.toString());
         this.network = network;
         ncParameters = cracCreationParameters.getExtension(NcCracCreationParameters.class);
-        OffsetDateTime offsetDateTime;
-        if (ncParameters == null) {
-            ncParameters = new NcCracCreationParameters();
+        OffsetDateTime offsetDateTime = ncParameters.getTimestamp();
+        if (offsetDateTime == null) {
+            throw new OpenRaoException("Timestamp is null for NC crac creator.");
         }
 
-        offsetDateTime = ncParameters.getTimestamp();
         this.creationContext = new NcCracCreationContext(crac, offsetDateTime, network.getNameOrId());
         this.nativeCrac = nativeCrac;
-
-        if (offsetDateTime == null) {
-            creationContext.getCreationReport().error("Timestamp is null for NC crac creator.");
-            creationContext.creationFailure();
-            return creationContext;
-        }
-
-        if (ncParameters.getCapacityCalculationRegion() == null) {
-            creationContext.getCreationReport().error("No Capacity Calculation region provided for the NC CRAC importer.");
-            creationContext.creationFailure();
-            return creationContext;
-        }
 
         if (ncParameters.getCurativeInstants() == null || ncParameters.getCurativeInstants().isEmpty()) {
             creationContext.getCreationReport().error("No curative instants defined for the NC CRAC importer.");
@@ -73,8 +61,6 @@ class NcCracCreator {
 
         addCsaInstants(ncParameters);
         RaUsageLimitsAdder.addRaUsageLimits(crac, cracCreationParameters);
-
-        this.nativeCrac.setForTimestamp(offsetDateTime);
 
         createContingencies();
         createCnecs();
@@ -86,8 +72,10 @@ class NcCracCreator {
 
     private void addCsaInstants(NcCracCreationParameters ncCracCreationParameters) {
         crac.newInstant(PREVENTIVE_INSTANT, InstantKind.PREVENTIVE)
-            .newInstant(OUTAGE_INSTANT, InstantKind.OUTAGE)
-            .newInstant(AUTO_INSTANT, InstantKind.AUTO);
+            .newInstant(OUTAGE_INSTANT, InstantKind.OUTAGE);
+        if (ncCracCreationParameters.getCreateAutoInstant()) {
+            crac.newInstant(AUTO_INSTANT, InstantKind.AUTO);
+        }
         List<String> sortedCurativeInstants = ncCracCreationParameters.getCurativeInstants().entrySet().stream()
             .sorted(Comparator.comparingDouble(Map.Entry::getValue))
             .map(Map.Entry::getKey)

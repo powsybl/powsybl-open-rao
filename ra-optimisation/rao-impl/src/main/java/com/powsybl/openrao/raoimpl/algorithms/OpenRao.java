@@ -42,8 +42,8 @@ public class OpenRao implements RaoProvider {
 
     @Override
     public CompletableFuture<RaoResult> run(TimeCoupledRaoInput raoInput, RaoParameters parameters, ReportNode reportNode, RaoStopCondition raoStopCondition) {
-        OpenRaoReports.reportTimeCoupledSituationDetected(reportNode);
         Supplier<RaoResult> defaultRaoResultSupplier = () -> RaoResultImpl.builder(raoInput.getRaoInputs().map(RaoInput::getCrac)).build();
+        OpenRaoReports.reportTimeCoupledSituationDetected(reportNode);
         try {
             return new Marmot().run(raoInput, parameters, reportNode, raoStopCondition);
         } catch (RaoInterruptedException interruptedException) {

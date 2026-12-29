@@ -7,17 +7,7 @@
 
 package com.powsybl.openrao.commons;
 
-import com.powsybl.iidm.network.Branch;
-import com.powsybl.iidm.network.Bus;
-import com.powsybl.iidm.network.Country;
-import com.powsybl.iidm.network.HvdcLine;
-import com.powsybl.iidm.network.Identifiable;
-import com.powsybl.iidm.network.Injection;
-import com.powsybl.iidm.network.Network;
-import com.powsybl.iidm.network.Substation;
-import com.powsybl.iidm.network.Switch;
-import com.powsybl.iidm.network.Terminal;
-import com.powsybl.iidm.network.VoltageLevel;
+import com.powsybl.iidm.network.*;
 import org.apache.commons.lang3.NotImplementedException;
 
 import java.util.HashSet;
@@ -50,7 +40,11 @@ public final class CountryLocation {
             getVoltageLevelCountry(voltageLevel).ifPresent(countries::add);
         } else if (ne instanceof Substation substation) {
             substation.getCountry().ifPresent(countries::add);
-        } else if (ne instanceof HvdcLine hvdcLine) {
+        } else if (ne instanceof ThreeWindingsTransformer threeWindingsTransformer) {
+            getVoltageLevelCountry(threeWindingsTransformer.getLeg1().getTerminal().getVoltageLevel()).ifPresent(countries::add);
+            getVoltageLevelCountry(threeWindingsTransformer.getLeg2().getTerminal().getVoltageLevel()).ifPresent(countries::add);
+            getVoltageLevelCountry(threeWindingsTransformer.getLeg3().getTerminal().getVoltageLevel()).ifPresent(countries::add);
+        }else if (ne instanceof HvdcLine hvdcLine) {
             getTerminalCountry(hvdcLine.getConverterStation1().getTerminal()).ifPresent(countries::add);
             getTerminalCountry(hvdcLine.getConverterStation2().getTerminal()).ifPresent(countries::add);
         } else {

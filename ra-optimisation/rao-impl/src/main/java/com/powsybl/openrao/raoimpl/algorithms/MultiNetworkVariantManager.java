@@ -21,21 +21,23 @@ import java.util.Set;
 /**
  * @author Thomas Bouquet {@literal <thomas.bouquet at rte-france.com>}
  */
-public class MarmotVariantManager {
-    public static final String MARMOT_VARIANT = "marmot-variant";
+public class MultiNetworkVariantManager {
     public static final String POST_TOPO_VARIANT_SAVE = "post-topo-variant-save";
     public static final String POST_TOPO_VARIANT = "post-topo-variant";
+    public static final String PREVENTIVE_SCENARIO_VARIANT = "PreventiveScenario";
 
     private final TemporalData<Network> networks;
     private final List<OffsetDateTime> timestamps;
     private final TemporalData<String> initialVariants;
     private final TemporalData<Set<String>> preDefinedVariants;
+    private final String workingVariantId;
 
-    public MarmotVariantManager(TemporalData<Network> networks) {
+    public MultiNetworkVariantManager(TemporalData<Network> networks, String workingVariantId) {
         this.networks = networks;
         this.timestamps = networks.getTimestamps();
         this.initialVariants = new TemporalDataImpl<>();
         this.preDefinedVariants = new TemporalDataImpl<>();
+        this.workingVariantId = workingVariantId;
         initialize();
     }
 
@@ -46,8 +48,8 @@ public class MarmotVariantManager {
             String initialVariantId = variantManager.getWorkingVariantId();
             initialVariants.put(timestamp, initialVariantId);
             preDefinedVariants.put(timestamp, new HashSet<>(variantManager.getVariantIds()));
-            variantManager.cloneVariant(initialVariantId, MARMOT_VARIANT);
-            variantManager.setWorkingVariant(MARMOT_VARIANT);
+            variantManager.cloneVariant(initialVariantId, workingVariantId);
+            variantManager.setWorkingVariant(workingVariantId);
         }
     }
 
@@ -81,6 +83,17 @@ public class MarmotVariantManager {
                 VariantManager variantManager = network.getVariantManager();
                 variantManager.cloneVariant(POST_TOPO_VARIANT_SAVE, POST_TOPO_VARIANT, true);
                 variantManager.setWorkingVariant(POST_TOPO_VARIANT);
+            }
+        }
+    }
+
+    public void cloneAndSwapToPreventiveScenarioVariant() {
+        for (OffsetDateTime timestamp : timestamps) {
+            Network network = networks.getData(timestamp).orElseThrow();
+            if (!(network instanceof LazyNetwork)) {
+                VariantManager variantManager = network.getVariantManager();
+                variantManager.cloneVariant(variantManager.getWorkingVariantId(), PREVENTIVE_SCENARIO_VARIANT, true);
+                variantManager.setWorkingVariant(PREVENTIVE_SCENARIO_VARIANT);
             }
         }
     }

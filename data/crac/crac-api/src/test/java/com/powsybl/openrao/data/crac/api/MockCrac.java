@@ -28,6 +28,8 @@ import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RedispatchingRangeActionAdder;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -313,6 +315,11 @@ public final class MockCrac implements Crac {
     }
 
     @Override
+    public RedispatchingRangeActionAdder newRedispatchingRangeAction() {
+        return null;
+    }
+
+    @Override
     public CounterTradeRangeActionAdder newCounterTradeRangeAction() {
         return null;
     }
@@ -348,6 +355,11 @@ public final class MockCrac implements Crac {
     }
 
     @Override
+    public Set<RedispatchingRangeAction> getRedispatchingRangeActions() {
+        return null;
+    }
+
+    @Override
     public Set<CounterTradeRangeAction> getCounterTradeRangeActions() {
         return null;
     }
@@ -368,6 +380,11 @@ public final class MockCrac implements Crac {
     }
 
     @Override
+    public RedispatchingRangeAction getRedispatchingRangeAction(String redispatchingRangeActionId) {
+        return null;
+    }
+
+    @Override
     public CounterTradeRangeAction getCounterTradeRangeAction(String counterTradeRangeActionId) {
         return null;
     }
@@ -384,6 +401,11 @@ public final class MockCrac implements Crac {
 
     @Override
     public void removeInjectionRangeAction(String id) {
+        //not used
+    }
+
+    @Override
+    public void removeRedispatchingRangeAction(String id) {
         //not used
     }
 
