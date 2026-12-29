@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class ReliCapGridDatasetTest {
     private static final String NETWORK_PATH = "/networks/ReliCapGrid.zip";
-    private static final String NC_PATH = "/profiles/ReliCapGrid_CGMES_NC.zip";
+    private static final String NC_PATH = "/profiles/ReliCapGrid_NC.zip";
     private static final OffsetDateTime TIMESTAMP = OffsetDateTime.parse("2022-06-15T10:30:00Z");
 
     private final CracCreationParameters cracCreationParameters = new CracCreationParameters();
