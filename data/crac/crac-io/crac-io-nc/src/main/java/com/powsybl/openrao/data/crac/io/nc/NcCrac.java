@@ -60,7 +60,7 @@ public class NcCrac {
         this.tripleStoreNcCrac = tripleStoreNcCrac;
         this.importTimestamp = importTimestamp;
         this.namespaceMap = namespaceMap;
-        this.queryCatalogNcCrac = new QueryCatalog(SPARQL_FILE_NC_PROFILE); // TODO: we should only have on nc.sparql file
+        this.queryCatalogNcCrac = new QueryCatalog(SPARQL_FILE_NC_PROFILE);
         clearIrrelevantContextsAndPopulateProfileMetadataMap();
         populateKeywordMap();
         setRAandSisVersion();
