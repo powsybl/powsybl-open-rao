@@ -10,6 +10,7 @@
 | nominal voltage          | $U_{nom}(c)$              | Nominal voltage of OptimizedFlowCnec $c$                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Absolute PTDF sum        | $\sigma_{ptdf}(c)$        | Absolute zone to zone PTDF sum[^2] of FlowCnec $c$.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Highest threshold value  | $MaxRAM$                  | A "bigM" which is computed (by OpenRAO) as the greatest absolute possible value of the CNEC threshold, among all CNECs in the CRAC. <br> It represents the common greatest possible value for a given CNEC's margin (exception made of CNECs only constrained in one direction, but this value should be high enough not to have any effect on those). In  [flow unit](../../../../parameters/business-parameters.md#objective-function-parameters) |
+| Highest flow value     | $MaxF$                  | A "bigM" which is computed (by OpenRAO) as the greatest absolute possible value of the CNEC flow, among all CNECs in the CRAC, over the pre-optimization flow and the branch flow passed to the linear problem fill. <br> It represents the common greatest possible value for a given CNEC's margin (exception made of CNECs only constrained in one direction, but this value should be high enough not to have any effect on those). In  [flow unit](../../../../parameters/business-parameters.md#objective-function-parameters) |
 
 [^1]: CNECs that belong to a state for which sensitivity computations failed are ignored in the MILP  
 [^2]: Computed outside the linear optimization, as below: <br> $ \begin{equation} \sigma_{ptdf}(c) = \sum_{(z1, z2) \in
@@ -21,7 +22,7 @@ And $PTDF_{zTos}(z1, c)$, the zone-to-slack PTDF of bidding zone $z1$ on CNEC $c
 
 | Name                                                                                                      | Symbol             | Details                                                                                                                                                                                                                                                                                                          |
 |-----------------------------------------------------------------------------------------------------------|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [type](../../../../parameters/business-parameters.md#type)                                                |                    | This filler is only used if the objective function is MAX_MIN_MARGIN.                                                                                                                                                                                                                                            |
+| [type](../../../../parameters/business-parameters.md#type)                                                |                    | This filler is only used if the objective function is MAX_MIN_RELATIVE_MARGIN.                                                                                                                                                                                                                                            |
 | [ptdf-sum-lower-bound](../../../../parameters/implementation-specific-parameters.md#ptdf-sum-lower-bound) | $\varepsilon_{PTDF}$ | zToz PTDF sum below this value are lifted to the ptdf-sum-lower-bound, to avoid a bad conditionning of the problem where the value of relative margins are very high. <br>*Its impact on the accuracy of the problem is insignificant, as high relative margins do not usually define the min. relative margin.* |
  
 ## Defined optimization variables
@@ -65,7 +66,7 @@ where $m_{min}^{RAM}$ represents the maximum (absolute) value of the margin when
 follows:
 
 $$
-m_{min}^{RAM} = MaxRAM * 5
+m_{min}^{RAM} = 5 * \max(MaxRAM, MaxF)
 $$
 
 ### Defining the minimum relative margin

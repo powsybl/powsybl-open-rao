@@ -7,6 +7,7 @@ rao-range-actions-optimization:
     pst-ra-min-impact-threshold: 0.02
     hvdc-ra-min-impact-threshold: 0.002
     injection-ra-min-impact-threshold: 0.003
+    counter-trade-ra-min-impact-threshold: 0.004
 
 rao-topological-actions-optimization:
     relative-minimum-impact-threshold: 0.02

@@ -251,7 +251,9 @@ class MaxMinRelativeMarginFillerTest extends AbstractFillerTest {
         assertEquals(relMarginCoef * maxNegativeRelativeRam, cnec1BelowThresholdRelative.getCoefficient(minRelMarginSignBinary), 1e-3);
         assertEquals(relMarginCoef * maxNegativeRelativeRam, cnec1AboveThresholdRelative.getCoefficient(minRelMarginSignBinary), 1e-3);
 
-        // check minimum rel margin sign definition constraint (minRelMarginSignBinary * 5 * highestThreshold - minimumMargin <= 5 * highestThreshold)
+        // check minimum rel margin sign definition constraint (minRelMarginSignBinary * bigM - minimumMargin <= bigM)
+        // with bigM = 5 * max(|CNEC limit|, |initial flow|, |current flow|); initial flow is 0 and the
+        // mocked current flow (500) is below the CNEC limit here, so bigM = 5 * MAX_FLOW_1
         OpenRaoMPConstraint signDefinition = linearProblem.getMinimumRelMarginSignDefinitionConstraint(Optional.empty());
         assertEquals(5 * MAX_FLOW_1, signDefinition.ub(), DOUBLE_TOLERANCE);
         assertEquals(5 * MAX_FLOW_1, signDefinition.getCoefficient(minRelMarginSignBinary), DOUBLE_TOLERANCE);
@@ -273,6 +275,76 @@ class MaxMinRelativeMarginFillerTest extends AbstractFillerTest {
         // check the number of variables and constraints
         assertEquals(7, linearProblem.numVariables());
         assertEquals(8, linearProblem.numConstraints());
+    }
+
+    private OpenRaoMPConstraint buildSignDefinitionProblem(double initialFlow) {
+        FlowResult initialFlowResult = Mockito.mock(FlowResult.class);
+        when(initialFlowResult.getPtdfZonalSum(cnec1, TwoSides.ONE)).thenReturn(0.9);
+        if (!Double.isNaN(initialFlow)) {
+            when(initialFlowResult.getFlow(cnec1, TwoSides.ONE, MEGAWATT)).thenReturn(initialFlow);
+        } else {
+            when(initialFlowResult.getFlow(cnec1, TwoSides.ONE, MEGAWATT)).thenReturn(Double.NaN);
+        }
+        maxMinRelativeMarginFiller = new MaxMinRelativeMarginFiller(
+            Set.of(cnec1),
+            initialFlowResult,
+            MEGAWATT,
+            minMarginsParameters,
+            parameters,
+            null);
+        buildLinearProblem();
+        return linearProblem.getMinimumRelMarginSignDefinitionConstraint(Optional.empty());
+    }
+
+    /**
+     * A CNEC starting in deep violation (|initial flow| >> |CNEC limit|): the big-M must be sized on
+     * 5 * |initial flow|, otherwise the minimum margin floor is above the best attainable margin and
+     * the MIP is infeasible.
+     */
+    @Test
+    void testSignDefinitionBigMUsesInitialFlowWhenLargerThanCnecLimit() {
+        OpenRaoMPConstraint signDefinition = buildSignDefinitionProblem(5000.0);
+
+        OpenRaoMPVariable minimumMargin = linearProblem.getMinimumMarginVariable(Optional.empty());
+        OpenRaoMPVariable minRelMarginSignBinary = linearProblem.getMinimumRelativeMarginSignBinaryVariable(Optional.empty());
+        assertEquals(0.0, minimumMargin.ub(), PRECISE_DOUBLE_TOLERANCE);
+        // bigM = 5 * max(|CNEC limit|, |initial flow|, |current flow|) = 5 * max(750, 5000, 500) = 25000
+        assertEquals(25000.0, signDefinition.ub(), PRECISE_DOUBLE_TOLERANCE);
+        assertEquals(25000.0, signDefinition.getCoefficient(minRelMarginSignBinary), PRECISE_DOUBLE_TOLERANCE);
+        assertEquals(-1, signDefinition.getCoefficient(minimumMargin), PRECISE_DOUBLE_TOLERANCE);
+    }
+
+    /**
+     * The flow of the current MIP iteration can exceed both the CNEC limit and the initial flow:
+     * the big-M follows it.
+     */
+    @Test
+    void testSignDefinitionBigMUsesCurrentFlowWhenLargest() {
+        when(flowResult.getFlow(cnec1, TwoSides.ONE, MEGAWATT)).thenReturn(3000.0);
+        OpenRaoMPConstraint signDefinition = buildSignDefinitionProblem(100.0);
+
+        // bigM = 5 * max(750, 100, 3000) = 15000
+        assertEquals(15000.0, signDefinition.ub(), PRECISE_DOUBLE_TOLERANCE);
+    }
+
+    /**
+     * Regular case: the CNEC limit dominates, the big-M stays 5 * |CNEC limit| as before.
+     */
+    @Test
+    void testSignDefinitionBigMUsesCnecLimitWhenLargerThanInitialFlow() {
+        OpenRaoMPConstraint signDefinition = buildSignDefinitionProblem(100.0);
+
+        assertEquals(5 * MAX_FLOW_1, signDefinition.ub(), PRECISE_DOUBLE_TOLERANCE);
+    }
+
+    /**
+     * No flow available for the CNEC (NaN): the big-M falls back to 5 * |CNEC limit|.
+     */
+    @Test
+    void testSignDefinitionBigMIsRobustToNanInitialFlow() {
+        OpenRaoMPConstraint signDefinition = buildSignDefinitionProblem(Double.NaN);
+
+        assertEquals(5 * MAX_FLOW_1, signDefinition.ub(), PRECISE_DOUBLE_TOLERANCE);
     }
 
     @Test

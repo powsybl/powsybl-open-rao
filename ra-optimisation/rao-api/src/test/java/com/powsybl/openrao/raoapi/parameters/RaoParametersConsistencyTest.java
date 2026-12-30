@@ -160,5 +160,8 @@ class RaoParametersConsistencyTest {
 
         e = assertThrows(OpenRaoException.class, () -> rangeActionsOptimizationParameters.setInjectionRaSensitivityThreshold(0.));
         assertEquals("injectionRaSensitivityThreshold should be greater than 1e-6, to avoid numerical issues.", e.getMessage());
+
+        e = assertThrows(OpenRaoException.class, () -> rangeActionsOptimizationParameters.setCounterTradeRaSensitivityThreshold(0.));
+        assertEquals("counterTradeRaSensitivityThreshold should be greater than 1e-6, to avoid numerical issues.", e.getMessage());
     }
 }

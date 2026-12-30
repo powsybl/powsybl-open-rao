@@ -11,6 +11,7 @@ import com.powsybl.commons.config.PlatformConfig;
 
 import java.util.Objects;
 
+import static com.powsybl.openrao.raoapi.RaoParametersCommons.COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.HVDC_RA_MIN_IMPACT_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.INJECTION_RA_MIN_IMPACT_THRESHOLD;
 import static com.powsybl.openrao.raoapi.RaoParametersCommons.PST_RA_MIN_IMPACT_THRESHOLD;
@@ -27,10 +28,12 @@ public class RangeActionsOptimizationParameters {
     private static final double DEFAULT_PST_RA_MIN_IMPACT_THRESHOLD = 0.01;
     private static final double DEFAULT_HVDC_RA_MIN_IMPACT_THRESHOLD = 0.001;
     private static final double DEFAULT_INJECTION_RA_MIN_IMPACT_THRESHOLD = 0.001;
+    private static final double DEFAULT_COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD = 0.001;
     // Attributes
     private double pstRAMinImpactThreshold = DEFAULT_PST_RA_MIN_IMPACT_THRESHOLD;
     private double hvdcRAMinImpactThreshold = DEFAULT_HVDC_RA_MIN_IMPACT_THRESHOLD;
     private double injectionRAMinImpactThreshold = DEFAULT_INJECTION_RA_MIN_IMPACT_THRESHOLD;
+    private double counterTradeRAMinImpactThreshold = DEFAULT_COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD;
 
     // Getters and setters
     public double getPstRAMinImpactThreshold() {
@@ -57,6 +60,14 @@ public class RangeActionsOptimizationParameters {
         this.injectionRAMinImpactThreshold = injectionRAMinImpactThreshold;
     }
 
+    public double getCounterTradeRAMinImpactThreshold() {
+        return counterTradeRAMinImpactThreshold;
+    }
+
+    public void setCounterTradeRAMinImpactThreshold(double counterTradeRAMinImpactThreshold) {
+        this.counterTradeRAMinImpactThreshold = counterTradeRAMinImpactThreshold;
+    }
+
     public static RangeActionsOptimizationParameters load(PlatformConfig platformConfig) {
         Objects.requireNonNull(platformConfig);
         RangeActionsOptimizationParameters parameters = new RangeActionsOptimizationParameters();
@@ -65,6 +76,7 @@ public class RangeActionsOptimizationParameters {
                     parameters.setPstRAMinImpactThreshold(config.getDoubleProperty(PST_RA_MIN_IMPACT_THRESHOLD, DEFAULT_PST_RA_MIN_IMPACT_THRESHOLD));
                     parameters.setHvdcRAMinImpactThreshold(config.getDoubleProperty(HVDC_RA_MIN_IMPACT_THRESHOLD, DEFAULT_HVDC_RA_MIN_IMPACT_THRESHOLD));
                     parameters.setInjectionRAMinImpactThreshold(config.getDoubleProperty(INJECTION_RA_MIN_IMPACT_THRESHOLD, DEFAULT_INJECTION_RA_MIN_IMPACT_THRESHOLD));
+                    parameters.setCounterTradeRAMinImpactThreshold(config.getDoubleProperty(COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD, DEFAULT_COUNTER_TRADE_RA_MIN_IMPACT_THRESHOLD));
                 });
         return parameters;
     }

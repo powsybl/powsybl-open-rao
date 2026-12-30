@@ -70,7 +70,9 @@ class RaoParametersYamlConfigTest extends AbstractSerDeTest {
         assertEquals(0.002, rangeActionsOptimizationParameters.getHvdcRAMinImpactThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.2, searchTreeParameters.getRangeActionsOptimizationParameters().getHvdcSensitivityThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.003, rangeActionsOptimizationParameters.getInjectionRAMinImpactThreshold(), DOUBLE_TOLERANCE);
+        assertEquals(0.004, rangeActionsOptimizationParameters.getCounterTradeRAMinImpactThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.3, searchTreeParameters.getRangeActionsOptimizationParameters().getInjectionRaSensitivityThreshold(), DOUBLE_TOLERANCE);
+        assertEquals(0.4, searchTreeParameters.getRangeActionsOptimizationParameters().getCounterTradeRaSensitivityThreshold(), DOUBLE_TOLERANCE);
         assertEquals(Solver.XPRESS, searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().getSolver());
         assertEquals(0.004, searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().getRelativeMipGap(), DOUBLE_TOLERANCE);
         assertEquals("BLABLABLA", searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().getSolverSpecificParameters());
@@ -153,6 +155,7 @@ class RaoParametersYamlConfigTest extends AbstractSerDeTest {
         assertEquals(0.02, rangeActionsOptimizationParameters.getPstRAMinImpactThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.002, rangeActionsOptimizationParameters.getHvdcRAMinImpactThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.003, rangeActionsOptimizationParameters.getInjectionRAMinImpactThreshold(), DOUBLE_TOLERANCE);
+        assertEquals(0.004, rangeActionsOptimizationParameters.getCounterTradeRAMinImpactThreshold(), DOUBLE_TOLERANCE);
 
         TopoOptimizationParameters topoOptimizationParameters = parameters.getTopoOptimizationParameters();
         assertEquals(0.02, topoOptimizationParameters.getRelativeMinImpactThreshold(), DOUBLE_TOLERANCE);
@@ -194,7 +197,9 @@ class RaoParametersYamlConfigTest extends AbstractSerDeTest {
         assertEquals(0.002, rangeActionsOptimizationParameters.getHvdcRAMinImpactThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.2, searchTreeParameters.getRangeActionsOptimizationParameters().getHvdcSensitivityThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.003, rangeActionsOptimizationParameters.getInjectionRAMinImpactThreshold(), DOUBLE_TOLERANCE);
+        assertEquals(0.004, rangeActionsOptimizationParameters.getCounterTradeRAMinImpactThreshold(), DOUBLE_TOLERANCE);
         assertEquals(0.3, searchTreeParameters.getRangeActionsOptimizationParameters().getInjectionRaSensitivityThreshold(), DOUBLE_TOLERANCE);
+        assertEquals(0.4, searchTreeParameters.getRangeActionsOptimizationParameters().getCounterTradeRaSensitivityThreshold(), DOUBLE_TOLERANCE);
         assertEquals(Solver.SCIP, searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().getSolver());
         assertEquals(0.004, searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().getRelativeMipGap(), DOUBLE_TOLERANCE);
         assertEquals("BLABLABLA", searchTreeParameters.getRangeActionsOptimizationParameters().getLinearOptimizationSolver().getSolverSpecificParameters());
