@@ -1161,7 +1161,7 @@ These results contain important RAO information about voltage CNECs.
 :::{group-tab} JAVA API
 
 ```java
-VoltageResult voltageResult = raoResult.getExtension(AngleResult.class);
+VoltageResult voltageResult = raoResult.getExtension(VoltageResult.class);
 ```
 
 :::

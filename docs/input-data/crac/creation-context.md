@@ -205,9 +205,9 @@ void printSomeResults(BranchCnecCreationContext context, CracCreationContext cra
             System.out.println(String.format("Created CNEC for instant %s: %s", entry.getKey(), entry.getValue()));
             FlowCnec flowCnec = cracCreationContext.getCrac().getFlowCnec(entry.getValue());
             FlowResult flowResult = raoResult.getExtension(FlowResult.class);
-            System.out.println(String.format("The left-side flow on this native critical branch after RAO is: %.2f A", flowMultiplier * flowResult.getFlow(OptimizationState.afterOptimizing(flowCnec.getState()), flowCnec, TwoSides.ONE, Unit.AMPERE)));
-            System.out.println(String.format("The right-side flow on this native critical branch after RAO is: %.2f A", flowMultiplier * flowResult.getFlow(OptimizationState.afterOptimizing(flowCnec.getState()), flowCnec, TwoSides.TWO, Unit.AMPERE)));
-            System.out.println(String.format("The flow margin on this native critical branch after RAO is: %.2f A", flowResult.getMargin(OptimizationState.afterOptimizing(flowCnec.getState()), flowCnec, Unit.AMPERE)));
+            System.out.println(String.format("The left-side flow on this native critical branch after RAO is: %.2f A", flowMultiplier * flowResult.getFlow(flowCnec.getState().getInstant(), flowCnec, TwoSides.ONE, Unit.AMPERE)));
+            System.out.println(String.format("The right-side flow on this native critical branch after RAO is: %.2f A", flowMultiplier * flowResult.getFlow(flowCnec.getState().getInstant(), flowCnec, TwoSides.TWO, Unit.AMPERE)));
+            System.out.println(String.format("The flow margin on this native critical branch after RAO is: %.2f A", flowResult.getMargin(flowCnec.getState().getInstant(), flowCnec, Unit.AMPERE)));
         }
     );
 }
@@ -518,7 +518,7 @@ void printSomeResults(MonitoredSeriesCreationContext context, CracCreationContex
                     System.out.println(String.format("Created CNEC ID for instant %s, after contingency %s, is %s", k.getKey(1), k.getKey(0), v.getCreatedCnecId()));
                     FlowCnec flowCnec = cracCreationContext.getCrac().getFlowCnec(v.getCreatedCnecId());
                     FlowResult flowResult = raoResult.getExtension(FlowResult.class);
-                    System.out.println(String.format("Its flow margin after RAO is: %.2f MW", flowResult.getMargin(OptimizationState.afterOptimizing(flowCnec.getState()), flowCnec, Unit.MEGAWATT)));
+                    System.out.println(String.format("Its flow margin after RAO is: %.2f MW", flowResult.getMargin(flowCnec.getState().getInstant(), flowCnec, Unit.MEGAWATT)));
                 } else {
                     System.out.println(String.format("The CNEC could not be created for instant %s, after contingency %s, for the following reason: %s - %s", k.getKey(1), k.getKey(0), v.getImportStatus(), v.getImportStatusDetail()));
                 }
@@ -565,7 +565,7 @@ void printSomeResults(AngleCnecCreationContext context, CracCreationContext crac
     AngleCnec angleCnec = cracCreationContext.getCrac().getAngleCnec(context.getCreatedAngleCnecId());
     AngleResult angleResult = raoResult.getExtension(AngleResult.class);
     // Print its angle value (note that this will not work with the default search-tree RAO implementation)
-    System.out.println(String.format("Its angle value after RAO is: %.2f", angleResult.getAngle(OptimizationState.afterOptimizing(angleCnec.getState()), angleCnec, Unit.DEGREE)));
+    System.out.println(String.format("Its angle value after RAO is: %.2f", angleResult.getAngle(angleCnec.getState().getInstant(), angleCnec, Unit.DEGREE)));
 }
 ```
 
@@ -608,7 +608,7 @@ void printSomeResults(VoltageCnecCreationContext context, CracCreationContext cr
     VoltageCnec voltageCnec = cracCreationContext.getCrac().getVoltageCnec(context.getCreatedCnecId());
     VoltageResult voltageResult = raoResult.getExtension(VoltageResult.class);
     // Print its voltage value (note that this will not work with the default search-tree RAO implementation)
-    System.out.println(String.format("Its max voltage value after RAO is: %.2f", voltageResult.getMaxVoltage(OptimizationState.afterOptimizing(voltageCnec.getState()), voltageCnec, Unit.KILOVOLT)));
+    System.out.println(String.format("Its max voltage value after RAO is: %.2f", voltageResult.getMaxVoltage(voltageCnec.getState().getInstant(), voltageCnec, Unit.KILOVOLT)));
 }
 ```
 
