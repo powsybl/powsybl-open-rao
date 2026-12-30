@@ -242,12 +242,14 @@ AngleResult angleResult = raoResult.getExtension(AngleResult.class);
 VoltageResult voltageResult = raoResult.getExtension(VoltageResult.class);
 ```
 
-> **Deprecation:** the former getters of the `RaoResult` interface (`getComputationStatus`, `getExecutionDetails`,
-> `getFlow`, `getMargin`, `getCost`, `getAngle`, `getMinVoltage`, ...) are deprecated since 7.6.0. They still work by
-> delegating to the corresponding extension, but throw an `OpenRaoException` if the extension is missing.
-> The Java snippets below show the extension methods to use instead.
+> **Removed in 8.0.0:** the former getters of the `RaoResult` interface (`getComputationStatus`, `getExecutionDetails`,
+> `getFlow`, `getMargin`, `getCost`, `getAngle`, `getMinVoltage`, ...) have been removed. They were deprecated since
+> 7.6.0 and delegated to the corresponding extension. Use the extension APIs shown in the Java snippets below instead:
+> fetch the extension via `raoResult.getExtension(FlowResult.class)`, `raoResult.getExtension(AngleResult.class)`, etc.,
+> then call the method on the extension. See the
+> [v7.6.0 migration guide](https://github.com/powsybl/powsybl-open-rao/wiki/Migration-guide-7.6.0#what-changed-for-consumers)
+> for the full method-by-method mapping.
 > In the JSON file, instants are identified by their id (`initial` for the initial state).
-> These deprecated methods will soon be removed so users are encouraged to rely on extensions from now on.
 
 ```json
 {
@@ -1159,7 +1161,7 @@ These results contain important RAO information about voltage CNECs.
 :::{group-tab} JAVA API
 
 ```java
-VoltageResult voltageResult = raoResult.getExtension(AngleResult.class);
+VoltageResult voltageResult = raoResult.getExtension(VoltageResult.class);
 ```
 
 :::
