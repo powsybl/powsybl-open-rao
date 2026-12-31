@@ -11,8 +11,10 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
@@ -382,7 +384,14 @@ public final class IteratingLinearOptimizer {
                               RangeActionActivationResultImpl roundedResult) {
         optimizationContext.getRangeActionsPerState().keySet().forEach(state -> linearProblemResult.getActivatedRangeActions(state).stream()
             .filter(ra -> !(ra instanceof PstRangeAction))
-            .forEach(ra -> roundedResult.putResult(ra, state, Math.round(linearProblemResult.getOptimizedSetpoint(ra, state)))));
+            .forEach(ra -> roundedResult.putResult(ra, state, roundSetpoint(ra, linearProblemResult.getOptimizedSetpoint(ra, state)))));
+    }
+
+    /**
+     * Rounds to the MW, except counter-trade setpoints: they must sum to zero over the areas, so they are only rounded to the kW to remove the solver noise.
+     */
+    public static double roundSetpoint(RangeAction<?> rangeAction, double setpoint) {
+        return rangeAction instanceof CounterTradeRangeAction ? Math.round(setpoint * 1000) / 1000.0 : Math.round(setpoint);
     }
 
     private static void logBetterResult(final int iteration,

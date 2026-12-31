@@ -14,7 +14,9 @@ import com.powsybl.action.TerminalsConnectionActionBuilder;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.glsk.commons.ZonalData;
+import com.powsybl.glsk.commons.ZonalDataImpl;
 import com.powsybl.glsk.ucte.UcteGlskDocument;
+import com.powsybl.iidm.modification.scalable.Scalable;
 import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
@@ -26,6 +28,8 @@ import com.powsybl.openrao.data.crac.api.*;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.ActionType;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeActionAdder;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnInstant;
@@ -97,6 +101,76 @@ class RaoUtilTest {
             .withNetworkVariantId(variantId)
             .withGlskProvider(glskProvider)
             .build();
+    }
+
+    private void addCounterTradeGlskProvider(String zone, Scalable scalable) {
+        raoInput = RaoInput.build(network, crac)
+            .withNetworkVariantId(variantId)
+            .withCounterTradeGlskProvider(new ZonalDataImpl<>(Map.of(zone, scalable)))
+            .build();
+    }
+
+    @Test
+    void defaultSharesAndOrderingAreSet() {
+        CounterTradeRangeAction ra = crac.newCounterTradeRangeAction()
+                .withId("ctFr")
+                .newRange().withMin(-1000).withMax(1000).add()
+                .withAreaId("FR")
+                .withInitialSetpoint(0d)
+                .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+                .add();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
+        assertNotNull(ra.getGlsk().get(ra.getAreaId()));
+        assertNotNull(ra.getGeneratorOrdering());
+    }
+
+    @Test
+    void counterTradeRangeExcludingZeroDoesNotThrow() {
+        CounterTradeRangeAction ra = crac.newCounterTradeRangeAction()
+                .withId("ctFr")
+                .newRange().withMin(200).withMax(1000).add()
+                .withAreaId("FR")
+                .withInitialSetpoint(0d)
+                .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+                .add();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
+        assertEquals(0, ra.getGeneratorOrdering().maxDownwardMagnitude(), 1e-9);
+        assertEquals(1000, ra.getGeneratorOrdering().maxUpwardMagnitude(), 1e-9);
+    }
+
+    @Test
+    void counterTradeGlskIsReadFromProvider() {
+        CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
+        addCounterTradeGlskProvider("FR", Scalable.proportional(30, Scalable.onGenerator("FFR1AA1 _generator"), 70, Scalable.onGenerator("FFR2AA1 _generator")));
+        ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, reportNode);
+        Map<String, Double> weights = ra.getGlsk().get("FR");
+        assertEquals(2, weights.size());
+        assertEquals(0.3, weights.get("FFR1AA1 _generator"), 1e-9);
+        assertEquals(0.7, weights.get("FFR2AA1 _generator"), 1e-9);
+        assertNotNull(ra.getGeneratorOrdering());
+        assertTrue(ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeDefaultGlsk").isEmpty());
+    }
+
+    @Test
+    void areaMissingFromGlskProviderGetsDefaultShares() {
+        CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
+        addCounterTradeGlskProvider("BE", Scalable.proportional(100, Scalable.onGenerator("BBE1AA1 _generator")));
+        ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, reportNode);
+        assertEquals(CounterTradingUtils.computeProportionalShares("FR", network), ra.getGlsk().get("FR"));
+        assertNotNull(ra.getGeneratorOrdering());
+        assertEquals(1, ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeAreaMissingFromGlsk").size());
+        assertTrue(ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeDefaultGlsk").isEmpty());
+    }
+
+    @Test
+    void misspelledGlskAreaThrows() {
+        CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
+        addCounterTradeGlskProvider("FRR", Scalable.proportional(100, Scalable.onGenerator("FFR1AA1 _generator")));
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP));
+        assertEquals("Counter trading action ctFr: no GLSK found for area FR, and the provided GLSK contains unknown areas [FRR]."
+            + " Areas must use the area ids of the CRAC.", exception.getMessage());
     }
 
     @Test
@@ -536,6 +610,75 @@ class RaoUtilTest {
         );
         assertEquals("Unable to apply contingency InvalidContingency", exception.getMessage());
 
+    }
+
+    @Test
+    void testCounterTradingSeveralActionsOnSameArea() {
+        addCounterTradeAction("ctFr1").withAreaId("FR").add();
+        addCounterTradeAction("ctFr2").withAreaId("FR").add();
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
+        assertEquals("Several counter trading actions target area FR: only one counter trading action per area is supported", exception.getMessage());
+    }
+
+    @Test
+    void testCounterTradingAndInjectionOnSameGenerator() {
+        addCounterTradeAction("ctFr").withAreaId("FR").add();
+        crac.newInjectionRangeAction().withId("redispatchFr")
+            .withNetworkElementAndKey(1, "FFR1AA1 _generator")
+            .newRange().withMin(-1000).withMax(1000).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+            .add();
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
+        assertEquals("Generator FFR1AA1 _generator is both subject to injection range action redispatchFr"
+            + " and to the GLSK of a counter-trading action: this combination is not supported", exception.getMessage());
+    }
+
+    @Test
+    void testInjectionOnGeneratorExcludedFromCounterTrading() {
+        addCounterTradeAction("ctFr").withAreaId("FR").add();
+        addCounterTradeGlskProvider("FR", Scalable.proportional(100, Scalable.onGenerator("FFR1AA1 _generator"), 0, Scalable.onGenerator("FFR2AA1 _generator")));
+        crac.newInjectionRangeAction().withId("redispatchFr")
+            .withNetworkElementAndKey(1, "FFR2AA1 _generator")
+            .newRange().withMin(-1000).withMax(1000).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+            .add();
+        assertDoesNotThrow(() -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
+    }
+
+    @Test
+    void testCounterTradingAndGeneratorNetworkActionOnSameGenerator() {
+        addCounterTradeAction("ctFr").withAreaId("FR").add();
+        crac.newNetworkAction().withId("setpointFr")
+            .newGeneratorAction().withNetworkElement("FFR1AA1 _generator").withActivePowerValue(100d).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+            .add();
+        OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
+        assertEquals("Generator FFR1AA1 _generator is both subject to network action setpointFr"
+            + " and to the GLSK of a counter-trading action: this combination is not supported", exception.getMessage());
+    }
+
+    // FR and BE are counterparts, NL has no counter-trade action and DE has no connected area
+    @Test
+    void testCounterTradingMissingCounterpartsAreReported() {
+        addCounterTradeAction("ctFr").newConnectedArea().withAreaId("BE").add().newConnectedArea().withAreaId("NL").add().withAreaId("FR").add();
+        addCounterTradeAction("ctBe").newConnectedArea().withAreaId("FR").add().withAreaId("BE").add();
+        addCounterTradeAction("ctDe").withAreaId("DE").add();
+        ReportNode reportNode = ReportsTestUtils.getTestRootNode();
+
+        RaoUtil.initCounterTrading(raoInput, reportNode);
+
+        List<ReportNode> noCounterpart = ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeNoCounterpart");
+        assertEquals(1, noCounterpart.size());
+        assertEquals("Counter-trade range action ctFr has no counterpart on the NL border. The exchanges on the FR-NL border will be fixed to 0.", noCounterpart.getFirst().getMessage());
+        List<ReportNode> noConnectedArea = ReportsTestUtils.findReportNodes(reportNode, "openrao.searchtreerao.reportCounterTradeNoConnectedArea");
+        assertEquals(1, noConnectedArea.size());
+        assertEquals("Counter-trade area DE has no connected area with a counter-trade action: its setpoint is forced to 0", noConnectedArea.getFirst().getMessage());
+    }
+
+    private CounterTradeRangeActionAdder addCounterTradeAction(String id) {
+        return crac.newCounterTradeRangeAction().withId(id)
+            .newRange().withMin(-1000).withMax(1000).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add();
     }
 
     @ParameterizedTest
