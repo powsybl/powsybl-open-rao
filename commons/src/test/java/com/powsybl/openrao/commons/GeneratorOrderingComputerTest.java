@@ -39,8 +39,9 @@ class GeneratorOrderingComputerTest {
     }
 
     private static void addGenerator(Network network, String id, double minP, double maxP, double targetP, boolean connected) {
-        Terminal terminal = Mockito.mock(Terminal.class);
+        Terminal terminal = Mockito.mock(Terminal.class, Mockito.RETURNS_DEEP_STUBS);
         Mockito.when(terminal.isConnected()).thenReturn(connected);
+        Mockito.when(terminal.getBusView().getBus().isInMainSynchronousComponent()).thenReturn(connected);
         Generator generator = Mockito.mock(Generator.class);
         Mockito.when(generator.getId()).thenReturn(id);
         Mockito.when(generator.getMinP()).thenReturn(minP);
@@ -229,6 +230,34 @@ class GeneratorOrderingComputerTest {
             assertEquals(5, dispatch.get("g1"), EPS);
             assertEquals(5, dispatch.get("g2"), EPS);
         }
+    }
+
+    @Test
+    void generatorInIslandIsExcluded() {
+        Network network = Mockito.mock(Network.class);
+        addGenerator(network, "main", 0, 100, 50);
+        addGenerator(network, "island", 0, 100, 50);
+        Terminal islandTerminal = network.getGenerator("island").getTerminal();
+        Mockito.when(islandTerminal.getBusView().getBus().isInMainSynchronousComponent()).thenReturn(false);
+
+        CounterTradeGeneratorOrdering ordering = GeneratorOrderingComputer.compute(
+            Map.of("main", 1.0, "island", 1.0), network, DOUBLE_TOLERANCE, -1000, 1000);
+
+        assertEquals(Set.of("island"), ordering.zeroWeightGeneratorIds());
+        assertEquals(Set.of("main"), ordering.initialTargetP().keySet());
+        assertEquals(1, ordering.upwardOrder().get(0).weight(), EPS);
+    }
+
+    @Test
+    void upwardOnlyRangeHasNoDownwardCapacity() {
+        Network network = Mockito.mock(Network.class);
+        addGenerator(network, "g1", 0, 100, 50);
+
+        CounterTradeGeneratorOrdering ordering = GeneratorOrderingComputer.compute(Map.of("g1", 1.0), network, DOUBLE_TOLERANCE, 0, 1000);
+
+        assertEquals(50, ordering.upwardOrder().get(0).availableCapacity(), EPS);
+        assertEquals(0, ordering.downwardOrder().get(0).availableCapacity(), EPS);
+        assertEquals(0, ordering.maxDownwardMagnitude(), EPS);
     }
 
     @Test

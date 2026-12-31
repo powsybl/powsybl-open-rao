@@ -9,6 +9,7 @@ package com.powsybl.openrao.commons;
 
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.Terminal;
 import com.powsybl.openrao.commons.logs.OpenRaoLoggerProvider;
 
 import java.util.*;
@@ -82,8 +83,8 @@ public final class GeneratorOrderingComputer {
                 OpenRaoLoggerProvider.TECHNICAL_LOGS.debug("Counter-trade: generator {} is ignored because its GLSK weight {} is below the tolerance {}",
                         generatorId, weight, tolerance);
                 excludedIds.add(generatorId);
-            } else if (!generator.getTerminal().isConnected()) {
-                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} is not connected, it is ignored", generatorId);
+            } else if (!isConnectedToMainGrid(generator)) {
+                OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} is not connected to the main synchronous component, it is ignored", generatorId);
                 excludedIds.add(generatorId);
             } else if (!hasUsableActivePowerRange(generator)) {
                 OpenRaoLoggerProvider.TECHNICAL_LOGS.warn("Counter-trade: generator {} has active power range outside its limits (minP={}, maxP={}, targetP={}), it is ignored",
@@ -108,7 +109,7 @@ public final class GeneratorOrderingComputer {
             double targetP = generator.getTargetP();
             initialTargetP.put(generatorId, targetP);
             double upCapacity = Math.clamp(generator.getMaxP() - targetP, 0, maxUpwardMagnitude);
-            double downCapacity = Math.clamp(targetP - generator.getMinP(), 0, -maxDownwardMagnitude);
+            double downCapacity = Math.clamp(targetP - generator.getMinP(), 0, max(0, -maxDownwardMagnitude));
             upwardRaw.add(new RawAllocation(generatorId, weight, upCapacity, upCapacity / weight));
             downwardRaw.add(new RawAllocation(generatorId, weight, downCapacity, downCapacity / weight));
         });
@@ -133,6 +134,16 @@ public final class GeneratorOrderingComputer {
                 max(0, -maxDownwardMagnitude),
                 initialTargetP,
                 excludedIds);
+    }
+
+    /**
+     * A generator that is disconnected or in an island has no effect on the main grid: counter trading must not use it.
+     */
+    public static boolean isConnectedToMainGrid(Generator generator) {
+        Terminal terminal = generator.getTerminal();
+        return terminal.isConnected()
+                && terminal.getBusView().getBus() != null
+                && terminal.getBusView().getBus().isInMainSynchronousComponent();
     }
 
     /**

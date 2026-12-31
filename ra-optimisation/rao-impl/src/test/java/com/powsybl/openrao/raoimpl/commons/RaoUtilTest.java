@@ -125,6 +125,20 @@ class RaoUtilTest {
     }
 
     @Test
+    void counterTradeRangeExcludingZeroDoesNotThrow() {
+        CounterTradeRangeAction ra = crac.newCounterTradeRangeAction()
+                .withId("ctFr")
+                .newRange().withMin(200).withMax(1000).add()
+                .withAreaId("FR")
+                .withInitialSetpoint(0d)
+                .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+                .add();
+        RaoUtil.initCounterTradeRangeAction(ra, network, raoInput, ReportNode.NO_OP);
+        assertEquals(0, ra.getGeneratorOrdering().maxDownwardMagnitude(), 1e-9);
+        assertEquals(1000, ra.getGeneratorOrdering().maxUpwardMagnitude(), 1e-9);
+    }
+
+    @Test
     void counterTradeGlskIsReadFromProvider() {
         CounterTradeRangeAction ra = addCounterTradeAction("ctFr").withAreaId("FR").withInitialSetpoint(0d).add();
         addCounterTradeGlskProvider("FR", Scalable.proportional(30, Scalable.onGenerator("FFR1AA1 _generator"), 70, Scalable.onGenerator("FFR2AA1 _generator")));
@@ -617,6 +631,18 @@ class RaoUtilTest {
         OpenRaoException exception = assertThrows(OpenRaoException.class, () -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
         assertEquals("Generator FFR1AA1 _generator is both subject to injection range action redispatchFr"
             + " and to the GLSK of a counter-trading action: this combination is not supported", exception.getMessage());
+    }
+
+    @Test
+    void testInjectionOnGeneratorExcludedFromCounterTrading() {
+        addCounterTradeAction("ctFr").withAreaId("FR").add();
+        addCounterTradeGlskProvider("FR", Scalable.proportional(100, Scalable.onGenerator("FFR1AA1 _generator"), 0, Scalable.onGenerator("FFR2AA1 _generator")));
+        crac.newInjectionRangeAction().withId("redispatchFr")
+            .withNetworkElementAndKey(1, "FFR2AA1 _generator")
+            .newRange().withMin(-1000).withMax(1000).add()
+            .newOnInstantUsageRule().withInstant(PREVENTIVE_INSTANT_ID).add()
+            .add();
+        assertDoesNotThrow(() -> RaoUtil.initData(raoInput, raoParameters, ReportNode.NO_OP));
     }
 
     @Test

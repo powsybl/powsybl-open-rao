@@ -14,6 +14,7 @@ import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
+import com.powsybl.openrao.commons.GeneratorOrderingComputer;
 import com.powsybl.openrao.commons.OpenRaoException;
 
 import java.util.LinkedHashMap;
@@ -51,9 +52,7 @@ public final class CounterTradingUtils {
                         .flatMap(Substation::getCountry)
                         .filter(country::equals)
                         .isPresent())
-                .filter(g -> g.getTerminal().isConnected()
-                        && g.getTerminal().getBusView().getBus() != null
-                        && g.getTerminal().getBusView().getBus().isInMainSynchronousComponent())
+                .filter(GeneratorOrderingComputer::isConnectedToMainGrid)
                 .toList();
         double totalP = generators.stream().mapToDouble(CounterTradingUtils::pseudoTargetP).sum();
 

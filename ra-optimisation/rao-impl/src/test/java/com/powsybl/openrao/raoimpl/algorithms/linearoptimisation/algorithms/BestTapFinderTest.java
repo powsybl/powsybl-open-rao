@@ -16,6 +16,7 @@ import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.raoimpl.commons.optimizationperimeters.OptimizationPerimeter;
@@ -162,6 +163,30 @@ class BestTapFinderTest {
         mockPstRangeAction(pst);
         setSensitivityValues(pst);
         return pst;
+    }
+
+    private CounterTradeRangeAction createCounterTradeAction(String areaId, double optimizedSetpoint) {
+        CounterTradeRangeAction counterTradeAction = Mockito.mock(CounterTradeRangeAction.class);
+        when(counterTradeAction.getAreaId()).thenReturn(areaId);
+        when(rangeActionActivationResult.getOptimizedSetpoint(counterTradeAction, optimizedState)).thenReturn(optimizedSetpoint);
+        return counterTradeAction;
+    }
+
+    @Test
+    void roundingKeepsCounterTradeBalance() {
+        CounterTradeRangeAction fr = createCounterTradeAction("FR", 600.8000001);
+        CounterTradeRangeAction es = createCounterTradeAction("ES", -280.4);
+        CounterTradeRangeAction pt = createCounterTradeAction("PT", -320.4);
+        when(rangeActionActivationResult.getActivatedRangeActions(optimizedState)).thenReturn(Set.of(fr, es, pt));
+        when(optimizationPerimeter.getRangeActionsPerState()).thenReturn(Map.of(optimizedState, Set.of(fr, es, pt)));
+        RangeActionActivationResultImpl roundedResult = new RangeActionActivationResultImpl(
+            new RangeActionSetpointResultImpl(Map.of(fr, 0., es, 0., pt, 0.)));
+
+        roundOtherRas(rangeActionActivationResult, optimizationPerimeter, roundedResult);
+
+        assertEquals(600.8, roundedResult.getOptimizedSetpoint(fr, optimizedState), 1e-9);
+        assertEquals(-280.4, roundedResult.getOptimizedSetpoint(es, optimizedState), 1e-9);
+        assertEquals(-320.4, roundedResult.getOptimizedSetpoint(pt, optimizedState), 1e-9);
     }
 
     @Test

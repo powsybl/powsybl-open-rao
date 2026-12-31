@@ -118,12 +118,13 @@ public final class RaoUtil {
         } else {
             weights = toProportionalWeights(ra.getAreaId(), scalable);
         }
+        // an action whose range excludes 0 gets no capacity on one side here, and is discarded with a warning by the optimization perimeter
         CounterTradeGeneratorOrdering counterTradeGeneratorOrdering = GeneratorOrderingComputer.compute(
                 weights,
                 network,
                 WEIGHT_TOLERANCE,
-                ra.getMinAdmissibleSetpoint(0),
-                ra.getMaxAdmissibleSetpoint(0)
+                Math.min(0, ra.getMinAdmissibleSetpoint(0)),
+                Math.max(0, ra.getMaxAdmissibleSetpoint(0))
         );
         ra.initCounterTrading(weights, counterTradeGeneratorOrdering);
     }
@@ -364,11 +365,11 @@ public final class RaoUtil {
         }
     }
 
-    // a generator redispatched by an injection range action must not belong to a counter-trading GLSK: composing the two
+    // a generator redispatched by an injection range action must not be moved by counter trading: composing the two
     // is not supported yet, since the injection changes the proportions the GLSK was computed from
     private static void checkCounterTradingInjectionOverlap(Crac crac) {
         Set<String> counterTradedGeneratorIds = crac.getCounterTradeRangeActions().stream()
-            .flatMap(ra -> ra.getGlsk().getOrDefault(ra.getAreaId(), Map.of()).keySet().stream())
+            .flatMap(ra -> ra.getGeneratorOrdering().initialTargetP().keySet().stream())
             .collect(Collectors.toSet());
         crac.getInjectionRangeActions().forEach(injectionRangeAction ->
             injectionRangeAction.getInjectionDistributionKeysIds().keySet().stream()
